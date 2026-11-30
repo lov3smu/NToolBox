@@ -7,9 +7,9 @@
     <div class="dialog dialog-large">
       <div class="dialog-header">
         <h3>{{ t('导入数据 ·') }} {{ importDialog.tab?.tableName }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeImportDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeImportDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-tabs">
         <div :class="['dialog-tab', { active: importDialog.format === 'csv' }]" @click="importDialog.format = 'csv'">
@@ -20,10 +20,28 @@
         </div>
       </div>
       <div class="dialog-content import-dialog-content">
+        <div class="import-options-row">
+          <label class="import-option-field">
+            <span>{{ t('文件编码') }}</span>
+            <AppSelect
+              v-model="importDialog.encoding"
+              size="sm"
+              :options="encodingOptions.map((item) => ({ value: item.value, label: t(item.label) }))"
+              @change="reloadImportFile"
+            />
+          </label>
+          <label class="checkbox-label-inline">
+            <AppCheckbox v-model="importDialog.transaction" />
+            <span>{{ t('导入使用事务，失败自动回滚') }}</span>
+          </label>
+        </div>
         <div class="import-file-row">
-          <button class="btn btn-sm btn-secondary" @click="selectImportFile(importDialog.format)">
+          <AppButton size="sm" @click="selectImportFile(importDialog.format)">
             {{ t('选择') }} {{ importDialog.format.toUpperCase() }} {{ t('文件') }}
-          </button>
+          </AppButton>
+          <AppButton size="sm" @click="pasteImportClipboard">
+            {{ t('从剪贴板粘贴') }}
+          </AppButton>
           <span class="import-file-name" :title="importDialog.filePath">
             {{ importDialog.fileName || t('尚未选择文件') }}
           </span>
@@ -41,16 +59,16 @@
             <div v-for="(item, index) in getImportMapping()" :key="item.header" class="import-mapping-item">
               <span class="import-mapping-source" :title="item.header">{{ item.header }}</span>
               <span class="import-mapping-arrow">→</span>
-              <select
-                :value="item.column"
-                class="filter-select import-mapping-target"
-                @change="setImportMappingColumn(index, $event.target.value)"
-              >
-                <option value="">{{ t('忽略此列') }}</option>
-                <option v-for="column in importDialog.tab?.columns || []" :key="column.name" :value="column.name">
-                  {{ column.name }}
-                </option>
-              </select>
+              <AppSelect
+                class="import-mapping-target"
+                size="sm"
+                :model-value="item.column"
+                :options="[
+                  { value: '', label: t('忽略此列') },
+                  ...(importDialog.tab?.columns || []).map((column) => column.name)
+                ]"
+                @change="(value) => setImportMappingColumn(index, value)"
+              />
             </div>
           </div>
           <div class="import-preview">
@@ -73,16 +91,16 @@
         </template>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-secondary" :disabled="importDialog.importing" @click="closeImportDialog">
+        <AppButton :disabled="importDialog.importing" @click="closeImportDialog">
           {{ t('取消') }}
-        </button>
-        <button
-          class="btn btn-primary"
+        </AppButton>
+        <AppButton
+          variant="primary"
           :disabled="importDialog.importing || !importDialog.rows.length"
           @click="executeImport"
         >
           {{ importDialog.importing ? t('导入中...') : t('开始导入') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -91,13 +109,30 @@
 <script setup>
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
+import { DATABASE_IMPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
-const { closeImportDialog, executeImport, getImportMapping, importDialog, selectImportFile, setImportMappingColumn } =
-  databaseStore
+const {
+  closeImportDialog,
+  executeImport,
+  getImportMapping,
+  importDialog,
+  pasteImportClipboard,
+  selectImportFile,
+  setImportMappingColumn
+} = databaseStore
+
+const encodingOptions = DATABASE_IMPORT_ENCODING_OPTIONS
 
 const previewRows = computed(() => importDialog.value.rows.slice(0, 5))
+
+function reloadImportFile() {
+  if (importDialog.value.filePath) selectImportFile(importDialog.value.format)
+}
 
 const matchedInfo = computed(() => {
   const mapping = getImportMapping()

@@ -1,7 +1,11 @@
 import { t } from '@/i18n'
+import { markRaw } from 'vue'
 import { dbExecuteQuery } from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
 import { logError } from '@/utils/log'
+
+const PAGE_CACHE_LIMIT = 12
+
 export function createPagination(state, api) {
   const { lastExecutedSql, lastExecutedTime, limitCount } = state
 
@@ -47,6 +51,22 @@ export function createPagination(state, api) {
 
     if (!tab.connectionName || !tab.sqlQuery) return
 
+    const pageCache = tab.queryResult.pageCache instanceof Map ? tab.queryResult.pageCache : null
+    const cachedPage = pageCache?.get(page)
+    if (cachedPage) {
+      Object.assign(tab.queryResult, {
+        success: true,
+        rows: cachedPage.rows,
+        fields: cachedPage.fields,
+        error: null,
+        canceled: false,
+        rowCount: cachedPage.rows.length,
+        currentPage: page,
+        jumpPage: page
+      })
+      return
+    }
+
     let sql = tab.sqlQuery.trim()
     if (!/^\s*select\b/i.test(sql)) return
 
@@ -88,6 +108,10 @@ export function createPagination(state, api) {
         currentPage: page,
         jumpPage: page
       })
+      if (result.success && pageCache && Array.isArray(result.rows)) {
+        pageCache.set(page, { rows: markRaw(result.rows), fields: result.fields })
+        if (pageCache.size > PAGE_CACHE_LIMIT) pageCache.delete(pageCache.keys().next().value)
+      }
     } catch (error) {
       logError('分页查询失败:', error)
       if (tab.queryResult) {

@@ -7,9 +7,9 @@
     <div class="dialog">
       <div class="dialog-header">
         <h3>{{ isExport ? t('导出连接配置') : t('导入连接配置') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeConnectionTransferDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeConnectionTransferDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content">
         <template v-if="isExport">
@@ -17,15 +17,15 @@
             {{ t('将当前') }} {{ connections.length }} {{ t('个连接导出为 JSON 配置文件，可在其他设备导入。') }}
           </p>
           <label class="checkbox-label-inline transfer-option">
-            <input v-model="connectionTransferDialog.includePasswords" type="checkbox" />
+            <AppCheckbox v-model="connectionTransferDialog.includePasswords" />
             <span>{{ t('包含密码（明文保存，请注意文件安全）') }}</span>
           </label>
         </template>
         <template v-else>
           <div class="import-file-row">
-            <button class="btn btn-sm btn-secondary" @click="selectConnectionImportFile">
+            <AppButton size="sm" @click="selectConnectionImportFile">
               {{ t('选择配置文件') }}
-            </button>
+            </AppButton>
             <span class="import-file-name" :title="connectionTransferDialog.fileName">
               {{ connectionTransferDialog.fileName || t('尚未选择文件') }}
             </span>
@@ -40,29 +40,25 @@
         </template>
       </div>
       <div class="dialog-footer">
-        <button
-          class="btn btn-secondary"
-          :disabled="connectionTransferDialog.importing"
-          @click="closeConnectionTransferDialog"
-        >
+        <AppButton :disabled="connectionTransferDialog.importing" @click="closeConnectionTransferDialog">
           {{ t('取消') }}
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           v-if="isExport"
-          class="btn btn-primary"
+          variant="primary"
           :disabled="connections.length === 0"
           @click="executeConnectionExport"
         >
           {{ t('导出') }}
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           v-else
-          class="btn btn-primary"
+          variant="primary"
           :disabled="connectionTransferDialog.importing || !connectionTransferDialog.content"
           @click="executeConnectionImport"
         >
           {{ connectionTransferDialog.importing ? t('导入中...') : t('导入') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -73,6 +69,8 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const {
   closeConnectionTransferDialog,

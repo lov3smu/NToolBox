@@ -68,16 +68,23 @@
         :description="t('添加一个数据库连接开始使用')"
       >
         <template #actions>
-          <button type="button" class="btn btn-secondary btn-sm" @click="showAddConnectionModal">
+          <AppButton type="button" size="sm" @click="showAddConnectionModal">
             {{ t('新建连接') }}
-          </button>
+          </AppButton>
         </template>
       </EmptyState>
     </div>
     <div class="sidebar-footer">
       <div class="sidebar-search" :class="{ 'is-active': searchActive }">
         <AppIcon name="search" />
-        <input v-model="searchKeyword" type="text" :placeholder="t('搜索库和表')" @keydown.esc="searchKeyword = ''" />
+        <AppInput
+          v-model="searchKeyword"
+          type="text"
+          size="sm"
+          plain
+          :placeholder="t('搜索库和表')"
+          @keydown.esc="searchKeyword = ''"
+        />
         <button
           v-if="searchKeyword"
           type="button"
@@ -99,6 +106,8 @@ import ConnectionTreeItem from './ConnectionTreeItem.vue'
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 const databaseStore = inject('database')
 const {

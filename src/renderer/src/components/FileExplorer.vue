@@ -8,24 +8,26 @@
         <slot name="title" />
       </div>
       <div class="fx-toolbar">
-        <button
-          class="btn-icon btn-sm"
+        <AppButton
+          icon
+          size="sm"
           :title="t('返回上一级')"
           :aria-label="t('返回上一级')"
           :disabled="isAtRoot"
           @click="goToParent"
         >
           <AppIcon name="corner-up-left" />
-        </button>
-        <button
-          class="btn-icon btn-sm"
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
           :class="{ active: loading }"
           :title="t('刷新')"
           :aria-label="t('刷新')"
           @click="refresh"
         >
           <AppIcon name="refresh" />
-        </button>
+        </AppButton>
         <div v-if="currentPath" class="breadcrumb">
           <span class="breadcrumb-item" @click="navigateToRoot">{{ t('根目录') }}</span>
           <span v-for="(part, index) in pathParts" :key="index" class="breadcrumb-path">
@@ -54,30 +56,33 @@
             <AppIcon name="layout-grid" />
           </button>
         </div>
-        <button
-          class="btn-icon btn-sm"
+        <AppButton
+          icon
+          size="sm"
           :class="{ active: compactMode }"
           :title="t('紧凑风格')"
           :aria-label="t('紧凑风格')"
           @click="compactMode = !compactMode"
         >
           <AppIcon name="align-left" />
-        </button>
+        </AppButton>
         <span class="toolbar-sep" />
-        <button
-          class="btn-icon btn-sm"
+        <AppButton
+          icon
+          size="sm"
           :class="{ active: sortMenu.show }"
           :title="t('排序：{label}', { label: activeSortLabel })"
           :aria-label="t('排序方式')"
           @click.stop="toggleSortMenu"
         >
           <AppIcon name="sort-descending" />
-        </button>
+        </AppButton>
         <div class="file-search">
           <AppIcon name="search" class="search-icon" />
-          <input
+          <AppInput
             v-model="searchQuery"
             class="search-input"
+            plain
             type="text"
             :placeholder="t('搜索当前目录')"
             spellcheck="false"
@@ -111,7 +116,7 @@
           :description="unsetDescriptionText"
         >
           <template #actions>
-            <button v-if="!root" class="btn btn-secondary btn-sm" @click="goToSettings">{{ t('前往设置') }}</button>
+            <AppButton v-if="!root" size="sm" @click="goToSettings">{{ t('前往设置') }}</AppButton>
           </template>
         </EmptyState>
 
@@ -195,6 +200,9 @@
       :style="{ top: contextMenu.y + 'px', left: contextMenu.x + 'px' }"
     >
       <div class="context-menu-item" @click="openItem">{{ t('打开') }}</div>
+      <div v-if="!contextMenu.item?.isDirectory" class="context-menu-item" @click="openContainingDirectory">
+        {{ t('打开当前文件目录') }}
+      </div>
       <div class="context-menu-separator" />
       <div v-if="contextMenu.item?.isDirectory" class="context-menu-item" @click="copyDirectoryName">
         {{ t('复制目录名称') }}
@@ -253,13 +261,14 @@ import FilePropertiesDialog from '@/components/FilePropertiesDialog.vue'
 import SendToMenu from '@/components/SendToMenu.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
 const props = defineProps({
   rootPath: { type: String, default: '' },
   variant: { type: String, default: 'panel' },
   size: { type: String, default: 'md' },
-  systemOpen: { type: Boolean, default: false },
   imageDrag: { type: Boolean, default: false },
   openFileOnClick: { type: Boolean, default: true },
   emptyTitle: { type: String, default: '' },
@@ -585,11 +594,31 @@ async function openItem() {
   hideContextMenu()
 
   if (item.isDirectory) {
-    if (props.systemOpen) await openFolder(item.path)
-    else enterDirectory(item)
+    const success = await openFolder(item.path)
+    if (!success) showError(t('打开失败'))
     return
   }
   await openPath(item)
+}
+
+function parentDirectoryPath(targetPath) {
+  const trimmed = String(targetPath || '').replace(/[\\/]+$/, '')
+  const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (index < 0) return ''
+  if (index === 0) return trimmed.slice(0, 1)
+  if (index === 2 && /^[A-Za-z]:[\\/]/.test(trimmed)) return trimmed.slice(0, 3)
+  return trimmed.slice(0, index)
+}
+
+async function openContainingDirectory() {
+  const item = contextMenu.value.item
+  if (!item || item.isDirectory) return
+  const parentPath = parentDirectoryPath(item.path)
+  if (!parentPath) return
+  hideContextMenu()
+
+  const success = await openFolder(parentPath)
+  if (!success) showError(t('打开失败'))
 }
 
 async function copyFilePath() {
@@ -949,7 +978,7 @@ defineExpose({ refresh })
 }
 
 .file-explorer.page .fx-body {
-  padding: 16px 20px 20px;
+  padding: 0 0 20px;
 }
 
 .fx-scroll {
@@ -1354,10 +1383,6 @@ defineExpose({ refresh })
 @media (max-width: 900px) {
   .file-explorer.page .fx-header {
     padding: 6px 16px;
-  }
-
-  .file-explorer.page .fx-body {
-    padding: 12px 16px 20px;
   }
 
   .search-input {

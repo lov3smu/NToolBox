@@ -1,14 +1,17 @@
 import mysql from 'mysql2/promise'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
+import { getConfig } from '../config.js'
 import { getEntry } from './state.js'
 import { capabilityError, engineOf } from './engines/index.js'
 import {
   applyEngineTableChanges,
   getEngineCellValue,
   getEngineTableData,
+  importEngineRows,
   insertEngineRows
 } from './engines/tableData.js'
+import { buildPostgresTableDesign, runPostgresStatements } from './engines/postgres.js'
 import {
   TABLE_PAGE_SIZE_LIMIT,
   APPROXIMATE_ROW_THRESHOLD,
@@ -26,12 +29,25 @@ import {
 } from './helpers.js'
 
 const TABLE_COUNT_CACHE_TTL = 15000
+const IMPORT_CHUNK_SIZE = 500
 const tableCountCache = new Map()
+
+function chunkRows(rows) {
+  const chunks = []
+  for (let index = 0; index < rows.length; index += IMPORT_CHUNK_SIZE) {
+    chunks.push(rows.slice(index, index + IMPORT_CHUNK_SIZE))
+  }
+  return chunks
+}
 const LAZY_BINARY_TYPE_PATTERN =
   /^(tiny|medium|long)?blob$|^binary$|^varbinary$|^(multi)?(point|polygon|linestring)$|^geometry(collection)?$/i
 
 function isLazyBinaryColumn(column) {
   return LAZY_BINARY_TYPE_PATTERN.test(String(column?.dataType || '').trim())
+}
+
+function queryTimeout(options = {}) {
+  return options.timeout ?? getConfig().database.query_timeout
 }
 
 function rememberTableCount(key, total) {
@@ -49,8 +65,9 @@ function invalidateTableCounts(name, database, tableName) {
 export async function getTableData(name, database, tableName, options = {}) {
   try {
     const entry = getEntry(name)
+    const timeout = queryTimeout(options)
     if (engineOf(entry) !== 'mysql') {
-      return await getEngineTableData(entry, database, tableName, options)
+      return await getEngineTableData(entry, database, tableName, { ...options, timeout })
     }
     const page = Math.max(1, Number(options.page) || 1)
     const pageSize = Math.min(TABLE_PAGE_SIZE_LIMIT, Math.max(1, Number(options.pageSize) || 100))
@@ -66,7 +83,7 @@ export async function getTableData(name, database, tableName, options = {}) {
          FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
         [database, tableName],
-        options.timeout
+        timeout
       )
     ])
     if (!columns.length) {
@@ -117,24 +134,24 @@ export async function getTableData(name, database, tableName, options = {}) {
     if (total === null) {
       if (page === 1) {
         const [[countRows], [pageRows]] = await Promise.all([
-          runQuery(entry.pool, countSql, params, options.timeout),
-          runQuery(entry.pool, pageSql(0), params, options.timeout)
+          runQuery(entry.pool, countSql, params, timeout),
+          runQuery(entry.pool, pageSql(0), params, timeout)
         ])
         total = Number(countRows[0]?.total || 0)
         rows = pageRows
       } else {
-        const [countRows] = await runQuery(entry.pool, countSql, params, options.timeout)
+        const [countRows] = await runQuery(entry.pool, countSql, params, timeout)
         total = Number(countRows[0]?.total || 0)
         const pageCount = Math.max(1, Math.ceil(total / pageSize))
         currentPage = Math.min(page, pageCount)
-        const [pageRows] = await runQuery(entry.pool, pageSql((currentPage - 1) * pageSize), params, options.timeout)
+        const [pageRows] = await runQuery(entry.pool, pageSql((currentPage - 1) * pageSize), params, timeout)
         rows = pageRows
       }
       rememberTableCount(countCacheKey, total)
     } else {
       const pageCount = Math.max(1, Math.ceil(total / pageSize))
       currentPage = Math.min(page, pageCount)
-      const [pageRows] = await runQuery(entry.pool, pageSql((currentPage - 1) * pageSize), params, options.timeout)
+      const [pageRows] = await runQuery(entry.pool, pageSql((currentPage - 1) * pageSize), params, timeout)
       rows = pageRows
     }
 
@@ -166,8 +183,9 @@ export async function getTableCellValue(name, database, tableName, columnName, k
   let conn = null
   try {
     const entry = getEntry(name)
+    const timeout = queryTimeout(options)
     if (engineOf(entry) !== 'mysql') {
-      return await getEngineCellValue(entry, database, tableName, columnName, keys, options)
+      return await getEngineCellValue(entry, database, tableName, columnName, keys, { ...options, timeout })
     }
     conn = await entry.pool.getConnection()
     const columns = await loadColumns(conn, database, tableName)
@@ -194,7 +212,7 @@ export async function getTableCellValue(name, database, tableName, columnName, k
         tableName
       )} WHERE ${clauses.join(' AND ')} LIMIT 1`,
       params,
-      options.timeout
+      timeout
     )
     if (!rows.length) {
       throw new Error(t('未找到该行数据'))
@@ -244,14 +262,15 @@ export async function insertRows(name, database, tableName, rows = [], options =
     }
 
     const entry = getEntry(name)
+    const timeout = queryTimeout(options)
     if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
     if (engineOf(entry) !== 'mysql') {
-      return await insertEngineRows(entry, database, tableName, rows, options)
+      return await insertEngineRows(entry, database, tableName, rows, { ...options, timeout })
     }
     conn = await entry.pool.getConnection()
     const columns = await loadColumns(conn, database, tableName)
     const { sql, params } = buildInsertSql(database, tableName, rows, columns)
-    const [result] = await runQuery(conn, sql, params, options.timeout)
+    const [result] = await runQuery(conn, sql, params, timeout)
     invalidateTableCounts(name, database, tableName)
 
     const summary = { success: true, inserted: result.affectedRows ?? rows.length, insertId: result.insertId }
@@ -261,6 +280,57 @@ export async function insertRows(name, database, tableName, rows = [], options =
     log.error('插入数据失败:', error)
     const result = toErrorResult(error, t('插入数据失败'))
     auditWrite(name, database, 'INSERT', '', result, { table: tableName, source: 'grid' })
+    return result
+  } finally {
+    conn?.release()
+  }
+}
+
+export async function importRows(name, database, tableName, rows = [], options = {}) {
+  let conn = null
+  try {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error(t('没有可导入的数据'))
+    }
+
+    const entry = getEntry(name)
+    const timeout = queryTimeout(options)
+    if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
+    if (engineOf(entry) !== 'mysql') {
+      return await importEngineRows(entry, database, tableName, rows, { ...options, timeout })
+    }
+
+    const useTransaction = options.transaction !== false
+    conn = await entry.pool.getConnection()
+    const columns = await loadColumns(conn, database, tableName)
+    let inserted = 0
+    if (useTransaction) await conn.beginTransaction()
+    try {
+      for (const chunk of chunkRows(rows)) {
+        const { sql, params } = buildInsertSql(database, tableName, chunk, columns)
+        const [result] = await runQuery(conn, sql, params, timeout)
+        inserted += result.affectedRows ?? chunk.length
+      }
+      if (useTransaction) await conn.commit()
+    } catch (error) {
+      if (useTransaction) {
+        try {
+          await conn.rollback()
+        } catch {
+          // ignore rollback failure
+        }
+      }
+      throw error
+    }
+    invalidateTableCounts(name, database, tableName)
+
+    const summary = { success: true, inserted }
+    auditWrite(name, database, 'INSERT', '', summary, { rows: inserted, table: tableName, source: 'import' })
+    return summary
+  } catch (error) {
+    log.error('导入数据失败:', error)
+    const result = toErrorResult(error, t('导入数据失败'))
+    auditWrite(name, database, 'INSERT', '', result, { table: tableName, source: 'import' })
     return result
   } finally {
     conn?.release()
@@ -543,6 +613,17 @@ export async function alterTable(name, database, tableName, operations = {}) {
   let conn = null
   try {
     const entry = getEntry(name)
+    if (engineOf(entry) === 'postgres') {
+      if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
+      const statements = await buildPostgresTableDesign(entry, database, tableName, operations)
+      if (!statements.length) throw new Error(t('没有需要执行的结构变更'))
+      await runPostgresStatements(entry, database, statements)
+      log.info(`表结构变更完成: ${name}.${database}.${tableName}`)
+      const sql = statements.join(';\n')
+      const result = { success: true, statements, sql, renamedTo: '' }
+      auditWrite(name, database, 'ALTER', sql, result, { table: tableName, source: 'designer' })
+      return result
+    }
     if (engineOf(entry) !== 'mysql') return capabilityError()
     if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
     conn = await entry.pool.getConnection()
@@ -584,6 +665,11 @@ export async function previewAlterTable(name, database, tableName, operations = 
   let conn = null
   try {
     const entry = getEntry(name)
+    if (engineOf(entry) === 'postgres') {
+      const statements = await buildPostgresTableDesign(entry, database, tableName, operations)
+      if (!statements.length) throw new Error(t('没有需要执行的结构变更'))
+      return { success: true, statements, sql: `${statements.join(';\n')};` }
+    }
     if (engineOf(entry) !== 'mysql') return capabilityError()
     conn = await entry.pool.getConnection()
     const columns = await loadColumns(conn, database, tableName)

@@ -235,62 +235,63 @@
         </div>
 
         <footer class="update-footer">
-          <button type="button" class="btn btn-secondary btn-sm" @click="openUpdateReleasePage">
+          <AppButton type="button" size="sm" @click="openUpdateReleasePage">
             {{ t('打开下载页') }}
-          </button>
+          </AppButton>
           <span class="update-footer-spacer" />
 
           <template v-if="center.phase === 'available'">
-            <button type="button" class="btn btn-secondary btn-sm" @click="closeUpdateCenter">
+            <AppButton type="button" size="sm" @click="closeUpdateCenter">
               {{ t('稍后') }}
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" @click="startUpdateDownload">
+            </AppButton>
+            <AppButton type="button" variant="primary" size="sm" @click="startUpdateDownload">
               {{ t('立即下载') }}
-            </button>
+            </AppButton>
           </template>
 
           <template v-else-if="center.phase === 'downloading'">
-            <button type="button" class="btn btn-secondary btn-sm" @click="cancelUpdateDownloadNow">
+            <AppButton type="button" size="sm" @click="cancelUpdateDownloadNow">
               {{ t('取消下载') }}
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" disabled>
+            </AppButton>
+            <AppButton type="button" variant="primary" size="sm" disabled>
               {{ t('下载中 {percent}%', { percent: progressValue }) }}
-            </button>
+            </AppButton>
           </template>
 
           <template v-else-if="center.phase === 'downloaded'">
-            <button type="button" class="btn btn-secondary btn-sm" @click="closeUpdateCenter">
+            <AppButton type="button" size="sm" @click="closeUpdateCenter">
               {{ t('稍后') }}
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" @click="installUpdateNow">
+            </AppButton>
+            <AppButton type="button" variant="primary" size="sm" @click="installUpdateNow">
               {{ t('立即重启安装') }}
-            </button>
+            </AppButton>
           </template>
 
-          <button v-else-if="center.phase === 'installing'" type="button" class="btn btn-primary btn-sm" disabled>
+          <AppButton v-else-if="center.phase === 'installing'" type="button" variant="primary" size="sm" disabled>
             {{ t('正在安装...') }}
-          </button>
+          </AppButton>
 
           <template v-else-if="center.phase === 'error' || center.phase === 'not-available'">
-            <button type="button" class="btn btn-secondary btn-sm" @click="closeUpdateCenter">
+            <AppButton type="button" size="sm" @click="closeUpdateCenter">
               {{ t('关闭') }}
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" @click="openUpdateCenter">
+            </AppButton>
+            <AppButton type="button" variant="primary" size="sm" @click="openUpdateCenter">
               {{ t('重新检查') }}
-            </button>
+            </AppButton>
           </template>
 
-          <button
+          <AppButton
             v-else-if="center.phase === 'dev-environment'"
             type="button"
-            class="btn btn-primary btn-sm"
+            variant="primary"
+            size="sm"
             @click="closeUpdateCenter"
           >
             {{ t('知道了') }}
-          </button>
-          <button v-else type="button" class="btn btn-secondary btn-sm" @click="closeUpdateCenter">
+          </AppButton>
+          <AppButton v-else type="button" size="sm" @click="closeUpdateCenter">
             {{ t('取消') }}
-          </button>
+          </AppButton>
         </footer>
       </section>
     </div>
@@ -314,6 +315,7 @@ import { renderMarkdown } from '@/utils/markdown'
 import { t, getLocale } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const { updateCenter: center } = useUpdateCenter()
 
 const activeTab = ref('app')

@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
   ACTIVITY_DEFAULT_LIMIT,
+  ACTIVITY_EVENT_KINDS,
   ACTIVITY_KINDS,
   ACTIVITY_MAX_LIMIT,
   activitySince,
+  normalizeActivityEvent,
   normalizeActivityKinds,
   normalizeActivityLimit,
   normalizeActivityRange,
@@ -39,5 +41,36 @@ describe('activity timeline contract', () => {
       { id: 'b', ts: 300 }
     ]
     expect(sortActivityItems(items).map((item) => item.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('normalizes recorded http/template events', () => {
+    expect(ACTIVITY_EVENT_KINDS).toEqual(['http', 'template'])
+    expect(normalizeActivityEvent(null)).toBeNull()
+    expect(normalizeActivityEvent({ kind: 'query', title: 'x' })).toBeNull()
+    expect(normalizeActivityEvent({ kind: 'http', title: '   ' })).toBeNull()
+
+    const event = normalizeActivityEvent({
+      kind: 'http',
+      title: `GET https://example.com/${'a'.repeat(300)}`,
+      body: 'b'.repeat(600),
+      route: '/http-client',
+      refId: 42,
+      status: 'failed',
+      duration: 12.7,
+      ts: 1000
+    })
+    expect(event.kind).toBe('http')
+    expect(event.title).toHaveLength(200)
+    expect(event.body).toHaveLength(500)
+    expect(event.route).toBe('/http-client')
+    expect(event.refId).toBe('42')
+    expect(event.status).toBe('failed')
+    expect(event.duration).toBe(12)
+    expect(event.ts).toBe(1000)
+
+    const fallback = normalizeActivityEvent({ kind: 'template', title: 'SQL 优化', status: 'weird' })
+    expect(fallback.status).toBe('success')
+    expect(fallback.duration).toBe(0)
+    expect(fallback.ts).toBeGreaterThan(0)
   })
 })

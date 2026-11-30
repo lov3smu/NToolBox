@@ -1,5 +1,5 @@
 import { IMAGE_HOST_PROVIDERS } from './imageHosts.js'
-import { SECRET_MASK } from './secrets.js'
+import { maskMcpServers, SECRET_MASK } from './secrets.js'
 
 export const CONFIG_EXPORT_TYPE = 'ntoolbox-config'
 export const CONFIG_EXPORT_VERSION = 1
@@ -30,6 +30,10 @@ function maskSecretsForExport(config) {
     for (const connection of config.database.connections) {
       if (isPlainObject(connection)) connection.password = ''
     }
+  }
+
+  if (Array.isArray(config.extensions?.mcp_servers)) {
+    config.extensions.mcp_servers = maskMcpServers(config.extensions.mcp_servers)
   }
 
   const providers = config.image_hosting?.providers

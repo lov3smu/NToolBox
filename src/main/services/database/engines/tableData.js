@@ -16,7 +16,16 @@ import { loadPostgresColumns, loadPostgresPrimaryKeys, queryPostgresTableInfoRow
 import { loadSqliteColumns, loadSqlitePrimaryKeys, querySqliteTableInfoRow } from './sqlite.js'
 
 const TABLE_COUNT_CACHE_TTL = 15000
+const IMPORT_CHUNK_SIZE = 500
 const tableCountCache = new Map()
+
+function chunkRows(rows) {
+  const chunks = []
+  for (let index = 0; index < rows.length; index += IMPORT_CHUNK_SIZE) {
+    chunks.push(rows.slice(index, index + IMPORT_CHUNK_SIZE))
+  }
+  return chunks
+}
 
 function rememberTableCount(key, total) {
   if (tableCountCache.size >= 200) tableCountCache.clear()
@@ -264,6 +273,60 @@ export async function insertEngineRows(entry, database, tableName, rows = [], op
     log.error('插入数据失败:', error)
     const result = toErrorResult(error, t('插入数据失败'))
     auditWrite(name, database, 'INSERT', '', result, { table: tableName, source: 'grid' })
+    return result
+  } finally {
+    session.release()
+  }
+}
+
+export async function importEngineRows(entry, database, tableName, rows = [], options = {}) {
+  const name = entry.name
+  const engine = engineOf(entry)
+  const session = await openEngineSession(entry, database)
+
+  try {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error(t('没有可导入的数据'))
+    }
+    if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
+
+    const useTransaction = options.transaction !== false
+    const columns = await loadEngineColumns(entry, database, tableName)
+    let inserted = 0
+    if (useTransaction) {
+      if (engine === 'postgres') await session.client.query('BEGIN')
+      else session.entry.db.exec('BEGIN IMMEDIATE')
+    }
+    try {
+      for (const chunk of chunkRows(rows)) {
+        const { sql, params } = buildInsertSql(entry, database, tableName, chunk, columns)
+        const { raw, fields } = await queryEngineSession(session, sql, params, options.timeout)
+        inserted += normalizeResult(raw, fields, 0).affectedRows ?? chunk.length
+      }
+      if (useTransaction) {
+        if (engine === 'postgres') await session.client.query('COMMIT')
+        else session.entry.db.exec('COMMIT')
+      }
+    } catch (error) {
+      if (useTransaction) {
+        try {
+          if (engine === 'postgres') await session.client.query('ROLLBACK')
+          else session.entry.db.exec('ROLLBACK')
+        } catch {
+          // ignore rollback failure
+        }
+      }
+      throw error
+    }
+    invalidateTableCounts(name, database, tableName)
+
+    const summary = { success: true, inserted }
+    auditWrite(name, database, 'INSERT', '', summary, { rows: inserted, table: tableName, source: 'import' })
+    return summary
+  } catch (error) {
+    log.error('导入数据失败:', error)
+    const result = toErrorResult(error, t('导入数据失败'))
+    auditWrite(name, database, 'INSERT', '', result, { table: tableName, source: 'import' })
     return result
   } finally {
     session.release()

@@ -430,7 +430,7 @@ export const visibleTools = tools.filter((tool) => !tool.hidden)
 
 export const dashboardTools = visibleTools.filter((tool) => tool.path !== '/' && tool.menuGroup !== 'extensions')
 
-const SPLIT_EXCLUDED_PATHS = new Set(['/', SETTINGS_PATH, MARKET_PATH, '/chat', '/database'])
+const SPLIT_EXCLUDED_PATHS = new Set(['/', SETTINGS_PATH, MARKET_PATH])
 
 export const splitTools = visibleTools.filter((tool) => !SPLIT_EXCLUDED_PATHS.has(tool.path))
 
@@ -455,6 +455,27 @@ export const RECENT_TOOLS_LIMIT_OPTIONS = Object.freeze(
 
 export const RECENT_TOOLS_LIMIT_MIN = 2
 export const RECENT_TOOLS_LIMIT_MAX = 8
+
+export const PINNED_TOOLS_MAX = 8
+
+export function isPinnableTool(tool) {
+  return (
+    Boolean(tool) && !tool.hidden && tool.path !== '/' && tool.menuGroup !== 'extensions' && tool.path !== SETTINGS_PATH
+  )
+}
+
+export function normalizePinnedTools(raw) {
+  if (!Array.isArray(raw)) return []
+  const result = []
+  for (const path of raw) {
+    if (typeof path !== 'string') continue
+    const tool = getToolByPath(path)
+    if (!isPinnableTool(tool) || result.includes(path)) continue
+    result.push(path)
+    if (result.length >= PINNED_TOOLS_MAX) break
+  }
+  return result
+}
 
 export function normalizeRecentToolsLimit(value) {
   if (value === null || value === undefined || value === '') return MAX_RECENT

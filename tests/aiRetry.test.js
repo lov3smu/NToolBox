@@ -5,7 +5,12 @@ vi.mock('../src/main/utils/index.js', () => ({
 }))
 
 import BaseProvider from '../src/main/services/ai/providers/BaseProvider.js'
-import { computeRetryDelay, isRetryableNetworkCode, isRetryableStatus, withRetry } from '../src/main/services/ai/retry.js'
+import {
+  computeRetryDelay,
+  isRetryableNetworkCode,
+  isRetryableStatus,
+  withRetry
+} from '../src/main/services/ai/retry.js'
 import {
   createFallbackProviders,
   normalizeFallbackTarget,

@@ -34,9 +34,7 @@ describe('empty state component', () => {
       const rule = COMPONENT_SOURCE.match(new RegExp(`\\.empty-state\\.is-${size} \\{[^}]*\\}`))
       expect(rule, size).toBeTruthy()
       expect(rule[0]).toContain('padding:')
-      const iconRule = COMPONENT_SOURCE.match(
-        new RegExp(`\\.empty-state\\.is-${size} \\.empty-state-icon \\{[^}]*\\}`)
-      )
+      const iconRule = COMPONENT_SOURCE.match(new RegExp(`\\.empty-state\\.is-${size} \\.empty-state-icon \\{[^}]*\\}`))
       expect(iconRule, `icon ${size}`).toBeTruthy()
       expect(iconRule[0]).toContain('width:')
     }

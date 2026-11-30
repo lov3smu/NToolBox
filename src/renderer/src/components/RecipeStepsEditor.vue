@@ -64,10 +64,10 @@
         <AppIcon name="trash" />
       </button>
     </div>
-    <button class="btn btn-secondary btn-sm recipe-add-step" :disabled="steps.length >= maxSteps" @click="addStep">
+    <AppButton size="sm" class="recipe-add-step" :disabled="steps.length >= maxSteps" @click="addStep">
       <AppIcon name="plus" />
       {{ t('添加步骤') }}
-    </button>
+    </AppButton>
   </div>
 </template>
 
@@ -75,6 +75,7 @@
 import { computed } from 'vue'
 import { t } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import { CODEC_DIRECTIONS, CODEC_MODES } from '@shared/codec'
 import { TEXT_OPERATIONS } from '@shared/textTools'

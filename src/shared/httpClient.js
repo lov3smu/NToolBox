@@ -1,5 +1,8 @@
 export const HTTP_METHODS = Object.freeze(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
 
+export const HTTP_HISTORY_KEY = 'ntb_http_history'
+export const HTTP_HISTORY_LIMIT = 8
+
 export const HTTP_DEFAULT_TIMEOUT_MS = 30000
 export const HTTP_MIN_TIMEOUT_MS = 1000
 export const HTTP_MAX_TIMEOUT_MS = 120000

@@ -115,10 +115,12 @@
     </OverflowMenu>
     <div class="toolbar-spacer" />
     <div class="table-search-group">
-      <input
+      <AppInput
         v-model="tab.searchKeyword"
         type="text"
         class="table-search-input"
+        size="sm"
+        plain
         :placeholder="t('搜索表内数据，回车确认')"
         @keyup.enter="searchTableData(tab)"
       />
@@ -141,38 +143,40 @@
         <span v-else-if="tab.filters.length > 1" class="filter-section-hint">
           {{ t('每行可选 且 / 或，条件按从上到下顺序组合') }}
         </span>
-        <button
-          class="btn btn-sm btn-secondary filter-add-btn"
-          :disabled="!tab.columns.length"
-          @click="addTableFilter(tab)"
-        >
+        <AppButton class="filter-add-btn" size="sm" :disabled="!tab.columns.length" @click="addTableFilter(tab)">
           {{ t('添加条件') }}
-        </button>
+        </AppButton>
       </div>
       <div v-for="(filter, index) in tab.filters" :key="index" class="table-filter-row">
         <span v-if="index === 0" class="filter-prefix">{{ t('当') }}</span>
-        <select
+        <AppSelect
           v-else
           v-model="filter.connector"
           class="filter-select filter-connector"
+          size="xs"
+          :options="connectorOptions"
           :title="t('与上一条件的组合方式')"
-        >
-          <option value="AND">{{ t('且') }}</option>
-          <option value="OR">{{ t('或') }}</option>
-        </select>
-        <select v-model="filter.field" class="filter-select filter-field" @change="onFilterFieldChange(tab, filter)">
-          <option v-for="column in tab.columns" :key="column.name" :value="column.name">{{ column.name }}</option>
-        </select>
-        <select v-model="filter.operator" class="filter-select filter-operator">
-          <option v-for="operator in operatorsFor(filter.field)" :key="operator" :value="operator">
-            {{ operatorLabel(operator) }}
-          </option>
-        </select>
-        <input
+        />
+        <AppSelect
+          v-model="filter.field"
+          class="filter-select filter-field"
+          size="sm"
+          :options="fieldOptions"
+          @change="onFilterFieldChange(tab, filter)"
+        />
+        <AppSelect
+          v-model="filter.operator"
+          class="filter-select filter-operator"
+          size="sm"
+          :options="operatorOptionsFor(filter.field)"
+        />
+        <AppInput
           v-if="!['IS NULL', 'IS NOT NULL'].includes(filter.operator)"
           v-model="filter.value"
           type="text"
           class="filter-value"
+          size="sm"
+          plain
           :placeholder="filterPlaceholder(filter.operator)"
           @keyup.enter="applyTableFilters(tab)"
         />
@@ -185,12 +189,12 @@
         </button>
       </div>
       <div class="table-filter-actions">
-        <button class="btn btn-sm btn-primary" :disabled="tab.executing" @click="applyTableFilters(tab)">
+        <AppButton variant="primary" size="sm" :disabled="tab.executing" @click="applyTableFilters(tab)">
           {{ t('应用筛选') }}
-        </button>
-        <button class="btn btn-sm btn-secondary" :disabled="tab.executing" @click="resetTableFilters(tab)">
+        </AppButton>
+        <AppButton size="sm" :disabled="tab.executing" @click="resetTableFilters(tab)">
           {{ t('重置全部') }}
-        </button>
+        </AppButton>
         <span class="filter-action-hint">{{ t('输入后按回车可直接应用') }}</span>
       </div>
     </div>
@@ -199,25 +203,26 @@
       <div class="filter-section-head">
         <span class="filter-section-title">{{ t('排序') }}</span>
         <span class="filter-section-hint">{{ t('点击表头切换排序，Shift + 点击可追加多列排序') }}</span>
-        <button
-          class="btn btn-sm btn-secondary filter-add-btn"
+        <AppButton
+          class="filter-add-btn"
+          size="sm"
           :disabled="!nextSortField(tab)"
           :title="nextSortField(tab) ? t('添加下一列排序') : t('所有字段均已参与排序')"
           @click="addTableSort(tab, nextSortField(tab))"
         >
           {{ t('添加排序') }}
-        </button>
+        </AppButton>
       </div>
       <div v-if="!tab.sorts?.length" class="filter-section-hint">{{ t('暂无排序，可点击表头或添加排序') }}</div>
       <div v-for="(sortItem, index) in tab.sorts || []" :key="sortItem.field" class="table-sort-row">
         <span class="sort-order-index">{{ index + 1 }}</span>
-        <select
+        <AppSelect
           class="filter-select filter-sort-field"
-          :value="sortItem.field"
-          @change="changeTableSortField(tab, index, $event.target.value)"
-        >
-          <option v-for="fieldName in allFields" :key="fieldName" :value="fieldName">{{ fieldName }}</option>
-        </select>
+          size="sm"
+          :model-value="sortItem.field"
+          :options="allFields"
+          @change="(v) => changeTableSortField(tab, index, v)"
+        />
         <div class="sort-direction-group">
           <button
             :class="{ active: sortItem.order === 'ASC' }"
@@ -243,16 +248,15 @@
     <div class="filter-section-head">
       <span class="filter-section-title">{{ t('列显示') }}</span>
       <span class="filter-section-hint">{{ fields.length }} / {{ allFields.length }} {{ t('列可见') }}</span>
-      <button class="btn btn-sm btn-secondary" :disabled="!hiddenFieldCount" @click="showAllColumns(tab)">
+      <AppButton size="sm" :disabled="!hiddenFieldCount" @click="showAllColumns(tab)">
         {{ t('全部显示') }}
-      </button>
-      <button class="btn btn-sm btn-secondary" @click="resetColumnWidths(tab)">{{ t('重置列宽') }}</button>
+      </AppButton>
+      <AppButton size="sm" @click="resetColumnWidths(tab)">{{ t('重置列宽') }}</AppButton>
     </div>
     <div class="column-toggle-list">
       <label v-for="fieldName in allFields" :key="fieldName" class="column-toggle-item">
-        <input
-          type="checkbox"
-          :checked="!isFieldHidden(tab, fieldName)"
+        <AppCheckbox
+          :model-value="!isFieldHidden(tab, fieldName)"
           :disabled="fields.length === 1 && !isFieldHidden(tab, fieldName)"
           @change="toggleColumnVisibility(tab, fieldName)"
         />
@@ -263,11 +267,12 @@
     <div class="column-panel-footer">
       <label class="column-freeze-group">
         <span>{{ t('冻结列') }}</span>
-        <select :value="tab.frozenCount || 0" @change="setFrozenColumnCount(tab, $event.target.value)">
-          <option v-for="count in freezeOptions" :key="count" :value="count">
-            {{ count === 0 ? t('不冻结') : t('前 {p0} 列', { p0: count }) }}
-          </option>
-        </select>
+        <AppSelect
+          :model-value="tab.frozenCount || 0"
+          size="sm"
+          :options="freezeSelectOptions"
+          @change="(v) => setFrozenColumnCount(tab, v)"
+        />
       </label>
       <span class="filter-section-hint">{{ t('拖动表头右侧边缘可调整列宽，按表记忆；右键单元格可按值快速筛选') }}</span>
     </div>
@@ -283,7 +288,13 @@
         <div v-else-if="tab.queryResult" class="query-result-content">
           <div v-if="tab.queryResult.success" class="result-body">
             <div class="result-table-wrapper">
-              <div class="result-table-scroll">
+              <div
+                ref="tableScrollRef"
+                class="result-table-scroll"
+                tabindex="0"
+                @keydown="onTableGridKeydown"
+                @focus="onTableGridFocus"
+              >
                 <table class="result-table editable-table" :class="{ 'has-frozen-columns': tab.frozenCount > 0 }">
                   <colgroup>
                     <col style="width: 36px" />
@@ -294,9 +305,8 @@
                   <thead>
                     <tr>
                       <th class="row-select-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
-                        <input
-                          type="checkbox"
-                          :checked="isAllSelected(tab)"
+                        <AppCheckbox
+                          :model-value="isAllSelected(tab)"
                           :disabled="!canEditTable(tab)"
                           :title="t('全选当前页')"
                           @change="toggleAllRows(tab, $event.target.checked)"
@@ -361,6 +371,7 @@
                       v-for="rowView in displayRows"
                       :key="rowView.renderKey"
                       v-memo="[rowView, isEditingRow(rowView)]"
+                      :data-row-index="rowView.index"
                       :class="{
                         'deleted-row': rowView.deleted,
                         'updated-row': rowView.updated,
@@ -368,9 +379,8 @@
                       }"
                     >
                       <td class="row-select-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
-                        <input
-                          type="checkbox"
-                          :checked="rowView.selected"
+                        <AppCheckbox
+                          :model-value="rowView.selected"
                           :disabled="!canEditTable(tab) || rowView.deleted"
                           @change="toggleRowSelection(tab, rowView.row)"
                         />
@@ -381,6 +391,8 @@
                       <td
                         v-for="cell in rowView.cells"
                         :key="cell.field"
+                        :data-row-index="rowView.index"
+                        :data-field="cell.field"
                         :class="{
                           'edited-cell': cell.edited,
                           'is-frozen': cell.frozen
@@ -393,15 +405,18 @@
                       >
                         <template v-if="rowView.deleted">{{ cell.text }}</template>
                         <template v-else-if="cell.editable">
-                          <input
+                          <TypedCellInput
                             v-if="isEditingCell(tab, rowView.row, cell.field)"
                             :ref="setCellEditorRef"
-                            class="cell-editor"
+                            :kind="
+                              cellEditorKind(columnMeta(cell.field)?.columnType || columnMeta(cell.field)?.dataType)
+                            "
+                            :engine="tabEngine"
                             :value="cellInputValue(tab, rowView.row, cell.field)"
-                            @change="updateCell(tab, rowView.row, cell.field, $event.target.value)"
+                            @commit="updateCell(tab, rowView.row, cell.field, $event)"
+                            @invalid="notifyInvalidCell"
                             @blur="endCellEdit"
-                            @keydown.enter.prevent="$event.currentTarget.blur()"
-                            @keydown.esc.prevent="cancelCellEdit"
+                            @cancel="cancelCellEdit"
                           />
                           <span
                             v-else
@@ -461,11 +476,13 @@
                         :class="{ 'is-frozen': isFrozenField(tab, fieldName) }"
                         :style="frozenStyle(tab, fieldName)"
                       >
-                        <input
-                          class="cell-editor"
+                        <TypedCellInput
+                          :kind="cellEditorKind(columnMeta(fieldName)?.columnType || columnMeta(fieldName)?.dataType)"
+                          :engine="tabEngine"
                           :value="formatCellInput(draft.values[fieldName])"
                           :placeholder="isAutoIncrement(fieldName) ? t('自动') : ''"
-                          @change="setNewRowValue(tab, index, fieldName, $event.target.value)"
+                          @commit="setNewRowValue(tab, index, fieldName, $event)"
+                          @invalid="notifyInvalidCell"
                         />
                       </td>
                       <td v-if="canEditTable(tab)" class="row-action-col">
@@ -509,15 +526,15 @@
           </span>
         </div>
         <div class="pending-changes-actions">
-          <button class="btn btn-sm btn-secondary" :disabled="tab.executing" @click="previewChanges(tab)">
+          <AppButton size="sm" :disabled="tab.executing" @click="previewChanges(tab)">
             {{ t('预览 SQL') }}
-          </button>
-          <button class="btn btn-sm btn-secondary" :disabled="tab.executing" @click="discardTableChanges(tab)">
+          </AppButton>
+          <AppButton size="sm" :disabled="tab.executing" @click="discardTableChanges(tab)">
             {{ t('撤销') }}
-          </button>
-          <button class="btn btn-sm btn-primary" :disabled="tab.executing" @click="saveTableChanges(tab)">
+          </AppButton>
+          <AppButton variant="primary" size="sm" :disabled="tab.executing" @click="saveTableChanges(tab)">
             {{ tab.executing ? t('提交中...') : t('提交修改') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="result-footer">
@@ -553,10 +570,11 @@
             >
               <AppIcon name="chevron-left" />
             </button>
-            <input
+            <AppInput
               v-model.number="tab.queryResult.jumpPage"
               type="number"
               class="pagination-input"
+              plain
               min="1"
               :max="tab.queryResult.totalPages || 1"
               :title="t('输入页码回车跳转')"
@@ -585,9 +603,13 @@
         <div class="footer-right">
           <label class="page-size-group">
             <span class="page-size-label">{{ t('每页') }}</span>
-            <select class="page-size-select" :value="tab.pageSize || 100" @change="onPageSizeChange($event)">
-              <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
-            </select>
+            <AppSelect
+              class="page-size-select"
+              size="xs"
+              :model-value="tab.pageSize || 100"
+              :options="pageSizeOptions"
+              @change="onPageSizeChange"
+            />
           </label>
         </div>
       </div>
@@ -597,13 +619,20 @@
 
 <script setup>
 import { t } from '@/i18n'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getEngineCapabilities } from '@shared/databaseEngines'
-import { formatBytes, formatCellInput, isBinaryColumn, isBinaryValue } from '../cellFormat'
+import { formatBytes, formatCellInput, getNullText, isBinaryColumn, isBinaryValue } from '../cellFormat'
+import { cellEditorKind } from '../cellEditing'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 import OverflowMenu from '@/components/OverflowMenu.vue'
+import { copyToClipboard } from '@/utils/clipboard'
+import TypedCellInput from './TypedCellInput.vue'
 const databaseStore = inject('database')
 const {
   addRow,
@@ -662,6 +691,7 @@ const {
   setTablePageSize,
   showAllColumns,
   showFieldSortMenu,
+  showMessage,
   tableToolbarState,
   toggleAllRows,
   toggleFieldSort,
@@ -678,6 +708,14 @@ const props = defineProps({
 const currentCapabilities = computed(() =>
   getEngineCapabilities(connections.value.find((conn) => conn.name === props.tab.connectionName)?.engine)
 )
+
+const tabEngine = computed(
+  () => connections.value.find((conn) => conn.name === props.tab.connectionName)?.engine || 'mysql'
+)
+
+function notifyInvalidCell(message) {
+  showMessage(message, 'warning')
+}
 
 const TEXT_OPERATORS = ['=', '!=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
 const COMPARISON_OPERATORS = ['=', '!=', '>', '>=', '<', '<=', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
@@ -700,6 +738,11 @@ const OPERATOR_LABELS = {
 
 const pageSizeOptions = [50, 100, 200, 500]
 
+const connectorOptions = computed(() => [
+  { value: 'AND', label: t('且') },
+  { value: 'OR', label: t('或') }
+])
+
 const showColumnPanel = ref(false)
 const structureMenuOpen = ref(false)
 
@@ -717,6 +760,12 @@ function onMoreAction(action) {
 const editingCell = ref(null)
 const cellEditorEl = ref(null)
 const freezeOptions = [0, 1, 2, 3, 4, 5]
+const freezeSelectOptions = computed(() =>
+  freezeOptions.map((count) => ({
+    value: count,
+    label: count === 0 ? t('不冻结') : t('前 {p0} 列', { p0: count })
+  }))
+)
 const DEFAULT_COLUMN_WIDTH = 150
 
 function closeStructureMenu() {
@@ -749,6 +798,8 @@ const allFields = computed(() => {
   if (order.length) return order
   return (props.tab.queryResult?.fields || []).map((field) => field.name)
 })
+
+const fieldOptions = computed(() => (props.tab.columns || []).map((column) => column.name))
 
 const fields = computed(() => {
   const hidden = props.tab.hiddenFields || []
@@ -855,7 +906,11 @@ const displayRows = computed(() => {
         edited: !deleted && edited,
         frozen: isFrozenField(tab, fieldName),
         frozenStyle: frozenStyle(tab, fieldName),
-        text: lazy ? (isNullValue ? 'NULL' : t('[二进制 {p0}]', { p0: formatBytes(value) })) : formatCellValue(value),
+        text: lazy
+          ? isNullValue
+            ? getNullText()
+            : t('[二进制 {p0}]', { p0: formatBytes(value) })
+          : formatCellValue(value),
         class: {
           'is-null': isNullValue,
           'is-binary': lazy ? !isNullValue : isBinaryValue(value),
@@ -933,6 +988,116 @@ function cancelCellEdit() {
   editingCell.value = null
 }
 
+const GRID_PAGE_ROWS = 20
+const tableScrollRef = ref(null)
+let keyboardCellEl = null
+let keyboardPosition = null
+
+function tableCellElement(rowIndex, columnIndex) {
+  const row = tableScrollRef.value?.querySelector(`tbody tr[data-row-index="${rowIndex}"]`)
+  return row?.querySelectorAll('td[data-field]')[columnIndex] || null
+}
+
+function focusTableGridCell(rowIndex, columnIndex) {
+  const rowCount = displayRows.value.length
+  const columnCount = fields.value.length
+  if (!rowCount || !columnCount) return
+  const nextRow = Math.min(Math.max(rowIndex, 0), rowCount - 1)
+  const nextColumn = Math.min(Math.max(columnIndex, 0), columnCount - 1)
+  keyboardPosition = { rowIndex: nextRow, columnIndex: nextColumn }
+  keyboardCellEl?.classList.remove('cell-keyboard-focus')
+  const cell = tableCellElement(nextRow, nextColumn)
+  if (!cell) return
+  keyboardCellEl = cell
+  cell.classList.add('cell-keyboard-focus')
+  cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+function clearTableGridFocus() {
+  keyboardCellEl?.classList.remove('cell-keyboard-focus')
+  keyboardCellEl = null
+  keyboardPosition = null
+}
+
+function onTableGridFocus() {
+  if (!keyboardPosition) focusTableGridCell(0, 0)
+}
+
+watch(
+  () => [props.tab.id, rows.value.length, fields.value.length],
+  () => clearTableGridFocus()
+)
+
+async function copyTableGridCell() {
+  const position = keyboardPosition
+  const rowView = position && displayRows.value[position.rowIndex]
+  const cell = rowView?.cells[position.columnIndex]
+  if (!cell) return
+  const copied = await copyToClipboard(cell.text)
+  showMessage(copied ? t('已复制单元格') : t('复制失败'), copied ? 'success' : 'error')
+}
+
+async function onTableGridKeydown(event) {
+  if (event.target !== event.currentTarget) return
+  if (!displayRows.value.length || !fields.value.length) return
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+    if (!keyboardPosition) return
+    event.preventDefault()
+    await copyTableGridCell()
+    return
+  }
+  const current = keyboardPosition || { rowIndex: 0, columnIndex: 0 }
+  let handled = true
+  switch (event.key) {
+    case 'ArrowUp':
+      focusTableGridCell(current.rowIndex - 1, current.columnIndex)
+      break
+    case 'ArrowDown':
+      focusTableGridCell(current.rowIndex + 1, current.columnIndex)
+      break
+    case 'ArrowLeft':
+      focusTableGridCell(current.rowIndex, current.columnIndex - 1)
+      break
+    case 'ArrowRight':
+      focusTableGridCell(current.rowIndex, current.columnIndex + 1)
+      break
+    case 'Home':
+      focusTableGridCell(event.ctrlKey || event.metaKey ? 0 : current.rowIndex, 0)
+      break
+    case 'End':
+      focusTableGridCell(
+        event.ctrlKey || event.metaKey ? displayRows.value.length - 1 : current.rowIndex,
+        fields.value.length - 1
+      )
+      break
+    case 'PageUp':
+      focusTableGridCell(current.rowIndex - GRID_PAGE_ROWS, current.columnIndex)
+      break
+    case 'PageDown':
+      focusTableGridCell(current.rowIndex + GRID_PAGE_ROWS, current.columnIndex)
+      break
+    case 'Enter': {
+      const rowView = displayRows.value[current.rowIndex]
+      const fieldName = fields.value[current.columnIndex]
+      if (!rowView || !fieldName) {
+        handled = false
+        break
+      }
+      await beginCellEdit(props.tab, rowView.row, fieldName)
+      if (!isEditingCell(props.tab, rowView.row, fieldName)) {
+        showCellViewer(props.tab, rowView.row, fieldName)
+      }
+      break
+    }
+    case 'Escape':
+      clearTableGridFocus()
+      break
+    default:
+      handled = false
+  }
+  if (handled) event.preventDefault()
+}
+
 function showCellViewer(tab, row, fieldName) {
   if (canEditTable(tab) && isEditableColumn(fieldName) && !isRowDeleted(tab, row)) return
   const meta = columnMeta(fieldName)
@@ -969,6 +1134,10 @@ function operatorLabel(operator) {
   return OPERATOR_LABELS[operator] || operator
 }
 
+function operatorOptionsFor(fieldName) {
+  return operatorsFor(fieldName).map((operator) => ({ value: operator, label: operatorLabel(operator) }))
+}
+
 function onFilterFieldChange(tab, filter) {
   const allowed = operatorsFor(filter.field)
   if (!allowed.includes(filter.operator)) {
@@ -976,8 +1145,8 @@ function onFilterFieldChange(tab, filter) {
   }
 }
 
-function onPageSizeChange(event) {
-  setTablePageSize(props.tab, event.target.value)
+function onPageSizeChange(value) {
+  setTablePageSize(props.tab, value)
 }
 
 function clearSearch(tab) {

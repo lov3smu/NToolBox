@@ -29,6 +29,12 @@
   <Toast :visible="toastVisible" :message="toastMessage" :type="toastType" />
   <UpdateDialog />
   <AboutDialog :visible="aboutVisible" @close="aboutVisible = false" />
+  <OnboardingDialog
+    v-if="!standalone"
+    :visible="onboardingVisible"
+    @close="onboardingVisible = false"
+    @search="searchVisible = true"
+  />
   <ImagePreviewDialog />
 </template>
 
@@ -41,11 +47,20 @@ import SplitHandle from '@/components/SplitHandle.vue'
 import SplitPane from '@/components/SplitPane.vue'
 import UpdateDialog from '@/components/UpdateDialog.vue'
 import AboutDialog from '@/components/AboutDialog.vue'
+import OnboardingDialog from '@/components/OnboardingDialog.vue'
 import ImagePreviewDialog from '@/components/ImagePreviewDialog.vue'
 import Toast from '@/components/Toast.vue'
 import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/api'
 import { usePaneResize, useSplitView, useToast } from '@/composables'
-import { syncThemeFromConfig, syncThemeStyleFromConfig, syncFontSizeFromConfig } from '@/utils/theme'
+import {
+  syncThemeFromConfig,
+  syncThemeStyleFromConfig,
+  syncFontSizeFromConfig,
+  syncFontFamilyFromConfig,
+  syncContentWidthFromConfig,
+  syncBackgroundSettingsFromConfig
+} from '@/utils/theme'
+import { syncBackgroundImage } from '@/utils/background'
 import { setLocale, t } from '@/i18n'
 import { SETTINGS_PATH, isSplitTool, setRecentToolsLimit } from '@shared/navTools'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
@@ -56,6 +71,8 @@ const router = useRouter()
 const { toastVisible, toastMessage, toastType } = useToast()
 const searchVisible = ref(false)
 const aboutVisible = ref(false)
+const onboardingVisible = ref(false)
+let onboardingSettled = false
 const searchAccelerator = ref(DEFAULT_SHORTCUT_ACTIONS.global_search)
 const standalone = computed(() => route.path === SETTINGS_PATH)
 
@@ -99,9 +116,21 @@ async function loadThemeFromConfig() {
   syncThemeFromConfig(config?.appearance.theme)
   syncThemeStyleFromConfig(config?.appearance.theme_style)
   syncFontSizeFromConfig(config?.appearance.font_size)
+  syncFontFamilyFromConfig(config?.appearance.font_family)
+  syncContentWidthFromConfig(config?.appearance.content_width)
+  syncBackgroundSettingsFromConfig({
+    size: config?.appearance.background_size,
+    opacity: config?.appearance.background_opacity,
+    blur: config?.appearance.background_blur
+  })
+  void syncBackgroundImage(config?.appearance.background_image)
   setLocale(config?.appearance.language)
   setRecentToolsLimit(config?.app.recent_tools_limit)
   searchAccelerator.value = config?.app?.shortcuts?.global_search || DEFAULT_SHORTCUT_ACTIONS.global_search
+  if (!onboardingSettled) {
+    onboardingSettled = true
+    onboardingVisible.value = !standalone.value && config?.app?.onboarding_done === false
+  }
 }
 
 onMounted(async () => {

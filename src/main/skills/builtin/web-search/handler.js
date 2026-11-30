@@ -1,4 +1,5 @@
 import { netFetch } from '../../../services/network.js'
+import { t } from '../../../services/i18n.js'
 
 const REQUEST_TIMEOUT = 15000
 const MAX_BYTES = 2 * 1024 * 1024
@@ -194,7 +195,7 @@ export default async function handler(params, context) {
 
     const results = dedupeResults(outcome.results).slice(0, count)
     if (results.length === 0) {
-      return { success: false, error: '没有找到可用结果', metadata: { action: 'web-search', query, results: [] } }
+      return { success: false, error: t('没有找到可用结果'), metadata: { action: 'web-search', query, results: [] } }
     }
 
     context?.log?.debug?.(`web-search 已检索：${query}（${outcome.engine}）`)

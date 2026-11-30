@@ -1,3 +1,4 @@
+import { t } from '../../../services/i18n.js'
 const MAX_DATE_MS = 8.64e15
 
 function resolveTimeZone(timeZone) {
@@ -69,7 +70,7 @@ export default function handler(params) {
     const date = new Date(dateText)
 
     if (Number.isNaN(date.getTime())) {
-      return { success: false, error: '无法解析日期字符串，请使用 2024-01-01 或 2024-01-01 12:00:00 格式' }
+      return { success: false, error: t('无法解析日期字符串，请使用 2024-01-01 或 2024-01-01 12:00:00 格式') }
     }
 
     const timestampSec = Math.floor(date.getTime() / 1000)

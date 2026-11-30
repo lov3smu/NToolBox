@@ -10,6 +10,15 @@ import {
   computeRetryDelay,
   waitForDelay
 } from '../retry.js'
+import { classifyAiError } from '../../../../shared/aiErrors.js'
+
+function decorateError(result) {
+  if (!result || result.success !== false || result.cancelled || result.category) return result
+  return {
+    ...result,
+    category: classifyAiError({ status: result.status, code: result.code, message: result.error })
+  }
+}
 
 class BaseProvider {
   constructor(config) {
@@ -33,6 +42,9 @@ class BaseProvider {
     this.timeout = config.timeout || 60000
     this.connectionTimeout = config.connectionTimeout || 10000
     this.maxRetries = Number.isInteger(config.maxRetries) ? Math.max(0, config.maxRetries) : RETRY_DEFAULTS.retries
+    this.retryBaseDelay = Number.isInteger(config.retryBaseDelay)
+      ? Math.max(0, config.retryBaseDelay)
+      : RETRY_DEFAULTS.baseDelay
     this.setBaseUrl(config.baseUrl || '')
   }
 
@@ -145,6 +157,8 @@ class BaseProvider {
     } else if (this.thinkingStyle === 'moonshot') {
       if (!/kimi-k3/i.test(String(body.model || ''))) return
       body.reasoning_effort = thinking ? 'high' : 'low'
+    } else if (this.thinkingStyle === 'reasoning_effort') {
+      body.reasoning_effort = thinking ? 'high' : 'low'
     }
   }
 
@@ -188,6 +202,60 @@ class BaseProvider {
     }
   }
 
+  // 流式 SSE 协议差异由子类覆盖：状态容器 + 单行解析
+  createStreamState() {
+    return { content: '', thinking: '', usage: null, toolCalls: [], error: '' }
+  }
+
+  handleStreamLine(line, state, onChunk) {
+    if (!line.startsWith('data: ')) return
+    const data = line.slice(6).trim()
+    if (!data || data === '[DONE]') return
+
+    let json
+    try {
+      json = JSON.parse(data)
+    } catch {
+      return
+    }
+
+    if (json.usage) state.usage = json.usage
+    const delta = json.choices?.[0]?.delta
+
+    const reasoning = delta?.reasoning_content || delta?.reasoning
+    if (typeof reasoning === 'string' && reasoning) {
+      state.thinking += reasoning
+      if (onChunk) onChunk({ kind: 'thinking', text: reasoning })
+    }
+
+    if (delta?.content) {
+      state.content += delta.content
+      if (onChunk) onChunk({ kind: 'content', text: delta.content })
+    }
+
+    if (delta?.tool_calls) {
+      for (const tc of delta.tool_calls) {
+        const idx = tc.index || 0
+        const existing = state.toolCalls[idx]
+
+        if (!existing) {
+          state.toolCalls[idx] = {
+            id: tc.id || '',
+            type: tc.type || 'function',
+            function: {
+              name: tc.function?.name || '',
+              arguments: tc.function?.arguments || ''
+            }
+          }
+        } else {
+          if (tc.id) existing.id = tc.id
+          if (tc.function?.name) existing.function.name = tc.function.name
+          if (tc.function?.arguments) existing.function.arguments += tc.function.arguments
+        }
+      }
+    }
+  }
+
   async chat(messages, tools, options = {}) {
     const requestBody = this.buildRequestBody(messages, tools, options)
 
@@ -195,14 +263,14 @@ class BaseProvider {
 
     const result = await this.makeRequest(this.hostname, this.port, this.path, requestBody, {
       retries: options.retries,
-      baseDelay: options.retryBaseDelay,
+      baseDelay: options.retryBaseDelay ?? this.retryBaseDelay,
       maxDelay: options.retryMaxDelay,
       shouldStop: options.shouldStop,
       onRetry: options.onRetry,
       conversationId: options.conversationId
     })
 
-    if (!result.success) return result
+    if (!result.success) return decorateError(result)
 
     const responseData = result.data
     log.debug(`[${this.name}] chat 响应完成`)
@@ -241,11 +309,11 @@ class BaseProvider {
 
       if (result && emitted) result.emitted = true
       if (!result || result.success || result.cancelled || result.emitted || result.retryable !== true) {
-        return result
+        return decorateError(result)
       }
-      if (attempt >= retries || shouldStop()) return result
+      if (attempt >= retries || shouldStop()) return decorateError(result)
 
-      const delay = computeRetryDelay(attempt + 1, options.retryBaseDelay, options.retryMaxDelay)
+      const delay = computeRetryDelay(attempt + 1, options.retryBaseDelay ?? this.retryBaseDelay, options.retryMaxDelay)
       if (typeof options.onRetry === 'function') {
         options.onRetry({ attempt: attempt + 1, retries, delay, error: result.error || '' })
       }
@@ -280,10 +348,7 @@ class BaseProvider {
 
       log.debug(`[${this.name}] chatStream 请求，消息数: ${messages.length}`)
 
-      let fullContent = ''
-      let fullThinking = ''
-      let streamUsage = null
-      const toolCalls = []
+      const stream = this.createStreamState()
       const decoder = new TextDecoder('utf-8')
       let buffer = ''
       let settled = false
@@ -302,14 +367,14 @@ class BaseProvider {
         if (settled) return
         settled = true
         clearTimers()
-        resolve({ content: fullContent, thinking: fullThinking, ...payload })
+        resolve({ content: stream.content, thinking: stream.thinking, ...payload })
       }
 
       const fail = (payload) => {
         if (settled) return
         settled = true
         clearTimers()
-        reject({ content: fullContent, thinking: fullThinking, ...payload })
+        reject({ content: stream.content, thinking: stream.thinking, ...payload })
       }
 
       const stop = () => {
@@ -317,9 +382,7 @@ class BaseProvider {
         finish({
           success: false,
           cancelled: true,
-          content: fullContent,
-          thinking: fullThinking,
-          usage: streamUsage,
+          usage: stream.usage,
           error: t('已停止')
         })
         req?.cancel()
@@ -391,51 +454,7 @@ class BaseProvider {
             buffer = lines.pop() || ''
 
             for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                const data = line.slice(6).trim()
-                if (data === '[DONE]') continue
-
-                try {
-                  const json = JSON.parse(data)
-                  if (json.usage) streamUsage = json.usage
-                  const delta = json.choices?.[0]?.delta
-
-                  const reasoning = delta?.reasoning_content || delta?.reasoning
-                  if (typeof reasoning === 'string' && reasoning) {
-                    fullThinking += reasoning
-                    if (onChunk) onChunk({ kind: 'thinking', text: reasoning })
-                  }
-
-                  if (delta?.content) {
-                    fullContent += delta.content
-                    if (onChunk) onChunk({ kind: 'content', text: delta.content })
-                  }
-
-                  if (delta?.tool_calls) {
-                    for (const tc of delta.tool_calls) {
-                      const idx = tc.index || 0
-                      const existing = toolCalls[idx]
-
-                      if (!existing) {
-                        toolCalls[idx] = {
-                          id: tc.id || '',
-                          type: tc.type || 'function',
-                          function: {
-                            name: tc.function?.name || '',
-                            arguments: tc.function?.arguments || ''
-                          }
-                        }
-                      } else {
-                        if (tc.id) existing.id = tc.id
-                        if (tc.function?.name) existing.function.name = tc.function.name
-                        if (tc.function?.arguments) existing.function.arguments += tc.function.arguments
-                      }
-                    }
-                  }
-                } catch {
-                  // 忽略解析错误
-                }
-              }
+              this.handleStreamLine(line, stream, onChunk)
             }
           })
 
@@ -447,14 +466,17 @@ class BaseProvider {
               return
             }
 
-            const validToolCalls = toolCalls.filter((tc) => tc && tc.function?.name)
+            if (stream.error) {
+              fail({ success: false, error: stream.error })
+              return
+            }
+
+            const validToolCalls = stream.toolCalls.filter((tc) => tc && tc.function?.name)
 
             finish({
               success: true,
-              content: fullContent,
-              thinking: fullThinking,
               tool_calls: validToolCalls.length > 0 ? validToolCalls : undefined,
-              usage: streamUsage
+              usage: stream.usage
             })
           })
         }
@@ -501,6 +523,15 @@ class BaseProvider {
       max_tokens: 5
     }
 
+    const result = await this.makeRequest(this.hostname, this.port, this.path, requestBody)
+    if (result.success) return { valid: true, status: 200, error: '' }
+    return { valid: false, status: result.status || 0, error: result.error || '' }
+  }
+
+  async testModelConnection(modelId) {
+    const model = String(modelId || '').trim()
+    if (!model) return { valid: false, status: 0, error: t('请先填写模型 ID') }
+    const requestBody = this.buildRequestBody([{ role: 'user', content: 'hi' }], [], { model, max_tokens: 5 })
     const result = await this.makeRequest(this.hostname, this.port, this.path, requestBody)
     if (result.success) return { valid: true, status: 200, error: '' }
     return { valid: false, status: result.status || 0, error: result.error || '' }
@@ -587,7 +618,7 @@ class BaseProvider {
   async makeRequest(hostname, port, path, requestBody, retryOptions = {}) {
     return withRetry(() => this.makeRequestOnce(hostname, port, path, requestBody, retryOptions), {
       retries: Number.isInteger(retryOptions.retries) ? retryOptions.retries : this.maxRetries,
-      baseDelay: retryOptions.baseDelay,
+      baseDelay: retryOptions.baseDelay ?? this.retryBaseDelay,
       maxDelay: retryOptions.maxDelay,
       shouldStop: retryOptions.shouldStop,
       onRetry: retryOptions.onRetry

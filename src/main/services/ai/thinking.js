@@ -6,7 +6,10 @@ const THINKING_RULES = {
   minimax: { style: 'minimax', pattern: /^MiniMax-M3/i },
   volcengine: { style: 'thinking', pattern: /doubao-seed/i },
   deepseek: { style: 'thinking', pattern: /deepseek-(v4|reasoner|flash)/i },
-  mimo: { style: 'thinking', pattern: /mimo-v2\.6/i }
+  mimo: { style: 'thinking', pattern: /mimo-v2\.6/i },
+  openai: { style: 'reasoning_effort', pattern: /^gpt-(5|6)/i },
+  google: { style: 'reasoning_effort', pattern: /^gemini-(3|4)/i },
+  anthropic: { style: 'anthropic', pattern: /^claude/i }
 }
 
 export function getThinkingStyle(providerType) {

@@ -7,9 +7,9 @@
     <div class="dialog dialog-wide event-dialog">
       <div class="dialog-header">
         <h3>{{ t('MySQL 事件') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" :disabled="eventDialog.saving" @click="closeEventDialog">
+        <AppButton icon size="sm" :title="t('关闭')" :disabled="eventDialog.saving" @click="closeEventDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
 
       <div class="dialog-tabs event-tabs">
@@ -46,17 +46,25 @@
           <div class="event-form-grid">
             <label class="event-field">
               <span>{{ t('执行方式') }}</span>
-              <select v-model="eventDialog.scheduleType" class="input-field">
-                <option value="RECURRING">{{ t('重复执行') }}</option>
-                <option value="ONCE">{{ t('一次性') }}</option>
-              </select>
+              <AppSelect
+                v-model="eventDialog.scheduleType"
+                block
+                :options="[
+                  { value: 'RECURRING', label: t('重复执行') },
+                  { value: 'ONCE', label: t('一次性') }
+                ]"
+              />
             </label>
             <label class="event-field">
               <span>{{ t('状态') }}</span>
-              <select v-model="eventDialog.status" class="input-field">
-                <option value="ENABLED">{{ t('启用') }}</option>
-                <option value="DISABLED">{{ t('禁用') }}</option>
-              </select>
+              <AppSelect
+                v-model="eventDialog.status"
+                block
+                :options="[
+                  { value: 'ENABLED', label: t('启用') },
+                  { value: 'DISABLED', label: t('禁用') }
+                ]"
+              />
             </label>
 
             <label v-if="eventDialog.scheduleType === 'ONCE'" class="event-field">
@@ -68,11 +76,7 @@
                 <span>{{ t('间隔') }}</span>
                 <div class="event-interval">
                   <AppInput v-model="eventDialog.intervalValue" type="number" min="1" />
-                  <select v-model="eventDialog.intervalField" class="input-field">
-                    <option v-for="field in intervalFields" :key="field.value" :value="field.value">
-                      {{ field.label }}
-                    </option>
-                  </select>
+                  <AppSelect v-model="eventDialog.intervalField" :options="intervalFields" />
                 </div>
               </label>
               <label class="event-field">
@@ -87,10 +91,14 @@
 
             <label class="event-field">
               <span>{{ t('完成后') }}</span>
-              <select v-model="eventDialog.onCompletion" class="input-field">
-                <option value="PRESERVE">{{ t('保留事件') }}</option>
-                <option value="NOT PRESERVE">{{ t('删除事件') }}</option>
-              </select>
+              <AppSelect
+                v-model="eventDialog.onCompletion"
+                block
+                :options="[
+                  { value: 'PRESERVE', label: t('保留事件') },
+                  { value: 'NOT PRESERVE', label: t('删除事件') }
+                ]"
+              />
             </label>
           </div>
         </div>
@@ -110,12 +118,12 @@
       </div>
 
       <div class="dialog-footer">
-        <button class="btn btn-secondary" :disabled="eventDialog.saving" @click="closeEventDialog">
+        <AppButton :disabled="eventDialog.saving" @click="closeEventDialog">
           {{ t('取消') }}
-        </button>
-        <button class="btn btn-primary" :disabled="eventDialog.loading || eventDialog.saving" @click="saveEventDialog">
+        </AppButton>
+        <AppButton variant="primary" :disabled="eventDialog.loading || eventDialog.saving" @click="saveEventDialog">
           {{ eventDialog.saving ? t('保存中...') : t('保存') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -127,7 +135,9 @@ import { inject } from 'vue'
 import SqlHighlight from '@/components/SqlHighlight.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 const databaseStore = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore

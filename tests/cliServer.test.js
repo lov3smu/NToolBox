@@ -57,6 +57,53 @@ describe('CLI 命令归一化', () => {
     expect(normalizeCliCommand('db', { action: 'query', connection: 'local' }).ok).toBe(false)
   })
 
+  it('db export 归一化为只读导出命令', () => {
+    expect(normalizeCliCommand('db', { action: 'export', connection: 'local', table: 'users', out: '-' })).toEqual({
+      ok: true,
+      kind: 'db-export',
+      params: {
+        connection_name: 'local',
+        table_name: 'users',
+        out: '-',
+        format: 'csv',
+        header: true,
+        overwrite: false
+      }
+    })
+    expect(
+      normalizeCliCommand('db', {
+        action: 'export',
+        connection: 'local',
+        database: 'shop',
+        table: 'users',
+        out: 'users.csv',
+        format: 'sql',
+        delimiter: ';',
+        encoding: 'utf8bom',
+        max_rows: 100,
+        header: false,
+        overwrite: true
+      })
+    ).toMatchObject({
+      ok: true,
+      kind: 'db-export',
+      params: {
+        database: 'shop',
+        format: 'sql',
+        delimiter: ';',
+        encoding: 'utf8bom',
+        max_rows: 100,
+        header: false,
+        overwrite: true
+      }
+    })
+    expect(normalizeCliCommand('db', { action: 'export', connection: 'local', out: '-' }).ok).toBe(false)
+    expect(normalizeCliCommand('db', { action: 'export', connection: 'local', table: 'users' }).ok).toBe(false)
+    expect(
+      normalizeCliCommand('db', { action: 'export', connection: 'local', table: 'users', out: '-', format: 'xlsx' }).ok
+    ).toBe(false)
+  })
+
   it('ai 与 open 的最小校验', () => {
     expect(normalizeCliCommand('ai', { action: 'polish', text: 'hello' })).toEqual({
       ok: true,

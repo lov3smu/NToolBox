@@ -12,9 +12,9 @@
               <p class="inline-ai-summary">{{ t('已选中 {p0} 个字符', { p0: text.length }) }}</p>
             </div>
           </div>
-          <button type="button" class="btn-icon btn-sm" :title="t('关闭')" @click="requestClose">
+          <AppButton icon size="sm" type="button" :title="t('关闭')" @click="requestClose">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </header>
 
         <div class="inline-ai-actions">
@@ -47,9 +47,9 @@
           <div v-if="loading" class="inline-ai-loading">
             <span class="inline-ai-spinner" />
             <span>{{ cancelling ? t('正在取消…') : t('正在调用模型…') }}</span>
-            <button type="button" class="btn btn-secondary btn-xs" :disabled="cancelling" @click="cancel">
+            <AppButton type="button" size="xs" :disabled="cancelling" @click="cancel">
               {{ t('取消') }}
-            </button>
+            </AppButton>
           </div>
           <p v-else-if="error" class="inline-ai-error">{{ error }}</p>
           <AppTextarea
@@ -64,18 +64,19 @@
         <footer class="inline-ai-foot">
           <span class="inline-ai-hint">{{ t('使用「设置 → 模型」中当前服务商的默认模型') }}</span>
           <div class="inline-ai-foot-actions">
-            <button type="button" class="btn btn-secondary btn-sm" :disabled="loading || !result" @click="copyResult">
+            <AppButton type="button" size="sm" :disabled="loading || !result" @click="copyResult">
               {{ copied ? t('已复制') : t('复制结果') }}
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="requestClose">{{ t('关闭') }}</button>
-            <button
+            </AppButton>
+            <AppButton type="button" size="sm" @click="requestClose">{{ t('关闭') }}</AppButton>
+            <AppButton
               type="button"
-              class="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
               :disabled="loading || !result.trim()"
               @click="applyResult"
             >
               {{ applyLabelText }}
-            </button>
+            </AppButton>
           </div>
         </footer>
       </section>
@@ -91,6 +92,7 @@ import { copyToClipboard } from '@/utils/clipboard'
 import { actionsForContext } from '@shared/inlineAi'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },

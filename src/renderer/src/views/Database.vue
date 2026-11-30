@@ -98,7 +98,7 @@
       </div>
     </template>
 
-    <div class="main-content">
+    <div class="main-content" :class="{ 'is-compact-rows': compactRows }">
       <ConnectionSidebar />
 
       <div class="main-panel" :class="{ 'panel-wide': layoutMode === 'three' }">
@@ -186,7 +186,8 @@
 
 <script setup>
 import { t } from '@/i18n'
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { useConfig } from '@/composables'
 import { normalizeDatabaseEditorConfig } from '@shared/databaseEditor'
@@ -251,10 +252,13 @@ provide('database', databaseStore)
 const databaseEditor = computed(() => normalizeDatabaseEditorConfig(appConfig.value?.database?.editor))
 provide('databaseEditor', databaseEditor)
 
+const compactRows = computed(() => appConfig.value?.database?.row_density === 'compact')
+
 const {
   layoutMode,
   createQueryTab,
   showAddConnectionModal,
+  connectSavedConnection,
   openUserDialog,
   openDataTransferDialog,
   openSessionDialog,
@@ -269,6 +273,20 @@ const {
 
 const headerOpsOpen = ref(false)
 const headerOpsMenuRef = ref(null)
+
+const route = useRoute()
+const router = useRouter()
+
+function consumeRouteConnection() {
+  const name = typeof route.query.connect === 'string' ? route.query.connect : ''
+  if (!name) return
+  const query = { ...route.query }
+  delete query.connect
+  router.replace({ path: route.path, query })
+  connectSavedConnection(name)
+}
+
+watch(() => route.query.connect, consumeRouteConnection)
 
 function onHeaderOpsOutsideClick(event) {
   if (!event.target?.closest?.('.header-ops')) headerOpsOpen.value = false
@@ -297,6 +315,7 @@ function runHeaderAction(action) {
 }
 
 onMounted(() => {
+  consumeRouteConnection()
   document.addEventListener('click', onHeaderOpsOutsideClick)
   document.addEventListener('keydown', onHeaderOpsKeydown)
 })

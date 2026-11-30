@@ -195,5 +195,41 @@ export const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_notifications_read ON notifications (read);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS db_audit_log (
+    id TEXT PRIMARY KEY,
+    connection TEXT NOT NULL DEFAULT '',
+    database_name TEXT NOT NULL DEFAULT '',
+    table_name TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL DEFAULT '',
+    sql TEXT NOT NULL DEFAULT '',
+    success INTEGER NOT NULL DEFAULT 1,
+    duration INTEGER NOT NULL DEFAULT 0,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    readonly_blocked INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_db_audit_log_created ON db_audit_log (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_db_audit_log_connection ON db_audit_log (connection, created_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS activity_events (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    route TEXT NOT NULL DEFAULT '',
+    ref_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    duration INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_activity_events_created ON activity_events (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_activity_events_kind ON activity_events (kind, created_at DESC);
   `
 ]

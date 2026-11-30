@@ -8,12 +8,12 @@
       <div class="dialog-header">
         <h3>{{ t('表结构 ·') }} {{ structureDialog.tab?.tableName }}</h3>
         <div class="structure-header-actions">
-          <button v-if="structureEditable" class="btn btn-sm btn-secondary" @click="renameTable">
+          <AppButton v-if="structureEditable" size="sm" @click="renameTable">
             {{ t('重命名表') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeStructureDialog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeStructureDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-tabs">
@@ -55,12 +55,12 @@
                     <td>{{ column.comment || '-' }}</td>
                     <td class="structure-actions">
                       <template v-if="structureEditable">
-                        <button class="btn btn-xs btn-secondary" @click="startEditColumn(column)">
+                        <AppButton size="xs" @click="startEditColumn(column)">
                           {{ t('修改') }}
-                        </button>
-                        <button class="btn btn-xs btn-secondary danger" @click="dropColumn(column)">
+                        </AppButton>
+                        <AppButton size="xs" class="danger" @click="dropColumn(column)">
                           {{ t('删除') }}
-                        </button>
+                        </AppButton>
                       </template>
                       <span v-else class="structure-muted">-</span>
                     </td>
@@ -86,18 +86,18 @@
                 </label>
                 <div class="structure-checkboxes">
                   <label class="checkbox-label-inline">
-                    <input v-model="editingColumn.nullable" type="checkbox" />
+                    <AppCheckbox v-model="editingColumn.nullable" />
                     <span>{{ t('允许空') }}</span>
                   </label>
                   <label class="checkbox-label-inline">
-                    <input v-model="editingColumn.autoIncrement" type="checkbox" />
+                    <AppCheckbox v-model="editingColumn.autoIncrement" />
                     <span>{{ t('自增') }}</span>
                   </label>
                 </div>
               </div>
               <div class="structure-form-actions">
-                <button class="btn btn-sm btn-secondary" @click="editingColumn = null">{{ t('取消') }}</button>
-                <button class="btn btn-sm btn-primary" @click="submitEditColumn">{{ t('保存修改') }}</button>
+                <AppButton size="sm" @click="editingColumn = null">{{ t('取消') }}</AppButton>
+                <AppButton variant="primary" size="sm" @click="submitEditColumn">{{ t('保存修改') }}</AppButton>
               </div>
             </div>
 
@@ -122,26 +122,29 @@
                 </label>
                 <label class="structure-field">
                   <span>{{ t('位于字段之后') }}</span>
-                  <select v-model="newColumn.after" class="filter-select">
-                    <option value="">{{ t('末尾') }}</option>
-                    <option v-for="column in structureDialog.meta.columns" :key="column.name" :value="column.name">
-                      {{ column.name }}
-                    </option>
-                  </select>
+                  <AppSelect
+                    v-model="newColumn.after"
+                    block
+                    size="sm"
+                    :options="[
+                      { value: '', label: t('末尾') },
+                      ...structureDialog.meta.columns.map((column) => column.name)
+                    ]"
+                  />
                 </label>
                 <div class="structure-checkboxes">
                   <label class="checkbox-label-inline">
-                    <input v-model="newColumn.nullable" type="checkbox" />
+                    <AppCheckbox v-model="newColumn.nullable" />
                     <span>{{ t('允许空') }}</span>
                   </label>
                   <label class="checkbox-label-inline">
-                    <input v-model="newColumn.autoIncrement" type="checkbox" />
+                    <AppCheckbox v-model="newColumn.autoIncrement" />
                     <span>{{ t('自增') }}</span>
                   </label>
                 </div>
               </div>
               <div class="structure-form-actions">
-                <button class="btn btn-sm btn-primary" @click="submitAddColumn">{{ t('添加字段') }}</button>
+                <AppButton variant="primary" size="sm" @click="submitAddColumn">{{ t('添加字段') }}</AppButton>
               </div>
             </div>
           </template>
@@ -167,13 +170,14 @@
                     <td>{{ index.columns.join(', ') }}</td>
                     <td>{{ index.cardinality ?? '-' }}</td>
                     <td class="structure-actions">
-                      <button
+                      <AppButton
                         v-if="structureEditable && !index.primary"
-                        class="btn btn-xs btn-secondary danger"
+                        size="xs"
+                        class="danger"
                         @click="dropIndex(index)"
                       >
                         {{ t('删除') }}
-                      </button>
+                      </AppButton>
                       <span v-else class="structure-muted">-</span>
                     </td>
                   </tr>
@@ -189,29 +193,29 @@
                 </label>
                 <div class="structure-checkboxes">
                   <label class="checkbox-label-inline">
-                    <input v-model="newIndex.unique" type="checkbox" />
+                    <AppCheckbox v-model="newIndex.unique" />
                     <span>{{ t('唯一索引') }}</span>
                   </label>
                 </div>
               </div>
               <div class="structure-column-picker">
                 <label v-for="column in structureDialog.meta.columns" :key="column.name" class="checkbox-label-inline">
-                  <input
-                    type="checkbox"
-                    :checked="newIndex.columns.includes(column.name)"
-                    @change="toggleIndexColumn(column.name)"
+                  <AppCheckbox
+                    :model-value="newIndex.columns.includes(column.name)"
+                    @update:model-value="toggleIndexColumn(column.name)"
                   />
                   <span>{{ column.name }}</span>
                 </label>
               </div>
               <div class="structure-form-actions">
-                <button
-                  class="btn btn-sm btn-primary"
+                <AppButton
+                  variant="primary"
+                  size="sm"
                   :disabled="newIndex.columns.length === 0"
                   @click="submitAddIndex"
                 >
                   {{ t('添加索引') }}
-                </button>
+                </AppButton>
               </div>
             </div>
           </template>
@@ -274,9 +278,9 @@
 
           <template v-else>
             <div class="structure-ddl-actions">
-              <button class="btn btn-sm btn-secondary" @click="copySql(structureDialog.meta.ddl)">
+              <AppButton size="sm" @click="copySql(structureDialog.meta.ddl)">
                 {{ t('复制 DDL') }}
-              </button>
+              </AppButton>
             </div>
             <SqlHighlight class="sql-preview-block" :code="structureDialog.meta.ddl" :placeholder="t('无法获取 DDL')" />
           </template>
@@ -284,9 +288,9 @@
       </div>
       <div class="dialog-footer">
         <div class="dialog-footer-left">
-          <button class="btn btn-secondary" @click="refreshMeta">{{ t('刷新') }}</button>
+          <AppButton @click="refreshMeta">{{ t('刷新') }}</AppButton>
         </div>
-        <button class="btn btn-primary" @click="closeStructureDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeStructureDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -299,7 +303,10 @@ import { computed, inject, ref, watch } from 'vue'
 import SqlHighlight from '@/components/SqlHighlight.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const {
   applyStructureChanges,

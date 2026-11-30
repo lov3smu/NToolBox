@@ -44,7 +44,14 @@
 
       <div v-if="searchOpen && workspaceOpen" class="rail-search">
         <AppIcon name="search" />
-        <input ref="searchInput" v-model="searchModel" type="text" :placeholder="t('搜索会话')" spellcheck="false" />
+        <AppInput
+          ref="searchInput"
+          v-model="searchModel"
+          plain
+          type="text"
+          :placeholder="t('搜索会话')"
+          spellcheck="false"
+        />
         <button v-if="search" :title="t('清空搜索')" @click="searchModel = ''">
           <AppIcon name="close" />
         </button>
@@ -139,10 +146,11 @@
                     <AppIcon v-if="session.pinned" name="pin" class="session-pin" />
                     <span class="session-title-text">{{ session.title || t('新会话') }}</span>
                   </div>
-                  <input
+                  <AppInput
                     v-else
                     v-model="editingTitleModel"
                     class="session-edit-input"
+                    plain
                     @keydown.enter="$emit('save-title', session.id, $event)"
                     @keydown.escape="$emit('cancel-title')"
                     @blur="$emit('save-title', session.id)"
@@ -201,6 +209,7 @@ import { WORKSPACE_ICONS } from '@/utils/workspaceIcons'
 import WorkspaceHoverCard from './components/WorkspaceHoverCard.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppInput from '@/components/AppInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 const props = defineProps({
   width: { type: Number, default: 260 },

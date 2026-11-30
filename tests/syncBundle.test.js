@@ -80,6 +80,24 @@ describe('跨设备同步契约', () => {
     expect(sections.memory.auto_capture).toBe(true)
   })
 
+  it('同步 ai.retry 与 ai.usage 时只保留白名单字段', () => {
+    const config = createConfig()
+    config.ai.retry = { attempts: 2, base_delay_ms: 800, secret: 'x' }
+    config.ai.usage = { show: false, injected: 1 }
+
+    const sections = extractSyncSections(config)
+    expect(sections.ai.retry).toEqual({ attempts: 2, base_delay_ms: 800 })
+    expect(sections.ai.usage).toEqual({ show: false })
+
+    const patch = buildSyncPatch({
+      ai: { retry: { attempts: 0, base_delay_ms: 200, extra: true }, usage: { show: true, extra: true } }
+    })
+    expect(patch.ai).toEqual({ retry: { attempts: 0, base_delay_ms: 200 }, usage: { show: true } })
+
+    const dropped = buildSyncPatch({ ai: { retry: ['evil'], usage: 'off' } })
+    expect(dropped.ai).toBeUndefined()
+  })
+
   it('构造保存补丁时只保留已知字段，忽略注入的连接与未知键', () => {
     const patch = buildSyncPatch({
       appearance: { theme: 'dark', sneaky: 'ignored' },

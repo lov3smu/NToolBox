@@ -2,6 +2,7 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import net from 'net'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 
 const tunnels = new Map()
 
@@ -64,7 +65,7 @@ export async function createSshTunnel(key, config) {
   const ssh = config.ssh || {}
   const sshHost = String(ssh.host || '').trim()
   const sshUser = String(ssh.user || '').trim()
-  if (!sshHost || !sshUser) throw new Error('SSH 隧道需要填写跳板机地址与用户名')
+  if (!sshHost || !sshUser) throw new Error(t('SSH 隧道需要填写跳板机地址与用户名'))
 
   const sshPort = Number(ssh.port) || 22
   const targetHost = String(config.host || '127.0.0.1').trim()

@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { computeLineDiff } from '../../../utils/textDiff.js'
 import { formatBytes } from '../../../../shared/format.js'
+import { t } from '../../../services/i18n.js'
 
 const SEARCH_MAX_DEPTH = 8
 const SEARCH_MAX_SCAN = 5000
@@ -267,7 +268,7 @@ async function copyEntry(source, destination, { overwrite, createDirs, recursive
   if (isDirectory && !overwrite) {
     const existing = await fs.promises.lstat(destination).catch(() => null)
     if (existing) {
-      return { error: '目标已存在；覆盖目录请设置 overwrite=true' }
+      return { error: t('目标已存在；覆盖目录请设置 overwrite=true') }
     }
   }
 
@@ -318,7 +319,7 @@ export default async function handler(params, context) {
   log.debug(`执行 file-ops: action=${action}`)
 
   if (typeof context.isPathWithinBase !== 'function') {
-    return { success: false, error: '文件路径校验不可用，已拒绝执行' }
+    return { success: false, error: t('文件路径校验不可用，已拒绝执行') }
   }
 
   const base = resolveBasePath(context)
@@ -575,7 +576,7 @@ export default async function handler(params, context) {
         if (destinationResult.error) return { success: false, error: destinationResult.error }
 
         if (destinationResult.target === target) {
-          return { success: false, error: '源路径与目标路径相同' }
+          return { success: false, error: t('源路径与目标路径相同') }
         }
         if (context.isPathWithinBase(target, destinationResult.target)) {
           return { success: false, error: '目标不能是源路径的上级目录' }
@@ -632,7 +633,7 @@ export default async function handler(params, context) {
         if (destinationResult.error) return { success: false, error: destinationResult.error }
 
         if (destinationResult.target === target) {
-          return { success: false, error: '源路径与目标路径相同' }
+          return { success: false, error: t('源路径与目标路径相同') }
         }
         if (context.isPathWithinBase(target, destinationResult.target)) {
           return { success: false, error: '目标不能是源路径的上级目录' }
@@ -640,7 +641,7 @@ export default async function handler(params, context) {
 
         const sourceStat = await fs.promises.lstat(target)
         if (sourceStat.isDirectory() && context.isPathWithinBase(destinationResult.target, target)) {
-          return { success: false, error: '不能把目录移动到自身内部' }
+          return { success: false, error: t('不能把目录移动到自身内部') }
         }
 
         const existing = await fs.promises.lstat(destinationResult.target).catch(() => null)

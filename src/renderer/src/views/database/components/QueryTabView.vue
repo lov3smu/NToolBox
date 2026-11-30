@@ -4,49 +4,53 @@
     <div class="toolbar-left">
       <div class="toolbar-select-group">
         <AppIcon name="layers" class="toolbar-icon" />
-        <select v-model="tab.connectionName" class="toolbar-select" @change="onTabConnectionChange(tab)">
-          <option value="" />
-          <option v-for="conn in connections" :key="conn.name" :value="conn.name">
-            {{ conn.name }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="tab.connectionName"
+          class="toolbar-select"
+          size="sm"
+          :options="connectionOptions"
+          @change="onTabConnectionChange(tab)"
+        />
       </div>
       <div class="toolbar-select-group">
         <AppIcon name="database" class="toolbar-icon" />
-        <select v-model="tab.database" class="toolbar-select" @change="onTabDatabaseChange(tab)">
-          <option value="" />
-          <option v-for="db in getTabDatabases(tab)" :key="db" :value="db">
-            {{ db }}
-          </option>
-        </select>
+        <AppSelect
+          v-model="tab.database"
+          class="toolbar-select"
+          size="sm"
+          :options="databaseOptions"
+          @change="onTabDatabaseChange(tab)"
+        />
       </div>
-      <button
-        class="btn btn-sm btn-primary"
+      <AppButton
+        variant="primary"
+        size="sm"
         :disabled="!tab.sqlQuery || tab.executing"
         :title="t('运行')"
         @click="executeQueryForTab(tab)"
       >
         <AppIcon name="run" />
         {{ t('运行') }}
-      </button>
-      <button
-        class="btn btn-sm btn-warning"
+      </AppButton>
+      <AppButton
+        variant="warning"
+        size="sm"
         :disabled="!tab.executing"
         :title="t('停止')"
         @click="stopQueryForTab(tab)"
       >
         <AppIcon name="stop" />
         {{ t('停止') }}
-      </button>
+      </AppButton>
       <div class="toolbar-divider" />
       <template v-if="tab.inTransaction">
         <span class="transaction-badge">{{ t('事务中') }}</span>
-        <button class="btn btn-sm btn-primary" :title="t('提交事务')" @click="commitTransactionForTab(tab)">
+        <AppButton variant="primary" size="sm" :title="t('提交事务')" @click="commitTransactionForTab(tab)">
           {{ t('提交') }}
-        </button>
-        <button class="btn btn-sm btn-warning" :title="t('回滚事务')" @click="rollbackTransactionForTab(tab)">
+        </AppButton>
+        <AppButton variant="warning" size="sm" :title="t('回滚事务')" @click="rollbackTransactionForTab(tab)">
           {{ t('回滚') }}
-        </button>
+        </AppButton>
       </template>
       <button v-else class="toolbar-icon-btn" :title="t('开始事务')" @click="beginTransactionForTab(tab)">
         <AppIcon name="refresh" />
@@ -177,38 +181,35 @@
             >
               {{ t('只读') }}
             </span>
-            <button
+            <AppButton
               v-if="tab.previousResult && tab.queryResult.success"
-              class="btn btn-xs btn-secondary result-compare-btn"
+              class="result-compare-btn"
+              size="xs"
               :title="t('与上一次执行结果对比')"
               @click="openResultCompare(tab)"
             >
               {{ t('对比上次') }}
-            </button>
+            </AppButton>
             <template v-if="canEditResult(tab.queryResult) && tab.queryResult.editMode">
-              <button
-                class="btn btn-sm btn-secondary"
-                :disabled="tab.queryResult.saving"
-                @click="addResultRow(tab.queryResult)"
-              >
+              <AppButton size="sm" :disabled="tab.queryResult.saving" @click="addResultRow(tab.queryResult)">
                 {{ t('新增行') }}
-              </button>
-              <button
-                class="btn btn-sm btn-secondary"
+              </AppButton>
+              <AppButton
+                size="sm"
                 :disabled="tab.queryResult.saving"
                 @click="deleteSelectedResultRows(tab.queryResult)"
               >
                 {{ t('删除选中') }}
-              </button>
+              </AppButton>
             </template>
-            <button
+            <AppButton
               v-if="canEditResult(tab.queryResult)"
-              class="btn btn-sm btn-secondary"
+              size="sm"
               :disabled="tab.queryResult.saving"
               @click="toggleResultEditMode(tab.queryResult)"
             >
               {{ tab.queryResult.editMode ? t('退出编辑') : t('编辑结果') }}
-            </button>
+            </AppButton>
             <div
               v-if="
                 tab.queryResult.success &&
@@ -218,19 +219,62 @@
               "
               class="result-view-switch"
             >
-              <button
-                :class="['btn btn-xs', resultViewOf(tab) === 'table' ? 'btn-primary' : 'btn-secondary']"
+              <AppButton
+                size="xs"
+                :variant="resultViewOf(tab) === 'table' ? 'primary' : 'secondary'"
                 @click="tab.resultView = 'table'"
               >
                 {{ t('表格') }}
-              </button>
-              <button
-                :class="['btn btn-xs', resultViewOf(tab) === 'chart' ? 'btn-primary' : 'btn-secondary']"
+              </AppButton>
+              <AppButton
+                size="xs"
+                :variant="resultViewOf(tab) === 'chart' ? 'primary' : 'secondary'"
                 @click="showChartView(tab)"
               >
                 {{ t('图表') }}
+              </AppButton>
+            </div>
+            <div
+              v-if="tab.queryResult.success && tab.queryResult.rows && tab.queryResult.rows.length > 0"
+              class="result-search"
+            >
+              <AppIcon name="search" class="result-search-icon" />
+              <AppInput
+                v-model="resultSearch"
+                class="result-search-input"
+                size="sm"
+                plain
+                :placeholder="t('搜索结果')"
+                @keyup.enter="jumpToMatch($event.shiftKey ? -1 : 1)"
+              />
+              <span v-if="resultSearch.trim()" class="result-search-count">{{ searchMatchLabel }}</span>
+              <button
+                v-if="resultSearch.trim()"
+                class="result-search-btn"
+                :title="t('上一个匹配')"
+                @click="jumpToMatch(-1)"
+              >
+                <AppIcon name="arrow-up" />
+              </button>
+              <button
+                v-if="resultSearch.trim()"
+                class="result-search-btn"
+                :title="t('下一个匹配')"
+                @click="jumpToMatch(1)"
+              >
+                <AppIcon name="arrow-down" />
               </button>
             </div>
+            <AppButton
+              v-if="hiddenColumns.size"
+              class="result-show-columns"
+              size="xs"
+              :title="t('恢复被隐藏的列')"
+              @click="showAllColumns"
+            >
+              <AppIcon name="eye" />
+              {{ t('显示隐藏列（{p0}）', { p0: hiddenColumns.size }) }}
+            </AppButton>
             <span class="result-info">
               {{ tab.queryResult.success ? t('成功 - 耗时: {p0}ms', { p0: tab.queryResult.duration }) : t('失败') }}
             </span>
@@ -244,34 +288,46 @@
             <QueryChart :fields="tab.queryResult.fields" :rows="tab.queryResult.rows" />
           </div>
           <div v-else-if="tab.queryResult.rows && tab.queryResult.rows.length > 0" class="result-table-wrapper">
-            <div class="result-table-scroll">
+            <div ref="tableScrollRef" class="result-table-scroll" tabindex="0" @keydown="onResultGridKeydown">
               <table :class="['result-table', { 'editable-table': tab.queryResult.editMode }]">
                 <thead>
                   <tr>
                     <th v-if="tab.queryResult.editMode" class="row-select-col">
-                      <input
-                        type="checkbox"
-                        :checked="isAllResultRowsSelected(tab.queryResult)"
+                      <AppCheckbox
+                        :model-value="isAllResultRowsSelected(tab.queryResult)"
                         :disabled="tab.queryResult.saving"
                         :title="t('全选当前页')"
                         @change="toggleAllResultRows(tab.queryResult, $event.target.checked)"
                       />
                     </th>
-                    <th v-for="field in tab.queryResult.fields" :key="field.name" class="auto-width">
-                      <span class="th-inline">
-                        {{ field.name }}
+                    <th
+                      v-for="field in visibleFields"
+                      :key="field.name"
+                      :class="['auto-width', 'sortable-th', sortClasses(field.name)]"
+                      :style="columnStyle(field.name)"
+                      :title="t('点击排序，再次点击切换方向，Shift 点击可多列排序')"
+                      @click="toggleResultSort(field.name, $event)"
+                    >
+                      <span class="th-content">
+                        <span class="th-name">{{ field.name }}</span>
+                        <span v-if="sortOrder(field.name)" class="sort-order">{{ sortOrder(field.name) }}</span>
                         <span v-if="tab.queryResult.editSource?.primaryKeys?.includes(field.name)" class="pk-badge">
                           PK
                         </span>
+                        <span class="th-actions" :title="t('隐藏此列')" @click.stop="hideColumn(field.name)">
+                          <AppIcon name="eye-off" />
+                        </span>
                       </span>
+                      <span class="th-resizer" @click.stop @pointerdown.stop="startColumnResize($event, field.name)" />
                     </th>
                     <th v-if="tab.queryResult.editMode" class="row-action-col" />
                   </tr>
                 </thead>
                 <tbody>
                   <tr
-                    v-for="(row, index) in tab.queryResult.rows"
+                    v-for="(row, index) in renderedRows"
                     :key="index"
+                    :data-row-index="index"
                     :class="{
                       'deleted-row': isResultRowDeleted(tab.queryResult, row),
                       'updated-row': isResultRowUpdated(tab.queryResult, row),
@@ -279,17 +335,27 @@
                     }"
                   >
                     <td v-if="tab.queryResult.editMode" class="row-select-col">
-                      <input
-                        type="checkbox"
-                        :checked="isResultRowSelected(tab.queryResult, row)"
+                      <AppCheckbox
+                        :model-value="isResultRowSelected(tab.queryResult, row)"
                         :disabled="isResultRowDeleted(tab.queryResult, row) || tab.queryResult.saving"
                         @change="toggleResultRowSelection(tab.queryResult, row)"
                       />
                     </td>
                     <td
-                      v-for="field in tab.queryResult.fields"
+                      v-for="field in visibleFields"
                       :key="field.name"
-                      :class="{ 'edited-cell': isResultCellEdited(tab.queryResult, row, field.name) }"
+                      :data-row-index="index"
+                      :data-field="field.name"
+                      :style="columnStyle(field.name)"
+                      :class="{
+                        'edited-cell': isResultCellEdited(tab.queryResult, row, field.name),
+                        'cell-selected': isCellSelected(index, field.name),
+                        'search-hit': isSearchHit(index, field.name),
+                        'search-hit-active': isSearchActive(index, field.name)
+                      }"
+                      :data-search-active="isSearchActive(index, field.name) || undefined"
+                      @click="onResultCellClick(index, field.name, $event)"
+                      @contextmenu.prevent.stop="openResultCellMenu($event, 'row', index, field.name)"
                       @dblclick="onResultCellDblclick(tab, row, field.name)"
                     >
                       <template v-if="tab.queryResult.editMode && isResultRowDeleted(tab.queryResult, row)">
@@ -298,10 +364,13 @@
                       <template
                         v-else-if="tab.queryResult.editMode && isEditableResultField(tab.queryResult, field.name)"
                       >
-                        <input
-                          class="cell-editor"
+                        <TypedCellInput
+                          :kind="cellEditorKind(resultColumnMeta(tab.queryResult, field.name)?.columnType)"
+                          :engine="tabEngine"
                           :value="resultCellInputValue(tab.queryResult, row, field.name)"
-                          @change="updateResultCell(tab.queryResult, row, field.name, $event.target.value)"
+                          :disabled="tab.queryResult.saving"
+                          @commit="updateResultCell(tab.queryResult, row, field.name, $event)"
+                          @invalid="notifyInvalidCell"
                         />
                       </template>
                       <template v-else>{{
@@ -334,12 +403,19 @@
                     class="insert-row"
                   >
                     <td class="row-select-col"><span class="insert-badge">+</span></td>
-                    <td v-for="field in tab.queryResult.fields" :key="field.name">
-                      <input
-                        class="cell-editor"
+                    <td
+                      v-for="field in visibleFields"
+                      :key="field.name"
+                      @contextmenu.prevent.stop="openResultCellMenu($event, 'insert', index, field.name)"
+                    >
+                      <TypedCellInput
+                        :kind="cellEditorKind(resultColumnMeta(tab.queryResult, field.name)?.columnType)"
+                        :engine="tabEngine"
                         :value="formatCellInput(draft.values[field.name])"
                         :placeholder="resultColumnMeta(tab.queryResult, field.name)?.autoIncrement ? t('自动') : ''"
-                        @change="setResultNewRowValue(tab.queryResult, index, field.name, $event.target.value)"
+                        :disabled="tab.queryResult.saving"
+                        @commit="setResultNewRowValue(tab.queryResult, index, field.name, $event)"
+                        @invalid="notifyInvalidCell"
                       />
                     </td>
                     <td class="row-action-col">
@@ -355,11 +431,30 @@
                 </tbody>
               </table>
             </div>
+            <div v-if="displayRows.length > renderedRows.length" class="result-render-more">
+              <AppButton size="sm" @click="renderMore">
+                {{ t('显示更多（已显示 {p0}/{p1} 行）', { p0: renderedRows.length, p1: displayRows.length }) }}
+              </AppButton>
+            </div>
           </div>
           <div v-else class="result-empty">{{ tab.queryResult.rowCount }} {{ t('行受影响') }}</div>
         </div>
         <div v-else class="result-error">
-          {{ tab.queryResult.error }}
+          <span class="result-error-message">{{ tab.queryResult.error }}</span>
+          <AppButton
+            v-if="tab.queryResult.errorLocation"
+            size="xs"
+            :title="t('在编辑器中定位错误位置')"
+            @click="revealErrorLocation(tab)"
+          >
+            <AppIcon name="corner-up-left" />
+            {{
+              t('定位到第 {p0} 行第 {p1} 列', {
+                p0: tab.queryResult.errorLocation.line,
+                p1: tab.queryResult.errorLocation.column
+              })
+            }}
+          </AppButton>
         </div>
       </div>
       <div v-if="tab.queryResult.editMode && hasResultPendingChanges(tab.queryResult)" class="pending-changes-bar">
@@ -379,27 +474,20 @@
           </span>
         </div>
         <div class="pending-changes-actions">
-          <button
-            class="btn btn-sm btn-secondary"
-            :disabled="tab.queryResult.saving"
-            @click="previewResultChanges(tab.queryResult)"
-          >
+          <AppButton size="sm" :disabled="tab.queryResult.saving" @click="previewResultChanges(tab.queryResult)">
             {{ t('预览 SQL') }}
-          </button>
-          <button
-            class="btn btn-sm btn-secondary"
-            :disabled="tab.queryResult.saving"
-            @click="discardResultChanges(tab.queryResult)"
-          >
+          </AppButton>
+          <AppButton size="sm" :disabled="tab.queryResult.saving" @click="discardResultChanges(tab.queryResult)">
             {{ t('撤销') }}
-          </button>
-          <button
-            class="btn btn-sm btn-primary"
+          </AppButton>
+          <AppButton
+            variant="primary"
+            size="sm"
             :disabled="tab.queryResult.saving"
             @click="saveResultChanges(tab, tab.queryResult)"
           >
             {{ tab.queryResult.saving ? t('提交中...') : t('提交修改') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="result-footer">
@@ -432,10 +520,11 @@
             >
               <AppIcon name="chevron-left" />
             </button>
-            <input
+            <AppInput
               v-model.number="tab.queryResult.jumpPage"
               type="number"
               class="pagination-input"
+              plain
               min="1"
               :max="tab.queryResult.totalPages || 1"
               :title="t('输入页码回车跳转')"
@@ -468,11 +557,11 @@
         <div class="footer-right">
           <div v-if="limitSettingsDialog.show && limitSettingsDialog.tabId === tab.id" class="footer-settings-panel">
             <label class="settings-checkbox">
-              <input v-model="autoLimit" type="checkbox" />
+              <AppCheckbox v-model="autoLimit" />
               <span>{{ t('限制记录') }}</span>
             </label>
             <div v-if="autoLimit" class="settings-limit-input">
-              <input v-model.number="limitCount" type="number" class="limit-input" min="1" max="100000" />
+              <AppInput v-model.number="limitCount" type="number" class="limit-input" plain min="1" max="100000" />
               <span class="limit-label">{{ t('条记录（每页）') }}</span>
             </div>
           </div>
@@ -510,6 +599,52 @@
     @apply="applyInlineAi"
     @close="inlineAiVisible = false"
   />
+
+  <div
+    v-if="resultCellMenu.show"
+    ref="resultCellMenuRef"
+    v-clamp-viewport
+    class="context-menu result-cell-menu"
+    role="menu"
+    :style="{ left: resultCellMenu.x + 'px', top: resultCellMenu.y + 'px' }"
+    @click.stop
+    @keydown="onResultMenuKeydown"
+  >
+    <template v-if="resultCellMenu.kind === 'insert'">
+      <div role="menuitem" class="menu-item" @click="applyMenuSetNull()">
+        <AppIcon name="not-equal" />
+        {{ t('设为 NULL') }}
+      </div>
+    </template>
+    <template v-else>
+      <div role="menuitem" class="menu-item" @click="copyMenuCell()">
+        <AppIcon name="copy" />
+        {{ t('复制单元格') }}
+      </div>
+      <div v-if="selectionCellCount > 1" role="menuitem" class="menu-item" @click="copyMenuSelection()">
+        <AppIcon name="table" />
+        {{ t('复制选区（{p0} 行 × {p1} 列）', { p0: selectionRowCount, p1: selectionColumnCount }) }}
+      </div>
+      <div role="menuitem" class="menu-item" @click="copyMenuRow()">
+        <AppIcon name="columns" />
+        {{ t('复制整行') }}
+      </div>
+      <div v-if="menuInsertSql" role="menuitem" class="menu-item" @click="copyMenuInsertSql()">
+        <AppIcon name="code" />
+        {{ t('复制为 INSERT') }}
+      </div>
+      <template v-if="isMenuCellEditable">
+        <div role="menuitem" class="menu-item" @click="applyMenuSetNull()">
+          <AppIcon name="not-equal" />
+          {{ t('设为 NULL') }}
+        </div>
+        <div v-if="isMenuCellEdited" role="menuitem" class="menu-item" @click="applyMenuClearEdit()">
+          <AppIcon name="rotate-ccw" />
+          {{ t('恢复原值') }}
+        </div>
+      </template>
+    </template>
+  </div>
 </template>
 
 <script setup>
@@ -518,12 +653,20 @@ import SqlEditor from '@/components/SqlEditor.vue'
 import QueryChart from '@/components/QueryChart.vue'
 import SendToMenu from '@/components/SendToMenu.vue'
 import InlineAiDialog from '@/components/InlineAiDialog.vue'
+import TypedCellInput from './TypedCellInput.vue'
 import { copyToClipboard } from '@/utils/clipboard'
-import { inject, ref, watch } from 'vue'
-import { formatCellInput, isBinaryColumn } from '../cellFormat'
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
+import { formatCellInput, formatCellViewerText, isBinaryColumn } from '../cellFormat'
+import { cellEditorKind } from '../cellEditing'
+import { escapeSqlValue, quoteIdentifier } from '../rowEditing'
 import { buildRowsText } from '@shared/sendTo'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const databaseEditor = inject('databaseEditor', null)
 const {
@@ -532,6 +675,7 @@ const {
   beginTransactionForTab,
   canEditResult,
   clearQueryForTab,
+  clearResultCellEdit,
   commitTransactionForTab,
   connections,
   deleteResultRow,
@@ -575,6 +719,8 @@ const {
   rollbackTransactionForTab,
   saveResultChanges,
   saveSnippetFromTab,
+  setResultCellNull,
+  setResultNewRowNull,
   setResultNewRowValue,
   showMessage,
   stopQueryForTab,
@@ -590,6 +736,13 @@ const props = defineProps({
   tab: { type: Object, required: true }
 })
 
+const connectionOptions = computed(() => [
+  { value: '', label: '' },
+  ...(connections.value || []).map((conn) => conn.name)
+])
+
+const databaseOptions = computed(() => [{ value: '', label: '' }, ...(getTabDatabases(props.tab) || [])])
+
 watch(
   () => [props.tab.connectionName, props.tab.database],
   ([connectionName, database]) => {
@@ -602,6 +755,14 @@ const resizingTabId = ref(null)
 const inlineAiVisible = ref(false)
 const inlineAiText = ref('')
 const inlineAiEditor = ref(null)
+
+const tabEngine = computed(
+  () => connections.value?.find((conn) => conn.name === props.tab.connectionName)?.engine || 'mysql'
+)
+
+function notifyInvalidCell(message) {
+  showMessage(message, 'warning')
+}
 
 function openInlineAiForTab(tab) {
   const selected = tab.editorRef?.getSelection?.() || ''
@@ -733,4 +894,517 @@ function startQueryResize(event, tab) {
   document.body.classList.add('db-resizing-query')
   event.preventDefault()
 }
+
+const sortState = ref([])
+const resultSearch = ref('')
+const hiddenColumns = ref(new Set())
+const activeMatchIndex = ref(0)
+const selection = ref(null)
+const renderLimit = ref(500)
+const tableScrollRef = ref(null)
+const resultCellMenuRef = ref(null)
+const resultCellMenu = ref({ show: false, x: 0, y: 0, kind: 'row', row: null, rowIndex: -1, field: '' })
+
+const visibleFields = computed(() => {
+  const fields = props.tab.queryResult?.fields || []
+  if (!hiddenColumns.value.size) return fields
+  return fields.filter((field) => !hiddenColumns.value.has(field.name))
+})
+
+const displayRows = computed(() => {
+  const rows = props.tab.queryResult?.rows || []
+  const sorts = sortState.value
+  if (!sorts.length) return rows
+  return [...rows].sort((left, right) => {
+    for (const sort of sorts) {
+      const result = compareCellValues(left[sort.field], right[sort.field])
+      if (result !== 0) return sort.direction === 'desc' ? -result : result
+    }
+    return 0
+  })
+})
+
+const renderedRows = computed(() => displayRows.value.slice(0, renderLimit.value))
+
+function renderMore() {
+  renderLimit.value += 500
+}
+
+function compareCellValues(left, right) {
+  const leftEmpty = left === null || left === undefined || left === ''
+  const rightEmpty = right === null || right === undefined || right === ''
+  if (leftEmpty || rightEmpty) return leftEmpty === rightEmpty ? 0 : leftEmpty ? 1 : -1
+  const leftText = String(left).trim()
+  const rightText = String(right).trim()
+  const leftNumber = Number(leftText)
+  const rightNumber = Number(rightText)
+  if (leftText !== '' && rightText !== '' && !Number.isNaN(leftNumber) && !Number.isNaN(rightNumber)) {
+    return leftNumber - rightNumber
+  }
+  return leftText.localeCompare(rightText, undefined, { numeric: true, sensitivity: 'base' })
+}
+
+function sortOrder(fieldName) {
+  const index = sortState.value.findIndex((item) => item.field === fieldName)
+  return index >= 0 ? index + 1 : 0
+}
+
+function sortClasses(fieldName) {
+  const sort = sortState.value.find((item) => item.field === fieldName)
+  if (!sort) return ''
+  return ['has-sort', sort.direction === 'desc' ? 'sort-desc' : 'sort-asc']
+}
+
+function toggleResultSort(fieldName, event) {
+  const index = sortState.value.findIndex((item) => item.field === fieldName)
+  const current = index >= 0 ? sortState.value[index] : null
+  if (event?.shiftKey) {
+    if (!current) {
+      sortState.value = [...sortState.value, { field: fieldName, direction: 'asc' }]
+    } else if (current.direction === 'asc') {
+      sortState.value = sortState.value.map((item) =>
+        item.field === fieldName ? { ...item, direction: 'desc' } : item
+      )
+    } else {
+      sortState.value = sortState.value.filter((item) => item.field !== fieldName)
+    }
+  } else if (!current) {
+    sortState.value = [{ field: fieldName, direction: 'asc' }]
+  } else if (current.direction === 'asc') {
+    sortState.value = [{ field: fieldName, direction: 'desc' }]
+  } else {
+    sortState.value = []
+  }
+  selection.value = null
+}
+
+const RESULT_COLUMN_WIDTH_KEY = 'ntoolbox-db-result-column-widths'
+
+function loadColumnWidths() {
+  try {
+    const all = JSON.parse(localStorage.getItem(RESULT_COLUMN_WIDTH_KEY) || '{}')
+    return all?.[`${props.tab.connectionName || ''}|${props.tab.database || ''}`] || {}
+  } catch {
+    return {}
+  }
+}
+
+const columnWidths = ref(loadColumnWidths())
+
+function saveColumnWidths() {
+  try {
+    const all = JSON.parse(localStorage.getItem(RESULT_COLUMN_WIDTH_KEY) || '{}')
+    all[`${props.tab.connectionName || ''}|${props.tab.database || ''}`] = columnWidths.value
+    localStorage.setItem(RESULT_COLUMN_WIDTH_KEY, JSON.stringify(all))
+  } catch {
+    // 本地存储不可用时忽略列宽记忆
+  }
+}
+
+function columnStyle(fieldName) {
+  const width = Number(columnWidths.value[fieldName])
+  return width > 0 ? { width: `${width}px` } : undefined
+}
+
+function startColumnResize(event, fieldName) {
+  if (event.button !== 0) return
+  const th = event.currentTarget.closest('th')
+  const startX = event.clientX
+  const startWidth = th?.offsetWidth || 120
+  const onMove = (moveEvent) => {
+    const width = Math.min(720, Math.max(60, Math.round(startWidth + moveEvent.clientX - startX)))
+    columnWidths.value = { ...columnWidths.value, [fieldName]: width }
+  }
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+    document.body.classList.remove('db-resizing-query')
+    saveColumnWidths()
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+  document.body.classList.add('db-resizing-query')
+}
+
+function hideColumn(fieldName) {
+  if (visibleFields.value.length <= 1) return
+  hiddenColumns.value.add(fieldName)
+  selection.value = null
+}
+
+function showAllColumns() {
+  hiddenColumns.value.clear()
+}
+
+const searchTerm = computed(() => resultSearch.value.trim().toLowerCase())
+
+const searchHits = computed(() => {
+  const term = searchTerm.value
+  const result = props.tab.queryResult
+  if (!term || !result) return []
+  const hits = []
+  displayRows.value.slice(0, renderLimit.value).forEach((row, rowIndex) => {
+    for (const field of visibleFields.value) {
+      const text = formatCellValue(getResultCellValue(result, row, field.name))
+      if (text && text.toLowerCase().includes(term)) hits.push(`${rowIndex}:${field.name}`)
+    }
+  })
+  return hits
+})
+
+const searchHitSet = computed(() => new Set(searchHits.value))
+const activeHitKey = computed(() => searchHits.value[activeMatchIndex.value] || '')
+const searchMatchLabel = computed(() => {
+  if (!searchHits.value.length) return '0/0'
+  return `${Math.min(activeMatchIndex.value, searchHits.value.length - 1) + 1}/${searchHits.value.length}`
+})
+
+function isSearchHit(rowIndex, fieldName) {
+  return searchHitSet.value.has(`${rowIndex}:${fieldName}`)
+}
+
+function isSearchActive(rowIndex, fieldName) {
+  return Boolean(activeHitKey.value) && activeHitKey.value === `${rowIndex}:${fieldName}`
+}
+
+async function jumpToMatch(step) {
+  const hits = searchHits.value
+  if (!hits.length) return
+  activeMatchIndex.value = (((activeMatchIndex.value + step) % hits.length) + hits.length) % hits.length
+  await nextTick()
+  tableScrollRef.value?.querySelector('[data-search-active="true"]')?.scrollIntoView({
+    block: 'nearest',
+    inline: 'nearest'
+  })
+}
+
+watch(searchTerm, () => {
+  activeMatchIndex.value = 0
+})
+
+const selectionBounds = computed(() => {
+  const current = selection.value
+  if (!current) return null
+  return {
+    minRow: Math.min(current.anchorRow, current.focusRow),
+    maxRow: Math.max(current.anchorRow, current.focusRow),
+    minColumn: Math.min(current.anchorColumn, current.focusColumn),
+    maxColumn: Math.max(current.anchorColumn, current.focusColumn)
+  }
+})
+
+const selectionRowCount = computed(() => {
+  const bounds = selectionBounds.value
+  return bounds ? bounds.maxRow - bounds.minRow + 1 : 0
+})
+
+const selectionColumnCount = computed(() => {
+  const bounds = selectionBounds.value
+  return bounds ? bounds.maxColumn - bounds.minColumn + 1 : 0
+})
+
+const selectionCellCount = computed(() => selectionRowCount.value * selectionColumnCount.value)
+
+function isCellSelected(rowIndex, fieldName) {
+  const bounds = selectionBounds.value
+  if (!bounds) return false
+  const columnIndex = visibleFields.value.findIndex((field) => field.name === fieldName)
+  if (columnIndex < 0) return false
+  return (
+    rowIndex >= bounds.minRow &&
+    rowIndex <= bounds.maxRow &&
+    columnIndex >= bounds.minColumn &&
+    columnIndex <= bounds.maxColumn
+  )
+}
+
+function onResultCellClick(rowIndex, fieldName, event) {
+  if (event.target.closest?.('input, button, select, textarea, a')) return
+  tableScrollRef.value?.focus({ preventScroll: true })
+  const columnIndex = visibleFields.value.findIndex((field) => field.name === fieldName)
+  if (columnIndex < 0) return
+  const current = selection.value
+  if (event.shiftKey && current) {
+    selection.value = { ...current, focusRow: rowIndex, focusColumn: columnIndex }
+    return
+  }
+  selection.value = { anchorRow: rowIndex, anchorColumn: columnIndex, focusRow: rowIndex, focusColumn: columnIndex }
+}
+
+const GRID_PAGE_ROWS = 20
+
+function focusGridCell(rowIndex, columnIndex, extend = false) {
+  const rowCount = renderedRows.value.length
+  const columnCount = visibleFields.value.length
+  if (!rowCount || !columnCount) return
+  const nextRow = Math.min(Math.max(rowIndex, 0), rowCount - 1)
+  const nextColumn = Math.min(Math.max(columnIndex, 0), columnCount - 1)
+  const current = selection.value
+  if (extend && current) {
+    selection.value = { ...current, focusRow: nextRow, focusColumn: nextColumn }
+  } else {
+    selection.value = {
+      anchorRow: nextRow,
+      anchorColumn: nextColumn,
+      focusRow: nextRow,
+      focusColumn: nextColumn
+    }
+  }
+  nextTick(() => {
+    const rowEl = tableScrollRef.value?.querySelector(`tbody tr[data-row-index="${nextRow}"]`)
+    rowEl?.querySelectorAll('td[data-field]')[nextColumn]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+}
+
+async function copyGridSelection() {
+  const bounds = selectionBounds.value
+  const result = props.tab.queryResult
+  if (!bounds || !result) return
+  const fields = visibleFields.value.slice(bounds.minColumn, bounds.maxColumn + 1)
+  const lines = []
+  for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+    const row = displayRows.value[rowIndex]
+    if (!row) continue
+    lines.push(fields.map((field) => clipboardTextOf(getResultCellValue(result, row, field.name))).join('\t'))
+  }
+  await copyWithToast(
+    lines.join('\n'),
+    t('已复制 {p0} 行 {p1} 列', { p0: bounds.maxRow - bounds.minRow + 1, p1: fields.length })
+  )
+}
+
+function onResultGridKeydown(event) {
+  if (!renderedRows.value.length || !visibleFields.value.length) return
+  const target = event.target
+  if (target.closest?.('input, textarea, select, button, a, [contenteditable="true"]')) return
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+    if (!selection.value) return
+    event.preventDefault()
+    copyGridSelection()
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+    event.preventDefault()
+    selection.value = {
+      anchorRow: 0,
+      anchorColumn: 0,
+      focusRow: renderedRows.value.length - 1,
+      focusColumn: visibleFields.value.length - 1
+    }
+    return
+  }
+  const current = selection.value || { anchorRow: 0, anchorColumn: 0, focusRow: 0, focusColumn: 0 }
+  let handled = true
+  switch (event.key) {
+    case 'Enter': {
+      const row = displayRows.value[current.focusRow]
+      const field = visibleFields.value[current.focusColumn]
+      const result = props.tab.queryResult
+      if (!row || !field || !result) {
+        handled = false
+        break
+      }
+      if (result.editMode && isEditableResultField(result, field.name) && !isResultRowDeleted(result, row)) {
+        const cell = tableScrollRef.value
+          ?.querySelector(`tbody tr[data-row-index="${current.focusRow}"]`)
+          ?.querySelectorAll('td[data-field]')[current.focusColumn]
+        cell?.querySelector('input, select, textarea')?.focus()
+      } else {
+        onResultCellDblclick(props.tab, row, field.name)
+      }
+      break
+    }
+    case 'ArrowUp':
+      focusGridCell(current.focusRow - 1, current.focusColumn, event.shiftKey)
+      break
+    case 'ArrowDown':
+      focusGridCell(current.focusRow + 1, current.focusColumn, event.shiftKey)
+      break
+    case 'ArrowLeft':
+      focusGridCell(current.focusRow, current.focusColumn - 1, event.shiftKey)
+      break
+    case 'ArrowRight':
+      focusGridCell(current.focusRow, current.focusColumn + 1, event.shiftKey)
+      break
+    case 'Home':
+      focusGridCell(event.ctrlKey || event.metaKey ? 0 : current.focusRow, 0, event.shiftKey)
+      break
+    case 'End':
+      focusGridCell(
+        event.ctrlKey || event.metaKey ? renderedRows.value.length - 1 : current.focusRow,
+        visibleFields.value.length - 1,
+        event.shiftKey
+      )
+      break
+    case 'PageUp':
+      focusGridCell(current.focusRow - GRID_PAGE_ROWS, current.focusColumn, event.shiftKey)
+      break
+    case 'PageDown':
+      focusGridCell(current.focusRow + GRID_PAGE_ROWS, current.focusColumn, event.shiftKey)
+      break
+    case 'Escape':
+      selection.value = null
+      break
+    default:
+      handled = false
+  }
+  if (handled) event.preventDefault()
+}
+
+function closeResultCellMenu() {
+  if (!resultCellMenu.value.show) return
+  resultCellMenu.value = { ...resultCellMenu.value, show: false }
+}
+
+function openResultCellMenu(event, kind, rowIndex, fieldName) {
+  const result = props.tab.queryResult
+  if (!result) return
+  const row = kind === 'insert' ? result.rowInserts?.[rowIndex] : displayRows.value[rowIndex]
+  if (!row) return
+  if (kind === 'row' && !isCellSelected(rowIndex, fieldName)) {
+    const columnIndex = visibleFields.value.findIndex((field) => field.name === fieldName)
+    if (columnIndex >= 0) {
+      selection.value = {
+        anchorRow: rowIndex,
+        anchorColumn: columnIndex,
+        focusRow: rowIndex,
+        focusColumn: columnIndex
+      }
+    }
+  }
+  resultCellMenu.value = { show: true, x: event.clientX, y: event.clientY, kind, row, rowIndex, field: fieldName }
+  nextTick(() => focusFirstMenuItem(resultCellMenuRef.value))
+}
+
+function onResultMenuKeydown(event) {
+  handleMenuKeydown(event, resultCellMenuRef.value, closeResultCellMenu)
+}
+
+function clipboardTextOf(value) {
+  return value === null || value === undefined ? '' : formatCellViewerText(value)
+}
+
+async function copyWithToast(text, message) {
+  const copied = await copyToClipboard(text)
+  await showMessage(copied ? message : t('复制失败'), copied ? 'success' : 'error')
+}
+
+async function copyMenuCell() {
+  const menu = resultCellMenu.value
+  const text = clipboardTextOf(getResultCellValue(props.tab.queryResult, menu.row, menu.field))
+  closeResultCellMenu()
+  await copyWithToast(text, t('已复制单元格'))
+}
+
+async function copyMenuSelection() {
+  closeResultCellMenu()
+  await copyGridSelection()
+}
+
+async function copyMenuRow() {
+  const menu = resultCellMenu.value
+  const result = props.tab.queryResult
+  const fields = result?.fields || []
+  const text = fields.map((field) => clipboardTextOf(getResultCellValue(result, menu.row, field.name))).join('\t')
+  closeResultCellMenu()
+  await copyWithToast(text, t('已复制整行'))
+}
+
+const menuInsertSql = computed(() => Boolean(props.tab.queryResult?.editSource?.tableName))
+
+async function copyMenuInsertSql() {
+  const menu = resultCellMenu.value
+  const result = props.tab.queryResult
+  const source = result?.editSource
+  closeResultCellMenu()
+  if (!source?.tableName) return
+  const engine = source.engine || 'mysql'
+  const table = quoteIdentifier(source.tableName, engine)
+  const tableRef =
+    engine === 'mysql' && source.database ? `${quoteIdentifier(source.database, engine)}.${table}` : table
+  const fields = result.fields || []
+  const columns = fields.map((field) => quoteIdentifier(field.name, engine)).join(', ')
+  const values = fields
+    .map((field) => escapeSqlValue(getResultCellValue(result, menu.row, field.name), engine))
+    .join(', ')
+  await copyWithToast(`INSERT INTO ${tableRef} (${columns}) VALUES (${values});`, t('已复制 INSERT 语句'))
+}
+
+const isMenuCellEditable = computed(() => {
+  const menu = resultCellMenu.value
+  const result = props.tab.queryResult
+  if (menu.kind !== 'row' || !result?.editMode || !canEditResult(result) || !menu.row) return false
+  if (isResultRowDeleted(result, menu.row)) return false
+  return isEditableResultField(result, menu.field)
+})
+
+const isMenuCellEdited = computed(() => {
+  const menu = resultCellMenu.value
+  if (menu.kind !== 'row' || !menu.row) return false
+  return isResultCellEdited(props.tab.queryResult, menu.row, menu.field)
+})
+
+function applyMenuSetNull() {
+  const menu = resultCellMenu.value
+  const result = props.tab.queryResult
+  closeResultCellMenu()
+  if (!result || !menu.row) return
+  if (menu.kind === 'insert') setResultNewRowNull(result, menu.rowIndex, menu.field)
+  else setResultCellNull(result, menu.row, menu.field)
+}
+
+function applyMenuClearEdit() {
+  const menu = resultCellMenu.value
+  closeResultCellMenu()
+  clearResultCellEdit(props.tab.queryResult, menu.row, menu.field)
+}
+
+function revealErrorLocation(tab) {
+  const location = tab.queryResult?.errorLocation
+  if (!location) return
+  tab.editorRef?.revealPosition?.(location.line, location.column)
+}
+
+function onDocumentPointerDown(event) {
+  if (!resultCellMenu.value.show) return
+  if (resultCellMenuRef.value?.contains(event.target)) return
+  closeResultCellMenu()
+}
+
+function onDocumentKeydown(event) {
+  if (event.key !== 'Escape') return
+  closeResultCellMenu()
+  selection.value = null
+}
+
+onMounted(() => {
+  window.addEventListener('mousedown', onDocumentPointerDown)
+  window.addEventListener('keydown', onDocumentKeydown)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('mousedown', onDocumentPointerDown)
+  window.removeEventListener('keydown', onDocumentKeydown)
+})
+
+watch(
+  () => (props.tab.queryResult?.fields || []).map((field) => field.name).join('\u0000'),
+  () => {
+    sortState.value = []
+    resultSearch.value = ''
+    hiddenColumns.value = new Set()
+    selection.value = null
+    renderLimit.value = 500
+    closeResultCellMenu()
+  }
+)
+
+watch(
+  () => [props.tab.connectionName, props.tab.database].join('|'),
+  () => {
+    columnWidths.value = loadColumnWidths()
+  }
+)
 </script>

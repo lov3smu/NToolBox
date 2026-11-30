@@ -3,7 +3,6 @@
     <FileExplorer
       variant="page"
       :root-path="basePath"
-      system-open
       image-drag
       :open-file-on-click="false"
       :unset-description="t('请到设置中设置脚本根目录后再使用文件管理。')"

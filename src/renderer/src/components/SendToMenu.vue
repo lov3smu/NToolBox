@@ -16,7 +16,7 @@
       </div>
       <button
         v-for="target in targets"
-        :key="target.path"
+        :key="`${target.path}:${target.channel}`"
         type="button"
         class="send-to-option"
         role="menuitem"
@@ -55,14 +55,14 @@ const menuRef = ref(null)
 
 const targets = computed(() => {
   if (!props.resource) return []
-  return getSendTargets(props.resource.kind, props.excludePath).map((target) => ({
+  return getSendTargets(props.resource.kind, props.excludePath, props.resource).map((target) => ({
     ...target,
     name: getToolByPath(target.path)?.name || target.path
   }))
 })
 
 function pick(target) {
-  if (sendResourceTo(props.resource, target.path)) emit('sent', target)
+  if (sendResourceTo(props.resource, target.path, target.channel)) emit('sent', target)
   emit('close')
 }
 

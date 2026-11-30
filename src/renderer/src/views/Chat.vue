@@ -48,7 +48,7 @@
           <span>{{
             t('{provider} 尚未配置 API Key，AI 助手暂不可用', { provider: currentProvider?.name || t('当前服务商') })
           }}</span>
-          <button class="btn btn-secondary btn-sm" @click="openSettings('api')">{{ t('去设置') }}</button>
+          <AppButton size="sm" @click="openSettings('api')">{{ t('去设置') }}</AppButton>
         </div>
         <div class="chat-header">
           <button
@@ -121,6 +121,7 @@
             @open-trace="openRunTrace"
             @copy="copyMessage"
             @edit="startEditMessage"
+            @send="openMessageSendMenu"
             @rollback="requestRollback"
             @continue="handleContinue"
             @retry-step="handleRetryStep"
@@ -230,9 +231,10 @@
                 <button class="attachment-remove" :title="t('移除')" @click="removeAttachment(att.id)">×</button>
               </div>
             </div>
-            <textarea
+            <AppTextarea
               ref="inputRef"
               v-model="inputText"
+              plain
               class="composer-input"
               :placeholder="composerPlaceholder"
               :disabled="!hasCurrentApiKey"
@@ -275,131 +277,67 @@
                     <button role="menuitem" @click="chooseFiles">{{ t('添加文件') }}</button>
                   </div>
                 </div>
-                <label class="composer-select" :title="t('工具审批模式')">
-                  <select v-model="approvalMode" class="select-field-sm">
-                    <option value="all">{{ t('写操作前询问') }}</option>
-                    <option value="high-risk">{{ t('仅高危操作询问') }}</option>
-                    <option value="auto">{{ t('自动执行') }}</option>
-                    <option value="chat">{{ t('仅对话') }}</option>
-                  </select>
-                </label>
+                <div class="composer-select" :title="t('工具审批模式')">
+                  <SettingSelect
+                    v-model="approvalMode"
+                    class="composer-approval-select"
+                    :options="approvalModeOptions"
+                    size="sm"
+                  />
+                </div>
               </div>
               <div class="composer-toolbar-right">
                 <div class="model-picker-wrap">
-                  <button
-                    v-if="selectableProviders.length > 0"
-                    type="button"
-                    class="model-chip"
-                    :class="{ open: modelMenuOpen }"
-                    :title="t('选择模型与推理等级')"
-                    @click.stop="toggleModelMenu"
-                  >
-                    <span class="model-chip-name">{{ selectedModelInfo?.name || selectedModel || t('选择模型') }}</span>
-                    <span v-if="modelSupportsThinking" class="model-chip-level">{{ reasoningLevelLabel }}</span>
-                    <AppIcon name="chevron-down" :size="11" class="chevron" :class="{ open: modelMenuOpen }" />
-                  </button>
+                  <template v-if="selectableProviders.length > 0">
+                    <SettingModelPicker
+                      class="chat-model-picker"
+                      :model-value="selectedModelValue"
+                      :display-value="selectedModelLabel"
+                      :options="chatModelOptions"
+                      :placeholder="t('选择模型')"
+                      size="sm"
+                      @change="chooseModelValue"
+                    />
+                    <button
+                      v-if="modelSupportsThinking"
+                      type="button"
+                      class="model-chip model-level-chip"
+                      :class="{ open: modelMenuOpen }"
+                      :title="t('选择推理等级')"
+                      @click.stop="toggleModelMenu"
+                    >
+                      <span class="model-chip-level">{{ reasoningLevelLabel }}</span>
+                      <AppIcon name="chevron-down" :size="11" class="chevron" :class="{ open: modelMenuOpen }" />
+                    </button>
+                  </template>
                   <span v-else class="model-chip disabled" :title="t('请先在设置 > 模型中配置 API Key 与模型')">
                     <AppIcon name="maximize" size="14" />
                     {{ t('未配置模型') }}
                   </span>
                   <div v-if="modelMenuOpen" v-clamp-viewport class="model-menu menu-pop" role="menu" @click.stop>
-                    <template v-if="modelMenuView === 'root'">
-                      <button type="button" role="menuitem" class="model-menu-row" @click="modelMenuView = 'models'">
-                        <span class="model-menu-key">{{ t('模型') }}</span>
-                        <span class="model-menu-value">
-                          <span class="model-menu-value-text">{{ selectedModelInfo?.name || t('未选择') }}</span>
-                          <AppIcon name="chevron-right" :size="12" />
-                        </span>
-                      </button>
+                    <div class="model-menu-list">
                       <button
-                        v-if="modelSupportsThinking"
+                        v-for="level in reasoningLevels"
+                        :key="level.value"
                         type="button"
                         role="menuitem"
-                        class="model-menu-row"
-                        @click="modelMenuView = 'levels'"
+                        class="model-menu-option"
+                        :class="{ active: thinkingMode === level.value }"
+                        @click="chooseReasoningLevel(level.value)"
                       >
-                        <span class="model-menu-key">{{ t('推理等级') }}</span>
-                        <span class="model-menu-value">
-                          <span class="model-menu-value-text">{{ reasoningLevelLabel }}</span>
-                          <AppIcon name="chevron-right" :size="12" />
+                        <span class="model-menu-option-name">
+                          {{ t(level.label) }}
+                          <span class="model-menu-option-hint">{{ t(level.hint) }}</span>
                         </span>
+                        <AppIcon
+                          v-if="thinkingMode === level.value"
+                          name="check"
+                          :size="14"
+                          :stroke-width="2.4"
+                          class="model-menu-check"
+                        />
                       </button>
-                    </template>
-                    <template v-else-if="modelMenuView === 'models'">
-                      <div class="model-menu-head">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          class="model-menu-back"
-                          :title="t('返回')"
-                          @click="modelMenuView = 'root'"
-                        >
-                          <AppIcon name="chevron-left" :size="14" />
-                        </button>
-                        <span>{{ t('选择模型') }}</span>
-                      </div>
-                      <div class="model-menu-list">
-                        <div v-for="provider in selectableProviders" :key="provider.type" class="model-menu-group">
-                          <div class="model-menu-group-title">{{ t(provider.name) }}</div>
-                          <button
-                            v-for="model in provider.models || []"
-                            :key="`${provider.type}::${model.id}`"
-                            type="button"
-                            role="menuitem"
-                            class="model-menu-option"
-                            :class="{
-                              active: provider.type === selectedProvider && model.id === selectedModel
-                            }"
-                            @click="chooseModel(provider.type, model.id)"
-                          >
-                            <span class="model-menu-option-name">{{ model.name }}</span>
-                            <span
-                              v-if="provider.type === selectedProvider && model.id === selectedModel"
-                              class="model-menu-dot"
-                              :title="t('当前选中')"
-                              :aria-label="t('当前选中')"
-                            />
-                          </button>
-                        </div>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <div class="model-menu-head">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          class="model-menu-back"
-                          :title="t('返回')"
-                          @click="modelMenuView = 'root'"
-                        >
-                          <AppIcon name="chevron-left" :size="14" />
-                        </button>
-                        <span>{{ t('推理等级') }}</span>
-                      </div>
-                      <div class="model-menu-list">
-                        <button
-                          v-for="level in reasoningLevels"
-                          :key="level.value"
-                          type="button"
-                          role="menuitem"
-                          class="model-menu-option"
-                          :class="{ active: thinkingMode === level.value }"
-                          @click="chooseReasoningLevel(level.value)"
-                        >
-                          <span class="model-menu-option-name">
-                            {{ t(level.label) }}
-                            <span class="model-menu-option-hint">{{ t(level.hint) }}</span>
-                          </span>
-                          <AppIcon
-                            v-if="thinkingMode === level.value"
-                            name="check"
-                            :size="14"
-                            :stroke-width="2.4"
-                            class="model-menu-check"
-                          />
-                        </button>
-                      </div>
-                    </template>
+                    </div>
                   </div>
                 </div>
                 <button
@@ -457,7 +395,7 @@
                 </span>
               </WorkspaceHoverCard>
             </div>
-            <div v-if="currentMessages.length" class="chat-stats">
+            <div v-if="showUsage && currentMessages.length" class="chat-stats">
               <button
                 class="stat-chip"
                 :class="{ open: usageDetail === 'context' }"
@@ -530,6 +468,22 @@
                       })
                     }}
                   </div>
+                  <div v-if="currentSession" class="usage-pop-actions">
+                    <AppButton size="xs" :disabled="loading || compressBusy" @click="compressNow">
+                      {{ compressBusy ? t('压缩中…') : t('立即压缩') }}
+                    </AppButton>
+                    <AppButton
+                      v-if="currentSession.context?.summary"
+                      variant="ghost"
+                      size="xs"
+                      @click="contextSummaryOpen = !contextSummaryOpen"
+                    >
+                      {{ contextSummaryOpen ? t('收起摘要') : t('查看摘要') }}
+                    </AppButton>
+                  </div>
+                  <div v-if="contextSummaryOpen && currentSession?.context?.summary" class="usage-pop-summary">
+                    {{ currentSession.context.summary }}
+                  </div>
                 </template>
                 <template v-else-if="usageDetail === 'rate'">
                   <div class="usage-pop-title">{{ t('Token 速率') }}</div>
@@ -551,9 +505,11 @@
                     ><b>{{ formatTokens(sessionPromptTokens) }}</b> <span>{{ t('输出') }}</span
                     ><b>{{ formatTokens(sessionCompletionTokens) }}</b> <span>{{ t('合计') }}</span
                     ><b>{{ formatTokens(sessionTokenTotal) }}</b> <span>{{ t('请求次数') }}</span
-                    ><b>{{ t('{count} 次', { count: sessionCallCount }) }}</b>
+                    ><b>{{ t('{count} 次', { count: sessionCallCount }) }}</b> <span>{{ t('估算费用') }}</span
+                    ><b>{{ costDisplay }}</b>
                   </div>
                   <div v-if="sessionUsageEstimated" class="usage-pop-note">{{ t('部分用量为本地估算值') }}</div>
+                  <div v-if="hasCostData" class="usage-pop-note">{{ t('费用为按模型价格估算值，仅供参考') }}</div>
                 </template>
                 <template v-else>
                   <div class="usage-pop-title">{{ t('缓存命中') }}</div>
@@ -570,8 +526,8 @@
             </div>
           </div>
         </div>
-        <input ref="imageInput" type="file" accept="image/*" multiple class="hidden-file" @change="onImagePicked" />
-        <input ref="fileInput" type="file" multiple class="hidden-file" @change="onFilePicked" />
+        <AppFilePicker ref="imageInput" accept="image/*" multiple class="hidden-file" @change="onImagePicked" />
+        <AppFilePicker ref="fileInput" multiple class="hidden-file" @change="onFilePicked" />
       </main>
       <div class="context-scrim" :class="{ 'is-open': contextPanelOpen }" @click="toggleContextPanel" />
       <div class="context-resize-handle" :class="{ 'is-hidden': !contextPanelOpen }" @mousedown="startContextResize" />
@@ -1029,14 +985,9 @@
                   readonly
                   :placeholder="t('选择工作区对应的项目目录')"
                 />
-                <button
-                  v-if="!workspaceEditPath"
-                  type="button"
-                  class="btn btn-secondary btn-sm"
-                  @click="chooseWorkspaceDirectory"
-                >
+                <AppButton v-if="!workspaceEditPath" type="button" size="sm" @click="chooseWorkspaceDirectory">
                   {{ t('选择目录') }}
-                </button>
+                </AppButton>
               </div>
             </div>
             <div class="workspace-field">
@@ -1094,19 +1045,29 @@
             <p v-if="workspaceFormError" class="workspace-form-error">{{ workspaceFormError }}</p>
           </div>
           <div class="workspace-dialog-actions">
-            <button type="button" class="btn btn-secondary" @click="closeWorkspaceDialog">{{ t('取消') }}</button>
-            <button type="button" class="btn btn-primary" @click="submitWorkspace">
+            <AppButton type="button" @click="closeWorkspaceDialog">{{ t('取消') }}</AppButton>
+            <AppButton type="button" variant="primary" @click="submitWorkspace">
               {{ workspaceEditPath ? t('保存') : t('创建') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
     </Teleport>
+
+    <SendToMenu
+      :visible="sendMenu.show"
+      :x="sendMenu.x"
+      :y="sendMenu.y"
+      :resource="sendResource"
+      exclude-path="/chat"
+      @close="sendMenu.show = false"
+      @sent="onMessageSendDone"
+    />
   </PageLayout>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated, nextTick, watch } from 'vue'
+import { ref, computed, inject, onMounted, onUnmounted, onActivated, onDeactivated, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 defineOptions({ name: 'Chat' })
@@ -1119,20 +1080,24 @@ import {
   openExternal,
   openSettings,
   getAiProviders,
+  imageRead,
   platform as hostPlatform
 } from '@/api'
 import {
   previewImage,
+  SPLIT_SECONDARY_KEY,
   useChatSessions,
   useChatStream,
   useChatUsage,
   useConfig,
   usePaneResize,
+  useSendReceiver,
   useToast
 } from '@/composables'
 import { copyToClipboard } from '@/utils/clipboard'
 import { formatAccelerator, matchesAccelerator, parseAccelerator } from '@/utils/shortcut'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
+import { SEND_DEFAULT_CHANNEL } from '@shared/sendTo'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
 import { joinPath } from '@/utils/path'
@@ -1143,8 +1108,10 @@ import {
   normalizeAiMaxAttachments,
   normalizeAiMaxImageMb,
   normalizeAiMaxTextKb,
-  normalizeToolPolicy
+  normalizeToolPolicy,
+  TOOL_POLICY_OPTIONS
 } from '@shared/aiBehavior'
+import { modelSupportsImage as modelInfoSupportsImage } from '@shared/aiAttachments'
 import MessageDialog from '@/components/MessageDialog.vue'
 import ChatApprovalCard from './chat/components/ChatApprovalCard.vue'
 import WorkspaceHoverCard from './chat/components/WorkspaceHoverCard.vue'
@@ -1152,13 +1119,18 @@ import RunTracePanel from './chat/components/RunTracePanel.vue'
 import MemoryPanel from './chat/components/MemoryPanel.vue'
 import SessionRail from './chat/SessionRail.vue'
 import MessageList from './chat/MessageList.vue'
+import SendToMenu from '@/components/SendToMenu.vue'
+import SettingModelPicker from '@/components/settings/SettingModelPicker.vue'
+import SettingSelect from '@/components/settings/SettingSelect.vue'
 import SplitHandle from '@/components/SplitHandle.vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
+import AppFilePicker from '@/components/AppFilePicker.vue'
 const THINKING_PREFS_KEY = 'chat_thinking_prefs'
 const ARTIFACT_ACTIONS = new Set(['write', 'append', 'mkdir', 'copy', 'move'])
 const WORKSPACE_META_KEY = 'chat_workspace_meta'
@@ -1184,6 +1156,7 @@ const WORKSPACE_COLORS = [
 ]
 
 const { config } = useConfig()
+const showUsage = computed(() => config.value?.ai?.usage?.show !== false)
 const compressThreshold = computed(
   () => normalizeAiCompressThreshold(config.value?.ai.context.compress_threshold) / 100
 )
@@ -1202,7 +1175,21 @@ const composerPlaceholder = computed(() => {
 })
 const route = useRoute()
 const router = useRouter()
+const splitSecondary = inject(SPLIT_SECONDARY_KEY, null)
 const { showSuccess, showError } = useToast()
+const sendMenu = ref({ show: false, x: 0, y: 0 })
+const sendResource = ref(null)
+
+function openMessageSendMenu({ message, event }) {
+  if (!message?.content?.trim()) return
+  sendResource.value = { kind: 'text', title: t('AI 回复'), text: message.content }
+  const rect = event.currentTarget.getBoundingClientRect()
+  sendMenu.value = { show: true, x: rect.right - 252, y: rect.bottom + 6 }
+}
+
+function onMessageSendDone(target) {
+  showSuccess(t('已发送到 {name}', { name: t(target.name) }))
+}
 
 const workspaceMeta = ref({})
 const workspaceMenu = ref(null)
@@ -1311,8 +1298,12 @@ const attachMenuOpen = ref(false)
 const commandMenuOpen = ref(false)
 const commandMenuFromSlash = ref(false)
 const modelMenuOpen = ref(false)
-const modelMenuView = ref('root')
 const approvalMode = ref('all')
+const approvalModeOptions = computed(() => [
+  ...TOOL_POLICY_OPTIONS,
+  { value: 'chat', label: '仅对话', hint: '不调用任何工具，仅进行对话', icon: 'message-square', tone: 'muted' }
+])
+const contextSummaryOpen = ref(false)
 const thinkingMode = ref('auto')
 const reasoningLevels = [
   {
@@ -1628,13 +1619,28 @@ const selectableProviders = computed(() =>
   providers.value.filter((provider) => provider.hasApiKey && (provider.models || []).length > 0)
 )
 const selectedModelInfo = computed(() => models.value.find((model) => model.id === selectedModel.value))
+const chatModelOptions = computed(() =>
+  selectableProviders.value.flatMap((provider) =>
+    (provider.models || []).map((model) => ({
+      value: `${provider.type}:${model.id}`,
+      label: `${provider.custom ? provider.name : t(provider.name)} · ${model.name || model.id}`
+    }))
+  )
+)
+const selectedModelValue = computed(() =>
+  selectedProvider.value && selectedModel.value ? `${selectedProvider.value}:${selectedModel.value}` : ''
+)
+const selectedModelLabel = computed(() => {
+  if (!selectedModel.value) return ''
+  const provider = providers.value.find((item) => item.type === selectedProvider.value)
+  const providerName = provider ? (provider.custom ? provider.name : t(provider.name)) : ''
+  const modelName = selectedModelInfo.value?.name || selectedModel.value
+  return providerName ? `${providerName} · ${modelName}` : modelName
+})
 const reasoningLevelLabel = computed(() =>
   t(reasoningLevels.find((level) => level.value === thinkingMode.value)?.label || t('自动'))
 )
-const modelSupportsImage = computed(() => {
-  const inputTypes = selectedModelInfo.value?.inputTypes
-  return !Array.isArray(inputTypes) || inputTypes.length === 0 || inputTypes.includes('image')
-})
+const modelSupportsImage = computed(() => modelInfoSupportsImage(selectedModelInfo.value))
 const modelSupportsThinking = computed(() => Boolean(selectedModelInfo.value?.thinking))
 const canSend = computed(
   () => !loading.value && hasCurrentApiKey.value && (Boolean(inputText.value.trim()) || attachments.value.length > 0)
@@ -1663,6 +1669,8 @@ const {
   rateDisplay,
   totalDisplay,
   cacheDisplay,
+  costDisplay,
+  hasCostData,
   toggleUsageDetail,
   formatTokens
 } = useChatUsage({ currentSession, selectedModelInfo })
@@ -1674,6 +1682,7 @@ const {
   tracePanelKey,
   rollbackTarget,
   rollbackBusy,
+  compressBusy,
   currentRequestId,
   respondApproval,
   requestRollback,
@@ -1681,6 +1690,7 @@ const {
   openRunTrace,
   confirmRollback,
   resumePendingStream,
+  compressNow,
   sendMessage,
   continueRun,
   stopResponse
@@ -1771,13 +1781,21 @@ async function loadProviders() {
 }
 
 function toggleModelMenu() {
-  if (selectableProviders.value.length === 0) return
+  if (!modelSupportsThinking.value) return
   modelMenuOpen.value = !modelMenuOpen.value
-  if (modelMenuOpen.value) modelMenuView.value = 'root'
 }
 
 function closeModelMenu() {
   modelMenuOpen.value = false
+}
+
+function chooseModelValue(value) {
+  const [type, ...rest] = String(value || '').split(':')
+  const modelId = rest.join(':').trim()
+  if (!type || !modelId) return
+  const provider = selectableProviders.value.find((item) => item.type === type)
+  if (!provider || !(provider.models || []).some((model) => model.id === modelId)) return
+  chooseModel(type, modelId)
 }
 
 function chooseModel(type, modelId) {
@@ -2370,7 +2388,7 @@ function startEditMessage({ index, message }) {
   attachments.value = (message.attachments || []).map((att) => ({ ...att, id: generateId() }))
   nextTick(() => {
     resizeInput()
-    const el = inputRef.value
+    const el = inputRef.value?.el
     if (!el) return
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
@@ -2388,7 +2406,7 @@ function cancelEditMessage() {
 }
 
 function resizeInput() {
-  const el = inputRef.value
+  const el = inputRef.value?.el
   if (!el) return
   el.style.height = 'auto'
   el.style.height = `${Math.min(el.scrollHeight, 180)}px`
@@ -2416,7 +2434,7 @@ function insertCommandTemplate(template) {
   commandMenuFromSlash.value = false
   nextTick(() => {
     resizeInput()
-    const el = inputRef.value
+    const el = inputRef.value?.el
     if (!el) return
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
@@ -2536,6 +2554,49 @@ async function addFiles(files, kindHint) {
   resizeInput()
 }
 
+async function receiveSendImage(resource) {
+  if (!resource) return
+  if (!modelSupportsImage.value) {
+    showError(
+      t('{model} 未启用图片输入，可在设置 > 模型中开启', { model: selectedModelInfo.value?.name || t('当前模型') })
+    )
+    return
+  }
+  const attachmentLimit = maxAttachments.value
+  if (attachments.value.length >= attachmentLimit) {
+    showError(t('最多添加 {count} 个附件', { count: attachmentLimit }))
+    return
+  }
+  const imageLimit = maxImageBytes.value
+  try {
+    let dataUrl = ''
+    let size = 0
+    if (resource.dataUrl) {
+      dataUrl = resource.dataUrl
+      size = Math.ceil(((dataUrl.length - dataUrl.indexOf(',') - 1) * 3) / 4)
+    } else {
+      const res = await imageRead(resource.path)
+      if (!res?.success) {
+        showError(res?.error || t('读取图片失败'))
+        return
+      }
+      const blob = new Blob([res.data], { type: res.mime || 'image/png' })
+      size = blob.size
+      dataUrl = await prepareImage(blob)
+    }
+    if (size > imageLimit) {
+      showError(t('{name} 超过 {size}MB，已跳过', { name: resource.title, size: Math.round(imageLimit / 1024 / 1024) }))
+      return
+    }
+    attachments.value.push({ id: generateId(), kind: 'image', name: resource.title || t('图片'), size, dataUrl })
+    await nextTick()
+    resizeInput()
+    inputRef.value?.focus()
+  } catch {
+    showError(t('无法读取图片 {name}', { name: resource.title || '' }))
+  }
+}
+
 function closePlusMenu() {
   attachMenuOpen.value = false
   commandMenuOpen.value = false
@@ -2576,7 +2637,28 @@ function handleGlobalKeydown(event) {
   handleOutsideClick()
 }
 
+function consumeRouteTab() {
+  if (splitSecondary) return
+  const tab = typeof route.query.tab === 'string' ? route.query.tab : ''
+  if (!tab) return
+  switchChatTab(tab)
+  const query = { ...route.query }
+  delete query.tab
+  router.replace({ path: route.path, query })
+}
+
+function consumeRouteSession() {
+  if (splitSecondary) return
+  const id = typeof route.query.session === 'string' ? route.query.session : ''
+  if (!id) return
+  if (sessions.value.some((session) => session.id === id)) selectSession(id)
+  const query = { ...route.query }
+  delete query.session
+  router.replace({ path: route.path, query })
+}
+
 function consumeRoutePrompt() {
+  if (splitSecondary) return
   const prompt = typeof route.query.prompt === 'string' ? route.query.prompt : ''
   if (!prompt) return
   inputText.value = prompt
@@ -2585,6 +2667,31 @@ function consumeRoutePrompt() {
     inputRef.value?.focus()
     resizeInput()
   })
+}
+
+if (!splitSecondary) {
+  useSendReceiver(
+    '/chat',
+    ref(true),
+    (resource) => {
+      inputText.value = resource.text
+      nextTick(() => {
+        inputRef.value?.focus()
+        resizeInput()
+      })
+    },
+    SEND_DEFAULT_CHANNEL,
+    () => route.path === '/chat'
+  )
+  useSendReceiver(
+    '/chat',
+    ref(true),
+    (resource) => {
+      void receiveSendImage(resource)
+    },
+    'image',
+    () => route.path === '/chat'
+  )
 }
 
 onMounted(async () => {
@@ -2596,6 +2703,8 @@ onMounted(async () => {
   refreshWorkspaceInfo()
   refreshRunStats()
   applyDraft(currentSessionId.value)
+  consumeRouteTab()
+  consumeRouteSession()
   consumeRoutePrompt()
   suppressAutoScroll.value = true
   loadProviders()
@@ -2607,6 +2716,20 @@ onMounted(async () => {
   resizeInput()
   resumePendingStream()
 })
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === 'string' && tab) consumeRouteTab()
+  }
+)
+
+watch(
+  () => route.query.session,
+  (session) => {
+    if (typeof session === 'string' && session) consumeRouteSession()
+  }
+)
 
 watch(
   () => route.query.prompt,

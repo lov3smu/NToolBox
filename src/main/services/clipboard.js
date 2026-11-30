@@ -88,6 +88,14 @@ export function getClipboardState() {
   return { entries: entries.map(publicEntry), paused }
 }
 
+export function readClipboardText() {
+  try {
+    return { success: true, text: clipboard.readText() }
+  } catch (error) {
+    return { success: false, text: '', error: error.message }
+  }
+}
+
 function broadcast() {
   const state = getClipboardState()
   for (const win of BrowserWindow.getAllWindows()) {

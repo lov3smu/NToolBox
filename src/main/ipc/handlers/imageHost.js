@@ -53,7 +53,7 @@ export function registerImageHostHandlers(handle) {
       return {
         success: false,
         results: [],
-        error: '剪贴板中没有图片',
+        error: t('剪贴板中没有图片'),
         history: state.history
       }
     }

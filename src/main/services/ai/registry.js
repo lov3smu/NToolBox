@@ -11,6 +11,8 @@ import OpenAIProvider from './providers/OpenAIProvider.js'
 import GoogleProvider from './providers/GoogleProvider.js'
 import AnthropicProvider from './providers/AnthropicProvider.js'
 import { OllamaProvider, LmStudioProvider } from './providers/LocalProviders.js'
+import CustomProvider from './providers/CustomProvider.js'
+import { isCustomProviderId } from '../../../shared/customProviders.js'
 
 // 新增服务商只需在此登记一条：元数据、能力、自动降级顺序和构造器都在这里
 export const PROVIDER_REGISTRY = {
@@ -214,10 +216,27 @@ export const AUTO_PRIORITY = Object.freeze(
 
 export const DEFAULT_CONTEXT_WINDOW = 131072
 
+const CUSTOM_PROVIDER_ENTRY = Object.freeze({
+  name: '自定义服务商',
+  description: '自定义 OpenAI 兼容服务商',
+  docsUrl: '',
+  envKey: '',
+  defaultBaseUrl: '',
+  requiresGroupId: false,
+  requiresEndpointId: false,
+  requiresApiKey: true,
+  autoPriority: 100,
+  contextWindow: DEFAULT_CONTEXT_WINDOW,
+  custom: true,
+  Provider: CustomProvider
+})
+
 export function getContextWindow(providerType) {
   return PROVIDER_REGISTRY[providerType]?.contextWindow || DEFAULT_CONTEXT_WINDOW
 }
 
 export function getProviderEntry(providerType) {
-  return PROVIDER_REGISTRY[providerType] || null
+  if (PROVIDER_REGISTRY[providerType]) return PROVIDER_REGISTRY[providerType]
+  if (isCustomProviderId(providerType)) return CUSTOM_PROVIDER_ENTRY
+  return null
 }

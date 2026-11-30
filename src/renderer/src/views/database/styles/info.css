@@ -266,19 +266,22 @@
   }
 
   .info-ddl {
+    flex: 1;
+    min-height: 0;
     font-size: var(--font-size-sm);
     font-family: var(--font-mono);
     background: var(--panel-muted);
     padding: 12px;
     border-radius: var(--radius-sm);
     overflow: auto;
-    height: 100%;
     white-space: pre;
     margin: 0;
     line-height: 1.5;
   }
 
   .info-ddl-content {
+    display: flex;
+    flex-direction: column;
     height: 100%;
     overflow: hidden;
   }

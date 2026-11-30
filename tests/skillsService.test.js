@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 
 const testUserData = path.join(os.tmpdir(), `ntoolbox-skills-${process.pid}`)
 const userSkillDir = path.join(testUserData, 'skills', 'json-format')
+const scriptSkillDir = path.join(testUserData, 'skills', 'script-skill')
 const testFileBase = path.join(testUserData, 'files')
 
 const chatMock = vi.fn(async () => ({ success: true, content: 'prompt-result' }))
@@ -55,7 +56,19 @@ let skills
 
 beforeAll(async () => {
   fs.mkdirSync(userSkillDir, { recursive: true })
+  fs.mkdirSync(scriptSkillDir, { recursive: true })
   fs.mkdirSync(testFileBase, { recursive: true })
+  fs.writeFileSync(
+    path.join(scriptSkillDir, 'skill.json'),
+    JSON.stringify({
+      name: 'script-skill',
+      version: '1.0.0',
+      description: '用户脚本技能',
+      author: 'test',
+      handler: 'handler.js',
+      parameters: { type: 'object', properties: {} }
+    })
+  )
   fs.writeFileSync(
     path.join(userSkillDir, 'skill.json'),
     JSON.stringify({
@@ -66,6 +79,9 @@ beforeAll(async () => {
       parameters: { type: 'object', properties: {} }
     })
   )
+
+  const handlerPath = path.join(scriptSkillDir, 'handler.js')
+  fs.writeFileSync(handlerPath, "export default async () => ({ success: true, content: 'script-ok' })\n")
 
   skills = await import('../src/main/services/extensions/skills.js')
   await skills.initSkills()
@@ -84,6 +100,24 @@ describe('skills service', () => {
     expect(codeReview.hasPrompt).toBe(true)
     expect(manager.getSkill('file-ops').type).toBe('builtin')
     expect(manager.getToolDefinitions().some((tool) => tool.function.name === 'file-ops')).toBe(true)
+  })
+
+  it('applies skill description overrides to tool definitions', async () => {
+    const configModule = await import('../src/main/services/config')
+    configModule.getConfig.mockReturnValueOnce({
+      ai: { provider: 'bailian' },
+      sql_generator: { base_path: testFileBase },
+      extensions: {
+        mcp_servers: [],
+        disabled_skills: [],
+        skill_overrides: { 'file-ops': { description: '覆盖后的描述' } }
+      }
+    })
+    const tool = skills
+      .getSkillsManager()
+      .getToolDefinitions()
+      .find((entry) => entry.function.name === 'file-ops')
+    expect(tool.function.description).toBe('覆盖后的描述')
   })
 
   it('rejects calls that miss required parameters', async () => {
@@ -178,5 +212,77 @@ describe('skills service', () => {
     )
     expect(outside.success).toBe(false)
     expect(outside.error).toContain('允许范围')
+  })
+
+  it('requires approval before running a user skill handler', async () => {
+    const listed = skills.getSkills().find((skill) => skill.name === 'script-skill')
+    expect(listed.approvalRequired).toBe(true)
+    expect(listed.handlerApproved).toBe(false)
+
+    const blocked = await skills.executeSkill('script-skill', {})
+    expect(blocked.success).toBe(false)
+    expect(blocked.needsApproval).toBe(true)
+
+    const approved = await skills.approveSkillHandler('script-skill')
+    expect(approved.success).toBe(true)
+    expect(skills.getSkillApproval('script-skill').approved).toBe(true)
+
+    const result = await skills.executeSkill('script-skill', {})
+    expect(result.success).toBe(true)
+    expect(result.content).toBe('script-ok')
+  })
+
+  it('invalidates approval after the handler changes', async () => {
+    await skills.approveSkillHandler('script-skill')
+    fs.writeFileSync(
+      path.join(scriptSkillDir, 'handler.js'),
+      "export default async () => ({ success: true, content: 'script-v2' })\n"
+    )
+
+    const blocked = await skills.executeSkill('script-skill', {})
+    expect(blocked.success).toBe(false)
+    expect(blocked.needsApproval).toBe(true)
+
+    await skills.approveSkillHandler('script-skill')
+    const result = await skills.executeSkill('script-skill', {})
+    expect(result.success).toBe(true)
+  })
+
+  it('drops the stored approval when the skill is uninstalled', async () => {
+    await skills.approveSkillHandler('script-skill')
+    const removed = await skills.uninstallSkill('script-skill')
+    expect(removed.success).toBe(true)
+    expect(skills.getSkillApproval('script-skill').required).toBe(false)
+  })
+
+  it('replaces an existing user skill atomically', async () => {
+    const sourceDir = path.join(testUserData, 'source-atomic')
+    fs.mkdirSync(sourceDir, { recursive: true })
+    const writeManifest = (version) =>
+      fs.writeFileSync(
+        path.join(sourceDir, 'skill.json'),
+        JSON.stringify({
+          name: 'atomic-skill',
+          version,
+          description: 'atomic replace test',
+          author: 'test',
+          parameters: { type: 'object', properties: {} }
+        })
+      )
+
+    writeManifest('1.0.0')
+    const first = await skills.installSkill(sourceDir, { overwrite: true })
+    expect(first.success).toBe(true)
+
+    const target = path.join(skills.getUserSkillsDirectory(), 'atomic-skill')
+    expect(JSON.parse(fs.readFileSync(path.join(target, 'skill.json'), 'utf8')).version).toBe('1.0.0')
+
+    writeManifest('2.0.0')
+    const second = await skills.installSkill(sourceDir, { overwrite: true })
+    expect(second.success).toBe(true)
+    expect(JSON.parse(fs.readFileSync(path.join(target, 'skill.json'), 'utf8')).version).toBe('2.0.0')
+
+    const leftovers = fs.readdirSync(skills.getUserSkillsDirectory()).filter((name) => name.startsWith('.install-'))
+    expect(leftovers).toEqual([])
   })
 })

@@ -33,7 +33,7 @@
               {{ t(item.label) }}
             </button>
             <span class="devt-spacer" />
-            <button class="btn btn-secondary btn-sm" :disabled="!input" @click="clearAll">{{ t('清空') }}</button>
+            <AppButton size="sm" :disabled="!input" @click="clearAll">{{ t('清空') }}</AppButton>
           </div>
           <div v-else class="codec-chain">
             <div v-for="(step, index) in chainSteps" :key="index" class="codec-chain-step">
@@ -61,7 +61,7 @@
               </button>
               <span class="devt-hint">{{ t('按顺序依次执行，每一步的输出作为下一步输入') }}</span>
               <span class="devt-spacer" />
-              <button class="btn btn-secondary btn-sm" :disabled="!input" @click="clearAll">{{ t('清空') }}</button>
+              <AppButton size="sm" :disabled="!input" @click="clearAll">{{ t('清空') }}</AppButton>
             </div>
           </div>
         </div>
@@ -104,9 +104,9 @@
             />
             <div v-if="errorMessage" class="devt-error">{{ errorMessage }}</div>
             <div class="devt-actions">
-              <button v-if="!isChain" class="btn btn-secondary" @click="swap">
+              <AppButton v-if="!isChain" @click="swap">
                 {{ t('交换并反转方向') }}
-              </button>
+              </AppButton>
               <CopyButton :text="output" :label="t('复制结果')" variant="primary" />
             </div>
           </div>
@@ -120,6 +120,7 @@
 import { computed, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { t } from '@/i18n'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import AppSelect from '@/components/AppSelect.vue'

@@ -40,7 +40,15 @@ import {
   normalizeAiAgentRuntime,
   normalizeAiToolResultBudget,
   parseScenarioModel,
-  normalizeScenarioModels
+  normalizeScenarioModels,
+  AI_TOOL_ALLOWLIST_MAX,
+  normalizeToolAllowlist,
+  isToolAllowedByList,
+  normalizeMcpToolGrants,
+  normalizeAiRetryConfig,
+  normalizeAiUsageConfig,
+  AI_RETRY_ATTEMPTS_DEFAULT,
+  AI_RETRY_BASE_DELAY_DEFAULT
 } from '../src/shared/aiBehavior.js'
 
 describe('tool policy', () => {
@@ -251,12 +259,62 @@ describe('scenario models', () => {
       compression: 'invalid',
       other: 'x:y'
     })
-    expect(result).toEqual({ planner: 'bailian:qwen3.8-flash', compression: '' })
+    expect(result).toEqual({ planner: 'bailian:qwen3.8-flash', compression: '', inline: '' })
     expect(Object.keys(result)).toEqual([...SCENARIO_MODEL_KEYS])
   })
 
   it('returns empty defaults for non-object input', () => {
-    expect(normalizeScenarioModels(null)).toEqual({ planner: '', compression: '' })
-    expect(normalizeScenarioModels([])).toEqual({ planner: '', compression: '' })
+    expect(normalizeScenarioModels(null)).toEqual({ planner: '', compression: '', inline: '' })
+    expect(normalizeScenarioModels([])).toEqual({ planner: '', compression: '', inline: '' })
+  })
+})
+
+describe('tool allowlist and MCP grants', () => {
+  it('normalizes tool allowlist entries', () => {
+    expect(normalizeToolAllowlist(null)).toEqual([])
+    expect(normalizeToolAllowlist([' file-ops ', 'file-ops', '', 'memory'])).toEqual(['file-ops', 'memory'])
+    const long = Array.from({ length: AI_TOOL_ALLOWLIST_MAX + 10 }, (_, index) => `tool-${index}`)
+    expect(normalizeToolAllowlist(long)).toHaveLength(AI_TOOL_ALLOWLIST_MAX)
+  })
+
+  it('treats an empty allowlist as unrestricted', () => {
+    expect(isToolAllowedByList([], 'file-ops')).toBe(true)
+    expect(isToolAllowedByList(null, 'file-ops')).toBe(true)
+    expect(isToolAllowedByList(['memory'], 'file-ops')).toBe(false)
+    expect(isToolAllowedByList(['memory'], 'memory')).toBe(true)
+  })
+
+  it('keeps only valid mcp:server:tool grants', () => {
+    expect(normalizeMcpToolGrants(null)).toEqual([])
+    expect(
+      normalizeMcpToolGrants(['mcp:github:create_issue', 'file-ops:write', 'mcp:github:create_issue', 'mcp:'])
+    ).toEqual(['mcp:github:create_issue'])
+  })
+})
+
+describe('retry and usage config', () => {
+  it('clamps retry attempts and base delay with defaults', () => {
+    expect(normalizeAiRetryConfig(null)).toEqual({
+      attempts: AI_RETRY_ATTEMPTS_DEFAULT,
+      baseDelayMs: AI_RETRY_BASE_DELAY_DEFAULT
+    })
+    expect(normalizeAiRetryConfig({ attempts: 0, base_delay_ms: 400 })).toEqual({
+      attempts: 0,
+      baseDelayMs: 400
+    })
+    expect(normalizeAiRetryConfig({ attempts: 99, base_delay_ms: 99999 })).toEqual({
+      attempts: 5,
+      baseDelayMs: 5000
+    })
+    expect(normalizeAiRetryConfig({ attempts: -1, base_delay_ms: 0 })).toEqual({
+      attempts: 0,
+      baseDelayMs: 200
+    })
+  })
+
+  it('defaults usage display to on', () => {
+    expect(normalizeAiUsageConfig(null)).toEqual({ show: true })
+    expect(normalizeAiUsageConfig({ show: false })).toEqual({ show: false })
+    expect(normalizeAiUsageConfig({ show: 'yes' })).toEqual({ show: true })
   })
 })

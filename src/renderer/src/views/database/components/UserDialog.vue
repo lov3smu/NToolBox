@@ -12,15 +12,15 @@
         </h3>
         <div class="dialog-header-actions">
           <span v-if="userDialog.loading" class="user-hint">{{ t('刷新中…') }}</span>
-          <button class="btn btn-sm btn-secondary" :disabled="userDialog.loading" @click="loadUsers">
+          <AppButton size="sm" :disabled="userDialog.loading" @click="loadUsers">
             {{ t('刷新') }}
-          </button>
-          <button class="btn btn-sm btn-primary" :disabled="userDialog.actionLoading" @click="openUserForm('create')">
+          </AppButton>
+          <AppButton variant="primary" size="sm" :disabled="userDialog.actionLoading" @click="openUserForm('create')">
             {{ t('新建用户') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeUserDialog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeUserDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-content user-dialog-content">
@@ -66,34 +66,22 @@
               <div class="user-detail-header">
                 <div class="user-detail-title" :title="accountLabel">{{ accountLabel }}</div>
                 <div class="user-detail-actions">
-                  <button
-                    class="btn btn-xs btn-secondary"
-                    :disabled="userDialog.actionLoading"
-                    @click="openUserForm('grant')"
-                  >
+                  <AppButton size="xs" :disabled="userDialog.actionLoading" @click="openUserForm('grant')">
                     {{ t('授权') }}
-                  </button>
-                  <button
-                    class="btn btn-xs btn-secondary"
-                    :disabled="userDialog.actionLoading"
-                    @click="openUserForm('password')"
-                  >
+                  </AppButton>
+                  <AppButton size="xs" :disabled="userDialog.actionLoading" @click="openUserForm('password')">
                     {{ t('修改密码') }}
-                  </button>
-                  <button
-                    class="btn btn-xs btn-secondary"
+                  </AppButton>
+                  <AppButton
+                    size="xs"
                     :disabled="userDialog.actionLoading"
                     @click="copyUserAccount(userDialog.selected)"
                   >
                     {{ t('复制账户') }}
-                  </button>
-                  <button
-                    class="btn btn-xs btn-secondary danger"
-                    :disabled="userDialog.actionLoading"
-                    @click="deleteSelectedUser"
-                  >
+                  </AppButton>
+                  <AppButton size="xs" class="danger" :disabled="userDialog.actionLoading" @click="deleteSelectedUser">
                     {{ t('删除') }}
-                  </button>
+                  </AppButton>
                 </div>
               </div>
 
@@ -124,11 +112,15 @@
                   <div class="user-form-grid">
                     <label class="user-form-field">
                       <span>{{ t('范围') }}</span>
-                      <select v-model="userDialog.form.scope" class="select-field">
-                        <option value="global">{{ t('全局 (*.*)') }}</option>
-                        <option value="database">{{ t('数据库 (db.*)') }}</option>
-                        <option value="table">{{ t('表 (db.table)') }}</option>
-                      </select>
+                      <AppSelect
+                        v-model="userDialog.form.scope"
+                        block
+                        :options="[
+                          { value: 'global', label: t('全局 (*.*)') },
+                          { value: 'database', label: t('数据库 (db.*)') },
+                          { value: 'table', label: t('表 (db.table)') }
+                        ]"
+                      />
                     </label>
                     <label v-if="userDialog.form.scope !== 'global'" class="user-form-field">
                       <span>{{ t('数据库') }}</span>
@@ -158,32 +150,30 @@
 
                 <div class="user-form-actions">
                   <template v-if="userDialog.form.mode === 'grant'">
-                    <button
-                      class="btn btn-sm btn-primary"
+                    <AppButton
+                      variant="primary"
+                      size="sm"
                       :disabled="userDialog.actionLoading"
                       @click="submitUserForm('grant')"
                     >
                       {{ t('授予') }}
-                    </button>
-                    <button
-                      class="btn btn-sm btn-secondary"
-                      :disabled="userDialog.actionLoading"
-                      @click="submitUserForm('revoke')"
-                    >
+                    </AppButton>
+                    <AppButton size="sm" :disabled="userDialog.actionLoading" @click="submitUserForm('revoke')">
                       {{ t('撤销') }}
-                    </button>
+                    </AppButton>
                   </template>
-                  <button
+                  <AppButton
                     v-else
-                    class="btn btn-sm btn-primary"
+                    variant="primary"
+                    size="sm"
                     :disabled="userDialog.actionLoading"
                     @click="submitUserForm()"
                   >
                     {{ userDialog.form.mode === 'create' ? t('创建') : t('保存') }}
-                  </button>
-                  <button class="btn btn-sm btn-secondary" :disabled="userDialog.actionLoading" @click="closeUserForm">
+                  </AppButton>
+                  <AppButton size="sm" :disabled="userDialog.actionLoading" @click="closeUserForm">
                     {{ t('取消') }}
-                  </button>
+                  </AppButton>
                 </div>
                 <datalist id="user-db-options">
                   <option v-for="database in databases" :key="database" :value="database" />
@@ -210,7 +200,7 @@
             {{ t('· 数据来自 information_schema（缺少 mysql.user 读取权限）') }}
           </span>
         </span>
-        <button class="btn btn-primary" @click="closeUserDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeUserDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -221,7 +211,9 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
 const databaseStore = inject('database')
 const {
   userDialog,

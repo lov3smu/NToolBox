@@ -8,12 +8,12 @@
       <div class="dialog-header">
         <h3>{{ t('定时备份与导出') }}</h3>
         <div class="health-toolbar">
-          <button class="btn btn-secondary btn-sm" :disabled="backupDialog.loading" @click="loadBackupTasks()">
+          <AppButton size="sm" :disabled="backupDialog.loading" @click="loadBackupTasks()">
             {{ backupDialog.loading ? t('加载中...') : t('刷新') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeBackupDialog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeBackupDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-content">
@@ -23,7 +23,7 @@
             <div class="backup-pane-title">
               {{ t('任务') }}
               <span class="health-count">{{ backupDialog.tasks.length }}</span>
-              <button class="btn btn-secondary btn-sm" @click="resetBackupForm()">{{ t('新建') }}</button>
+              <AppButton size="sm" @click="resetBackupForm()">{{ t('新建') }}</AppButton>
             </div>
             <div v-if="!backupDialog.tasks.length" class="backup-empty">
               {{ backupDialog.loading ? t('正在加载任务...') : t('暂无定时备份任务，右侧可创建第一个任务') }}
@@ -59,15 +59,11 @@
               </div>
               <div v-if="task.lastError" class="backup-task-meta">{{ task.lastError }}</div>
               <div class="backup-task-actions">
-                <button class="btn btn-secondary" @click="editBackupTask(task)">{{ t('编辑') }}</button>
-                <button
-                  class="btn btn-secondary"
-                  :disabled="!!backupDialog.runningId || !task.enabled"
-                  @click="runBackupTask(task)"
-                >
+                <AppButton @click="editBackupTask(task)">{{ t('编辑') }}</AppButton>
+                <AppButton :disabled="!!backupDialog.runningId || !task.enabled" @click="runBackupTask(task)">
                   {{ backupDialog.runningId === task.id ? t('运行中...') : t('立即运行') }}
-                </button>
-                <button class="btn btn-secondary" @click="removeBackupTask(task)">{{ t('删除') }}</button>
+                </AppButton>
+                <AppButton @click="removeBackupTask(task)">{{ t('删除') }}</AppButton>
               </div>
             </div>
           </section>
@@ -88,10 +84,11 @@
               </div>
               <div class="backup-field">
                 <label>{{ t('连接') }}</label>
-                <select v-model="backupDialog.form.connection" class="input-field-inline">
-                  <option value="">{{ t('请选择连接') }}</option>
-                  <option v-for="conn in connections" :key="conn.name" :value="conn.name">{{ conn.name }}</option>
-                </select>
+                <AppSelect
+                  v-model="backupDialog.form.connection"
+                  block
+                  :options="[{ value: '', label: t('请选择连接') }, ...connections.map((conn) => conn.name)]"
+                />
               </div>
               <div class="backup-field">
                 <label>{{ t('数据库') }}</label>
@@ -111,17 +108,11 @@
               </div>
               <div class="backup-field">
                 <label>{{ t('导出格式') }}</label>
-                <select v-model="backupDialog.form.format" class="input-field-inline">
-                  <option v-for="item in BACKUP_FORMATS" :key="item.value" :value="item.value">{{ item.label }}</option>
-                </select>
+                <AppSelect v-model="backupDialog.form.format" block :options="BACKUP_FORMATS" />
               </div>
               <div class="backup-field">
                 <label>{{ t('调度方式') }}</label>
-                <select v-model="backupDialog.form.mode" class="input-field-inline">
-                  <option v-for="item in BACKUP_SCHEDULE_MODES" :key="item.value" :value="item.value">
-                    {{ item.label }}
-                  </option>
-                </select>
+                <AppSelect v-model="backupDialog.form.mode" block :options="BACKUP_SCHEDULE_MODES" />
               </div>
               <div class="backup-field">
                 <label>{{ backupDialog.form.mode === 'interval' ? t('间隔（分钟）') : t('执行时间') }}</label>
@@ -153,27 +144,27 @@
                     class="input-field-inline"
                     :placeholder="backupDialog.defaultDirectory"
                   />
-                  <button class="btn btn-secondary" @click="pickBackupDirectory">{{ t('选择目录') }}</button>
+                  <AppButton @click="pickBackupDirectory">{{ t('选择目录') }}</AppButton>
                 </div>
               </div>
               <div class="backup-field wide">
                 <label class="backup-toggle">
-                  <input v-model="backupDialog.form.enabled" type="checkbox" />
+                  <AppCheckbox v-model="backupDialog.form.enabled" />
                   {{ t('启用任务（关闭后不会自动执行）') }}
                 </label>
               </div>
             </div>
             <div class="backup-form-actions">
-              <button class="btn btn-secondary" @click="resetBackupForm()">{{ t('清空表单') }}</button>
-              <button class="btn btn-primary" :disabled="backupDialog.saving" @click="saveBackupForm">
+              <AppButton @click="resetBackupForm()">{{ t('清空表单') }}</AppButton>
+              <AppButton variant="primary" :disabled="backupDialog.saving" @click="saveBackupForm">
                 {{ backupDialog.saving ? t('保存中...') : backupDialog.form.id ? t('保存修改') : t('创建任务') }}
-              </button>
+              </AppButton>
             </div>
           </section>
         </div>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-primary" @click="closeBackupDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeBackupDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -185,7 +176,10 @@ import { inject } from 'vue'
 import { BACKUP_FORMATS, BACKUP_SCHEDULE_MODES } from '@shared/backupTasks'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const {
   backupDialog,

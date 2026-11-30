@@ -11,8 +11,8 @@ class DeepSeekProvider extends BaseProvider {
       modelsPath: '/models',
       validateModel: 'deepseek-flash',
       models: [
-        { id: 'deepseek-v4-pro', name: 'deepseek-v4-pro', contextWindow: 1000000 },
-        { id: 'deepseek-flash', name: 'deepseek-flash', contextWindow: 1000000 }
+        { id: 'deepseek-v4-pro', name: 'deepseek-v4-pro', contextWindow: 1000000, inputTypes: ['text'] },
+        { id: 'deepseek-flash', name: 'deepseek-flash', contextWindow: 1000000, inputTypes: ['text'] }
       ],
       defaultModel: 'deepseek-v4-pro',
       thinkingStyle: getThinkingStyle('deepseek'),
