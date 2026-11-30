@@ -89,6 +89,18 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withApp({ recent_tools_limit: 999 })))).toBe('app.recent_tools_limit 值不合法')
   })
 
+  it('validates onboarding and pinned tools', () => {
+    expect(validateConfig(createConfig(withApp({ onboarding_done: 'yes' })))).toBe('app.onboarding_done 必须是布尔值')
+    expect(validateConfig(createConfig(withApp({ pinned_tools: {} })))).toBe('app.pinned_tools 必须是数组')
+    expect(validateConfig(createConfig(withApp({ pinned_tools: ['/cron'] })))).toBeNull()
+    expect(validateConfig(createConfig(withApp({ pinned_tools: ['/nope'] })))).toBe('app.pinned_tools 包含无效工具路径')
+    expect(validateConfig(createConfig(withApp({ pinned_tools: ['/settings'] })))).toBe(
+      'app.pinned_tools 包含无效工具路径'
+    )
+    const many = Array.from({ length: 9 }, (_, index) => `/tool-${index}`)
+    expect(validateConfig(createConfig(withApp({ pinned_tools: many })))).toBe('app.pinned_tools 最多置顶 8 个工具')
+  })
+
   it('validates required sql_generator fields', () => {
     expect(validateConfig(createConfig(withSqlGenerator({ base_path: 1 })))).toBe(
       'sql_generator.base_path 必须是字符串'
@@ -227,6 +239,46 @@ describe('validateConfig', () => {
     expect(
       validateConfig(createConfig(withAi({ models: { deepseek: { models: [{ id: 'x', inputTypes: ['audio'] }] } } })))
     ).toBe('ai.models.deepseek.models.inputTypes 值不合法')
+    expect(
+      validateConfig(
+        createConfig(withAi({ models: { deepseek: { models: [{ id: 'x', inputPrice: 1.5, outputPrice: 0 }] } } }))
+      )
+    ).toBeNull()
+    expect(
+      validateConfig(createConfig(withAi({ models: { deepseek: { models: [{ id: 'x', inputPrice: -1 }] } } })))
+    ).toBe('ai.models.deepseek.models.inputPrice 必须是非负数字')
+    expect(
+      validateConfig(createConfig(withAi({ models: { deepseek: { models: [{ id: 'x', outputPrice: 'cheap' }] } } })))
+    ).toBe('ai.models.deepseek.models.outputPrice 必须是非负数字')
+  })
+
+  it('validates ai.monthly_budget', () => {
+    expect(validateConfig(createConfig(withAi({ monthly_budget: 0 })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ monthly_budget: 50 })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ monthly_budget: -1 })))).toBe(
+      'ai.monthly_budget 必须是非负数字（美元）'
+    )
+    expect(validateConfig(createConfig(withAi({ monthly_budget: '50' })))).toBe(
+      'ai.monthly_budget 必须是非负数字（美元）'
+    )
+    expect(validateConfig(createConfig(withAi({ monthly_budget: 100001 })))).toBe('ai.monthly_budget 不能超过 100000')
+  })
+
+  it('validates ai.custom_providers shape', () => {
+    expect(validateConfig(createConfig(withAi({ custom_providers: [] })))).toBeNull()
+    expect(
+      validateConfig(createConfig(withAi({ custom_providers: [{ id: 'custom_abc123', name: '团队网关' }] })))
+    ).toBeNull()
+    expect(validateConfig(createConfig(withAi({ custom_providers: {} })))).toBe('ai.custom_providers 必须是数组')
+    expect(validateConfig(createConfig(withAi({ custom_providers: ['custom_abc123'] })))).toBe(
+      'ai.custom_providers 中的每项必须是对象'
+    )
+    expect(validateConfig(createConfig(withAi({ custom_providers: [{ id: 'openrouter' }] })))).toBe(
+      'ai.custom_providers.id 必须以 custom_ 开头'
+    )
+    expect(validateConfig(createConfig(withAi({ custom_providers: [{ id: 'custom_abc123', name: 1 }] })))).toBe(
+      'ai.custom_providers.name 必须是字符串'
+    )
   })
 
   it('validates ai.base_urls shape', () => {
@@ -295,6 +347,28 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withAi({ agent: { tool_policy: 'chat' } })))).toBe(
       'ai.agent.tool_policy 值不合法'
     )
+    expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: ['file-ops', 'memory'] } })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: 'file-ops' } })))).toBe(
+      'ai.agent.tool_allowlist 必须是数组'
+    )
+    expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: [''] } })))).toBe(
+      'ai.agent.tool_allowlist 中的每项必须是非空字符串'
+    )
+    expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: ['memory', 'memory'] } })))).toBe(
+      'ai.agent.tool_allowlist 中存在重复或无效的工具名'
+    )
+    expect(validateConfig(createConfig(withAi({ agent: { mcp_tool_grants: ['mcp:github:create_issue'] } })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ agent: { mcp_tool_grants: 'mcp:github:create_issue' } })))).toBe(
+      'ai.agent.mcp_tool_grants 必须是数组'
+    )
+    expect(validateConfig(createConfig(withAi({ agent: { mcp_tool_grants: ['file-ops:write'] } })))).toBe(
+      'ai.agent.mcp_tool_grants 每项格式应为 mcp:server:tool'
+    )
+    expect(
+      validateConfig(
+        createConfig(withAi({ agent: { mcp_tool_grants: ['mcp:github:create_issue', 'mcp:github:create_issue'] } }))
+      )
+    ).toBe('ai.agent.mcp_tool_grants 中存在重复或无效的授权项')
   })
 
   it('validates notification and clipboard history settings', () => {
@@ -343,10 +417,10 @@ describe('validateConfig', () => {
       'extensions.mcp_servers 必须是数组'
     )
     expect(validateConfig(createConfig(withExtensions({ mcp_servers: [{ name: 'Bad Name', command: 'x' }] })))).toBe(
-      'extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符，command 不能为空）'
+      'extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符；stdio 需要启动命令，HTTP/SSE 需要 http(s) 地址）'
     )
     expect(validateConfig(createConfig(withExtensions({ mcp_servers: [{ name: 'empty' }] })))).toBe(
-      'extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符，command 不能为空）'
+      'extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符；stdio 需要启动命令，HTTP/SSE 需要 http(s) 地址）'
     )
     expect(validateConfig(createConfig(withExtensions({ mcp_servers: [server, server] })))).toBe(
       'extensions.mcp_servers 服务名重复：filesystem'
@@ -449,6 +523,39 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withDatabase({ safe_mode: 'yes' })))).toBe('database.safe_mode 必须是布尔值')
   })
 
+  it('validates database query, export and loading options', () => {
+    expect(
+      validateConfig(
+        createConfig(
+          withDatabase({
+            query_timeout: 60,
+            query_auto_limit: false,
+            query_limit_rows: 500,
+            export_default_rows: 500000,
+            audit_max_mb: 10,
+            default_readonly: true,
+            auto_reconnect: false,
+            pause_polling_hidden: true
+          })
+        )
+      )
+    ).toBeNull()
+    expect(validateConfig(createConfig(withDatabase({ query_timeout: 45 })))).toBe('database.query_timeout 值不合法')
+    expect(validateConfig(createConfig(withDatabase({ query_limit_rows: 42 })))).toBe(
+      'database.query_limit_rows 值不合法'
+    )
+    expect(validateConfig(createConfig(withDatabase({ export_default_rows: 1234 })))).toBe(
+      'database.export_default_rows 值不合法'
+    )
+    expect(validateConfig(createConfig(withDatabase({ audit_max_mb: 3 })))).toBe('database.audit_max_mb 值不合法')
+    expect(validateConfig(createConfig(withDatabase({ auto_reconnect: 'yes' })))).toBe(
+      'database.auto_reconnect 必须是布尔值'
+    )
+    expect(validateConfig(createConfig(withDatabase({ pause_polling_hidden: 1 })))).toBe(
+      'database.pause_polling_hidden 必须是布尔值'
+    )
+  })
+
   it('validates connection engines', () => {
     const conn = (overrides) => withDatabase({ connections: [{ name: 'main', ...overrides }] })
     expect(validateConfig(createConfig(conn({ engine: 'postgres', host: 'db', database: 'app' })))).toBeNull()
@@ -505,6 +612,27 @@ describe('validateConfig agent runtime limits', () => {
     )
     expect(validateConfig(createConfig(withAi({ tool_result: { retention_days: 0 } })))).toBe(
       'ai.tool_result.retention_days 必须是 1 到 30 之间的整数（工具结果保留天数）'
+    )
+  })
+})
+
+describe('validateConfig logging and retry', () => {
+  it('accepts valid log level and retry settings', () => {
+    expect(validateConfig(createConfig(withApp({ log_level: 'debug' })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ retry: { attempts: 0, base_delay_ms: 400 } })))).toBeNull()
+  })
+
+  it('rejects invalid app.log_level', () => {
+    expect(validateConfig(createConfig(withApp({ log_level: 'verbose' })))).toBe('app.log_level 值不合法')
+  })
+
+  it('rejects invalid ai.retry values', () => {
+    expect(validateConfig(createConfig(withAi({ retry: [] })))).toBe('ai.retry 必须是对象')
+    expect(validateConfig(createConfig(withAi({ retry: { attempts: 9 } })))).toBe(
+      'ai.retry.attempts 必须是 0 到 5 之间的整数'
+    )
+    expect(validateConfig(createConfig(withAi({ retry: { base_delay_ms: 10 } })))).toBe(
+      'ai.retry.base_delay_ms 必须是 200 到 5000 之间的整数（毫秒）'
     )
   })
 })

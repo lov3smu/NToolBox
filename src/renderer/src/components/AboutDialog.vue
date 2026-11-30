@@ -37,11 +37,11 @@
         </div>
 
         <footer class="about-footer">
-          <button type="button" class="btn btn-secondary btn-sm" @click="openReleasePage">
+          <AppButton type="button" size="sm" @click="openReleasePage">
             {{ t('打开发布页') }}
-          </button>
+          </AppButton>
           <span class="about-footer-spacer" />
-          <button type="button" class="btn btn-primary btn-sm" @click="emit('close')">{{ t('关闭') }}</button>
+          <AppButton type="button" variant="primary" size="sm" @click="emit('close')">{{ t('关闭') }}</AppButton>
         </footer>
       </section>
     </div>
@@ -55,6 +55,7 @@ import { t, getLocale } from '@/i18n'
 import iconUrl from '@assets/icon.png'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const props = defineProps({
   visible: {
     type: Boolean,

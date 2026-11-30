@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { t } from '../../../services/i18n.js'
 
 const MAX_ARGS = 40
 const MAX_ARG_LENGTH = 300
@@ -139,15 +140,15 @@ function validateCommand(command, args) {
       return { error: 'node 仅允许 --version、--check 或 --test' }
     }
     if (hasDeniedFlag(args, NODE_DENY_FLAGS)) {
-      return { error: 'node 不允许内联执行代码参数，请改用 code-exec 工具' }
+      return { error: t('node 不允许内联执行代码参数，请改用 code-exec 工具') }
     }
   }
 
   if (normalized === 'prettier' && hasDeniedFlag(args, ['--write', '-w'])) {
-    return { error: 'prettier 不允许 --write；需要格式化修改请让 AI 使用 file-ops edit' }
+    return { error: t('prettier 不允许 --write；需要格式化修改请让 AI 使用 file-ops edit') }
   }
   if (normalized === 'eslint' && hasDeniedFlag(args, ['--fix'])) {
-    return { error: 'eslint 不允许 --fix；需要修复请让 AI 使用 file-ops edit' }
+    return { error: t('eslint 不允许 --fix；需要修复请让 AI 使用 file-ops edit') }
   }
   if (normalized === 'cargo' && (!args[0] || !CARGO_VERBS.has(args[0]))) {
     return { error: 'cargo 仅允许 test、check、build、clippy、metadata 或 tree' }

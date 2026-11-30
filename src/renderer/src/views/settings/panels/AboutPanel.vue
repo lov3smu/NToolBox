@@ -11,13 +11,14 @@
     <div class="about-author">{{ t('作者: {author}', { author }) }}</div>
     <div class="about-copyright">{{ year }} {{ author }}. All rights reserved.</div>
     <div class="about-buttons">
-      <button class="btn btn-secondary" @click="checkUpdate">{{ t('检查更新') }}</button>
+      <AppButton @click="checkUpdate">{{ t('检查更新') }}</AppButton>
     </div>
   </div>
 </template>
 
 <script setup>
 import { inject } from 'vue'
+import AppButton from '@/components/AppButton.vue'
 import { t } from '@/i18n'
 import iconUrl from '@assets/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'

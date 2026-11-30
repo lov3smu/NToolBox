@@ -23,7 +23,8 @@ vi.mock('../src/main/utils/path.js', () => ({
 }))
 
 vi.mock('../src/main/utils/index.js', () => ({
-  log: { info: state.info, warn: state.warn, error: state.error, debug: state.debug }
+  log: { info: state.info, warn: state.warn, error: state.error, debug: state.debug },
+  applyLogLevel: vi.fn()
 }))
 
 vi.mock('../src/main/utils/crypto.js', () => ({
@@ -136,6 +137,45 @@ describe('config secret storage', () => {
     expect(getConfig().ai.keys.openai).toBe('sk-legacy')
     expect(getConfig().ai.persona).toBe('测试人设')
     expect(getConfig().image_hosting.providers.github.token).toBe('ghp_secret')
+  })
+
+  it('masks MCP connector env and headers and restores them on save', async () => {
+    await seedConfig({
+      config_version: 3,
+      extensions: {
+        mcp_servers: [
+          {
+            name: 'slack',
+            type: 'stdio',
+            command: 'npx',
+            args: ['-y', 'pkg'],
+            env: { SLACK_BOT_TOKEN: 'xoxb-secret' },
+            enabled: true
+          },
+          {
+            name: 'remote',
+            type: 'http',
+            url: 'https://mcp.example.com',
+            headers: { Authorization: 'Bearer abc' },
+            enabled: true
+          }
+        ]
+      }
+    })
+    await loadConfig()
+
+    const publicConfig = getPublicConfig()
+    expect(publicConfig.extensions.mcp_servers[0].env.SLACK_BOT_TOKEN).toBe(SECRET_MASK)
+    expect(publicConfig.extensions.mcp_servers[1].headers.Authorization).toBe(SECRET_MASK)
+    expect(getConfig().extensions.mcp_servers[0].env.SLACK_BOT_TOKEN).toBe('xoxb-secret')
+
+    await expect(saveConfig({ extensions: publicConfig.extensions })).resolves.toBe(true)
+
+    const disk = readDisk()
+    expect(decode(disk.extensions.mcp_servers[0].env.SLACK_BOT_TOKEN)).toBe('xoxb-secret')
+    expect(decode(disk.extensions.mcp_servers[1].headers.Authorization)).toBe('Bearer abc')
+    expect(getConfig().extensions.mcp_servers[0].env.SLACK_BOT_TOKEN).toBe('xoxb-secret')
+    expect(getConfig().extensions.mcp_servers[1].headers.Authorization).toBe('Bearer abc')
   })
 
   it('keeps the plaintext values in memory after saving', async () => {
@@ -292,5 +332,27 @@ describe('config migration on load', () => {
     const loaded = await loadConfig()
     expect(loaded.appearance.theme).toBe('dark')
     expect(fs.statSync(state.configPath).mtimeMs).toBe(before)
+  })
+})
+
+describe('onboarding and pinned tools', () => {
+  it('treats profiles created before the onboarding flag as already onboarded', async () => {
+    await seedConfig({ first_launch_done: true })
+    const loaded = await loadConfig()
+    expect(loaded.app.onboarding_done).toBe(true)
+  })
+
+  it('keeps onboarding pending for a fresh profile', async () => {
+    await seedConfig({ first_launch_done: false })
+    const loaded = await loadConfig()
+    expect(loaded.app.onboarding_done).toBe(false)
+  })
+
+  it('persists deduplicated pinned tools', async () => {
+    await seedConfig()
+    await loadConfig()
+    await expect(patchConfig({ app: { pinned_tools: ['/cron', '/cron', '/json-parser'] } })).resolves.toBe(true)
+    expect(getConfig().app.pinned_tools).toEqual(['/cron', '/json-parser'])
+    expect(readDisk().app.pinned_tools).toEqual(['/cron', '/json-parser'])
   })
 })

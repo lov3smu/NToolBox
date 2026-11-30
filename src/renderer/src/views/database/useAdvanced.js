@@ -75,6 +75,7 @@ export function createAdvanced(state, api, options = {}) {
   const {
     activeTabId,
     aiDialog,
+    connections,
     databaseObjectsMap,
     databases,
     erDialog,
@@ -583,9 +584,11 @@ export function createAdvanced(state, api, options = {}) {
 
   function openTableDesigner(tab) {
     if (!tab || tab.type !== 'table') return
+    const engine = connections.value.find((conn) => conn.name === tab.connectionName)?.engine || 'mysql'
     tableDesignerDialog.value = {
       show: true,
       tab,
+      engine,
       meta: null,
       loading: true,
       previewing: false,

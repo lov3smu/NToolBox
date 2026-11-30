@@ -1,6 +1,7 @@
 import dns from 'node:dns/promises'
 import net from 'node:net'
 import { netFetch } from '../../../services/network.js'
+import { t } from '../../../services/i18n.js'
 
 const FETCH_TIMEOUT = 15000
 const MAX_REDIRECTS = 4
@@ -83,7 +84,7 @@ async function assertPublicHost(hostname) {
   }
   if (!records.length) throw new Error(`无法解析域名：${host}`)
   if (records.some((record) => isPrivateAddress(record.address))) {
-    throw new Error('该域名解析到本地或内网地址，已拒绝访问')
+    throw new Error(t('该域名解析到本地或内网地址，已拒绝访问'))
   }
 }
 

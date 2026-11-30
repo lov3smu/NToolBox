@@ -7,9 +7,10 @@ import { getDataDir } from '../../utils/path'
 import { writeFileAtomic } from '../../utils/atomicFile'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { getConfig, saveConfig } from '../config.js'
-import { getSkills, initSkills, installSkill, uninstallSkill } from './skills.js'
+import { getSkills, getUserSkillsDirectory, initSkills, installSkill, uninstallSkill } from './skills.js'
 import { reloadMcpFromConfig } from './mcp.js'
 import { clearPluginSandboxStorage } from './pluginSandbox.js'
+import { normalizeDisabledSkills } from '../../../shared/skillOverrides.js'
 import {
   normalizePluginCommand,
   normalizePluginManifest,
@@ -21,10 +22,15 @@ import { normalizeSandbox } from '../../../shared/pluginSandbox.js'
 const MAX_MCP_SERVERS = 16
 const SKILL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
-export function getSandboxHash(sandbox) {
+export function getSandboxHash(sandbox, version = '') {
   return crypto
     .createHash('sha256')
-    .update(JSON.stringify(sandbox || { actions: [], permissions: [] }))
+    .update(
+      JSON.stringify({
+        version: typeof version === 'string' ? version : '',
+        sandbox: sandbox || { actions: [], permissions: [] }
+      })
+    )
     .digest('hex')
 }
 
@@ -57,7 +63,10 @@ function normalizeRecord(raw) {
     description: typeof raw.description === 'string' ? raw.description : '',
     author: typeof raw.author === 'string' ? raw.author : '',
     source: typeof raw.source === 'string' ? raw.source : 'local',
+    sourcePath: typeof raw.sourcePath === 'string' ? raw.sourcePath : '',
     installedAt: typeof raw.installedAt === 'string' ? raw.installedAt : '',
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
+    enabled: raw.enabled !== false,
     skills: toNames(raw.skills),
     connectors: toNames(raw.connectors),
     commands: toContributions(raw.commands, normalizePluginCommand),
@@ -84,6 +93,82 @@ async function writeRegistry(records) {
   const registryPath = getRegistryPath()
   await fs.promises.mkdir(path.dirname(registryPath), { recursive: true, mode: 0o700 })
   await writeFileAtomic(registryPath, JSON.stringify({ plugins: records }, null, 2), 'utf8')
+}
+
+function getMcpServers() {
+  const servers = getConfig().extensions?.mcp_servers
+  return Array.isArray(servers) ? servers : []
+}
+
+function getPluginBackupDirectory(name) {
+  return path.join(getPluginDirectory(), '.backups', name)
+}
+
+async function backupPlugin(record) {
+  const backupDir = getPluginBackupDirectory(record.name)
+  await fs.promises.rm(backupDir, { recursive: true, force: true })
+  await fs.promises.mkdir(backupDir, { recursive: true })
+  const bundleTarget = path.join(getPluginDirectory(), record.name)
+  if (fs.existsSync(bundleTarget)) {
+    await copyDirectory(bundleTarget, path.join(backupDir, 'bundle'))
+  }
+  const installed = new Map(getSkills().map((skill) => [skill.name, skill]))
+  const skillsDir = path.join(backupDir, 'skills')
+  for (const skillName of record.skills) {
+    const skill = installed.get(skillName)
+    if (skill?.path && isPathWithinBase(skill.path, getUserSkillsDirectory())) {
+      await copyDirectory(skill.path, path.join(skillsDir, skillName))
+    }
+  }
+  const connectors = getMcpServers().filter((server) => record.connectors.includes(server?.name))
+  await writeFileAtomic(path.join(backupDir, 'record.json'), JSON.stringify(record, null, 2), 'utf8')
+  await writeFileAtomic(path.join(backupDir, 'connectors.json'), JSON.stringify(connectors, null, 2), 'utf8')
+}
+
+async function readBackedUpConnectors(name) {
+  try {
+    const parsed = JSON.parse(
+      await fs.promises.readFile(path.join(getPluginBackupDirectory(name), 'connectors.json'), 'utf8')
+    )
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+async function restorePluginFiles(record) {
+  const backupDir = getPluginBackupDirectory(record.name)
+  const installed = new Set(getSkills().map((skill) => skill.name))
+  for (const skillName of record.skills) {
+    if (installed.has(skillName)) await uninstallSkill(skillName).catch(() => {})
+    const source = path.join(backupDir, 'skills', skillName)
+    if (fs.existsSync(source)) await installSkill(source, { overwrite: true }).catch(() => {})
+  }
+  const connectors = await readBackedUpConnectors(record.name)
+  const foreign = getMcpServers().filter((server) => !record.connectors.includes(server?.name))
+  await saveConfig({
+    extensions: { mcp_servers: [...foreign, ...connectors] }
+  }).catch(() => {})
+  await refreshMcpQuietly()
+  const bundleTarget = path.join(getPluginDirectory(), record.name)
+  const backupBundle = path.join(backupDir, 'bundle')
+  if (fs.existsSync(backupBundle)) {
+    await fs.promises.rm(bundleTarget, { recursive: true, force: true }).catch(() => {})
+    await copyDirectory(backupBundle, bundleTarget).catch(() => {})
+  }
+}
+
+export async function getPluginBackupInfo(name) {
+  try {
+    const content = await fs.promises.readFile(path.join(getPluginBackupDirectory(name), 'record.json'), 'utf8')
+    const record = JSON.parse(content)
+    return {
+      version: typeof record?.version === 'string' ? record.version : '',
+      backedUpAt: record?.updatedAt || record?.installedAt || ''
+    }
+  } catch {
+    return null
+  }
 }
 
 async function copyDirectory(source, target) {
@@ -139,10 +224,16 @@ export async function getInstalledPlugins() {
       missingSkills: record.skills.filter((name) => !skillNames.has(name)),
       missingConnectors: record.connectors.filter((name) => !configured.has(name)),
       sandboxApproved:
-        Boolean(record.sandbox.actions.length) && record.approvedSandbox === getSandboxHash(record.sandbox),
+        Boolean(record.sandbox.actions.length) &&
+        record.approvedSandbox === getSandboxHash(record.sandbox, record.version),
+      canRollback: fs.existsSync(path.join(getPluginBackupDirectory(record.name), 'record.json')),
       canUninstall: true
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function getPluginRecords() {
+  return await readRegistry()
 }
 
 export async function getPluginRecord(name) {
@@ -160,7 +251,7 @@ export async function approvePluginSandbox(name, hash) {
   return true
 }
 
-export async function installPluginBundle(pluginDirectory, { source = 'local' } = {}) {
+export async function installPluginBundle(pluginDirectory, { source = 'local', overwrite = false } = {}) {
   let root
   try {
     root = path.resolve(pluginDirectory)
@@ -191,14 +282,18 @@ export async function installPluginBundle(pluginDirectory, { source = 'local' } 
   await initSkills()
 
   const records = await readRegistry()
-  if (records.some((record) => record.name === manifest.name)) {
+  const existingRecord = records.find((record) => record.name === manifest.name) || null
+  if (existingRecord && !overwrite) {
     return { success: false, error: t('插件 {p0} 已安装，请先卸载', { p0: manifest.name }) }
   }
 
   const bundleTarget = path.join(getPluginDirectory(), manifest.name)
-  if (fs.existsSync(bundleTarget)) {
+  if (!existingRecord && fs.existsSync(bundleTarget)) {
     return { success: false, error: t('插件目录已存在：{p0}', { p0: bundleTarget }) }
   }
+
+  const ownSkills = new Set(existingRecord?.skills || [])
+  const ownConnectors = new Set(existingRecord?.connectors || [])
 
   const existingSkills = new Map(getSkills().map((skill) => [skill.name, skill]))
   const skills = []
@@ -228,7 +323,7 @@ export async function installPluginBundle(pluginDirectory, { source = 'local' } 
     }
     skillNameSet.add(skill.name)
     const existing = existingSkills.get(skill.name)
-    if (existing) {
+    if (existing && !ownSkills.has(skill.name)) {
       return {
         success: false,
         error:
@@ -239,65 +334,87 @@ export async function installPluginBundle(pluginDirectory, { source = 'local' } 
     }
   }
 
-  const currentConfig = getConfig()
-  const currentServers = Array.isArray(currentConfig?.extensions?.mcp_servers)
-    ? currentConfig.extensions.mcp_servers
-    : []
+  const currentServers = getMcpServers()
   const currentNames = new Set(currentServers.map((server) => server?.name))
+  const nextConnectors = []
   for (const connector of manifest.connectors) {
-    if (currentNames.has(connector.name)) {
+    if (currentNames.has(connector.name) && !ownConnectors.has(connector.name)) {
       return { success: false, error: t('连接器 {p0} 已存在，请先重命名或删除', { p0: connector.name }) }
     }
+    const previous = currentServers.find((server) => server?.name === connector.name)
+    nextConnectors.push(
+      previous && ownConnectors.has(connector.name) ? { ...connector, enabled: previous.enabled !== false } : connector
+    )
     currentNames.add(connector.name)
   }
-  if (currentServers.length + manifest.connectors.length > MAX_MCP_SERVERS) {
+  const otherServers = currentServers.filter((server) => !ownConnectors.has(server?.name))
+  if (otherServers.length + nextConnectors.length > MAX_MCP_SERVERS) {
     return { success: false, error: t('连接器总数不能超过 {p0} 个', { p0: MAX_MCP_SERVERS }) }
   }
 
   const installedSkills = []
+  const stagingTarget = path.join(getPluginDirectory(), `.staging-${manifest.name}-${Date.now()}`)
+  const replacesConnectors = Boolean(manifest.connectors.length || ownConnectors.size)
   let configSaved = false
+  let backupCreated = false
   try {
-    await copyDirectory(root, bundleTarget)
+    if (existingRecord) {
+      await backupPlugin(existingRecord)
+      backupCreated = true
+    }
+    await copyDirectory(root, stagingTarget)
     for (const skill of manifest.skills) {
-      const result = await installSkill(path.join(bundleTarget, skill), { overwrite: false })
+      const result = await installSkill(path.join(stagingTarget, skill), { overwrite: Boolean(existingRecord) })
       if (!result.success) {
         throw new Error(result.error || t('安装技能 {p0} 失败', { p0: skill }))
       }
       installedSkills.push(result.name)
     }
 
-    if (manifest.connectors.length) {
-      const saved = await saveConfig({ extensions: { mcp_servers: [...currentServers, ...manifest.connectors] } })
+    if (replacesConnectors) {
+      const saved = await saveConfig({ extensions: { mcp_servers: [...otherServers, ...nextConnectors] } })
       if (!saved) throw new Error(t('保存连接器配置失败'))
       configSaved = true
     }
 
-    records.push({
+    await fs.promises.rm(bundleTarget, { recursive: true, force: true }).catch(() => {})
+    await fs.promises.rename(stagingTarget, bundleTarget)
+
+    const record = {
       name: manifest.name,
       version: manifest.version,
       description: manifest.description,
       author: manifest.author,
       source,
-      installedAt: new Date().toISOString(),
+      sourcePath: source === 'local' ? root : existingRecord?.sourcePath || '',
+      installedAt: existingRecord?.installedAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      enabled: existingRecord?.enabled !== false,
       skills: installedSkills,
       connectors: manifest.connectors.map((connector) => connector.name),
       commands: manifest.commands,
       templates: manifest.templates,
       sandbox: manifest.sandbox,
-      approvedSandbox: '',
-      approvedAt: ''
-    })
-    await writeRegistry(records)
+      approvedSandbox: existingRecord?.approvedSandbox || '',
+      approvedAt: existingRecord?.approvedAt || ''
+    }
+    const nextRecords = existingRecord
+      ? records.map((item) => (item.name === manifest.name ? record : item))
+      : [...records, record]
+    await writeRegistry(nextRecords)
 
-    if (manifest.connectors.length) await refreshMcpQuietly()
+    if (replacesConnectors) await refreshMcpQuietly()
 
-    log.info(`安装插件: ${manifest.name}（技能 ${installedSkills.length}，连接器 ${manifest.connectors.length}）`)
+    log.info(
+      `${existingRecord ? '更新' : '安装'}插件: ${manifest.name}（技能 ${installedSkills.length}，连接器 ${manifest.connectors.length}）`
+    )
     return {
       success: true,
       name: manifest.name,
       version: manifest.version,
+      updated: Boolean(existingRecord),
       skills: installedSkills,
-      connectors: manifest.connectors.map((connector) => connector.name),
+      connectors: record.connectors,
       commands: manifest.commands.length,
       templates: manifest.templates.length,
       sandboxActions: manifest.sandbox.actions.length,
@@ -305,15 +422,20 @@ export async function installPluginBundle(pluginDirectory, { source = 'local' } 
       source
     }
   } catch (error) {
-    for (const name of installedSkills) {
-      await uninstallSkill(name).catch(() => {})
+    await fs.promises.rm(stagingTarget, { recursive: true, force: true }).catch(() => {})
+    if (backupCreated) {
+      await restorePluginFiles(existingRecord)
+      await writeRegistry(records).catch(() => {})
+    } else {
+      for (const name of installedSkills) {
+        await uninstallSkill(name).catch(() => {})
+      }
+      if (configSaved) {
+        await saveConfig({ extensions: { mcp_servers: currentServers } }).catch(() => {})
+        await refreshMcpQuietly()
+      }
     }
-    if (configSaved) {
-      await saveConfig({ extensions: { mcp_servers: currentServers } }).catch(() => {})
-      await refreshMcpQuietly()
-    }
-    await fs.promises.rm(bundleTarget, { recursive: true, force: true }).catch(() => {})
-    log.error('安装插件失败:', error.message)
+    log.error(`${existingRecord ? '更新' : '安装'}插件失败:`, error.message)
     return { success: false, error: error.message }
   }
 }
@@ -351,6 +473,7 @@ export async function uninstallPlugin(name) {
   if (isPathWithinBase(bundleTarget, getPluginDirectory())) {
     await fs.promises.rm(bundleTarget, { recursive: true, force: true }).catch(() => {})
   }
+  await fs.promises.rm(getPluginBackupDirectory(record.name), { recursive: true, force: true }).catch(() => {})
   await clearPluginSandboxStorage(record.name)
 
   await writeRegistry(records.filter((item) => item.name !== name))
@@ -362,5 +485,104 @@ export async function uninstallPlugin(name) {
     removedSkills,
     removedConnectors,
     failedSkills
+  }
+}
+
+export async function setPluginEnabled(name, enabled) {
+  const records = await readRegistry()
+  const record = records.find((item) => item.name === name)
+  if (!record) {
+    return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }
+  }
+  const active = enabled !== false
+  if (record.enabled === active) return { success: true, name, enabled: active }
+
+  record.enabled = active
+  await writeRegistry(records)
+
+  const disabled = new Set(normalizeDisabledSkills(getConfig().extensions?.disabled_skills))
+  for (const skillName of record.skills) {
+    if (active) disabled.delete(skillName)
+    else disabled.add(skillName)
+  }
+  const servers = getMcpServers().map((server) =>
+    record.connectors.includes(server?.name) ? { ...server, enabled: active } : server
+  )
+  const saved = await saveConfig({ extensions: { disabled_skills: [...disabled], mcp_servers: servers } })
+  if (!saved) {
+    record.enabled = !active
+    await writeRegistry(records).catch(() => {})
+    return { success: false, error: t('保存插件状态失败') }
+  }
+  await refreshMcpQuietly()
+  log.info(`${active ? '启用' : '停用'}插件: ${name}`)
+  return { success: true, name, enabled: active }
+}
+
+export async function rollbackPlugin(name) {
+  const records = await readRegistry()
+  const current = records.find((record) => record.name === name)
+  if (!current) {
+    return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }
+  }
+
+  const backupDir = getPluginBackupDirectory(name)
+  let backupRecord
+  try {
+    const content = await fs.promises.readFile(path.join(backupDir, 'record.json'), 'utf8')
+    backupRecord = normalizeRecord(JSON.parse(content))
+  } catch {
+    backupRecord = null
+  }
+  if (!backupRecord) {
+    return { success: false, error: t('插件 {p0} 没有可回滚的版本', { p0: name }) }
+  }
+
+  for (const skillName of current.skills) {
+    await uninstallSkill(skillName).catch(() => {})
+  }
+  const restoredSkills = []
+  for (const skillName of backupRecord.skills) {
+    const source = path.join(backupDir, 'skills', skillName)
+    if (!fs.existsSync(source)) continue
+    const result = await installSkill(source, { overwrite: true })
+    if (result.success) restoredSkills.push(skillName)
+    else log.warn(`回滚插件 ${name} 时恢复技能 ${skillName} 失败:`, result.error)
+  }
+
+  const connectors = await readBackedUpConnectors(name)
+  const foreign = getMcpServers().filter(
+    (server) => !current.connectors.includes(server?.name) && !backupRecord.connectors.includes(server?.name)
+  )
+  const saved = await saveConfig({
+    extensions: { mcp_servers: [...foreign, ...connectors] }
+  })
+  if (!saved) {
+    return { success: false, error: t('恢复连接器配置失败') }
+  }
+  await refreshMcpQuietly()
+
+  const bundleTarget = path.join(getPluginDirectory(), name)
+  const backupBundle = path.join(backupDir, 'bundle')
+  if (fs.existsSync(backupBundle) && isPathWithinBase(bundleTarget, getPluginDirectory())) {
+    await fs.promises.rm(bundleTarget, { recursive: true, force: true }).catch(() => {})
+    await copyDirectory(backupBundle, bundleTarget)
+  }
+
+  const restored = {
+    ...backupRecord,
+    enabled: current.enabled !== false,
+    updatedAt: new Date().toISOString()
+  }
+  await writeRegistry(records.map((item) => (item.name === name ? restored : item)))
+  await fs.promises.rm(backupDir, { recursive: true, force: true }).catch(() => {})
+
+  log.info(`回滚插件: ${name}（${current.version || '未记录版本'} → ${restored.version || '未记录版本'}）`)
+  return {
+    success: true,
+    name,
+    version: restored.version,
+    restoredSkills,
+    connectors: restored.connectors
   }
 }

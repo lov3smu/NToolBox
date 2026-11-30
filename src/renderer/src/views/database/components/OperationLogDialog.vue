@@ -9,41 +9,39 @@
       <div class="dialog-header">
         <h3>{{ t('数据库操作日志') }}</h3>
         <div class="health-toolbar">
-          <button class="btn btn-secondary btn-sm" :disabled="operationLogDialog.loading" @click="loadOperationLog()">
+          <AppButton size="sm" :disabled="operationLogDialog.loading" @click="loadOperationLog()">
             {{ operationLogDialog.loading ? t('读取中...') : t('刷新') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeOperationLog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeOperationLog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-content">
         <div class="oplog-toolbar">
-          <select
+          <AppSelect
             v-model="operationLogDialog.connection"
-            class="input-field-inline oplog-connection"
+            class="oplog-connection"
+            :options="[{ value: '', label: t('全部连接') }, ...connections.map((conn) => conn.name)]"
             @change="loadOperationLog()"
-          >
-            <option value="">{{ t('全部连接') }}</option>
-            <option v-for="conn in connections" :key="conn.name" :value="conn.name">{{ conn.name }}</option>
-          </select>
+          />
           <AppInput
             v-model="operationLogDialog.keyword"
             class="input-field-inline oplog-search"
             :placeholder="t('搜索 SQL / 数据库 / 表')"
             @keydown.enter="loadOperationLog()"
           />
-          <button class="btn btn-secondary btn-sm" :disabled="operationLogDialog.loading" @click="loadOperationLog()">
+          <AppButton size="sm" :disabled="operationLogDialog.loading" @click="loadOperationLog()">
             {{ t('查询') }}
-          </button>
+          </AppButton>
           <span class="oplog-count">{{ t('最近') }} {{ operationLogDialog.entries.length }} {{ t('条') }}</span>
-          <button
-            class="btn btn-secondary btn-sm"
+          <AppButton
+            size="sm"
             :disabled="operationLogDialog.clearing || !operationLogDialog.entries.length"
             @click="clearOperationLog"
           >
             {{ operationLogDialog.clearing ? t('清空中...') : t('清空日志') }}
-          </button>
+          </AppButton>
         </div>
 
         <div v-if="operationLogDialog.error" class="health-error">{{ operationLogDialog.error }}</div>
@@ -94,7 +92,7 @@
         </div>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-primary" @click="closeOperationLog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeOperationLog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -105,7 +103,9 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
 const databaseStore = inject('database')
 const { operationLogDialog, connections, clearOperationLog, closeOperationLog, loadOperationLog } = databaseStore
 

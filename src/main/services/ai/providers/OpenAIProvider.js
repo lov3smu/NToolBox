@@ -1,4 +1,5 @@
 import BaseProvider from './BaseProvider.js'
+import { getThinkingStyle } from '../thinking.js'
 
 class OpenAIProvider extends BaseProvider {
   constructor({ apiKey, timeout, connectionTimeout } = {}) {
@@ -26,6 +27,7 @@ class OpenAIProvider extends BaseProvider {
         }
       ],
       defaultModel: 'gpt-6-sol',
+      thinkingStyle: getThinkingStyle('openai'),
       temperatureFixed: true,
       timeout,
       connectionTimeout

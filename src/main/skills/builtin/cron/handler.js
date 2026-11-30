@@ -1,3 +1,4 @@
+import { t } from '../../../services/i18n.js'
 const WEEKDAY_MAP = {
   SUN: '0',
   MON: '1',
@@ -42,10 +43,10 @@ function validateCustomExpression(expression) {
   const fields = trimmed.split(/\s+/)
 
   if (fields.length !== 5) {
-    throw new Error('自定义 Cron 表达式必须是 5 段，例如 */5 * * * *')
+    throw new Error(t('自定义 Cron 表达式必须是 5 段，例如 */5 * * * *'))
   }
   if (!fields.every((field) => /^[0-9A-Za-z*/?,-]+$/.test(field))) {
-    throw new Error('自定义 Cron 表达式包含非法字符')
+    throw new Error(t('自定义 Cron 表达式包含非法字符'))
   }
 
   return trimmed

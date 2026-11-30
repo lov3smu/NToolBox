@@ -1,8 +1,12 @@
 <template>
   <textarea
     ref="textareaRef"
-    class="app-textarea"
-    :class="[`is-${sizeClass}`, { 'is-invalid': invalid, 'is-mono': mono, 'is-auto-grow': autoGrow }]"
+    v-bind="$attrs"
+    :class="[
+      plain ? '' : 'app-textarea',
+      `is-${sizeClass}`,
+      { 'is-invalid': invalid, 'is-mono': mono, 'is-auto-grow': autoGrow }
+    ]"
     :aria-invalid="invalid || undefined"
     :value="modelValue"
     @input="onInput"
@@ -14,6 +18,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+defineOptions({ inheritAttrs: false })
+
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = defineProps({
@@ -21,6 +27,7 @@ const props = defineProps({
   modelModifiers: { type: Object, default: () => ({}) },
   size: { type: String, default: 'md' },
   invalid: { type: Boolean, default: false },
+  plain: { type: Boolean, default: false },
   mono: { type: Boolean, default: false },
   autoGrow: { type: Boolean, default: false }
 })

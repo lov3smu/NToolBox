@@ -82,6 +82,28 @@ describe('provider thinking options', () => {
     expect(auto.thinking).toBeUndefined()
   })
 
+  it('maps reasoning_effort for OpenAI and Google models', () => {
+    const openai = new OpenAIProvider({ apiKey: 'key' })
+    const high = openai.buildRequestBody(messages, [], { model: 'gpt-6-sol', thinking: true })
+    expect(high.reasoning_effort).toBe('high')
+    expect(openai.buildRequestBody(messages, [], { model: 'gpt-6-sol', thinking: false }).reasoning_effort).toBe('low')
+    // 带函数工具时 GPT-6 只接受 reasoning_effort=none
+    const withTools = openai.buildRequestBody(messages, [{ type: 'function', function: { name: 'x' } }], {
+      model: 'gpt-6-sol',
+      thinking: true
+    })
+    expect(withTools.reasoning_effort).toBe('none')
+    expect(openai.buildRequestBody(messages, [], { model: 'gpt-6-sol' }).reasoning_effort).toBeUndefined()
+
+    const google = new GoogleProvider({ apiKey: 'key' })
+    expect(google.buildRequestBody(messages, [], { model: 'gemini-3.8-flash', thinking: true }).reasoning_effort).toBe(
+      'high'
+    )
+    expect(google.buildRequestBody(messages, [], { model: 'gemini-3.8-flash', thinking: false }).reasoning_effort).toBe(
+      'low'
+    )
+  })
+
   it('uses adaptive thinking for MiniMax M3.1-Flash', () => {
     const provider = new MinimaxProvider({ apiKey: 'key' })
     const low = provider.buildRequestBody(messages, [], {
@@ -175,12 +197,12 @@ describe('provider thinking options', () => {
 
     const anthropic = new AnthropicProvider({ apiKey: 'key' })
     expect(anthropic.hostname).toBe('api.anthropic.com')
-    expect(anthropic.path).toBe('/v1/chat/completions')
-    expect(anthropic.getHeaders()).toMatchObject({
-      Authorization: 'Bearer key',
-      'x-api-key': 'key',
-      'anthropic-version': '2023-06-01'
-    })
+    expect(anthropic.path).toBe('/v1/messages')
+    expect(anthropic.modelsPath).toBe('/v1/models')
+    const headers = anthropic.getHeaders()
+    expect(headers['x-api-key']).toBe('key')
+    expect(headers['anthropic-version']).toBe('2023-06-01')
+    expect(headers.Authorization).toBeUndefined()
   })
 
   it('forces non-reasoning mode only when GPT-6 is used with tools', () => {
@@ -219,5 +241,125 @@ describe('provider thinking options', () => {
     const zhipu = new ZhipuProvider({ apiKey: 'key' }).getModels()
     expect(zhipu.find((model) => model.id === 'glm-5.3').contextWindow).toBe(1000000)
     expect(zhipu.find((model) => model.id === 'glm-4.7').contextWindow).toBe(204800)
+  })
+})
+
+describe('Anthropic native /v1/messages protocol', () => {
+  const provider = new AnthropicProvider({ apiKey: 'key' })
+
+  it('keeps the messages path for custom base URLs', () => {
+    const custom = new AnthropicProvider({ apiKey: 'key' })
+    custom.setBaseUrl('https://proxy.example.com/v1')
+    expect(custom.path).toBe('/v1/messages')
+    expect(custom.modelsPath).toBe('/v1/models')
+  })
+
+  it('converts OpenAI messages into Anthropic content blocks', () => {
+    const body = provider.buildRequestBody(
+      [
+        { role: 'system', content: 'sys-a' },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'hi' },
+            { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }
+          ]
+        },
+        {
+          role: 'assistant',
+          content: '',
+          tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'ping', arguments: '{"n":1}' } }]
+        },
+        { role: 'tool', tool_call_id: 'call-1', content: 'pong' }
+      ],
+      [{ type: 'function', function: { name: 'ping', description: 'Ping', parameters: { type: 'object' } } }],
+      { model: 'claude-sonnet-5-5', stream: true }
+    )
+
+    expect(body.system).toBe('sys-a')
+    expect(body.stream).toBe(true)
+    expect(body.max_tokens).toBe(128000)
+    expect(body.messages[0]).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'hi' },
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }
+      ]
+    })
+    expect(body.messages[1].content[0]).toEqual({
+      type: 'tool_use',
+      id: 'call-1',
+      name: 'ping',
+      input: { n: 1 }
+    })
+    expect(body.messages[2]).toEqual({
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'call-1', content: 'pong' }]
+    })
+    expect(body.tools).toEqual([{ name: 'ping', description: 'Ping', input_schema: { type: 'object' } }])
+    expect(body.thinking).toBeUndefined()
+  })
+
+  it('enables extended thinking with a budget below max_tokens', () => {
+    const body = provider.buildRequestBody([{ role: 'user', content: 'hi' }], [], {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8192,
+      thinking: true
+    })
+    expect(body.thinking).toEqual({ type: 'enabled', budget_tokens: 2048 })
+  })
+
+  it('parses Anthropic responses', () => {
+    const result = provider.parseResponse({
+      model: 'claude-sonnet-5-5',
+      content: [
+        { type: 'thinking', thinking: 'plan' },
+        { type: 'text', text: 'hello' },
+        { type: 'tool_use', id: 'call-1', name: 'ping', input: { n: 1 } }
+      ],
+      usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 3 }
+    })
+    expect(result.content).toBe('hello')
+    expect(result.thinking).toBe('plan')
+    expect(result.tool_calls).toEqual([
+      { id: 'call-1', type: 'function', function: { name: 'ping', arguments: '{"n":1}' } }
+    ])
+    expect(result.usage).toEqual({
+      prompt_tokens: 10,
+      completion_tokens: 5,
+      total_tokens: 15,
+      prompt_tokens_details: { cached_tokens: 3 }
+    })
+  })
+
+  it('assembles Anthropic SSE events including tool input deltas', () => {
+    const state = provider.createStreamState()
+    const events = [
+      { type: 'message_start', message: { usage: { input_tokens: 4, output_tokens: 0 } } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'hel' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'lo' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'call-1', name: 'ping' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"n":' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '1}' } },
+      { type: 'content_block_stop', index: 1 },
+      { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 6 } }
+    ]
+    const chunks = []
+    for (const event of events) {
+      provider.handleStreamLine(`data: ${JSON.stringify(event)}`, state, (chunk) => chunks.push(chunk))
+    }
+
+    expect(state.content).toBe('hello')
+    expect(chunks).toEqual([
+      { kind: 'content', text: 'hel' },
+      { kind: 'content', text: 'lo' }
+    ])
+    expect(state.toolCalls).toEqual([
+      { id: 'call-1', type: 'function', function: { name: 'ping', arguments: '{"n":1}' } }
+    ])
+    expect(state.usage).toEqual({ prompt_tokens: 4, completion_tokens: 6, total_tokens: 10 })
+    expect(state.error).toBe('')
   })
 })

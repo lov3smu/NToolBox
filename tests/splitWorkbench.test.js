@@ -14,20 +14,22 @@ describe('split workbench tool registry', () => {
     expect(paths).not.toContain('/')
     expect(paths).not.toContain(SETTINGS_PATH)
     expect(paths).not.toContain(MARKET_PATH)
-    expect(paths).not.toContain('/chat')
-    expect(paths).not.toContain('/database')
+    expect(paths).toContain('/chat')
+    expect(paths).toContain('/database')
   })
 
   it('keeps every other visible tool selectable and hidden tools excluded', () => {
-    expect(splitTools.length).toBe(visibleTools.length - 5)
+    expect(splitTools.length).toBe(visibleTools.length - 3)
     expect(isSplitTool('/markdown-editor')).toBe(true)
     expect(isSplitTool('/json-parser')).toBe(true)
+    expect(isSplitTool('/chat')).toBe(true)
+    expect(isSplitTool('/database')).toBe(true)
     expect(isSplitTool('/memory')).toBe(false)
   })
 
   it('normalizes stored split paths', () => {
     expect(normalizeSplitPath('/yaml-editor')).toBe('/yaml-editor')
-    expect(normalizeSplitPath('/chat')).toBe('')
+    expect(normalizeSplitPath('/chat')).toBe('/chat')
     expect(normalizeSplitPath('/not-a-tool')).toBe('')
     expect(normalizeSplitPath(null)).toBe('')
     expect(normalizeSplitPath(42)).toBe('')

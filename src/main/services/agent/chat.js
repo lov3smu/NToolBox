@@ -27,6 +27,10 @@ import { getProviderConfig, resolveScenarioRoute } from './providerRoutes.js'
 import { buildContextSummaryBlock, buildSystemPrompt, extractLastUserText, selectToolsForIntent } from './prompts.js'
 import { buildRepoMap } from './repoMap.js'
 import { collectRemainingSteps, computeIterationBudget } from './budget.js'
+import { recordUsageCost } from '../ai/budget.js'
+import { estimateUsageCost, formatCostUSD, resolveModelPrice } from '../../../shared/aiCost.js'
+import { aiErrorHint, classifyAiError } from '../../../shared/aiErrors.js'
+import { trimToolMessagesForBudget } from './contextTrim.js'
 import { classifyToolRisk, needsApproval, summarizeToolArgs } from './toolPolicy.js'
 import {
   AI_AGENT_PLAN_STEPS_DEFAULT,
@@ -35,9 +39,13 @@ import {
   normalizeAiAgentParallelTools,
   normalizeAiAgentPlanSteps,
   normalizeAiAgentTimeoutMin,
+  normalizeAiMaxAttachments,
+  normalizeAiMaxImageMb,
   normalizeAiPersona,
-  normalizeAiTemperature
+  normalizeAiTemperature,
+  normalizeToolAllowlist
 } from '../../../shared/aiBehavior.js'
+import { modelSupportsImage, sanitizeAttachmentMessages } from '../../../shared/aiAttachments.js'
 import { isSecretMask } from '../../../shared/secrets.js'
 import { buildToolPreview } from './toolPreview.js'
 import { detectPromptInjection, isUntrustedTool, wrapUntrustedContent } from './promptSafety.js'
@@ -110,7 +118,10 @@ async function getAllToolDefinitions() {
   await initSkills()
 
   const skillsManager = getSkillsManager()
-  return skillsManager.getToolDefinitions()
+  const definitions = skillsManager.getToolDefinitions()
+  const allowlist = normalizeToolAllowlist(getConfig().ai.agent.tool_allowlist)
+  if (!allowlist.length) return definitions
+  return definitions.filter((item) => allowlist.includes(item?.function?.name))
 }
 
 async function executeToolCall(name, args, runtime = {}) {
@@ -159,7 +170,7 @@ async function requestToolApproval(name, rawArgs, runtime) {
     return { approved: true, args, policy, remembered: true }
   }
   if (typeof runtime.requestApproval !== 'function') {
-    return { approved: false, args, policy, error: '缺少审批通道，已拒绝该写操作' }
+    return { approved: false, args, policy, error: t('缺少审批通道，已拒绝该写操作') }
   }
 
   const preview = await buildToolPreview(name, args, runtime)
@@ -179,10 +190,10 @@ async function requestToolApproval(name, rawArgs, runtime) {
 
   const reason =
     decision?.reason === 'timeout'
-      ? '审批超时，已拒绝执行'
+      ? t('审批超时，已拒绝执行')
       : decision?.reason === 'cancelled'
-        ? '已停止'
-        : '用户拒绝执行该操作'
+        ? t('已停止')
+        : t('用户拒绝执行该操作')
   return { approved: false, args, policy, error: reason }
 }
 
@@ -378,7 +389,7 @@ async function assessProgress(provider, model, messages, state, entries, options
       temperature: 0.2,
       conversationId: options.conversationId
     })
-    recordUsage(state, result?.usage, promptMessages, [], result)
+    recordUsage(state, result?.usage, promptMessages, [], result, options.price)
     if (!result?.success) return null
     return parsePlannerJson(result.content)
   } catch (error) {
@@ -469,12 +480,27 @@ function createAgentState(plan, options = {}) {
       cached_tokens: 0,
       calls: 0,
       contextTokens: 0,
+      costUSD: 0,
       estimated: false
     }
   }
 }
 
-function recordUsage(state, rawUsage, messages, tools, output) {
+function priceFor(providerType, model, provider) {
+  try {
+    const info = provider?.getModelInfo?.(model) || null
+    return resolveModelPrice({
+      provider: providerType,
+      model,
+      inputPrice: info?.inputPrice,
+      outputPrice: info?.outputPrice
+    })
+  } catch {
+    return null
+  }
+}
+
+function recordUsage(state, rawUsage, messages, tools, output, price = null) {
   if (!state) return
   const usage = state.usage
   const normalized = normalizeUsage(rawUsage)
@@ -488,6 +514,10 @@ function recordUsage(state, rawUsage, messages, tools, output) {
   usage.cached_tokens = (Number(usage.cached_tokens) || 0) + (normalized?.cached_tokens || 0)
   usage.calls += 1
   usage.contextTokens = promptTokens
+  if (price) {
+    const cost = estimateUsageCost({ prompt_tokens: promptTokens, completion_tokens: completionTokens }, price)
+    usage.costUSD = Math.round(((Number(usage.costUSD) || 0) + cost) * 1000000) / 1000000
+  }
   if (!normalized) usage.estimated = true
 }
 
@@ -567,6 +597,21 @@ function buildAgentSummary(state, result) {
   }
 }
 
+// 渲染层可被绕过，发送前按模型能力与附件上限再次校验图片
+function sanitizeMessagesForModel(messages, provider, model) {
+  const config = getConfig()
+  const modelInfo = typeof provider?.getModelInfo === 'function' ? provider.getModelInfo(model) : null
+  const { messages: sanitized, removedImages } = sanitizeAttachmentMessages(messages, {
+    supportsImage: modelSupportsImage(modelInfo),
+    maxImages: normalizeAiMaxAttachments(config.ai.attachments.max_count),
+    maxImageBytes: normalizeAiMaxImageMb(config.ai.attachments.max_image_mb) * 1024 * 1024
+  })
+  if (removedImages > 0) {
+    log.warn(`附件校验：模型 ${provider?.name || ''} ${model} 不支持或超出上限，已剔除 ${removedImages} 张图片`)
+  }
+  return sanitized
+}
+
 function getAiBehavior() {
   const config = getConfig()
   return {
@@ -611,12 +656,22 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
   const provider = getProvider(providerType, providerConfig)
 
   if (!provider) {
-    return { success: false, error: `未知的 AI Provider: ${providerType}` }
+    return {
+      success: false,
+      error: `未知的 AI Provider: ${providerType}`,
+      category: 'config',
+      hint: aiErrorHint('config')
+    }
   }
 
   const validation = provider.validateConfig()
   if (!validation.valid) {
-    return { success: false, error: `${provider.name} ${validation.error}，请在设置中配置` }
+    return {
+      success: false,
+      error: `${provider.name} ${validation.error}，请在设置中配置`,
+      category: 'config',
+      hint: aiErrorHint('config')
+    }
   }
 
   const { maxIterations } = getAgentRuntime()
@@ -630,7 +685,10 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
   const toolsEnabled = options.toolsEnabled !== false
   const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
 
-  const result = await provider.chat(messages, allTools, { model, ...options })
+  const result = await provider.chat(sanitizeMessagesForModel(messages, provider, model), allTools, {
+    model,
+    ...options
+  })
 
   if (!result.success) return result
 
@@ -785,19 +843,32 @@ export async function chatStream(messages, options = {}, onChunk) {
   const provider = getProvider(providerType, providerConfig)
 
   if (!provider) {
-    return { success: false, error: `未知的 AI Provider: ${providerType}` }
+    return {
+      success: false,
+      error: `未知的 AI Provider: ${providerType}`,
+      category: 'config',
+      hint: aiErrorHint('config')
+    }
   }
 
   const validation = provider.validateConfig()
   if (!validation.valid) {
-    return { success: false, error: `${provider.name} ${validation.error}，请在设置中配置` }
+    return {
+      success: false,
+      error: `${provider.name} ${validation.error}，请在设置中配置`,
+      category: 'config',
+      hint: aiErrorHint('config')
+    }
   }
 
   const toolsEnabled = options.toolsEnabled !== false
   const model = options.model || provider.getDefaultModel()
-  if (typeof options.trace?.setGoal === 'function') options.trace.setGoal(extractLastUserText(messages))
-  const allTools = toolsEnabled ? selectToolsForIntent(options.tools || (await getAllToolDefinitions()), messages) : []
-  const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(messages))
+  const safeMessages = sanitizeMessagesForModel(messages, provider, model)
+  if (typeof options.trace?.setGoal === 'function') options.trace.setGoal(extractLastUserText(safeMessages))
+  const allTools = toolsEnabled
+    ? selectToolsForIntent(options.tools || (await getAllToolDefinitions()), safeMessages)
+    : []
+  const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(safeMessages))
   const behavior = getAiBehavior()
   const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
   const systemPrompt = buildSystemPrompt(
@@ -809,16 +880,16 @@ export async function chatStream(messages, options = {}, onChunk) {
     behavior.persona,
     repoMap
   )
-  const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...messages]
+  const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...safeMessages]
 
   if (typeof options.shouldStop === 'function' && options.shouldStop()) {
-    return { success: false, cancelled: true, content: '', error: '已停止' }
+    return { success: false, cancelled: true, content: '', error: t('已停止') }
   }
 
   const runtime = getAgentRuntime()
   const plannerRoute = toolsEnabled ? resolveScenarioRoute('planner') : null
   const planResult = toolsEnabled
-    ? await generatePlan(plannerRoute?.provider || provider, messages, allTools, {
+    ? await generatePlan(plannerRoute?.provider || provider, safeMessages, allTools, {
         model: plannerRoute?.model || model,
         shouldStop: options.shouldStop,
         contextSummary: options.contextSummary,
@@ -834,7 +905,14 @@ export async function chatStream(messages, options = {}, onChunk) {
   }
 
   if (planResult) {
-    recordUsage(state, planResult.usage, planResult.messages, [], { content: planResult.content })
+    recordUsage(
+      state,
+      planResult.usage,
+      planResult.messages,
+      [],
+      { content: planResult.content },
+      priceFor(plannerRoute?.type || providerType, plannerRoute?.model || model, plannerRoute?.provider || provider)
+    )
     if (onChunk) onChunk({ kind: 'usage', usage: usageSnapshot(state.usage) })
   }
   if (typeof options.trace?.setPlan === 'function') options.trace.setPlan(state.plan)
@@ -883,18 +961,59 @@ export async function chatStream(messages, options = {}, onChunk) {
     })
   }
 
-  return {
+  let budgetStatus = null
+  const costUSD = Number(state.usage.costUSD) || 0
+  if (costUSD > 0) {
+    try {
+      budgetStatus = await recordUsageCost(costUSD)
+    } catch (error) {
+      log.warn('记录 AI 成本失败:', error.message)
+    }
+  }
+  if (budgetStatus?.crossed) {
+    const exceeded = budgetStatus.crossed === 'exceeded'
+    const text = exceeded
+      ? t('本月 AI 用量已花费 {cost}，已超过月度预算 {limit}', {
+          cost: formatCostUSD(budgetStatus.spentUSD),
+          limit: formatCostUSD(budgetStatus.limitUSD)
+        })
+      : t('本月 AI 用量已花费 {cost}，达到月度预算 {limit} 的 80%', {
+          cost: formatCostUSD(budgetStatus.spentUSD),
+          limit: formatCostUSD(budgetStatus.limitUSD)
+        })
+    if (onChunk) onChunk({ kind: 'status', text })
+    void notify('budget_alert', { title: t('AI 预算提醒'), body: text })
+  }
+
+  const finalResult = {
     ...result,
     termination: state.termination,
     summary: shouldSummarize ? summary : undefined,
     plan: state.plan,
     reflections: state.reflections,
     usage: usageSnapshot(state.usage),
+    budget: budgetStatus
+      ? {
+          month: budgetStatus.month,
+          spentUSD: budgetStatus.spentUSD,
+          limitUSD: budgetStatus.limitUSD,
+          level: budgetStatus.level
+        }
+      : null,
     fileChanges,
     traceId: options.trace?.id || null,
     fallback: state.fallbackModel ? { provider: state.fallbackProvider, model: state.fallbackModel } : null,
     contextWindow: state.fallbackContextWindow || modelInfo?.contextWindow || getContextWindow(providerType)
   }
+
+  if (!finalResult.success && !finalResult.cancelled) {
+    if (!finalResult.category) {
+      finalResult.category =
+        state.termination === 'timeout' ? 'timeout' : classifyAiError({ message: finalResult.error })
+    }
+    finalResult.hint = aiErrorHint(finalResult.category)
+  }
+  return finalResult
 }
 
 function buildModelChain(provider, providerType, model) {
@@ -941,7 +1060,7 @@ async function runAgentModelRequest(chain, messages, tools, options, onChunk, st
     }
 
     const result = await active.provider.chatStream(
-      messages,
+      sanitizeMessagesForModel(messages, active.provider, active.model),
       tools,
       {
         ...options,
@@ -989,12 +1108,26 @@ async function finishAtStepLimit(provider, messages, options, onChunk, state, sh
   const chain =
     orderChainFrom(options.modelChain, provider) || buildModelChain(provider, options.providerType || '', model)
   const finalMessages = [...messages, { role: 'user', content: STEP_LIMIT_FINAL_PROMPT }]
+  const finalContextWindow =
+    provider.getModelInfo?.(model)?.contextWindow || getContextWindow(options.providerType || '')
+  trimToolMessagesForBudget(finalMessages, { contextWindow: finalContextWindow })
   const outcome = await runAgentModelRequest(chain, finalMessages, [], options, onChunk, state, shouldStop)
   const result = outcome?.result
   if (!result?.success) {
-    return { success: false, content: '', error: result?.error || '已达到最大执行轮次，且未能生成收尾总结' }
+    return { success: false, content: '', error: result?.error || t('已达到最大执行轮次，且未能生成收尾总结') }
   }
-  recordUsage(state, result.usage, finalMessages, [], result)
+  recordUsage(
+    state,
+    result.usage,
+    finalMessages,
+    [],
+    result,
+    priceFor(
+      outcome?.active?.type || options.providerType || '',
+      outcome?.active?.model || model,
+      outcome?.active?.provider || provider
+    )
+  )
   if (onChunk) onChunk({ kind: 'usage', usage: usageSnapshot(state.usage) })
   return { ...result, content: result.content || '' }
 }
@@ -1005,7 +1138,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
 
   if (shouldStop()) {
     state.termination = 'cancelled'
-    return { success: false, cancelled: true, content: '', error: '已停止' }
+    return { success: false, cancelled: true, content: '', error: t('已停止') }
   }
 
   if (Date.now() >= state.deadline) {
@@ -1040,11 +1173,35 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
   // 备用链在会话开始时构建一次，后续迭代复用，避免每轮重建 Provider
   const chain =
     orderChainFrom(options.modelChain, provider) || buildModelChain(provider, options.providerType || '', model)
+  const windowProvider = chain[0]?.provider || provider
+  const windowModel = chain[0]?.model || model
+  const contextWindow =
+    windowProvider.getModelInfo?.(windowModel)?.contextWindow ||
+    getContextWindow(chain[0]?.type || options.providerType)
+  const trim = trimToolMessagesForBudget(messages, {
+    contextWindow,
+    toolsTokens: estimateToolsTokens(tools)
+  })
+  if (trim.trimmed > 0 && onChunk) {
+    onChunk({
+      kind: 'status',
+      text: t('上下文接近窗口上限，已省略 {p0} 条较早的工具结果（可用 result-read 重新读取）', {
+        p0: trim.trimmed
+      })
+    })
+  }
   const outcome = await runAgentModelRequest(chain, messages, tools, options, onChunk, state, shouldStop)
   const result = outcome?.result || { success: false, error: '模型请求失败' }
   const active = outcome?.active || chain[0]
 
-  recordUsage(state, result?.usage, messages, tools, result)
+  recordUsage(
+    state,
+    result?.usage,
+    messages,
+    tools,
+    result,
+    priceFor(active?.type || options.providerType || '', active?.model || model, active?.provider || provider)
+  )
   if (onChunk) onChunk({ kind: 'usage', usage: usageSnapshot(state.usage) })
 
   if (!result.success) return result
@@ -1065,7 +1222,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
     for (const call of result.tool_calls) {
       if (shouldStop()) {
         state.termination = 'cancelled'
-        return { success: false, cancelled: true, content: result.content || '', error: '已停止' }
+        return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
       }
 
       const toolName = call.function.name
@@ -1092,7 +1249,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
 
     if (shouldStop()) {
       state.termination = 'cancelled'
-      return { success: false, cancelled: true, content: result.content || '', error: '已停止' }
+      return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
     }
 
     const approved = planned.filter((entry) => entry.approval.approved)
@@ -1164,7 +1321,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
 
     if (shouldStop()) {
       state.termination = 'cancelled'
-      return { success: false, cancelled: true, content: result.content || '', error: '已停止' }
+      return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
     }
 
     for (const entry of planned) {
@@ -1273,7 +1430,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
         state,
         entries: planned,
         onChunk,
-        options
+        options: { ...options, price: priceFor(active.type, active.model, active.provider) }
       })
     }
 
@@ -1293,16 +1450,14 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
 
 export { compressChatContext } from './contextCompress.js'
 
-export async function validateApiKey(providerType, apiKey, extraConfig = {}) {
-  log.debug(`[validateApiKey] provider=${providerType}`)
-
+function resolveValidationProvider(providerType, apiKey, extraConfig = {}) {
   const config = getConfig()
   const baseUrls = config.ai.base_urls || {}
   const apiKeys = config.ai.keys || {}
   const rawKey = String(apiKey || '').trim()
   const storedKey = typeof apiKeys[providerType] === 'string' ? apiKeys[providerType].trim() : ''
   const resolvedKey = rawKey && !isSecretMask(rawKey) ? rawKey : storedKey || getProviderEnvApiKey(providerType)
-  const provider = createProvider(providerType, {
+  return createProvider(providerType, {
     ...extraConfig,
     apiKey: resolvedKey,
     groupId: extraConfig.groupId || apiKeys.minimax_group_id || '',
@@ -1314,6 +1469,11 @@ export async function validateApiKey(providerType, apiKey, extraConfig = {}) {
           ? baseUrls[providerType]
           : ''
   })
+}
+
+export async function validateApiKey(providerType, apiKey, extraConfig = {}) {
+  log.debug(`[validateApiKey] provider=${providerType}`)
+  const provider = resolveValidationProvider(providerType, apiKey, extraConfig)
 
   if (!provider) {
     log.warn(`未知的 Provider: ${providerType}`)
@@ -1323,6 +1483,25 @@ export async function validateApiKey(providerType, apiKey, extraConfig = {}) {
   const result = await provider.validateApiKey()
   log.debug(`[validateApiKey] result=${JSON.stringify(result)}`)
   return result
+}
+
+export async function testModelConnection(providerType, model, apiKey, extraConfig = {}) {
+  log.debug(`[testModelConnection] provider=${providerType} model=${model}`)
+  const provider = resolveValidationProvider(providerType, apiKey, extraConfig)
+  if (!provider) {
+    log.warn(`未知的 Provider: ${providerType}`)
+    return { valid: false, status: 0, error: '未知的服务商' }
+  }
+  return await provider.testModelConnection(model)
+}
+
+export async function getSystemPromptPreview({ toolsEnabled = true, workspacePath = '' } = {}) {
+  const tools = toolsEnabled ? await getAllToolDefinitions() : []
+  const memoryBlock = await buildMemoryPrompt(workspacePath, toolsEnabled, '')
+  const behavior = getAiBehavior()
+  const repoMap = toolsEnabled ? await buildRepoMap(workspacePath) : ''
+  const prompt = buildSystemPrompt(toolsEnabled, '', tools, workspacePath, memoryBlock, behavior.persona, repoMap)
+  return { success: true, prompt }
 }
 
 export async function getProviderModels(providerType, options = {}) {

@@ -4,6 +4,23 @@ const BINARY_COLUMN_PATTERN = /blob|binary|\bbit\b|geometry|point|linestring|pol
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}(T|\s)\d{2}:\d{2}:\d{2}/
 const JSON_PREVIEW_LIMIT = 160
 const BINARY_DUMP_LIMIT = 16 * 1024
+const NULL_TEXTS = ['NULL', 'blank', 'dash']
+const DATE_FORMATS = ['standard', 'date', 'local']
+
+let displayOptions = { nullText: 'NULL', dateFormat: 'standard' }
+
+export function setCellDisplayOptions(options = {}) {
+  displayOptions = {
+    nullText: NULL_TEXTS.includes(options.nullText) ? options.nullText : 'NULL',
+    dateFormat: DATE_FORMATS.includes(options.dateFormat) ? options.dateFormat : 'standard'
+  }
+}
+
+export function getNullText() {
+  if (displayOptions.nullText === 'blank') return ''
+  if (displayOptions.nullText === 'dash') return '—'
+  return 'NULL'
+}
 
 export function isBinaryColumn(dataType) {
   return BINARY_COLUMN_PATTERN.test(String(dataType || ''))
@@ -45,6 +62,23 @@ function formatClockDate(date) {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
 }
 
+function formatDisplayDate(date) {
+  if (displayOptions.dateFormat === 'date') {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+  if (displayOptions.dateFormat === 'local') {
+    try {
+      return date.toLocaleString()
+    } catch {
+      return formatClockDate(date)
+    }
+  }
+  return formatClockDate(date)
+}
+
 function safeJson(value) {
   try {
     return JSON.stringify(value)
@@ -63,14 +97,14 @@ export function formatJsonPreview(value, maxLength = JSON_PREVIEW_LIMIT) {
 }
 
 export function formatCellText(value) {
-  if (value === null) return 'NULL'
+  if (value === null) return getNullText()
   if (value === undefined) return ''
   if (isBinaryValue(value)) return formatBinaryPreview(value)
-  if (value instanceof Date) return formatClockDate(value)
+  if (value instanceof Date) return formatDisplayDate(value)
   if (typeof value === 'string') {
     if (DATE_TIME_PATTERN.test(value)) {
       const date = new Date(value)
-      if (!Number.isNaN(date.getTime())) return formatClockDate(date)
+      if (!Number.isNaN(date.getTime())) return formatDisplayDate(date)
     }
     return value
   }
@@ -106,7 +140,7 @@ export function formatBinaryDump(value, maxBytes = BINARY_DUMP_LIMIT) {
 }
 
 export function formatCellViewerText(value) {
-  if (value === null) return 'NULL'
+  if (value === null) return getNullText()
   if (value === undefined) return ''
   if (isBinaryValue(value)) return formatBinaryDump(value)
   if (typeof value === 'object' && !(value instanceof Date)) {
@@ -116,7 +150,7 @@ export function formatCellViewerText(value) {
       return String(value)
     }
   }
-  const text = value instanceof Date ? formatClockDate(value) : String(value)
+  const text = value instanceof Date ? formatDisplayDate(value) : String(value)
   if (/^[[{]/.test(text.trim())) {
     try {
       return JSON.stringify(JSON.parse(text), null, 2)

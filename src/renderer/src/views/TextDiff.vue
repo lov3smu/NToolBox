@@ -31,16 +31,16 @@
           </div>
           <div class="devt-toolbar">
             <label class="devt-check">
-              <input v-model="ignoreCase" type="checkbox" />
+              <AppCheckbox v-model="ignoreCase" />
               {{ t('忽略大小写') }}
             </label>
             <label class="devt-check">
-              <input v-model="ignoreWhitespace" type="checkbox" />
+              <AppCheckbox v-model="ignoreWhitespace" />
               {{ t('忽略空白差异') }}
             </label>
             <span class="devt-spacer" />
-            <button class="btn btn-secondary" @click="clearAll">{{ t('清空') }}</button>
-            <button class="btn btn-primary" @click="compare">{{ t('开始对比') }}</button>
+            <AppButton @click="clearAll">{{ t('清空') }}</AppButton>
+            <AppButton variant="primary" @click="compare">{{ t('开始对比') }}</AppButton>
           </div>
         </div>
       </section>
@@ -73,6 +73,8 @@
 import { computed, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import { t } from '@/i18n'
 import { diffLines } from '@shared/textDiff'

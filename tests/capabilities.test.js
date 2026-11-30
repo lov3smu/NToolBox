@@ -28,6 +28,16 @@ describe('capabilities', () => {
     expect(supportsThinking('mimo', 'mimo-v2.5-pro')).toBe(false)
   })
 
+  it('exposes thinking controls for OpenAI, Google and Anthropic models', () => {
+    expect(supportsThinking('openai', 'gpt-6-sol')).toBe(true)
+    expect(supportsThinking('openai', 'gpt-5-mini')).toBe(true)
+    expect(supportsThinking('openai', 'gpt-4o')).toBe(false)
+    expect(supportsThinking('google', 'gemini-3.8-flash')).toBe(true)
+    expect(supportsThinking('google', 'gemini-4-argon')).toBe(true)
+    expect(supportsThinking('anthropic', 'claude-sonnet-5')).toBe(true)
+    expect(supportsThinking('anthropic', 'claude-haiku-5-5')).toBe(true)
+  })
+
   it('rejects unknown providers and empty models', () => {
     expect(supportsThinking('unknown', 'kimi-k3')).toBe(false)
     expect(supportsThinking('deepseek', '')).toBe(false)

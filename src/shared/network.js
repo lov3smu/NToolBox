@@ -1,7 +1,7 @@
 export const PROXY_MODE_OPTIONS = Object.freeze([
-  { value: 'system', label: '跟随系统', hint: '使用操作系统的代理设置' },
-  { value: 'direct', label: '直连', hint: '忽略系统代理，直接连接' },
-  { value: 'manual', label: '手动', hint: '指定 HTTP 或 SOCKS5 代理地址' }
+  { value: 'system', label: '跟随系统', hint: '使用操作系统的代理设置', icon: 'monitor' },
+  { value: 'direct', label: '直连', hint: '忽略系统代理，直接连接', icon: 'zap' },
+  { value: 'manual', label: '手动', hint: '指定 HTTP 或 SOCKS5 代理地址', icon: 'sliders' }
 ])
 
 export const PROXY_MODES = PROXY_MODE_OPTIONS.map((option) => option.value)

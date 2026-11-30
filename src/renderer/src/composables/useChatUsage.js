@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { formatCostUSD } from '@shared/aiCost'
 
 const DEFAULT_CONTEXT_WINDOW = 131072
 
@@ -39,6 +40,8 @@ export function useChatUsage({ currentSession, selectedModelInfo }) {
   const sessionCompletionTokens = computed(() => Number(sessionUsage.value?.completion_tokens) || 0)
   const sessionCachedTokens = computed(() => Number(sessionUsage.value?.cached_tokens) || 0)
   const sessionCallCount = computed(() => Number(sessionUsage.value?.calls) || 0)
+  const sessionCostUSD = computed(() => Number(sessionUsage.value?.costUSD) || 0)
+  const hasCostData = computed(() => sessionCostUSD.value > 0)
   const unCachedTokens = computed(() => Math.max(0, sessionPromptTokens.value - sessionCachedTokens.value))
   const cacheHitPercent = computed(() => {
     const prompt = sessionPromptTokens.value
@@ -62,6 +65,7 @@ export function useChatUsage({ currentSession, selectedModelInfo }) {
   const rateDisplay = computed(() => (hasRateData.value ? `${sessionTokenRate.value} t/s` : '--'))
   const totalDisplay = computed(() => (hasUsageData.value ? `${formatTokens(sessionTokenTotal.value)} tokens` : '--'))
   const cacheDisplay = computed(() => (hasCacheData.value ? `${cacheHitPercent.value}%` : '--'))
+  const costDisplay = computed(() => (hasCostData.value ? formatCostUSD(sessionCostUSD.value) : '--'))
 
   function toggleUsageDetail(type) {
     usageDetail.value = usageDetail.value === type ? '' : type
@@ -82,6 +86,7 @@ export function useChatUsage({ currentSession, selectedModelInfo }) {
     sessionCompletionTokens,
     sessionCachedTokens,
     sessionCallCount,
+    sessionCostUSD,
     unCachedTokens,
     cacheHitPercent,
     generationMs,
@@ -92,6 +97,7 @@ export function useChatUsage({ currentSession, selectedModelInfo }) {
     rateDisplay,
     totalDisplay,
     cacheDisplay,
+    costDisplay,
     toggleUsageDetail,
     formatTokens
   }

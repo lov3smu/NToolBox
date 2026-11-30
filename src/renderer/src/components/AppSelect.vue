@@ -1,5 +1,9 @@
 <template>
-  <div ref="rootRef" class="app-select" :class="[`is-${sizeClass}`, { 'is-open': open, 'is-disabled': disabled }]">
+  <div
+    ref="rootRef"
+    class="app-select"
+    :class="[`is-${sizeClass}`, { 'is-open': open, 'is-disabled': disabled, 'is-block': block }]"
+  >
     <button
       type="button"
       class="app-select-trigger"
@@ -20,6 +24,7 @@
         :class="`is-${sizeClass}`"
         role="listbox"
         :style="panelStyle"
+        data-floating-layer
       >
         <button
           v-for="(option, index) in normalizedOptions"
@@ -60,7 +65,8 @@ const props = defineProps({
   options: { type: Array, default: () => [] },
   placeholder: { type: String, default: '' },
   size: { type: String, default: 'md' },
-  disabled: { type: Boolean, default: false }
+  disabled: { type: Boolean, default: false },
+  block: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -218,6 +224,11 @@ onBeforeUnmount(closePanel)
   display: inline-flex;
   min-width: 0;
   vertical-align: middle;
+}
+
+.app-select.is-block {
+  display: flex;
+  width: 100%;
 }
 
 .app-select.is-xl {

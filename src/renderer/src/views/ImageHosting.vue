@@ -25,7 +25,7 @@
                 <strong>{{ t('{name} 尚未配置完整', { name: activeMeta.name }) }}</strong>
                 <span>{{ t('补全 {fields} 后即可上传图片。', { fields: missingLabels }) }}</span>
               </div>
-              <button class="btn btn-secondary btn-sm" @click="openConfig">{{ t('前往配置') }}</button>
+              <AppButton size="sm" @click="openConfig">{{ t('前往配置') }}</AppButton>
             </div>
 
             <div
@@ -51,19 +51,19 @@
                 {{ t('支持 PNG / JPG / GIF / WebP / SVG / AVIF，单张不超过 {size}', { size: maxSizeLabel }) }}
               </div>
               <div class="drop-actions">
-                <button class="btn btn-primary" :disabled="uploading || loading" @click.stop="chooseFiles">
+                <AppButton variant="primary" :disabled="uploading || loading" @click.stop="chooseFiles">
                   {{ t('选择图片') }}
-                </button>
-                <button class="btn btn-secondary" :disabled="uploading || loading" @click.stop="uploadClipboard">
+                </AppButton>
+                <AppButton :disabled="uploading || loading" @click.stop="uploadClipboard">
                   {{ t('从剪贴板上传') }}
-                </button>
+                </AppButton>
               </div>
               <div class="drop-hint">{{ t('也可以直接按 Ctrl / Cmd + V 上传剪贴板中的图片') }}</div>
             </div>
 
             <div class="upload-options">
               <label class="option-switch" :class="{ active: settings.rename }">
-                <input v-model="settings.rename" class="switch" type="checkbox" @change="onRenameChange" />
+                <AppSwitch v-model="settings.rename" @change="onRenameChange" />
                 <span>{{ t('重命名文件') }}</span>
               </label>
               <span class="option-hint">{{ t('自动追加时间戳，避免同名文件覆盖') }}</span>
@@ -103,15 +103,16 @@
                     <span v-if="task.status === 'uploading'" class="mini-spinner" />
                     {{ taskStatusLabel(task) }}
                   </span>
-                  <button
+                  <AppButton
                     v-if="task.url"
-                    class="btn-icon btn-sm"
+                    icon
+                    size="sm"
                     :class="{ active: copiedId === task.id }"
                     :title="t('复制链接')"
                     @click="copyTask(task)"
                   >
                     <AppIcon name="copy" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </div>
@@ -135,9 +136,9 @@
                   {{ format.label }}
                 </button>
               </div>
-              <button v-if="historyTotal" class="btn btn-danger btn-sm" @click="requestClearHistory">
+              <AppButton v-if="historyTotal" variant="danger" size="sm" @click="requestClearHistory">
                 {{ t('清空') }}
-              </button>
+              </AppButton>
             </div>
           </div>
           <div class="panel-body history-body">
@@ -176,34 +177,38 @@
                   </span>
                 </div>
                 <div class="history-item-actions">
-                  <button
-                    class="btn-icon btn-sm"
+                  <AppButton
+                    icon
+                    size="sm"
                     :class="{ active: copiedId === record.id }"
                     :title="t('复制链接')"
                     @click="copyRecord(record)"
                   >
                     <AppIcon name="copy" :size="14" />
-                  </button>
-                  <button class="btn-icon btn-sm" :title="t('打开链接')" @click="openRecord(record)">
+                  </AppButton>
+                  <AppButton icon size="sm" :title="t('打开链接')" @click="openRecord(record)">
                     <AppIcon name="external-link" size="14" />
-                  </button>
-                  <button
-                    class="btn-icon btn-sm btn-icon-danger"
+                  </AppButton>
+                  <AppButton
+                    icon
+                    variant="danger"
+                    size="sm"
                     :title="t('删除记录')"
                     @click="requestRemoveRecord(record)"
                   >
                     <AppIcon name="trash" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
               </article>
-              <button
+              <AppButton
                 v-if="historyHasMore"
-                class="btn btn-sm history-more"
+                size="sm"
+                class="history-more"
                 :disabled="historyLoading"
                 @click="loadMoreHistory"
               >
                 {{ historyLoading ? t('加载中…') : t('加载更多') }}
-              </button>
+              </AppButton>
             </div>
           </div>
         </section>
@@ -223,10 +228,11 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
-import { previewImage, useToast } from '@/composables'
+import { previewImage, useSendReceiver, useToast } from '@/composables'
 import { getLocale, t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
 import { formatBytes } from '@shared/format'
@@ -240,6 +246,7 @@ import {
   imageHostState,
   imageHostUpload,
   imageHostUploadClipboard,
+  imageHostUploadData,
   openExternal,
   openSettings
 } from '@/api'
@@ -257,6 +264,8 @@ import {
 } from '@shared/imageHosts'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import EmptyState from '@/components/EmptyState.vue'
 const providers = IMAGE_HOST_PROVIDERS
 const linkFormats = IMAGE_HOST_LINK_FORMATS
@@ -264,6 +273,7 @@ const maxSizeLabel = computed(() => `${normalizeImageHostMaxFileMb(settings.valu
 const imagePathPattern = new RegExp(`\\.(${IMAGE_HOST_EXTENSIONS.join('|')})$`, 'i')
 
 const { showSuccess, showError, showWarning, showInfo } = useToast()
+const route = useRoute()
 
 const settings = ref(createDefaultImageHostSettings())
 const history = ref([])
@@ -290,6 +300,7 @@ const activeMeta = computed(() => getProviderMeta(settings.value.active) || prov
 const providerOptions = computed(() =>
   providers.map((provider) => ({
     value: provider.id,
+    icon: provider.icon,
     label: `${t(provider.name)}${
       isProviderConfigured(provider.id, settings.value.providers[provider.id]) ? '' : t('（未配置）')
     }`
@@ -579,6 +590,63 @@ async function uploadClipboard() {
     uploading.value = false
   }
 }
+
+function dataUrlToBytes(dataUrl) {
+  const comma = dataUrl.indexOf(',')
+  const mime = dataUrl.slice(5, comma).split(';')[0] || 'image/png'
+  const binary = globalThis.atob(dataUrl.slice(comma + 1))
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return { mime, bytes }
+}
+
+async function uploadDataImage(name, mime, bytes) {
+  if (loading.value || uploading.value) return
+  if (!activeConfigured.value) {
+    showWarning(t('请先完善 {name} 配置：{fields}', { name: activeMeta.value.name, fields: missingLabels.value }))
+    return
+  }
+
+  uploading.value = true
+  const task = createTask(name)
+  tasks.value = [task, ...tasks.value].slice(0, 30)
+
+  try {
+    const response = await imageHostUploadData({ name, mime, data: bytes })
+    const result = response?.results?.[0]
+    if (result?.success) {
+      updateTask(task.id, { status: 'success', url: result.url, name: result.name || task.name })
+      showSuccess(t('已上传 {count} 张图片', { count: 1 }))
+    } else {
+      updateTask(task.id, { status: 'error', error: response?.error || t('上传失败') })
+      showError(response?.error || t('上传失败'))
+    }
+    applyHistoryPage(response?.history)
+  } catch (error) {
+    updateTask(task.id, { status: 'error', error: error?.message || t('上传失败') })
+    showError(error?.message || t('上传失败'))
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function receiveSendImage(resource) {
+  if (!resource) return
+  if (resource.dataUrl) {
+    const { mime, bytes } = dataUrlToBytes(resource.dataUrl)
+    await uploadDataImage(resource.title || t('剪贴板图片'), mime, bytes)
+    return
+  }
+  await startUpload([resource.path])
+}
+
+useSendReceiver(
+  '/image-hosting',
+  computed(() => !loading.value),
+  (resource) => void receiveSendImage(resource),
+  'image',
+  () => route.path === '/image-hosting'
+)
 
 async function chooseFiles() {
   if (loading.value || uploading.value) return

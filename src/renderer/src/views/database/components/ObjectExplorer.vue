@@ -46,7 +46,14 @@
           <span class="object-type-label">{{ objectTypeLabel }}</span>
         </div>
         <div class="object-search">
-          <input v-model="objectSearchKeyword" type="text" :placeholder="t('搜索...')" class="search-input" />
+          <AppInput
+            v-model="objectSearchKeyword"
+            type="text"
+            :placeholder="t('搜索...')"
+            class="search-input"
+            size="sm"
+            plain
+          />
         </div>
       </div>
       <div v-if="selectedObject.type === 'database'" class="object-tables">
@@ -112,19 +119,34 @@
       </div>
       <div v-else-if="selectedObject.type === 'view'" class="object-detail">
         <div class="view-definition">
-          <p class="definition-label">{{ t('视图定义:') }}</p>
+          <div class="definition-header">
+            <p class="definition-label">{{ t('视图定义:') }}</p>
+            <AppButton size="sm" @click="openSelectedDefinitionInQuery">
+              {{ t('在查询中打开') }}
+            </AppButton>
+          </div>
           <SqlHighlight class="definition-code" :code="viewDefinition" />
         </div>
       </div>
       <div v-else-if="selectedObject.type === 'function'" class="object-detail">
         <div class="function-definition">
-          <p class="definition-label">{{ t('函数定义:') }}</p>
+          <div class="definition-header">
+            <p class="definition-label">{{ t('函数定义:') }}</p>
+            <AppButton size="sm" @click="openSelectedDefinitionInQuery">
+              {{ t('在查询中打开') }}
+            </AppButton>
+          </div>
           <SqlHighlight class="definition-code" :code="functionDefinition" />
         </div>
       </div>
       <div v-else-if="['procedure', 'trigger', 'event'].includes(selectedObject.type)" class="object-detail">
         <div class="object-definition">
-          <p class="definition-label">{{ objectTypeLabel }}{{ t('定义:') }}</p>
+          <div class="definition-header">
+            <p class="definition-label">{{ objectTypeLabel }}{{ t('定义:') }}</p>
+            <AppButton size="sm" @click="openSelectedDefinitionInQuery">
+              {{ t('在查询中打开') }}
+            </AppButton>
+          </div>
           <SqlHighlight class="definition-code" :code="objectDefinition" :placeholder="t('加载中...')" />
         </div>
       </div>
@@ -141,6 +163,8 @@ import { inject } from 'vue'
 import SqlHighlight from '@/components/SqlHighlight.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 import EmptyState from '@/components/EmptyState.vue'
 const databaseStore = inject('database')
 const {
@@ -154,6 +178,7 @@ const {
   objectSearchKeyword,
   objectTableDetails,
   objectTypeLabel,
+  openSelectedDefinitionInQuery,
   selectTableObject,
   selectedObject,
   tableStructure,

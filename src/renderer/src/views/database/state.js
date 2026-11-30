@@ -1,12 +1,17 @@
 import { ref, computed } from 'vue'
 import { t } from '@/i18n'
-import { DEFAULT_DATABASE_PAGE_SIZE, DEFAULT_DATABASE_REFRESH_INTERVAL } from '@shared/databaseClient'
+import {
+  DEFAULT_DATABASE_PAGE_SIZE,
+  DEFAULT_DATABASE_QUERY_LIMIT,
+  DEFAULT_DATABASE_REFRESH_INTERVAL
+} from '@shared/databaseClient'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { createDefaultConnection } from './connectionDefaults'
 
 export function createState(options = {}) {
   const defaultPageSize = options.defaultPageSize || ref(DEFAULT_DATABASE_PAGE_SIZE)
   const refreshInterval = options.refreshInterval || ref(DEFAULT_DATABASE_REFRESH_INTERVAL)
+  const defaultReadonly = options.defaultReadonly || ref(false)
 
   const messageDialog = ref({
     visible: false,
@@ -75,9 +80,9 @@ export function createState(options = {}) {
 
   const engineCapabilities = computed(() => getEngineCapabilities(selectedConnection.value?.engine))
 
-  const autoLimit = ref(true)
+  const autoLimit = options.autoLimit || ref(true)
 
-  const limitCount = ref(1000)
+  const limitCount = options.limitCount || ref(DEFAULT_DATABASE_QUERY_LIMIT)
 
   const layoutMode = ref(localStorage.getItem('databaseLayoutMode') || 'two')
 
@@ -541,6 +546,7 @@ export function createState(options = {}) {
   return {
     defaultPageSize,
     refreshInterval,
+    defaultReadonly,
     messageDialog,
     sqlParamsDialog,
     connections,

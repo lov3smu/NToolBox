@@ -45,7 +45,8 @@ describe('notification config', () => {
       backup_done: 'off',
       update_found: 'system',
       agent_done: 'system',
-      scheduled_task_done: 'system'
+      scheduled_task_done: 'system',
+      budget_alert: 'system'
     })
   })
 

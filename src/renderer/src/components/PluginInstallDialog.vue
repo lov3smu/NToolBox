@@ -19,10 +19,11 @@
         </header>
 
         <div class="plugin-dialog-body">
-          <input
+          <AppInput
             ref="inputRef"
             v-model="query"
             class="plugin-dialog-input"
+            plain
             type="text"
             spellcheck="false"
             autocomplete="off"
@@ -96,9 +97,10 @@
               >
                 <span class="plugin-source-option-body">
                   <span class="plugin-source-option-title">{{ t('自定义地址') }}</span>
-                  <input
+                  <AppInput
                     v-model="customRegistry"
                     class="plugin-source-custom"
+                    plain
                     type="url"
                     spellcheck="false"
                     autocomplete="off"
@@ -137,12 +139,12 @@
         </div>
 
         <footer class="plugin-dialog-footer">
-          <button type="button" class="btn btn-secondary" :disabled="submitting" @click="requestClose">
+          <AppButton type="button" :disabled="submitting" @click="requestClose">
             {{ t('取消') }}
-          </button>
-          <button type="button" class="btn btn-primary" :disabled="!canSubmit" @click="submit">
+          </AppButton>
+          <AppButton type="button" variant="primary" :disabled="!canSubmit" @click="submit">
             {{ submitting ? t('安装中…') : t('安装') }}
-          </button>
+          </AppButton>
         </footer>
       </section>
     </div>
@@ -156,6 +158,8 @@ import { t } from '@/i18n'
 import RadioOption from '@/components/RadioOption.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 const MIRROR_REGISTRY = 'https://registry.npmmirror.com'
 

@@ -1,14 +1,14 @@
 <template>
   <PageLayout tool-path="/recipes">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" @click="resetDraft">
+      <AppButton size="sm" @click="resetDraft">
         <AppIcon name="plus" />
         {{ t('新建 Recipe') }}
-      </button>
-      <button class="btn btn-danger btn-sm" :disabled="!selectedId" @click="deleteVisible = true">
+      </AppButton>
+      <AppButton variant="danger" size="sm" :disabled="!selectedId" @click="deleteVisible = true">
         <AppIcon name="trash" />
         {{ t('删除当前') }}
-      </button>
+      </AppButton>
     </template>
 
     <div class="page-body recipe-page">
@@ -28,9 +28,9 @@
               />
               <AppInput v-model="recipeName" class="recipe-name" :placeholder="t('Recipe 名称')" spellcheck="false" />
               <span class="recipe-spacer" />
-              <button class="btn btn-primary btn-sm" :disabled="!steps.length" @click="saveRecipe">
+              <AppButton variant="primary" size="sm" :disabled="!steps.length" @click="saveRecipe">
                 {{ selectedId ? t('保存修改') : t('保存 Recipe') }}
-              </button>
+              </AppButton>
             </div>
 
             <RecipeStepsEditor v-model="steps" />
@@ -53,7 +53,7 @@
               <div class="recipe-actions">
                 <span class="recipe-meta">{{ t('{p0} 字符', { p0: input.length }) }}</span>
                 <span class="recipe-spacer" />
-                <button class="btn btn-secondary btn-sm" :disabled="!input" @click="input = ''">{{ t('清空') }}</button>
+                <AppButton size="sm" :disabled="!input" @click="input = ''">{{ t('清空') }}</AppButton>
               </div>
             </div>
           </section>
@@ -72,10 +72,10 @@
                 <span class="recipe-meta">{{ t('{p0} 字符', { p0: output.length }) }}</span>
                 <span class="recipe-spacer" />
                 <CopyButton :text="output" :label="t('复制结果')" variant="secondary" size="sm" />
-                <button class="btn btn-secondary btn-sm" :disabled="!output" @click="openSendMenu">
+                <AppButton size="sm" :disabled="!output" @click="openSendMenu">
                   <AppIcon name="shuffle" />
                   {{ t('发送到…') }}
-                </button>
+                </AppButton>
               </div>
 
               <div v-if="runResult.steps.length" class="recipe-trace">
@@ -130,6 +130,7 @@ import SendToMenu from '@/components/SendToMenu.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import AppTextarea from '@/components/AppTextarea.vue'

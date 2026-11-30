@@ -24,6 +24,7 @@ let dbToolsRepository
 let clipboardRepository
 let draftRepository
 let notificationRepository
+let auditRepository
 
 beforeAll(async () => {
   storage = await import('../src/main/services/sqlite/index.js')
@@ -35,6 +36,7 @@ beforeAll(async () => {
   clipboardRepository = await import('../src/main/services/sqlite/clipboardRepository.js')
   draftRepository = await import('../src/main/services/sqlite/draftRepository.js')
   notificationRepository = await import('../src/main/services/sqlite/notificationRepository.js')
+  auditRepository = await import('../src/main/services/sqlite/auditRepository.js')
 })
 
 afterAll(async () => {
@@ -656,5 +658,61 @@ describe('notification center repository', () => {
     const empty = await notificationRepository.listNotifications({ limit: 10 })
     expect(empty.total).toBe(0)
     expect(empty.items).toEqual([])
+  })
+})
+
+describe('database audit log repository', () => {
+  it('inserts, filters, prunes and clears audit records', async () => {
+    await auditRepository.clearAuditRecords()
+    const base = {
+      sql: 'UPDATE users SET name = ?',
+      table: 'users',
+      action: 'UPDATE',
+      database: 'demo',
+      duration: 12,
+      rows: 3,
+      source: 'editor',
+      error: '',
+      readonlyBlocked: false,
+      success: true
+    }
+    await auditRepository.insertAuditRecord({ ...base, id: 'a1', time: 1000, connection: 'c1' }, 10)
+    await auditRepository.insertAuditRecord(
+      { ...base, id: 'a2', time: 2000, connection: 'c2', sql: 'DELETE FROM orders', table: 'orders' },
+      10
+    )
+    await auditRepository.insertAuditRecord(
+      { ...base, id: 'a3', time: 3000, connection: 'c1', action: 'INSERT', success: false, error: 'duplicate key' },
+      10
+    )
+
+    const all = await auditRepository.listAuditRecords({ limit: 10 })
+    expect(all.scanned).toBe(3)
+    expect(all.entries.map((entry) => entry.id)).toEqual(['a3', 'a2', 'a1'])
+    expect(all.entries[0]).toMatchObject({
+      time: 3000,
+      connection: 'c1',
+      action: 'INSERT',
+      success: false,
+      error: 'duplicate key'
+    })
+
+    const byConnection = await auditRepository.listAuditRecords({ limit: 10, connection: 'c1' })
+    expect(byConnection.scanned).toBe(2)
+    expect(byConnection.entries.map((entry) => entry.id)).toEqual(['a3', 'a1'])
+
+    const byKeyword = await auditRepository.listAuditRecords({ limit: 10, keyword: 'orders' })
+    expect(byKeyword.entries.map((entry) => entry.id)).toEqual(['a2'])
+
+    const page = await auditRepository.listAuditRecords({ limit: 1 })
+    expect(page.entries).toHaveLength(1)
+    expect(page.scanned).toBe(3)
+
+    await auditRepository.insertAuditRecord({ ...base, id: 'a4', time: 4000, connection: 'c1' }, 2)
+    const pruned = await auditRepository.listAuditRecords({ limit: 10 })
+    expect(pruned.entries.map((entry) => entry.id)).toEqual(['a4', 'a3'])
+
+    await auditRepository.clearAuditRecords()
+    expect((await auditRepository.listAuditRecords({ limit: 10 })).entries).toEqual([])
   })
 })

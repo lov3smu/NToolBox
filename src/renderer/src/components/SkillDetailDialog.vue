@@ -70,9 +70,9 @@
         </div>
 
         <footer class="skill-dialog-footer">
-          <button type="button" class="btn btn-secondary" @click="$emit('close')">
+          <AppButton type="button" @click="$emit('close')">
             {{ t('关闭') }}
-          </button>
+          </AppButton>
           <slot name="actions" />
         </footer>
       </div>
@@ -87,6 +87,7 @@ import { formatExample, getCategoryLabel } from '@/utils/skillMeta'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
   skill: { type: Object, default: null },

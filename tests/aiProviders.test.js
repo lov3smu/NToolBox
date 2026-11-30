@@ -51,6 +51,16 @@ describe('AI provider catalog', () => {
     expect(providers.opencode_go.models.find((model) => model.id === 'glm-5.3').thinking).toBe(false)
   })
 
+  it('declares input types for every built-in model', () => {
+    for (const provider of Object.values(providers)) {
+      for (const model of provider.models) {
+        expect(Array.isArray(model.inputTypes)).toBe(true)
+        expect(model.inputTypes.length).toBeGreaterThan(0)
+        expect(model.inputTypes.every((type) => type === 'text' || type === 'image')).toBe(true)
+      }
+    }
+  })
+
   it('registers local Ollama and LM Studio providers without API keys', () => {
     expect(Object.keys(providers)).toEqual(expect.arrayContaining(['ollama', 'lmstudio']))
     expect(providers.ollama.defaultBaseUrl).toBe('http://127.0.0.1:11434/v1')
@@ -87,5 +97,33 @@ describe('AI provider catalog', () => {
     expect(provider.getHeaders()).not.toHaveProperty('Authorization')
     expect(createProvider('ollama', { apiKey: 'abc' }).getHeaders().Authorization).toBe('Bearer abc')
     expect(createProvider('openai', { apiKey: '' }).getHeaders()).not.toHaveProperty('Authorization')
+  })
+
+  it('lists custom OpenAI-compatible providers from config', () => {
+    const config = {
+      ai: {
+        keys: { custom_abc123: 'sk-test' },
+        base_urls: { custom_abc123: 'https://gateway.example.com/v1' },
+        custom_providers: [{ id: 'custom_abc123', name: '团队网关' }],
+        models: {
+          custom_abc123: { default: 'team-model', models: [{ id: 'team-model', name: 'Team Model' }] }
+        }
+      }
+    }
+    const custom = getAvailableProviders(config).find((provider) => provider.type === 'custom_abc123')
+    expect(custom).toBeTruthy()
+    expect(custom.custom).toBe(true)
+    expect(custom.name).toBe('团队网关')
+    expect(custom.baseUrl).toBe('https://gateway.example.com/v1')
+    expect(custom.hasApiKey).toBe(true)
+    expect(custom.models).toHaveLength(1)
+    expect(custom.models[0].thinking).toBe(false)
+    expect(custom.models[0].contextWindow).toBeGreaterThan(0)
+    expect(custom.defaultModel).toBe('team-model')
+
+    const instance = createProvider('custom_abc123', { apiKey: 'sk-test', baseUrl: 'https://gateway.example.com/v1' })
+    expect(instance).toBeTruthy()
+    expect(instance.validateConfig()).toEqual({ valid: true })
+    expect(createProvider('custom_does_not_exist', { apiKey: 'sk-test' })).toBeTruthy()
   })
 })

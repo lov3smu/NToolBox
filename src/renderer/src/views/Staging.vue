@@ -1,21 +1,21 @@
 <template>
   <PageLayout tool-path="/staging">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" @click="openEditor(null)">
+      <AppButton size="sm" @click="openEditor(null)">
         <AppIcon name="plus" />
         {{ t('新建条目') }}
-      </button>
-      <button class="btn btn-danger btn-sm" :disabled="items.length === 0" @click="clearVisible = true">
+      </AppButton>
+      <AppButton variant="danger" size="sm" :disabled="items.length === 0" @click="clearVisible = true">
         <AppIcon name="trash" />
         {{ t('清空暂存架') }}
-      </button>
+      </AppButton>
     </template>
 
     <div class="page-body staging-page">
       <div class="staging-toolbar">
         <div class="staging-search">
           <AppIcon name="search" />
-          <input v-model="query" type="text" :placeholder="t('搜索暂存内容')" spellcheck="false" />
+          <AppInput v-model="query" plain type="text" :placeholder="t('搜索暂存内容')" spellcheck="false" />
           <button v-if="query" type="button" class="staging-search-clear" :title="t('清除搜索')" @click="query = ''">
             <AppIcon name="close" />
           </button>
@@ -31,10 +31,10 @@
             :placeholder="t('条目名称（默认取首行）')"
             spellcheck="false"
           />
-          <button type="button" class="btn btn-secondary btn-sm" @click="closeEditor">{{ t('取消') }}</button>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="!editorText.trim()" @click="saveEntry">
+          <AppButton type="button" size="sm" @click="closeEditor">{{ t('取消') }}</AppButton>
+          <AppButton type="button" variant="primary" size="sm" :disabled="!editorText.trim()" @click="saveEntry">
             {{ editingId ? t('保存修改') : t('暂存') }}
-          </button>
+          </AppButton>
         </div>
         <AppTextarea v-model="editorText" class="staging-editor-text" :placeholder="t('暂存内容')" spellcheck="false" />
       </div>
@@ -132,6 +132,7 @@ import PageLayout from '@/layouts/PageLayout.vue'
 import SendToMenu from '@/components/SendToMenu.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppTextarea from '@/components/AppTextarea.vue'

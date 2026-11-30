@@ -1,36 +1,41 @@
 <template>
-  <PageLayout tool-path="/password-manager" page-class="password-manager-page">
+  <PageLayout
+    tool-path="/password-manager"
+    page-class="password-manager-page"
+    :show-toolbar="vaultReady && !vaultLocked"
+  >
     <template #actions>
       <div class="vault-toolbar">
         <template v-if="!vaultLocked">
-          <button class="btn btn-primary btn-sm" @click="openCreateEntry()">
+          <AppButton variant="primary" size="sm" @click="openCreateEntry()">
             <AppIcon name="plus" size="14" />
             {{ t('新建密码') }}
-          </button>
-          <button class="btn btn-secondary btn-sm" @click="openGenerator()">
+          </AppButton>
+          <AppButton size="sm" @click="openGenerator()">
             <AppIcon name="key-generate" size="14" />
             {{ t('生成密码') }}
-          </button>
-          <button class="btn btn-secondary btn-sm" @click="startCreateGroup()">
+          </AppButton>
+          <AppButton size="sm" @click="startCreateGroup()">
             <AppIcon name="folder-plus" size="14" />
             {{ t('新建分组') }}
-          </button>
+          </AppButton>
           <span class="toolbar-divider" />
-          <button class="btn btn-secondary btn-sm" :disabled="!selectedEntry" @click="openEditEntry()">
+          <AppButton size="sm" :disabled="!selectedEntry" @click="openEditEntry()">
             <AppIcon name="edit" size="14" />
             {{ t('编辑') }}
-          </button>
-          <button class="btn btn-danger btn-sm" :disabled="!selectedEntry" @click="confirmDeleteEntry(selectedEntry)">
+          </AppButton>
+          <AppButton variant="danger" size="sm" :disabled="!selectedEntry" @click="confirmDeleteEntry(selectedEntry)">
             <AppIcon name="trash" :size="14" />
             {{ t('删除') }}
-          </button>
+          </AppButton>
         </template>
         <span class="toolbar-spacer" />
         <label v-if="!vaultLocked" class="vault-search">
           <AppIcon name="search" :size="14" />
-          <input
+          <AppInput
             ref="searchInput"
             v-model="searchText"
+            plain
             :placeholder="t('搜索 (Ctrl+F)...')"
             @keyup.esc="searchText = ''"
           />
@@ -83,9 +88,9 @@
         </label>
         <p v-if="!vaultInitialized" class="vault-lock-hint">{{ t('请牢记管理密码，每次进入密码管理都需要输入。') }}</p>
         <p v-if="masterError" class="vault-lock-error">{{ masterError }}</p>
-        <button type="submit" class="btn btn-primary vault-lock-submit" :disabled="masterBusy">
+        <AppButton type="submit" variant="primary" class="vault-lock-submit" :disabled="masterBusy">
           {{ vaultInitialized ? t('解锁') : t('设置并进入') }}
-        </button>
+        </AppButton>
       </form>
     </div>
 
@@ -142,16 +147,18 @@
                   <span class="node-count">{{ groupEntryCount(node.group.id) }}</span>
                 </button>
                 <div class="node-actions">
-                  <button class="btn-icon btn-sm" :title="t('编辑分组')" @click.stop="startEditGroup(node.group)">
+                  <AppButton icon size="sm" :title="t('编辑分组')" @click.stop="startEditGroup(node.group)">
                     <AppIcon name="edit" size="14" />
-                  </button>
-                  <button
-                    class="btn-icon btn-sm btn-icon-danger"
+                  </AppButton>
+                  <AppButton
+                    icon
+                    variant="danger"
+                    size="sm"
                     :title="t('删除分组')"
                     @click.stop="confirmDeleteGroup(node.group)"
                   >
                     <AppIcon name="trash" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
               <div v-if="!groups.length" class="tree-empty">{{ t('暂无分组') }}</div>
@@ -277,32 +284,30 @@
                   </td>
                   <td class="cell-actions" @click.stop>
                     <div class="row-actions">
-                      <button
-                        class="btn-icon btn-sm"
+                      <AppButton
+                        icon
+                        size="sm"
                         :title="t('复制')"
                         :disabled="!entry.username"
                         @click="copyText(entry.username)"
                       >
                         <AppIcon name="user" size="14" />
-                      </button>
-                      <button
-                        class="btn-icon btn-sm"
+                      </AppButton>
+                      <AppButton
+                        icon
+                        size="sm"
                         :title="t('复制密码')"
                         :disabled="!entry.hasPassword"
                         @click="copyEntryPassword(entry)"
                       >
                         <AppIcon name="key" size="14" />
-                      </button>
-                      <button class="btn-icon btn-sm" :title="t('编辑')" @click="openEditEntry(entry)">
+                      </AppButton>
+                      <AppButton icon size="sm" :title="t('编辑')" @click="openEditEntry(entry)">
                         <AppIcon name="edit" size="14" />
-                      </button>
-                      <button
-                        class="btn-icon btn-sm btn-icon-danger"
-                        :title="t('删除')"
-                        @click="confirmDeleteEntry(entry)"
-                      >
+                      </AppButton>
+                      <AppButton icon variant="danger" size="sm" :title="t('删除')" @click="confirmDeleteEntry(entry)">
                         <AppIcon name="trash" :size="14" />
-                      </button>
+                      </AppButton>
                     </div>
                   </td>
                 </tr>
@@ -312,9 +317,9 @@
             <div v-if="!visibleEntries.length" class="list-empty">
               <AppIcon name="lock" :stroke-width="1.6" />
               <p>{{ entries.length ? t('没有匹配的密码') : t('暂无密码条目') }}</p>
-              <button v-if="!entries.length" class="btn btn-primary btn-sm" @click="openCreateEntry()">
+              <AppButton v-if="!entries.length" variant="primary" size="sm" @click="openCreateEntry()">
                 {{ t('新建密码') }}
-              </button>
+              </AppButton>
             </div>
           </div>
 
@@ -335,9 +340,9 @@
               <h2>{{ creating ? t('新建密码') : t('编辑密码') }}</h2>
               <span class="vault-modal-sub">{{ editorGroupName }}</span>
             </div>
-            <button type="button" class="btn-icon" :title="t('取消')" @click="closeEditor">
+            <AppButton type="button" icon :title="t('取消')" @click="closeEditor">
               <AppIcon name="close" :size="16" />
-            </button>
+            </AppButton>
           </header>
 
           <div class="vault-modal-body">
@@ -351,14 +356,9 @@
                 <label class="field-label">{{ t('用户名') }}</label>
                 <div class="inline-control">
                   <AppInput v-model="form.username" maxlength="200" autocomplete="off" :placeholder="t('用户名')" />
-                  <button
-                    class="btn-icon"
-                    :title="t('复制')"
-                    :disabled="!form.username"
-                    @click="copyText(form.username)"
-                  >
+                  <AppButton icon :title="t('复制')" :disabled="!form.username" @click="copyText(form.username)">
                     <AppIcon name="copy" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
 
@@ -372,26 +372,26 @@
                     autocomplete="new-password"
                     :placeholder="form.id ? '' : t('设置密码')"
                   />
-                  <button class="btn-icon" :title="t('生成密码')" @click="openGenerator(true)">
+                  <AppButton icon :title="t('生成密码')" @click="openGenerator(true)">
                     <AppIcon name="key-generate" size="14" />
-                  </button>
-                  <button
-                    class="btn-icon"
+                  </AppButton>
+                  <AppButton
+                    icon
                     :title="formPasswordVisible ? t('隐藏密码') : t('显示密码')"
                     :disabled="!form.id && !form.password"
                     @click="toggleFormPassword"
                   >
                     <AppIcon v-if="formPasswordVisible" name="eye" :size="14" />
                     <AppIcon v-else name="eye-off" size="14" />
-                  </button>
-                  <button
-                    class="btn-icon"
+                  </AppButton>
+                  <AppButton
+                    icon
                     :title="t('复制密码')"
                     :disabled="!form.id && !form.password"
                     @click="copyFormPassword"
                   >
                     <AppIcon name="copy" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
                 <div class="field-hint">
                   {{ form.id ? t('留空则保持原密码') : t('密码将使用本机密钥加密存储') }}
@@ -402,12 +402,12 @@
                 <label class="field-label">{{ t('URL 地址') }}</label>
                 <div class="inline-control">
                   <AppInput v-model="form.url" maxlength="1024" autocomplete="off" placeholder="https://example.com" />
-                  <button class="btn-icon" :title="t('打开链接')" :disabled="!form.url" @click="openUrl(form.url)">
+                  <AppButton icon :title="t('打开链接')" :disabled="!form.url" @click="openUrl(form.url)">
                     <AppIcon name="external-link" size="14" />
-                  </button>
-                  <button class="btn-icon" :title="t('复制')" :disabled="!form.url" @click="copyText(form.url)">
+                  </AppButton>
+                  <AppButton icon :title="t('复制')" :disabled="!form.url" @click="copyText(form.url)">
                     <AppIcon name="copy" :size="14" />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
 
@@ -427,17 +427,18 @@
           </div>
 
           <footer class="vault-modal-footer">
-            <button
+            <AppButton
               v-if="!creating"
-              class="btn btn-danger btn-sm"
+              variant="danger"
+              size="sm"
               :disabled="saving"
               @click="confirmDeleteEntry(selectedEntry)"
             >
               {{ t('删除') }}
-            </button>
+            </AppButton>
             <span class="footer-spacer" />
-            <button class="btn btn-secondary" :disabled="saving" @click="closeEditor">{{ t('取消') }}</button>
-            <button class="btn btn-primary" :disabled="saving" @click="saveEntry">{{ t('保存') }}</button>
+            <AppButton :disabled="saving" @click="closeEditor">{{ t('取消') }}</AppButton>
+            <AppButton variant="primary" :disabled="saving" @click="saveEntry">{{ t('保存') }}</AppButton>
           </footer>
         </div>
       </div>
@@ -451,9 +452,9 @@
               <h2>{{ groupModalTitle }}</h2>
               <span class="vault-modal-sub">{{ t('上级分组：{name}', { name: groupParentLabel }) }}</span>
             </div>
-            <button type="button" class="btn-icon" :title="t('取消')" @click="closeGroupEditor">
+            <AppButton type="button" icon :title="t('取消')" @click="closeGroupEditor">
               <AppIcon name="close" :size="16" />
-            </button>
+            </AppButton>
           </header>
 
           <div class="vault-modal-body">
@@ -478,10 +479,10 @@
 
           <footer class="vault-modal-footer">
             <span class="footer-spacer" />
-            <button class="btn btn-secondary" :disabled="groupSaving" @click="closeGroupEditor">
+            <AppButton :disabled="groupSaving" @click="closeGroupEditor">
               {{ t('取消') }}
-            </button>
-            <button class="btn btn-primary" :disabled="groupSaving" @click="saveGroup">{{ t('保存') }}</button>
+            </AppButton>
+            <AppButton variant="primary" :disabled="groupSaving" @click="saveGroup">{{ t('保存') }}</AppButton>
           </footer>
         </div>
       </div>
@@ -582,6 +583,7 @@ import {
   passwordVaultUnlock
 } from '@/api'
 
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppTextarea from '@/components/AppTextarea.vue'

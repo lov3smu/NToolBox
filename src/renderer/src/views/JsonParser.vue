@@ -1,29 +1,29 @@
 <template>
   <PageLayout tool-path="/json-parser">
     <template #actions>
-      <button class="btn-icon btn-sm" :title="t('格式化')" @click="formatJson">
+      <AppButton icon size="sm" :title="t('格式化')" @click="formatJson">
         <AppIcon name="unfold-vertical" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('折叠全部')" @click="collapseAll">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('折叠全部')" @click="collapseAll">
         <AppIcon name="chevrons-down-up" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('展开全部')" @click="expandAll">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('展开全部')" @click="expandAll">
         <AppIcon name="chevrons-up-down" />
-      </button>
+      </AppButton>
       <span class="toolbar-sep" />
-      <button class="btn-icon btn-sm" :title="t('压缩 JSON 并复制')" @click="copyMinified">
+      <AppButton icon size="sm" :title="t('压缩 JSON 并复制')" @click="copyMinified">
         <AppIcon name="fold-vertical" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('压缩转义 JSON 并复制')" @click="copyEscaped">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('压缩转义 JSON 并复制')" @click="copyEscaped">
         <AppIcon name="quote" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('JSON 转 XML')" @click="convertToXml">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('JSON 转 XML')" @click="convertToXml">
         <AppIcon name="code" />
-      </button>
+      </AppButton>
       <span class="toolbar-sep" />
-      <button class="btn-icon btn-sm" :title="t('清空')" @click="clearInput">
+      <AppButton icon size="sm" :title="t('清空')" @click="clearInput">
         <AppIcon name="close" />
-      </button>
+      </AppButton>
     </template>
 
     <div ref="pageBodyRef" class="page-body">
@@ -70,10 +70,9 @@
         <div class="panel-header">
           <span class="panel-title">{{ t('JSONPath 查询') }}</span>
           <div class="panel-actions">
-            <button v-if="jsonPathResult !== null" class="btn btn-secondary btn-sm" @click="copyJsonPathResult">
+            <AppButton v-if="jsonPathResult !== null" size="sm" @click="copyJsonPathResult">
               {{ t('复制结果') }}
-            </button>
-            <button class="btn btn-primary btn-sm" @click="executeJsonPath">{{ t('查询') }}</button>
+            </AppButton>
           </div>
         </div>
         <div class="panel-body">
@@ -85,6 +84,7 @@
               :placeholder="t('输入 JSONPath 表达式，如：$.data.items[0].name')"
               @keydown.enter="executeJsonPath"
             />
+            <AppButton variant="primary" @click="executeJsonPath">{{ t('查询') }}</AppButton>
           </div>
           <div class="jsonpath-hint">
             <span>{{ t('示例：') }}</span>
@@ -163,9 +163,31 @@
       </div>
       <div role="menuitem" class="context-menu-item" @click="copySelectedText">{{ t('复制选中内容') }}</div>
       <div class="context-menu-separator" role="separator" />
+      <div role="menuitem" class="context-menu-item" @click="openInlineAi">{{ t('AI 处理选中内容') }}</div>
+      <div role="menuitem" class="context-menu-item" @click="openSendMenu">{{ t('发送到…') }}</div>
+      <div class="context-menu-separator" role="separator" />
       <div role="menuitem" class="context-menu-item" @click="formatJson">{{ t('格式化 JSON') }}</div>
       <div role="menuitem" class="context-menu-item" @click="compressJson">{{ t('压缩 JSON') }}</div>
     </div>
+
+    <SendToMenu
+      :visible="sendMenu.show"
+      :x="sendMenu.x"
+      :y="sendMenu.y"
+      :resource="sendResource"
+      exclude-path="/json-parser"
+      @close="sendMenu.show = false"
+      @sent="onSendDone"
+    />
+
+    <InlineAiDialog
+      :visible="inlineAiVisible"
+      :text="inlineAiText"
+      context="code"
+      :apply-label="t('替换选中内容')"
+      @apply="applyInlineAi"
+      @close="inlineAiVisible = false"
+    />
   </PageLayout>
 </template>
 
@@ -178,7 +200,10 @@ import PageLayout from '@/layouts/PageLayout.vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import InlineAiDialog from '@/components/InlineAiDialog.vue'
+import SendToMenu from '@/components/SendToMenu.vue'
 const { showSuccess, showError, showWarning } = useToast()
 
 const jsonInput = ref('')
@@ -223,6 +248,13 @@ const contextMenu = ref({
   path: '',
   selectedText: ''
 })
+const sendMenu = ref({ show: false, x: 0, y: 0 })
+const sendResource = ref(null)
+const inlineAiVisible = ref(false)
+const inlineAiText = ref('')
+
+let selectionRange = null
+let inlineAiRange = null
 
 const inputSize = computed(() => jsonInput.value.length)
 const lineCount = computed(() => {
@@ -726,10 +758,17 @@ function showContextMenu(event) {
   const selectedText = selection.toString()
 
   let path = ''
+  selectionRange = null
   if (editorRef.value && selection.rangeCount > 0 && lastRenderedText) {
     const range = selection.getRangeAt(0)
     const startPos = getTextPosition(editorRef.value, range.startContainer, range.startOffset)
     path = findJsonPathAtPosition(lastRenderedText, startPos)
+    if (selectedText) {
+      selectionRange = {
+        start: startPos,
+        end: getTextPosition(editorRef.value, range.endContainer, range.endOffset)
+      }
+    }
   }
 
   contextMenu.value = {
@@ -739,6 +778,42 @@ function showContextMenu(event) {
     path: path,
     selectedText: selectedText
   }
+}
+
+function openSendMenu() {
+  const text = contextMenu.value.selectedText || lastRenderedText
+  if (!text.trim()) {
+    showWarning(t('当前结果没有可发送的数据'))
+    return
+  }
+  sendResource.value = { kind: 'text', title: t('JSON 数据'), text }
+  sendMenu.value = { show: true, x: contextMenu.value.x, y: contextMenu.value.y }
+  contextMenu.value.show = false
+}
+
+function onSendDone(target) {
+  showSuccess(t('已发送到 {name}', { name: t(target.name) }))
+}
+
+function openInlineAi() {
+  const text = contextMenu.value.selectedText || lastRenderedText
+  if (!text.trim()) {
+    showWarning(t('没有可处理的内容'))
+    return
+  }
+  inlineAiText.value = text
+  inlineAiRange = contextMenu.value.selectedText ? selectionRange : null
+  contextMenu.value.show = false
+  inlineAiVisible.value = true
+}
+
+function applyInlineAi(result) {
+  const range = inlineAiRange
+  const full = lastRenderedText
+  const next = range && range.end > range.start ? full.slice(0, range.start) + result + full.slice(range.end) : result
+  renderJson(next)
+  jsonPathResult.value = null
+  autoFormat()
 }
 
 function getTextPosition(root, node, offset) {
@@ -1296,6 +1371,7 @@ onUnmounted(() => {
 
 .jsonpath-input-row {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 

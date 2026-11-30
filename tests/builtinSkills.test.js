@@ -236,10 +236,7 @@ describe('db-query skill', () => {
 
   it('rejects inactive connections', async () => {
     const database = createDatabase({ isConnectionActive: vi.fn(() => false) })
-    const result = await dbQueryHandler(
-      { action: 'list_tables', connection_name: 'main' },
-      { log, database }
-    )
+    const result = await dbQueryHandler({ action: 'list_tables', connection_name: 'main' }, { log, database })
     expect(result.success).toBe(false)
     expect(result.error).toContain('未激活')
   })

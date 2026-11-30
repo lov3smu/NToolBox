@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { app } from 'electron'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 import { recordSnapshot, pruneArtifacts } from '../sqlite/artifactRepository.js'
 
 const MAX_ENTRIES = 50
@@ -161,12 +162,12 @@ export async function restoreSnapshot(requestId) {
   try {
     manifest = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'))
   } catch {
-    return { success: false, error: '没有可撤销的文件变更' }
+    return { success: false, error: t('没有可撤销的文件变更') }
   }
 
   const entries = Array.isArray(manifest?.entries) ? manifest.entries : []
   if (entries.length === 0) {
-    return { success: false, error: '没有可撤销的文件变更' }
+    return { success: false, error: t('没有可撤销的文件变更') }
   }
 
   const errors = []

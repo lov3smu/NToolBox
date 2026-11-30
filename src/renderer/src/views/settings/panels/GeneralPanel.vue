@@ -27,7 +27,7 @@
           <span class="setting-row-desc">{{ t('开启后，应用会自动下载并安装新版本') }}</span>
         </div>
         <div class="setting-row-control">
-          <input v-model="autoUpdate" type="checkbox" class="switch" />
+          <AppSwitch v-model="autoUpdate" />
         </div>
       </div>
       <div class="setting-row">
@@ -50,7 +50,7 @@
           <span class="setting-row-desc">{{ t('开启后，系统启动时会自动运行本应用') }}</span>
         </div>
         <div class="setting-row-control">
-          <input v-model="autoStart" type="checkbox" class="switch" />
+          <AppSwitch v-model="autoStart" />
         </div>
       </div>
       <div class="setting-row">
@@ -60,6 +60,15 @@
         </div>
         <div class="setting-row-control">
           <SettingSelect v-model="closeAction" :options="closeActionOptions" :placeholder="t('选择关闭行为')" />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('日志级别') }}</span>
+          <span class="setting-row-desc">{{ t('控制写入日志文件的详细程度，排查问题时可用调试级别') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <SettingSelect v-model="logLevel" :options="logLevelOptions" :placeholder="t('选择日志级别')" />
         </div>
       </div>
     </div>
@@ -99,7 +108,7 @@
           </span>
         </div>
         <div class="setting-row-control">
-          <input v-model="clipboardPersist" type="checkbox" class="switch" />
+          <AppSwitch v-model="clipboardPersist" />
         </div>
       </div>
       <div class="setting-row">
@@ -141,9 +150,9 @@
           </span>
         </div>
         <div class="setting-row-control">
-          <button class="btn btn-secondary" :disabled="managedProfileBusy" @click="pickManagedProfile">
+          <AppButton :disabled="managedProfileBusy" @click="pickManagedProfile">
             {{ managedProfileInfo.active ? t('更新配置') : t('导入配置') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div v-if="managedProfileInfo.active" class="setting-row">
@@ -160,17 +169,16 @@
           </div>
         </div>
         <div class="setting-row-control">
-          <button
+          <AppButton
             v-if="managedProfileInfo.source?.kind === 'url'"
-            class="btn btn-secondary"
             :disabled="managedProfileBusy"
             @click="refreshManagedProfile"
           >
             {{ t('立即同步') }}
-          </button>
-          <button class="btn btn-secondary" :disabled="managedProfileBusy" @click="requestClearManagedProfile">
+          </AppButton>
+          <AppButton :disabled="managedProfileBusy" @click="requestClearManagedProfile">
             {{ t('取消托管') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="setting-row">
@@ -186,9 +194,9 @@
               placeholder="https://example.com/ntoolbox-managed.json"
               spellcheck="false"
             />
-            <button class="btn btn-secondary" :disabled="managedProfileBusy" @click="previewManagedProfileFromUrl">
+            <AppButton :disabled="managedProfileBusy" @click="previewManagedProfileFromUrl">
               {{ t('获取') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -207,9 +215,9 @@
           <span class="setting-row-desc">{{ t('将当前设置保存为 JSON 文件，便于备份或在其他设备恢复') }}</span>
         </div>
         <div class="setting-row-control">
-          <button class="btn btn-secondary" :disabled="configTransferBusy" @click="exportSettingsConfig">
+          <AppButton :disabled="configTransferBusy" @click="exportSettingsConfig">
             {{ t('导出') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="setting-row">
@@ -218,9 +226,9 @@
           <span class="setting-row-desc">{{ t('从 JSON 文件恢复设置，将覆盖当前全部配置') }}</span>
         </div>
         <div class="setting-row-control">
-          <button class="btn btn-secondary" :disabled="configTransferBusy" @click="pickSettingsConfigImport">
+          <AppButton :disabled="configTransferBusy" @click="pickSettingsConfigImport">
             {{ t('导入') }}
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>
@@ -242,12 +250,12 @@
           </span>
         </div>
         <div class="setting-row-control">
-          <button class="btn btn-secondary" :disabled="syncBusy" @click="pickSyncDirectory">
+          <AppButton :disabled="syncBusy" @click="pickSyncDirectory">
             {{ syncInfo.configured ? t('更换文件夹') : t('选择文件夹') }}
-          </button>
-          <button v-if="syncInfo.configured" class="btn btn-secondary" :disabled="syncBusy" @click="stopSync">
+          </AppButton>
+          <AppButton v-if="syncInfo.configured" :disabled="syncBusy" @click="stopSync">
             {{ t('停止同步') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="setting-row">
@@ -258,9 +266,9 @@
           </span>
         </div>
         <div class="setting-row-control">
-          <button class="btn btn-secondary" :disabled="syncBusy || !syncInfo.configured" @click="runSyncNow">
+          <AppButton :disabled="syncBusy || !syncInfo.configured" @click="runSyncNow">
             {{ syncBusy ? t('同步中…') : t('立即同步') }}
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="setting-row">
@@ -269,12 +277,10 @@
           <span class="setting-row-desc">{{ t('开启后，应用启动及运行期间每 10 分钟自动同步一次') }}</span>
         </div>
         <div class="setting-row-control">
-          <input
-            type="checkbox"
-            class="switch"
-            :checked="syncInfo.autoSync"
+          <AppSwitch
+            :model-value="syncInfo.autoSync"
             :disabled="syncBusy || !syncInfo.configured"
-            @change="setSyncAutoSyncEnabled($event.target.checked)"
+            @update:model-value="setSyncAutoSyncEnabled"
           />
         </div>
       </div>
@@ -284,11 +290,10 @@
           <span class="setting-row-desc">{{ t('未勾选的分区不会写入共享文件，应用远端数据时也会跳过') }}</span>
           <div class="sync-section-grid">
             <label v-for="item in syncSectionItems" :key="item.id" class="sync-section-item">
-              <input
-                type="checkbox"
-                :checked="item.enabled"
+              <AppCheckbox
+                :model-value="item.enabled"
                 :disabled="syncBusy || !syncInfo.configured"
-                @change="toggleSyncSection(item.id, $event.target.checked)"
+                @update:model-value="toggleSyncSection(item.id, $event)"
               />
               <span>{{ item.label }}</span>
             </label>
@@ -303,9 +308,9 @@
         <div class="setting-row-control">
           <div class="path-input-group">
             <AppInput v-model="syncDeviceNameDraft" type="text" :placeholder="t('输入设备名称')" spellcheck="false" />
-            <button class="btn btn-secondary" :disabled="syncBusy" @click="saveSyncDeviceName">
+            <AppButton :disabled="syncBusy" @click="saveSyncDeviceName">
               {{ t('保存') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -328,17 +333,12 @@
               :placeholder="t('输入同步口令')"
               spellcheck="false"
             />
-            <button class="btn btn-secondary" :disabled="syncBusy" @click="saveSyncPassphrase">
+            <AppButton :disabled="syncBusy" @click="saveSyncPassphrase">
               {{ t('保存') }}
-            </button>
-            <button
-              v-if="syncInfo.passphraseSet"
-              class="btn btn-secondary"
-              :disabled="syncBusy"
-              @click="clearSyncPassphrase"
-            >
+            </AppButton>
+            <AppButton v-if="syncInfo.passphraseSet" :disabled="syncBusy" @click="clearSyncPassphrase">
               {{ t('清除') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -395,8 +395,11 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { t } from '@/i18n'
+import AppButton from '@/components/AppButton.vue'
 import { formatDateTime } from '@/utils/format'
 import AppInput from '@/components/AppInput.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
@@ -424,6 +427,8 @@ const {
   exportSettingsConfig,
   language,
   languageOptions,
+  logLevel,
+  logLevelOptions,
   managedProfileBusy,
   managedProfileConfirm,
   managedProfileConfirmMessage,

@@ -6,19 +6,22 @@
         <p>{{ categoryHint }}</p>
       </div>
       <div class="ext-header-actions">
-        <button type="button" class="btn btn-secondary" :disabled="loading || Boolean(busyName)" @click="refresh">
+        <AppButton type="button" :disabled="loading || Boolean(busyName)" @click="refresh">
           {{ t('刷新') }}
-        </button>
+        </AppButton>
 
         <template v-if="category === 'plugins'">
-          <button type="button" class="btn btn-secondary" :disabled="Boolean(busyName)" @click="openPluginDirectory">
+          <AppButton type="button" :disabled="Boolean(busyName)" @click="checkUpdates()">
+            {{ busyName === 'plugin-updates' ? t('检查中…') : t('检查更新') }}
+          </AppButton>
+          <AppButton type="button" :disabled="Boolean(busyName)" @click="openPluginDirectory">
             {{ t('打开插件目录') }}
-          </button>
+          </AppButton>
           <div ref="installMenuRef" class="ext-install">
-            <button
+            <AppButton
               ref="installTriggerRef"
               type="button"
-              class="btn btn-primary"
+              variant="primary"
               :disabled="Boolean(busyName)"
               aria-haspopup="menu"
               :aria-expanded="installMenuOpen"
@@ -26,7 +29,7 @@
             >
               {{ t('安装插件') }}
               <AppIcon name="chevron-down" class="ext-install-caret" :class="{ open: installMenuOpen }" />
-            </button>
+            </AppButton>
             <Transition name="ext-install-pop">
               <div v-if="installMenuOpen" v-clamp-viewport class="ext-install-menu" role="menu">
                 <button
@@ -53,14 +56,14 @@
         </template>
 
         <template v-else-if="category === 'skills'">
-          <button type="button" class="btn btn-secondary" :disabled="Boolean(busyName)" @click="importSkillPackage">
+          <AppButton type="button" :disabled="Boolean(busyName)" @click="importSkillPackage">
             {{ t('导入技能') }}
-          </button>
+          </AppButton>
           <div ref="installMenuRef" class="ext-install">
-            <button
+            <AppButton
               ref="installTriggerRef"
               type="button"
-              class="btn btn-primary"
+              variant="primary"
               :disabled="Boolean(busyName)"
               aria-haspopup="menu"
               :aria-expanded="installMenuOpen"
@@ -68,7 +71,7 @@
             >
               {{ t('安装技能') }}
               <AppIcon name="chevron-down" class="ext-install-caret" :class="{ open: installMenuOpen }" />
-            </button>
+            </AppButton>
             <Transition name="ext-install-pop">
               <div v-if="installMenuOpen" v-clamp-viewport class="ext-install-menu" role="menu">
                 <button type="button" class="ext-install-option" role="menuitem" @click="chooseInstall('folder')">
@@ -106,6 +109,36 @@
 
     <section v-if="category === 'connectors'" class="ext-connectors">
       <McpSettingsPanel />
+      <section class="ext-audit">
+        <header class="ext-audit-head">
+          <div class="ext-audit-title">
+            <strong>{{ t('调用审计') }}</strong>
+            <span>{{ t('最近 {count} 条 MCP 工具调用记录', { count: auditEntries.length }) }}</span>
+          </div>
+          <div class="ext-audit-actions">
+            <AppButton type="button" :disabled="auditLoading" @click="loadAudit()">
+              {{ auditLoading ? t('刷新中…') : t('刷新') }}
+            </AppButton>
+            <AppButton type="button" :disabled="auditLoading || !auditEntries.length" @click="clearAudit">
+              {{ t('清空记录') }}
+            </AppButton>
+          </div>
+        </header>
+        <div v-if="!auditEntries.length" class="ext-audit-empty">
+          {{ t('暂无调用记录；AI 助手调用 MCP 工具后会记录在这里。') }}
+        </div>
+        <ul v-else class="ext-audit-list">
+          <li v-for="(entry, index) in auditEntries" :key="`${entry.time}-${index}`" class="ext-audit-row">
+            <span class="ext-audit-state" :class="{ 'is-error': entry.status === 'error' }">
+              {{ entry.status === 'error' ? t('失败') : t('成功') }}
+            </span>
+            <code class="ext-audit-tool">{{ entry.server }} · {{ entry.tool }}</code>
+            <span v-if="entry.error" class="ext-audit-error">{{ entry.error }}</span>
+            <span class="ext-audit-time">{{ formatAuditTime(entry.time) }}</span>
+            <span class="ext-audit-duration">{{ entry.durationMs }} ms</span>
+          </li>
+        </ul>
+      </section>
     </section>
 
     <template v-else>
@@ -130,7 +163,7 @@
       <section class="ext-toolbar">
         <div class="ext-search">
           <AppIcon name="search" />
-          <input v-model="search" type="text" :placeholder="searchPlaceholder" />
+          <AppInput v-model="search" type="text" plain :placeholder="searchPlaceholder" />
         </div>
         <div v-if="category === 'skills'" class="ext-tabs">
           <button
@@ -158,14 +191,25 @@
         :description="emptyHint"
       />
       <section v-else-if="category === 'plugins'" class="ext-grid">
-        <article v-for="plugin in filteredPlugins" :key="plugin.name" class="ext-card">
+        <article
+          v-for="plugin in filteredPlugins"
+          :key="plugin.name"
+          class="ext-card"
+          :class="{ 'is-disabled': !isPluginEnabled(plugin) }"
+        >
           <div class="ext-card-head">
             <span class="ext-icon" v-html="getSkillIcon('plugin', 'general')" />
             <div class="ext-card-title">
               <h3>{{ plugin.name }}</h3>
               <span v-if="plugin.version" class="ext-version">v{{ plugin.version }}</span>
             </div>
-            <span class="ext-badge success">{{ t('已安装') }}</span>
+            <span class="ext-badge" :class="pluginBadgeTone(plugin)">{{ pluginBadgeText(plugin) }}</span>
+            <AppSwitch
+              :model-value="isPluginEnabled(plugin)"
+              :disabled="Boolean(busyName)"
+              :aria-label="(isPluginEnabled(plugin) ? t('停用') : t('启用')) + ' ' + plugin.name"
+              @change="togglePlugin(plugin)"
+            />
           </div>
 
           <p class="ext-card-path ext-card-path-split" :title="plugin.path">
@@ -227,7 +271,7 @@
                 type="button"
                 class="ext-tag ext-sandbox-action"
                 :title="action.description || action.title"
-                :disabled="busyAction === `${plugin.name}:${action.id}`"
+                :disabled="!isPluginEnabled(plugin) || busyAction === `${plugin.name}:${action.id}`"
                 @click="runSandboxAction(plugin, action)"
               >
                 {{ action.title }}
@@ -250,17 +294,46 @@
           </div>
 
           <div class="ext-actions">
-            <button type="button" class="btn btn-ghost" :disabled="loading" @click="refresh">
-              {{ t('刷新状态') }}
-            </button>
-            <button
+            <AppButton
+              v-if="canUpdatePlugin(plugin)"
               type="button"
-              class="btn btn-danger"
+              variant="primary"
+              :disabled="Boolean(busyName)"
+              @click="updatePluginEntry(plugin)"
+            >
+              {{
+                busyName === `plugin-update:${plugin.name}`
+                  ? t('更新中…')
+                  : t('更新 v{version}', { version: pluginUpdateInfo(plugin).latestVersion })
+              }}
+            </AppButton>
+            <AppButton
+              v-else-if="canReinstallPlugin(plugin)"
+              type="button"
+              :disabled="Boolean(busyName)"
+              @click="updatePluginEntry(plugin)"
+            >
+              {{ busyName === `plugin-update:${plugin.name}` ? t('重装中…') : t('重新安装') }}
+            </AppButton>
+            <AppButton
+              v-if="plugin.canRollback"
+              type="button"
+              :disabled="Boolean(busyName)"
+              @click="rollbackPluginEntry(plugin)"
+            >
+              {{ t('回滚') }}
+            </AppButton>
+            <AppButton type="button" variant="ghost" :disabled="loading" @click="refresh">
+              {{ t('刷新状态') }}
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="danger"
               :disabled="Boolean(busyName)"
               @click="requestPluginUninstall(plugin)"
             >
               {{ t('卸载插件') }}
-            </button>
+            </AppButton>
           </div>
         </article>
       </section>
@@ -279,10 +352,8 @@
               <span class="ext-version">v{{ skill.version }}</span>
             </div>
             <span class="ext-badge" :class="badgeTone(skill)">{{ badgeText(skill) }}</span>
-            <input
-              type="checkbox"
-              class="switch"
-              :checked="isSkillEnabled(skill)"
+            <AppSwitch
+              :model-value="isSkillEnabled(skill)"
               :disabled="Boolean(busyName)"
               :aria-label="(isSkillEnabled(skill) ? t('停用') : t('启用')) + ' ' + skill.name"
               @change="toggleEnabled(skill)"
@@ -304,26 +375,26 @@
                 :disabled="busyName === `desc:${skill.name}`"
               />
               <div class="ext-desc-actions">
-                <button
+                <AppButton
                   type="button"
-                  class="btn btn-primary"
+                  variant="primary"
                   :disabled="busyName === `desc:${skill.name}`"
                   @click="saveDescription(skill)"
                 >
                   {{ t('保存描述') }}
-                </button>
-                <button type="button" class="btn btn-secondary" @click="cancelEditDescription">
+                </AppButton>
+                <AppButton type="button" @click="cancelEditDescription">
                   {{ t('取消') }}
-                </button>
-                <button
+                </AppButton>
+                <AppButton
                   v-if="overrides[skill.name]?.description"
                   type="button"
-                  class="btn btn-ghost"
+                  variant="ghost"
                   :disabled="busyName === `desc:${skill.name}`"
                   @click="resetDescription(skill)"
                 >
                   {{ t('恢复原始描述') }}
-                </button>
+                </AppButton>
               </div>
             </div>
           </template>
@@ -338,40 +409,55 @@
             <span>{{ t(getCategoryLabel(skill.category)) }}</span>
             <span v-if="skill.source === 'clawhub'" class="market-source remote">ClawHub</span>
             <span>{{ skill.hasHandler ? t('脚本执行') : t('Prompt 技能') }}</span>
+            <span
+              v-if="skill.approvalRequired"
+              :class="skill.handlerApproved ? 'ext-approval-ok' : 'ext-approval-pending'"
+            >
+              {{ skill.handlerApproved ? t('脚本已授权') : t('脚本待授权') }}
+            </span>
           </div>
 
           <div class="ext-actions">
-            <button type="button" class="btn btn-ghost" @click="showDetails(skill)">
+            <AppButton type="button" variant="ghost" @click="showDetails(skill)">
               {{ t('详情') }}
-            </button>
+            </AppButton>
+            <AppButton
+              v-if="skill.approvalRequired && !skill.handlerApproved"
+              type="button"
+              variant="primary"
+              :disabled="Boolean(busyName)"
+              @click="approveSkillScript(skill)"
+            >
+              {{ t('授权脚本') }}
+            </AppButton>
             <template v-if="category === 'skills'">
-              <button type="button" class="btn btn-ghost" @click="startEditDescription(skill)">
+              <AppButton type="button" variant="ghost" @click="startEditDescription(skill)">
                 {{ t('编辑描述') }}
-              </button>
-              <button type="button" class="btn btn-secondary" :disabled="Boolean(busyName)" @click="exportSkill(skill)">
+              </AppButton>
+              <AppButton type="button" :disabled="Boolean(busyName)" @click="exportSkill(skill)">
                 {{ t('导出技能') }}
-              </button>
+              </AppButton>
             </template>
-            <button
+            <AppButton
               v-if="marketUpdate(skill)"
               type="button"
-              class="btn btn-primary"
+              variant="primary"
               :disabled="Boolean(busyName)"
               @click="updateExtension(skill)"
             >
               {{
                 busyName === skill.name ? t('更新中…') : t('更新 v{version}', { version: marketUpdate(skill).version })
               }}
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               v-if="skill.canUninstall"
               type="button"
-              class="btn btn-danger"
+              variant="danger"
               :disabled="Boolean(busyName)"
               @click="requestUninstall(skill)"
             >
               {{ t('卸载') }}
-            </button>
+            </AppButton>
             <span v-else class="ext-lock">
               <AppIcon name="lock" />
               {{ t('不可卸载') }}
@@ -389,15 +475,15 @@
       @close="detailVisible = false"
     >
       <template #actions>
-        <button
+        <AppButton
           v-if="detailSkill?.canUninstall"
           type="button"
-          class="btn btn-danger"
+          variant="danger"
           :disabled="Boolean(busyName)"
           @click="requestUninstall(detailSkill)"
         >
           {{ t('卸载扩展') }}
-        </button>
+        </AppButton>
       </template>
     </SkillDetailDialog>
 
@@ -435,14 +521,21 @@ import {
   extensionsInstallFromFolder,
   extensionsMarket,
   getConfig,
+  mcpAudit,
+  mcpAuditClear,
   mcpStatus,
   navigateMainWindow,
+  pluginsCheckUpdates,
   pluginsInstallFromFolder,
   pluginsList,
   pluginsOpenDirectory,
+  pluginsRollback,
   pluginsRunAction,
+  pluginsSetEnabled,
   pluginsUninstall,
+  pluginsUpdate,
   patchConfig,
+  skillsApprove,
   skillsExport,
   skillsImport,
   skillsList,
@@ -459,6 +552,9 @@ import PluginInstallDialog from '@/components/PluginInstallDialog.vue'
 import SkillDetailDialog from '@/components/SkillDetailDialog.vue'
 import McpSettingsPanel from '@/components/settings/McpSettingsPanel.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import '@/styles/extensions.css'
@@ -475,10 +571,13 @@ const props = defineProps({
 const category = ref(props.initialCategory)
 const skills = ref([])
 const plugins = ref([])
+const pluginUpdates = ref({})
 const marketSkills = ref([])
 const disabledSkills = ref([])
 const overrides = ref({})
 const connectorCount = ref(0)
+const auditEntries = ref([])
+const auditLoading = ref(false)
 const loading = ref(true)
 const search = ref('')
 const filter = ref('all')
@@ -503,11 +602,15 @@ const AGENT_SKILL_PROMPT =
 
 const marketMap = computed(() => new Map(marketSkills.value.map((skill) => [skill.name, skill])))
 
+const pluginUpdateCount = computed(
+  () => Object.values(pluginUpdates.value).filter((item) => item.status === 'update').length
+)
+
 const counts = computed(() => {
   const total = skills.value.length
   const builtin = skills.value.filter((skill) => skill.builtin).length
   const installed = total - builtin
-  const updates = skills.value.filter((skill) => marketUpdate(skill)).length
+  const updates = skills.value.filter((skill) => marketUpdate(skill)).length + pluginUpdateCount.value
   return { total, builtin, installed, updates, plugins: plugins.value.length }
 })
 
@@ -634,6 +737,36 @@ function isSkillEnabled(skill) {
   return skill.enabled !== false
 }
 
+function isPluginEnabled(plugin) {
+  return plugin.enabled !== false
+}
+
+function pluginUpdateInfo(plugin) {
+  return pluginUpdates.value[plugin.name] || null
+}
+
+function canUpdatePlugin(plugin) {
+  return pluginUpdateInfo(plugin)?.status === 'update'
+}
+
+// GitHub 归档按 HEAD 下载、本地目录以磁盘内容为准，两者只能手动覆盖重装
+function canReinstallPlugin(plugin) {
+  const status = pluginUpdateInfo(plugin)?.status
+  return status === 'preview' || status === 'local'
+}
+
+function pluginBadgeText(plugin) {
+  if (!isPluginEnabled(plugin)) return t('已停用')
+  if (canUpdatePlugin(plugin)) return t('可更新')
+  return t('已安装')
+}
+
+function pluginBadgeTone(plugin) {
+  if (!isPluginEnabled(plugin)) return 'warning'
+  if (canUpdatePlugin(plugin)) return 'warning'
+  return 'success'
+}
+
 function marketUpdate(skill) {
   const entry = marketMap.value.get(skill.name)
   return entry?.status === 'update' ? entry : null
@@ -659,6 +792,34 @@ function switchCategory(next) {
   filter.value = 'all'
   editingName.value = ''
   descriptionDraft.value = ''
+  if (next === 'connectors') loadAudit()
+}
+
+async function loadAudit() {
+  if (auditLoading.value) return
+  auditLoading.value = true
+  try {
+    const list = await mcpAudit({ limit: 100 })
+    auditEntries.value = Array.isArray(list) ? list : []
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+async function clearAudit() {
+  if (auditLoading.value || !auditEntries.value.length) return
+  const result = await mcpAuditClear()
+  if (result?.success) {
+    auditEntries.value = []
+    toast.showSuccess(t('调用记录已清空'))
+  } else {
+    toast.showError(t('清空调用记录失败'))
+  }
+}
+
+function formatAuditTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? String(value || '') : date.toLocaleString()
 }
 
 async function load({ silent = false, refresh: forceRefresh = false } = {}) {
@@ -777,10 +938,116 @@ async function installPluginFromFolder() {
   }
 }
 
+async function approveSkillScript(skill) {
+  busyName.value = skill.name
+  try {
+    const result = await skillsApprove(skill.name)
+    if (result?.canceled) return
+    if (!result?.success) {
+      toast.showError(result?.error || t('授权脚本失败'))
+      return
+    }
+    toast.showSuccess(t('已授权技能 {name} 的脚本', { name: skill.name }))
+    await load({ silent: true })
+  } finally {
+    busyName.value = ''
+  }
+}
+
 async function openPluginDirectory() {
   const result = await pluginsOpenDirectory()
   if (result?.success === false) {
     toast.showError(result.error || t('打开插件目录失败'))
+  }
+}
+
+async function checkUpdates({ silent = false } = {}) {
+  if (busyName.value) return
+  busyName.value = 'plugin-updates'
+  try {
+    const result = await pluginsCheckUpdates({})
+    if (!result?.success) {
+      if (!silent) toast.showError(result?.error || t('检查更新失败'))
+      return
+    }
+    const next = {}
+    for (const item of result.items || []) {
+      if (item?.name) next[item.name] = item
+    }
+    pluginUpdates.value = next
+    if (!silent) {
+      const count = Object.values(next).filter((item) => item.status === 'update').length
+      toast.showSuccess(count ? t('发现 {count} 个可更新插件', { count }) : t('插件均为最新版本'))
+    }
+  } finally {
+    busyName.value = ''
+  }
+}
+
+async function togglePlugin(plugin) {
+  if (busyName.value) return
+  const next = !isPluginEnabled(plugin)
+  busyName.value = `plugin-toggle:${plugin.name}`
+  try {
+    const result = await pluginsSetEnabled({ name: plugin.name, enabled: next })
+    if (!result?.success) {
+      toast.showError(result?.error || t('保存失败：{error}', { error: t('配置保存失败') }))
+      return
+    }
+    toast.showSuccess(
+      next ? t('已启用插件 {name}', { name: plugin.name }) : t('已停用插件 {name}', { name: plugin.name })
+    )
+    await load({ silent: true })
+  } finally {
+    busyName.value = ''
+  }
+}
+
+async function updatePluginEntry(plugin) {
+  if (busyName.value) return
+  busyName.value = `plugin-update:${plugin.name}`
+  try {
+    const result = await pluginsUpdate({ name: plugin.name })
+    if (!result?.success) {
+      toast.showError(result?.error || t('更新插件失败'))
+      return
+    }
+    toast.showSuccess(
+      result.reinstalled
+        ? t('已重新安装插件 {name}', { name: plugin.name })
+        : result.unchanged
+          ? t('插件 {name} 已是最新版本', { name: plugin.name })
+          : t('已更新插件 {name} 至 v{version}', { name: plugin.name, version: result.version || '' })
+    )
+    pluginUpdates.value = {
+      ...pluginUpdates.value,
+      [plugin.name]: { ...(pluginUpdates.value[plugin.name] || {}), status: 'latest', latestVersion: result.version }
+    }
+    await load({ silent: true })
+  } finally {
+    busyName.value = ''
+  }
+}
+
+async function rollbackPluginEntry(plugin) {
+  if (busyName.value) return
+  busyName.value = `plugin-rollback:${plugin.name}`
+  try {
+    const result = await pluginsRollback(plugin.name)
+    if (!result?.success) {
+      toast.showError(result?.error || t('回滚插件失败'))
+      return
+    }
+    toast.showSuccess(
+      t('已回滚插件 {name} 至 {version}', {
+        name: plugin.name,
+        version: result.version ? `v${result.version}` : t('旧版本')
+      })
+    )
+    delete pluginUpdates.value[plugin.name]
+    await load({ silent: true })
+  } finally {
+    busyName.value = ''
   }
 }
 
@@ -1023,7 +1290,10 @@ async function confirmPluginUninstall() {
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeyDown)
-  load()
+  load().then(() => {
+    if (plugins.value.length) checkUpdates({ silent: true })
+    if (category.value === 'connectors') loadAudit()
+  })
 })
 
 onUnmounted(() => {

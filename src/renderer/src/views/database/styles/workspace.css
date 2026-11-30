@@ -338,6 +338,24 @@
     padding: 12px;
   }
 
+  .definition-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .definition-header .definition-label {
+    margin: 0;
+  }
+
+  .definition-header-title {
+    font-size: var(--font-size-dense);
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
   .definition-label {
     margin: 0 0 8px 0;
     font-size: var(--font-size-dense);

@@ -1,4 +1,10 @@
-import { getMemoryOverview, addMemory, updateMemory, removeMemory } from '../../../services/agent/memory.js'
+import {
+  getMemoryOverview,
+  searchMemory,
+  addMemory,
+  updateMemory,
+  removeMemory
+} from '../../../services/agent/memory.js'
 
 function summarize(text, limit = 120) {
   const value = String(text || '')
@@ -37,6 +43,28 @@ export default async function handler(params, context) {
         project: overview.project.length,
         knowledge: overview.knowledge.length
       }
+    }
+  }
+
+  if (action === 'search') {
+    const result = await searchMemory({
+      query: params.query,
+      scope: params.scope === 'project' || params.scope === 'global' ? params.scope : 'all',
+      workspacePath
+    })
+    if (!result.success) return { success: false, error: result.error }
+    const lines = result.results.map((entry, index) => {
+      const scopeLabel = entry.scope === 'global' ? '全局' : '项目'
+      const tags = entry.tags.length ? `[${entry.tags.join('/')}] ` : ''
+      return `${index + 1}. [${scopeLabel}] ${tags}${summarize(entry.content)}（id: ${entry.id}）`
+    })
+    const content = lines.length
+      ? `检索「${result.query}」命中 ${result.total} 条记忆：\n${lines.join('\n')}`
+      : `检索「${result.query}」未命中记忆，可尝试 action=list 查看全部，或用更宽泛的关键词`
+    return {
+      success: true,
+      content,
+      metadata: { action, query: result.query, total: result.total, scope: result.scope }
     }
   }
 

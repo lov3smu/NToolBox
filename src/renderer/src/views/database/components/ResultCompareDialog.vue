@@ -8,9 +8,9 @@
     <div class="dialog dialog-wide">
       <div class="dialog-header">
         <h3>{{ t('结果对比') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeResultCompare">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeResultCompare">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content result-compare-content">
         <div class="result-compare-summary">
@@ -59,7 +59,7 @@
         </div>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-primary" @click="closeResultCompare">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeResultCompare">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -70,6 +70,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const databaseStore = inject('database')
 const { closeResultCompare, formatCellValue, resultCompareDialog } = databaseStore
 

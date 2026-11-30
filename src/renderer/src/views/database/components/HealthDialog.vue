@@ -9,20 +9,19 @@
       <div class="dialog-header">
         <h3>{{ t('容量与健康 ·') }} {{ healthDialog.connectionName }}</h3>
         <div class="health-toolbar">
-          <select
-            class="input-field-inline health-db-select"
-            :value="healthDialog.database"
+          <AppSelect
+            class="health-db-select"
+            :model-value="healthDialog.database"
+            :options="healthDialog.databases"
             :disabled="healthDialog.loading"
-            @change="changeHealthDatabase($event.target.value)"
-          >
-            <option v-for="db in healthDialog.databases" :key="db" :value="db">{{ db }}</option>
-          </select>
-          <button class="btn btn-secondary btn-sm" :disabled="healthDialog.loading" @click="loadHealth()">
+            @change="changeHealthDatabase"
+          />
+          <AppButton size="sm" :disabled="healthDialog.loading" @click="loadHealth()">
             {{ healthDialog.loading ? t('检查中...') : t('重新检查') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeHealthDialog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeHealthDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-content">
@@ -117,14 +116,15 @@
                       </span>
                     </td>
                     <td>
-                      <button
+                      <AppButton
                         v-if="needsOptimize(table)"
-                        class="btn btn-secondary btn-sm health-optimize"
+                        size="sm"
+                        class="health-optimize"
                         :disabled="healthDialog.loading"
                         @click="optimizeHealthTable(table.name)"
                       >
                         {{ t('优化') }}
-                      </button>
+                      </AppButton>
                       <span v-else class="health-na">—</span>
                     </td>
                   </tr>
@@ -182,7 +182,7 @@
         </template>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-primary" @click="closeHealthDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeHealthDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -194,6 +194,8 @@ import { formatBytes } from '@shared/format'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSelect from '@/components/AppSelect.vue'
 const databaseStore = inject('database')
 const { changeHealthDatabase, closeHealthDialog, healthDialog, loadHealth, optimizeHealthTable } = databaseStore
 

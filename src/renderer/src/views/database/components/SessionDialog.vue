@@ -13,9 +13,9 @@
         </h3>
         <div class="session-header-meta">
           <span v-if="sessionDialog.version" class="session-version">MySQL {{ sessionDialog.version }}</span>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeSessionDialog">
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeSessionDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-tabs">
@@ -43,27 +43,29 @@
               class="session-search"
               :placeholder="t('搜索用户 / 来源 / 数据库 / 语句')"
             />
-            <select v-model="sessionDialog.command" class="select-field session-command">
-              <option value="">{{ t('全部命令') }}</option>
-              <option v-for="command in sessionCommands" :key="command" :value="command">{{ command }}</option>
-            </select>
+            <AppSelect
+              v-model="sessionDialog.command"
+              class="session-command"
+              :options="[{ value: '', label: t('全部命令') }, ...sessionCommands]"
+            />
             <label class="checkbox-label-inline">
-              <input v-model="sessionDialog.activeOnly" type="checkbox" />
+              <AppCheckbox v-model="sessionDialog.activeOnly" />
               <span>{{ t('仅活跃会话') }}</span>
             </label>
           </template>
           <span v-else class="session-hint">{{ t('锁信息展示 InnoDB 事务、锁等待与最近一次死锁记录') }}</span>
           <div class="session-toolbar-right">
             <span v-if="sessionDialog.loading" class="session-hint">{{ t('刷新中…') }}</span>
-            <button
-              :class="['btn btn-sm', sessionDialog.autoRefresh ? 'btn-primary' : 'btn-secondary']"
+            <AppButton
+              size="sm"
+              :variant="sessionDialog.autoRefresh ? 'primary' : 'secondary'"
               @click="toggleAutoRefresh"
             >
               {{ sessionDialog.autoRefresh ? t('自动刷新中') : t('自动刷新') }}
-            </button>
-            <button class="btn btn-sm btn-secondary" :disabled="sessionDialog.loading" @click="loadSessions">
+            </AppButton>
+            <AppButton size="sm" :disabled="sessionDialog.loading" @click="loadSessions">
               {{ t('刷新') }}
-            </button>
+            </AppButton>
           </div>
         </div>
 
@@ -107,21 +109,22 @@
                   <td>{{ session.state || '-' }}</td>
                   <td class="session-query" :title="session.info">{{ session.info || '-' }}</td>
                   <td class="session-actions">
-                    <button
+                    <AppButton
                       v-if="session.command !== 'Sleep'"
-                      class="btn btn-xs btn-secondary"
+                      size="xs"
                       :disabled="session.isSelf || sessionDialog.killingId === session.id"
                       @click="killSessionById(session, 'query')"
                     >
                       {{ t('取消查询') }}
-                    </button>
-                    <button
-                      class="btn btn-xs btn-secondary danger"
+                    </AppButton>
+                    <AppButton
+                      size="xs"
+                      class="danger"
                       :disabled="session.isSelf || sessionDialog.killingId === session.id"
                       @click="killSessionById(session, 'connection')"
                     >
                       {{ t('终止') }}
-                    </button>
+                    </AppButton>
                   </td>
                 </tr>
                 <tr v-if="!filteredSessions.length">
@@ -167,14 +170,15 @@
                     <td class="session-query" :title="wait.waitingQuery">{{ wait.waitingQuery || '-' }}</td>
                     <td class="session-query" :title="wait.blockingQuery">{{ wait.blockingQuery || '-' }}</td>
                     <td class="session-actions">
-                      <button
+                      <AppButton
                         v-if="wait.blockingThreadId"
-                        class="btn btn-xs btn-secondary danger"
+                        size="xs"
+                        class="danger"
                         :disabled="sessionDialog.killingId === wait.blockingThreadId"
                         @click="killBlockingSession(wait)"
                       >
                         {{ t('终止阻塞会话') }}
-                      </button>
+                      </AppButton>
                       <span v-else class="session-hint">-</span>
                     </td>
                   </tr>
@@ -218,14 +222,15 @@
                     <td class="session-mono">{{ trx.rowsModified }}</td>
                     <td class="session-query" :title="trx.query">{{ trx.query || '-' }}</td>
                     <td class="session-actions">
-                      <button
+                      <AppButton
                         v-if="trx.threadId"
-                        class="btn btn-xs btn-secondary danger"
+                        size="xs"
+                        class="danger"
                         :disabled="trx.threadId === sessionDialog.selfId || sessionDialog.killingId === trx.threadId"
                         @click="killTrxSession(trx)"
                       >
                         {{ t('终止会话') }}
-                      </button>
+                      </AppButton>
                       <span v-else class="session-hint">-</span>
                     </td>
                   </tr>
@@ -286,7 +291,7 @@
 
       <div class="dialog-footer">
         <span class="session-hint">{{ t('终止会话会断开目标连接，请确认不是自身使用的连接') }}</span>
-        <button class="btn btn-primary" @click="closeSessionDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeSessionDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -297,7 +302,10 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const {
   closeSessionDialog,

@@ -1,36 +1,34 @@
 <template>
   <PageLayout tool-path="/image-viewer">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" @click="pickFile">
+      <AppButton size="sm" @click="pickFile">
         <AppIcon name="image" />
         {{ t('打开图片') }}
-      </button>
-      <button class="btn btn-secondary btn-sm" @click="pickFolder">
+      </AppButton>
+      <AppButton size="sm" @click="pickFolder">
         <AppIcon name="folder-open" />
         {{ t('打开文件夹') }}
-      </button>
+      </AppButton>
 
       <span class="toolbar-sep" />
 
-      <button class="btn-icon btn-sm" :title="t('缩小（-）')" :disabled="!current" @click="zoomBy(1 / 1.25)">
+      <AppButton icon size="sm" :title="t('缩小（-）')" :disabled="!current" @click="zoomBy(1 / 1.25)">
         <AppIcon name="zoom-out" />
-      </button>
+      </AppButton>
       <button class="zoom-value" :disabled="!current" :title="t('点击恢复 100%')" @click="setZoom(1)">
         {{ zoomLabel }}
       </button>
-      <button class="btn-icon btn-sm" :title="t('放大（+）')" :disabled="!current" @click="zoomBy(1.25)">
+      <AppButton icon size="sm" :title="t('放大（+）')" :disabled="!current" @click="zoomBy(1.25)">
         <AppIcon name="zoom-in" />
-      </button>
+      </AppButton>
 
-      <button class="btn btn-secondary btn-sm" :title="t('适应窗口（0）')" :disabled="!current" @click="fit">
+      <AppButton size="sm" :title="t('适应窗口（0）')" :disabled="!current" @click="fit">
         {{ t('适应窗口') }}
-      </button>
-      <button class="btn btn-secondary btn-sm" :title="t('实际大小（1）')" :disabled="!current" @click="setZoom(1)">
-        1:1
-      </button>
-      <button class="btn-icon btn-sm" :title="t('顺时针旋转 90°（R）')" :disabled="!current" @click="rotate">
+      </AppButton>
+      <AppButton size="sm" :title="t('实际大小（1）')" :disabled="!current" @click="setZoom(1)"> 1:1 </AppButton>
+      <AppButton icon size="sm" :title="t('顺时针旋转 90°（R）')" :disabled="!current" @click="rotate">
         <AppIcon name="rotate-cw" />
-      </button>
+      </AppButton>
 
       <span class="toolbar-spacer" />
       <span v-if="files.length" class="toolbar-counter">{{ currentIndex + 1 }} / {{ files.length }}</span>
@@ -128,8 +126,8 @@
             :description="t('支持 PNG / JPEG / GIF / WebP / BMP / SVG / ICO / AVIF，也可以直接把图片或文件夹拖入窗口')"
           >
             <template #actions>
-              <button class="btn btn-primary btn-sm" @click="pickFile">{{ t('打开图片') }}</button>
-              <button class="btn btn-secondary btn-sm" @click="pickFolder">{{ t('打开文件夹') }}</button>
+              <AppButton variant="primary" size="sm" @click="pickFile">{{ t('打开图片') }}</AppButton>
+              <AppButton size="sm" @click="pickFolder">{{ t('打开文件夹') }}</AppButton>
             </template>
           </EmptyState>
 
@@ -148,12 +146,12 @@
           <span class="info-meta">{{ formatBytes(current.size) }}</span>
           <span class="info-meta">{{ modifiedText }}</span>
           <span class="info-path" :title="current.path">{{ current.path }}</span>
-          <button class="btn-icon btn-sm" :title="t('复制路径')" @click.stop="copyPath">
+          <AppButton icon size="sm" :title="t('复制路径')" @click.stop="copyPath">
             <AppIcon name="copy" />
-          </button>
-          <button class="btn-icon btn-sm" :title="t('发送到…')" :aria-label="t('发送到…')" @click.stop="openSendMenu">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('发送到…')" :aria-label="t('发送到…')" @click.stop="openSendMenu">
             <AppIcon name="shuffle" />
-          </button>
+          </AppButton>
         </footer>
       </section>
     </div>
@@ -184,6 +182,7 @@ import { getPathForFile, imageAcceptDropped, imageListDir, imageOpenDialog, imag
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 const MIN_SCALE = 0.02
 const MAX_SCALE = 32
