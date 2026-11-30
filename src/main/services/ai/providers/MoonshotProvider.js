@@ -11,9 +11,14 @@ class MoonshotProvider extends BaseProvider {
       modelsPath: '/v1/models',
       validateModel: 'kimi-k3',
       models: [
-        { id: 'kimi-k3.1-pro', name: 'kimi-k3.1-pro', contextWindow: 1000000 },
-        { id: 'kimi-k3.1-pro-highspeed', name: 'kimi-k3.1-pro-highspeed', contextWindow: 1000000 },
-        { id: 'kimi-k3', name: 'kimi-k3', contextWindow: 1000000 }
+        { id: 'kimi-k3.1-pro', name: 'kimi-k3.1-pro', contextWindow: 1000000, inputTypes: ['text', 'image'] },
+        {
+          id: 'kimi-k3.1-pro-highspeed',
+          name: 'kimi-k3.1-pro-highspeed',
+          contextWindow: 1000000,
+          inputTypes: ['text', 'image']
+        },
+        { id: 'kimi-k3', name: 'kimi-k3', contextWindow: 1000000, inputTypes: ['text', 'image'] }
       ],
       defaultModel: 'kimi-k3.1-pro',
       thinkingStyle: getThinkingStyle('moonshot'),

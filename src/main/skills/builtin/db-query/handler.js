@@ -1,3 +1,4 @@
+import { t } from '../../../services/i18n.js'
 const ALLOWED_SQL_KEYWORDS = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'WITH']
 const FORBIDDEN_SQL_KEYWORDS = [
   'INSERT',
@@ -41,11 +42,11 @@ function validateSQLSafety(sql) {
   const statement = cleaned.replace(/;+\s*$/, '')
 
   if (!statement) {
-    return { safe: false, error: '请提供要执行的SQL语句' }
+    return { safe: false, error: t('请提供要执行的SQL语句') }
   }
 
   if (statement.includes(';')) {
-    return { safe: false, error: '安全限制：一次只能执行一条 SQL 语句' }
+    return { safe: false, error: t('安全限制：一次只能执行一条 SQL 语句') }
   }
 
   for (const { pattern, reason } of DANGEROUS_SQL_PATTERNS) {
@@ -69,7 +70,7 @@ function validateSQLSafety(sql) {
   if (!ALLOWED_SQL_KEYWORDS.includes(firstKeyword)) {
     return {
       safe: false,
-      error: '安全限制：只允许执行查询类语句（SELECT、SHOW、DESCRIBE、EXPLAIN等）。禁止执行修改、删除、插入等操作。'
+      error: t('安全限制：只允许执行查询类语句（SELECT、SHOW、DESCRIBE、EXPLAIN等）。禁止执行修改、删除、插入等操作。')
     }
   }
 
@@ -172,7 +173,7 @@ export default async function handler(params, context) {
       if (!sql) {
         return {
           success: false,
-          error: '请提供要执行的SQL语句'
+          error: t('请提供要执行的SQL语句')
         }
       }
 

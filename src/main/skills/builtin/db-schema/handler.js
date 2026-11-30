@@ -1,3 +1,4 @@
+import { t } from '../../../services/i18n.js'
 function quoteIdentifier(value) {
   return `\`${String(value).replace(/`/g, '``')}\``
 }
@@ -52,7 +53,7 @@ export default async function handler(params, context) {
   if (!dbName) {
     return {
       success: false,
-      error: '未指定数据库，且连接没有默认数据库，请先执行 USE database 或传入 database 参数'
+      error: t('未指定数据库，且连接没有默认数据库，请先执行 USE database 或传入 database 参数')
     }
   }
 

@@ -49,7 +49,7 @@
                 :placeholder="t('输入时间戳（10 位或 13 位）')"
                 @input="onTimestampInput"
               />
-              <button class="btn btn-primary" @click="convertTimestampToDatetime">{{ t('转换') }}</button>
+              <AppButton variant="primary" @click="convertTimestampToDatetime">{{ t('转换') }}</AppButton>
             </div>
             <div v-if="datetimeResult" class="ts-results">
               <div class="ts-result">
@@ -67,8 +67,8 @@
             <span class="panel-hint">{{ t('按逐项选择的北京时间换算') }}</span>
           </div>
           <div class="panel-body">
-            <div class="datetime-grid">
-              <label class="datetime-field">
+            <div class="datetime-row">
+              <label class="datetime-field is-year">
                 <span class="field-label">{{ t('年') }}</span>
                 <AppSelect v-model="yearValue" :options="yearOptions" />
               </label>
@@ -92,13 +92,20 @@
                 <span class="field-label">{{ t('秒') }}</span>
                 <AppSelect v-model="secondValue" :options="minuteOptions" />
               </label>
-              <label class="datetime-field">
+              <label class="datetime-field is-ms">
                 <span class="field-label">{{ t('毫秒') }}</span>
-                <AppInput type="number" min="0" max="999" mono :value="millisecondValue" @input="onMillisecondInput" />
+                <AppInput
+                  type="number"
+                  min="0"
+                  max="999"
+                  mono
+                  :model-value="millisecondValue"
+                  @input="onMillisecondInput"
+                />
               </label>
-            </div>
-            <div class="form-actions">
-              <button class="btn btn-primary" @click="convertDatetimeToTimestamp">{{ t('转换') }}</button>
+              <AppButton variant="primary" class="datetime-submit" @click="convertDatetimeToTimestamp">{{
+                t('转换')
+              }}</AppButton>
             </div>
             <div v-if="timestampResult10 || timestampResult13" class="ts-results">
               <div class="ts-result">
@@ -129,7 +136,7 @@
                 :placeholder="t('例如：20240101120000')"
                 @input="onQuickInput"
               />
-              <button class="btn btn-primary" @click="convertQuickInput">{{ t('转换') }}</button>
+              <AppButton variant="primary" @click="convertQuickInput">{{ t('转换') }}</AppButton>
             </div>
             <div class="quick-hint">{{ t('年月日时分秒，如 20240101120000 表示 2024年01月01日 12:00:00') }}</div>
             <div v-if="quickTimestampResult10 || quickTimestampResult13" class="ts-results">
@@ -176,6 +183,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { takeSendResource, useToast } from '@/composables'
+import AppButton from '@/components/AppButton.vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { t } from '@/i18n'
 import AppSelect from '@/components/AppSelect.vue'
@@ -537,23 +545,30 @@ onUnmounted(() => {
   font-family: var(--font-mono);
 }
 
-.datetime-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.datetime-row {
+  display: flex;
+  align-items: flex-end;
   gap: 8px;
 }
 
 .datetime-field {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+.datetime-field.is-year {
+  flex: 1.35 1 0;
+}
+
+.datetime-field.is-ms {
+  flex: 0 0 64px;
+}
+
+.datetime-submit {
+  flex: 0 0 auto;
 }
 
 .quick-hint {
@@ -659,16 +674,22 @@ onUnmounted(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .datetime-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .datetime-row {
+    flex-wrap: wrap;
+  }
+
+  .datetime-field,
+  .datetime-field.is-year,
+  .datetime-field.is-ms {
+    flex: 1 1 64px;
+  }
+
+  .datetime-submit {
+    margin-left: auto;
   }
 }
 
 @media (max-width: 520px) {
-  .datetime-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .help-list {
     grid-template-columns: minmax(0, 1fr);
   }

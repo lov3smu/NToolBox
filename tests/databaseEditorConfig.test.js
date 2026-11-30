@@ -61,6 +61,19 @@ describe('normalizeDatabaseEditorConfig', () => {
     expect(result.line_numbers).toBe(true)
     expect(result.word_wrap).toBe(true)
   })
+  it('normalizes editor font size', () => {
+    expect(DEFAULT_DATABASE_EDITOR_CONFIG.font_size).toBe(13)
+    expect(normalizeDatabaseEditorConfig({ font_size: 16 }).font_size).toBe(16)
+    expect(normalizeDatabaseEditorConfig({ font_size: '12' }).font_size).toBe(12)
+    expect(normalizeDatabaseEditorConfig({ font_size: 20 }).font_size).toBe(13)
+  })
+
+  it('normalizes editor tab size', () => {
+    expect(DEFAULT_DATABASE_EDITOR_CONFIG.tab_size).toBe(4)
+    expect(normalizeDatabaseEditorConfig({ tab_size: 2 }).tab_size).toBe(2)
+    expect(normalizeDatabaseEditorConfig({ tab_size: '8' }).tab_size).toBe(8)
+    expect(normalizeDatabaseEditorConfig({ tab_size: 3 }).tab_size).toBe(4)
+  })
 })
 
 describe('validateConfig database_editor', () => {
@@ -76,9 +89,17 @@ describe('validateConfig database_editor', () => {
 
   it('rejects invalid shapes and values', () => {
     expect(validateConfig(createConfig({ database: { editor: [] } }))).toBe('database.editor 必须是对象')
-    expect(validateConfig(createConfig({ database: { editor: { theme: 'sepia' } } }))).toBe('database.editor.theme 值不合法')
+    expect(validateConfig(createConfig({ database: { editor: { theme: 'sepia' } } }))).toBe(
+      'database.editor.theme 值不合法'
+    )
     expect(validateConfig(createConfig({ database: { editor: { run_button: 1 } } }))).toBe(
       'database.editor.run_button 必须是布尔值'
+    )
+    expect(validateConfig(createConfig({ database: { editor: { font_size: 20 } } }))).toBe(
+      'database.editor.font_size 值不合法'
+    )
+    expect(validateConfig(createConfig({ database: { editor: { tab_size: 3 } } }))).toBe(
+      'database.editor.tab_size 值不合法'
     )
   })
 })

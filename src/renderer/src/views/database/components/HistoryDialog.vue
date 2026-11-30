@@ -8,9 +8,9 @@
     <div class="dialog dialog-wide">
       <div class="dialog-header">
         <h3>{{ t('查询历史与片段') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeHistoryDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeHistoryDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-tabs">
         <div
@@ -41,24 +41,19 @@
               <span>{{ formatTime(item.createdAt) }}</span>
             </div>
             <div class="history-actions">
-              <button class="btn btn-xs btn-secondary" @click="loadSqlIntoEditor(item.sql)">
+              <AppButton size="xs" @click="loadSqlIntoEditor(item.sql)">
                 {{ t('载入编辑器') }}
-              </button>
-              <button class="btn btn-xs btn-secondary" @click="copySql(item.sql)">{{ t('复制') }}</button>
-              <button class="btn btn-xs btn-secondary" @click="saveSnippetSql(item.sql)">{{ t('存为片段') }}</button>
-              <button class="btn btn-xs btn-secondary danger" @click="removeHistoryItem(item.id)">
+              </AppButton>
+              <AppButton size="xs" @click="copySql(item.sql)">{{ t('复制') }}</AppButton>
+              <AppButton size="xs" @click="saveSnippetSql(item.sql)">{{ t('存为片段') }}</AppButton>
+              <AppButton size="xs" class="danger" @click="removeHistoryItem(item.id)">
                 {{ t('删除') }}
-              </button>
+              </AppButton>
             </div>
           </div>
-          <button
-            v-if="historyHasMore"
-            class="btn btn-secondary history-more"
-            :disabled="historyLoading"
-            @click="loadMoreHistory"
-          >
+          <AppButton v-if="historyHasMore" class="history-more" :disabled="historyLoading" @click="loadMoreHistory">
             {{ historyLoading ? t('加载中…') : t('加载更多') }}
-          </button>
+          </AppButton>
         </div>
         <div v-else class="history-list">
           <div class="snippet-folder-bar">
@@ -73,24 +68,22 @@
             >
               {{ folder }} ({{ folderCounts[folder] }})
             </button>
-            <button class="btn btn-xs btn-secondary snippet-folder-create" @click="createSnippetFolder">
+            <AppButton size="xs" class="snippet-folder-create" @click="createSnippetFolder">
               {{ t('新建收藏夹') }}
-            </button>
+            </AppButton>
           </div>
           <div v-if="activeFolder" class="snippet-folder-hint">{{ t('新保存的片段将归入「') }}{{ activeFolder }}」</div>
           <div v-if="filteredSnippets.length === 0" class="history-empty">{{ t('暂无 SQL 片段') }}</div>
           <div v-for="item in filteredSnippets" :key="item.id" class="history-item">
             <div class="snippet-head">
               <div class="snippet-name">{{ item.name }}</div>
-              <select
-                class="snippet-folder-select"
-                :value="item.folder || ''"
+              <AppSelect
+                size="sm"
+                :model-value="item.folder || ''"
                 :title="t('移动到收藏夹')"
-                @change="changeFolder(item, $event.target.value)"
-              >
-                <option value="">{{ t('未分组') }}</option>
-                <option v-for="folder in snippetFolders" :key="folder" :value="folder">{{ folder }}</option>
-              </select>
+                :options="[{ value: '', label: t('未分组') }, ...snippetFolders]"
+                @change="(value) => changeFolder(item, value)"
+              />
             </div>
             <pre class="history-sql" @click="loadSqlIntoEditor(item.sql)">{{ item.sql }}</pre>
             <div class="history-meta">
@@ -98,27 +91,22 @@
               <span>{{ formatTime(item.createdAt) }}</span>
             </div>
             <div class="history-actions">
-              <button class="btn btn-xs btn-secondary" @click="loadSqlIntoEditor(item.sql)">
+              <AppButton size="xs" @click="loadSqlIntoEditor(item.sql)">
                 {{ t('载入编辑器') }}
-              </button>
-              <button class="btn btn-xs btn-secondary" @click="copySql(item.sql)">{{ t('复制') }}</button>
-              <button class="btn btn-xs btn-secondary danger" @click="deleteSnippet(item.id)">{{ t('删除') }}</button>
+              </AppButton>
+              <AppButton size="xs" @click="copySql(item.sql)">{{ t('复制') }}</AppButton>
+              <AppButton size="xs" class="danger" @click="deleteSnippet(item.id)">{{ t('删除') }}</AppButton>
             </div>
           </div>
         </div>
       </div>
       <div class="dialog-footer">
         <div class="dialog-footer-left">
-          <button
-            v-if="historyDialog.section === 'history'"
-            class="btn btn-secondary"
-            :disabled="historyTotal === 0"
-            @click="clearHistory"
-          >
+          <AppButton v-if="historyDialog.section === 'history'" :disabled="historyTotal === 0" @click="clearHistory">
             {{ t('清空历史') }}
-          </button>
+          </AppButton>
         </div>
-        <button class="btn btn-primary" @click="closeHistoryDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeHistoryDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -129,7 +117,9 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
 const databaseStore = inject('database')
 const {
   clearHistory,

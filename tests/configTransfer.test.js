@@ -23,8 +23,9 @@ function createConfig() {
     },
     extensions: {
       mcp_servers: [
-        { name: 'files', command: 'npx' },
-        { name: 'db', command: 'npx' }
+        { name: 'files', command: 'npx', env: { FILES_TOKEN: 'file-secret' } },
+        { name: 'db', command: 'npx', env: { DB_PASSWORD: '' } },
+        { name: 'remote', type: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer abc' } }
       ]
     }
   }
@@ -46,6 +47,9 @@ describe('buildConfigExport', () => {
     expect(payload.config.database.connections[0].password).toBe('')
     expect(payload.config.image_hosting.providers.github.token).toBe(SECRET_MASK)
     expect(payload.config.image_hosting.providers.s3.secretKey).toBe(SECRET_MASK)
+    expect(payload.config.extensions.mcp_servers[0].env.FILES_TOKEN).toBe(SECRET_MASK)
+    expect(payload.config.extensions.mcp_servers[1].env.DB_PASSWORD).toBe('')
+    expect(payload.config.extensions.mcp_servers[2].headers.Authorization).toBe(SECRET_MASK)
   })
 
   it('does not mutate the source config', () => {
@@ -53,6 +57,8 @@ describe('buildConfigExport', () => {
     buildConfigExport(config)
     expect(config.ai.keys.bailian).toBe('sk-real')
     expect(config.database.connections[0].password).toBe('db-secret')
+    expect(config.extensions.mcp_servers[0].env.FILES_TOKEN).toBe('file-secret')
+    expect(config.extensions.mcp_servers[2].headers.Authorization).toBe('Bearer abc')
   })
 
   it('handles non-object input and exports everything else as-is', () => {
@@ -109,7 +115,7 @@ describe('summarizeConfig', () => {
     expect(summarizeConfig(createConfig())).toEqual({
       providers: 1,
       connections: 1,
-      mcpServers: 2,
+      mcpServers: 3,
       shortcuts: 1
     })
   })

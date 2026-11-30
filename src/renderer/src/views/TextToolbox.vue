@@ -42,7 +42,7 @@
               spellcheck="false"
             />
             <div class="devt-actions">
-              <button class="btn btn-secondary" :disabled="!input" @click="clearAll">{{ t('清空') }}</button>
+              <AppButton :disabled="!input" @click="clearAll">{{ t('清空') }}</AppButton>
             </div>
           </div>
         </section>
@@ -62,9 +62,9 @@
               spellcheck="false"
             />
             <div class="devt-actions">
-              <button class="btn btn-secondary" :disabled="!output" @click="adoptOutput">
+              <AppButton :disabled="!output" @click="adoptOutput">
                 {{ t('以结果为新输入') }}
-              </button>
+              </AppButton>
               <CopyButton :text="output" :label="t('复制结果')" variant="primary" />
             </div>
           </div>
@@ -79,6 +79,7 @@ import { computed, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import { TEXT_OPERATION_GROUPS, TEXT_OPERATIONS, textStats, transformText } from '@shared/textTools'

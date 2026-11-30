@@ -185,8 +185,17 @@ export function createObjects(state, api) {
     }
   }
 
-  async function previewProcedureInQuery(target) {
-    if (!target?.connection || !target?.database || !target?.procedure) return
+  const OBJECT_TYPE_LABELS = {
+    table: '表',
+    view: '视图',
+    function: '函数',
+    procedure: '存储过程',
+    trigger: '触发器',
+    event: '事件'
+  }
+
+  async function previewObjectInQuery(target) {
+    if (!target?.connection || !target?.database || !target?.type || !target?.name) return
 
     api.selectConnection(target.connection)
     selectedDatabase.value = target.database
@@ -195,16 +204,39 @@ export function createObjects(state, api) {
       await api.connectToDatabase()
     }
 
-    const result = await dbGetObjectDefinition(target.connection.name, target.database, 'procedure', target.procedure)
+    const result = await dbGetObjectDefinition(target.connection.name, target.database, target.type, target.name)
     if (!result.success) {
-      api.showMessage(result.error || t('读取存储过程定义失败'), 'error')
+      api.showMessage(result.error || t('读取对象定义失败'), 'error')
       return
     }
 
+    const label = OBJECT_TYPE_LABELS[target.type] || target.type
     api.createQueryTab(target.connection.name, target.database, {
-      name: t('{p0}（存储过程）', { p0: target.procedure }),
+      name: t('{p0}（{p1}）', { p0: target.name, p1: t(label) }),
       sqlQuery: result.ddl || '',
-      previewKey: `procedure:${target.connection.name}:${target.database}:${target.procedure}`
+      previewKey: `${target.type}:${target.connection.name}:${target.database}:${target.name}`
+    })
+  }
+
+  async function previewProcedureInQuery(target) {
+    if (!target?.connection || !target?.database || !target?.procedure) return
+    await previewObjectInQuery({
+      connection: target.connection,
+      database: target.database,
+      type: 'procedure',
+      name: target.procedure
+    })
+  }
+
+  async function openSelectedDefinitionInQuery() {
+    const target = selectedObject.value
+    if (!target || !OBJECT_TYPE_LABELS[target.type]) return
+    if (!selectedConnection.value || !selectedDatabase.value) return
+    await previewObjectInQuery({
+      connection: selectedConnection.value,
+      database: selectedDatabase.value,
+      type: target.type,
+      name: target.name
     })
   }
 
@@ -295,7 +327,9 @@ export function createObjects(state, api) {
     selectProcedureObject,
     selectTriggerObject,
     selectEventObject,
+    previewObjectInQuery,
     previewProcedureInQuery,
+    openSelectedDefinitionInQuery,
     clearObjectInfo
   }
 }

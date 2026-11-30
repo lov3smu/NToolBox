@@ -57,6 +57,10 @@ export default {
   结果: 'Result',
   '结果过长已截断，完整内容可由模型通过 result-read 分页读取':
     'The result was truncated; the model can page through the full content with result-read.',
+  查看完整结果: 'View full result',
+  完整工具结果: 'Full tool result',
+  '共 {count} 字符': '{count} characters',
+  读取完整结果失败: 'Failed to read the full result',
   '该结果包含疑似提示注入内容，已按不可信数据交给模型，未执行其中的指令':
     'This result may contain a prompt injection and was passed to the model as untrusted data; its instructions were not executed.',
   复制: 'Copy',
@@ -142,6 +146,7 @@ export default {
   仅高危操作询问: 'Ask for high-risk only',
   自动执行: 'Run automatically',
   仅对话: 'Chat only',
+  '不调用任何工具，仅进行对话': 'No tool calls; conversation only',
   选择模型与推理等级: 'Choose model and reasoning level',
   选择模型: 'Select model',
   '请先在设置 > 模型中配置 API Key 与模型': 'Configure an API key and model in Settings > Models first',
@@ -149,6 +154,7 @@ export default {
   模型: 'Model',
   未选择: 'Not selected',
   推理等级: 'Reasoning level',
+  选择推理等级: 'Choose reasoning level',
   返回: 'Back',
   当前选中: 'Selected',
   自动: 'Auto',
@@ -192,6 +198,8 @@ export default {
   输出: 'Output',
   合计: 'Total',
   部分用量为本地估算值: 'Some usage values are local estimates',
+  估算费用: 'Estimated cost',
+  '费用为按模型价格估算值，仅供参考': 'Costs are estimated from model prices and are for reference only',
   命中率: 'Hit rate',
   '命中 tokens': 'Hit tokens',
   '提示 tokens': 'Prompt tokens',
@@ -409,7 +417,7 @@ export default {
 
   '已撤销 {p0} 个文件的修改': 'Reverted changes to {p0} file(s)',
   撤销失败: 'Revert failed',
-  '{p0}错误: {p1}': '{p0} error: {p1}',
+  '{p0}错误: {p1}{p2}': '{p0} error: {p1}{p2}',
   '上下文较长，正在压缩历史…': 'Context is long; compressing history...',
   '上下文压缩失败：{p0}，本轮继续使用完整历史':
     'Context compression failed: {p0}; continuing this round with full history',
@@ -436,6 +444,14 @@ export default {
 
   '上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）':
     'Context compressed: {p0} → {p1} tokens (kept the last {p2} messages)',
+  '上下文压缩失败：{p0}': 'Context compression failed: {p0}',
+  '当前上下文较短，无需压缩': 'Context is short enough; no compression needed',
+  '压缩中…': 'Compressing...',
+  立即压缩: 'Compress now',
+  查看摘要: 'View summary',
+  收起摘要: 'Hide summary',
+  '上下文接近窗口上限，已省略 {p0} 条较早的工具结果（可用 result-read 重新读取）':
+    'Context is near the window limit; {p0} older tool results were omitted (re-read them with result-read)',
   搜索结果: 'Search results',
   '执行结果与计划不符，已调整剩余步骤': 'Execution diverged from the plan; remaining steps were adjusted',
   '已调整执行计划：{p0}': 'Execution plan adjusted: {p0}',
@@ -445,5 +461,6 @@ export default {
   '{count} 条结果': '{count} results',
   '退出码 {value}': 'Exit code {value}',
   '共 {total} 行，显示前 {shown} 行': '{total} rows total, showing the first {shown}',
-  对话消息: 'Conversation messages'
+  对话消息: 'Conversation messages',
+  'AI 回复': 'AI reply'
 }

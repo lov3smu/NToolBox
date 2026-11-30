@@ -22,7 +22,13 @@ import { Compartment, EditorState, RangeSet } from '@codemirror/state'
 import { sql, MySQL } from '@codemirror/lang-sql'
 import { autocompletion, closeBrackets, closeBracketsKeymap, snippetCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { defaultHighlightStyle, syntaxHighlighting, bracketMatching, indentOnInput } from '@codemirror/language'
+import {
+  defaultHighlightStyle,
+  syntaxHighlighting,
+  bracketMatching,
+  indentOnInput,
+  indentUnit
+} from '@codemirror/language'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { aura, config as auraConfig } from '@ddietr/codemirror-themes/aura'
 import { dracula, config as draculaConfig } from '@ddietr/codemirror-themes/dracula'
@@ -430,7 +436,6 @@ const MONO_FONT = "'Consolas', 'Monaco', 'Courier New', monospace"
 const layoutTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
     fontFamily: MONO_FONT
   },
   '.cm-content': {
@@ -803,6 +808,21 @@ const sqlExtensionCompartment = new Compartment()
 const statementOutlineCompartment = new Compartment()
 const runButtonCompartment = new Compartment()
 const ddlHoverCompartment = new Compartment()
+const fontSizeCompartment = new Compartment()
+const tabSizeCompartment = new Compartment()
+
+function fontSizeExtension() {
+  return EditorView.theme({
+    '&': {
+      fontSize: `${editorSettings.value.font_size}px`
+    }
+  })
+}
+
+function tabSizeExtension() {
+  const width = editorSettings.value.tab_size
+  return [EditorState.tabSize.of(width), indentUnit.of(' '.repeat(width))]
+}
 
 function getActiveThemePreset() {
   const preference = editorSettings.value.theme
@@ -1070,7 +1090,9 @@ function applyEditorSettings() {
       sqlExtensionCompartment.reconfigure(buildSqlExtension()),
       statementOutlineCompartment.reconfigure(settings.statement_outline ? statementOutlineExtension() : []),
       runButtonCompartment.reconfigure(settings.run_button ? runGutterExtension() : []),
-      ddlHoverCompartment.reconfigure(settings.hover_ddl ? ddlHoverExtension() : [])
+      ddlHoverCompartment.reconfigure(settings.hover_ddl ? ddlHoverExtension() : []),
+      fontSizeCompartment.reconfigure(fontSizeExtension()),
+      tabSizeCompartment.reconfigure(tabSizeExtension())
     ]
   })
 }
@@ -1112,6 +1134,8 @@ const createEditor = () => {
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
       autocompleteCompartment.of(buildAutocompleteExtension()),
       themeCompartment.of(getThemeExtensions()),
+      fontSizeCompartment.of(fontSizeExtension()),
+      tabSizeCompartment.of(tabSizeExtension()),
       wrapCompartment.of(settings.word_wrap ? EditorView.lineWrapping : []),
       updateListener,
       EditorState.allowMultipleSelections.of(false)
@@ -1196,6 +1220,25 @@ defineExpose({
       return editorView.state.doc.toString()
     }
     return editorView.state.doc.sliceString(selection.from, selection.to)
+  },
+  getStatementAtCursor: () => {
+    if (!editorView) return ''
+    const text = editorView.state.doc.toString()
+    const head = editorView.state.selection.main.head
+    const statement = splitSqlStatementRanges(text).find((item) => head >= item.from && head <= item.to)
+    return statement?.text || ''
+  },
+  revealPosition: (line, column = 1) => {
+    if (!editorView) return
+    const doc = editorView.state.doc
+    const lineNumber = Math.min(Math.max(1, Number(line) || 1), doc.lines)
+    const target = doc.line(lineNumber)
+    const offset = Math.max(0, (Number(column) || 1) - 1)
+    editorView.dispatch({
+      selection: { anchor: Math.min(target.to, target.from + offset) },
+      scrollIntoView: true
+    })
+    editorView.focus()
   },
   replaceSelection: (text) => {
     if (!editorView) return

@@ -1,11 +1,11 @@
 <template>
   <PageLayout tool-path="/scheduled-tasks">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="loadTasks">
+      <AppButton size="sm" :disabled="loading" @click="loadTasks">
         <AppIcon name="refresh" />
         {{ loading ? t('加载中...') : t('刷新') }}
-      </button>
-      <button class="btn btn-primary btn-sm" @click="resetForm">{{ t('新建任务') }}</button>
+      </AppButton>
+      <AppButton variant="primary" size="sm" @click="resetForm">{{ t('新建任务') }}</AppButton>
     </template>
 
     <div class="page-body sched-page">
@@ -39,15 +39,11 @@
               <div v-if="task.lastSummary" class="sched-task-meta">{{ task.lastSummary }}</div>
               <div v-if="task.lastError" class="sched-task-meta is-error">{{ task.lastError }}</div>
               <div class="sched-task-actions">
-                <button class="btn btn-secondary btn-sm" @click="editTask(task)">{{ t('编辑') }}</button>
-                <button
-                  class="btn btn-secondary btn-sm"
-                  :disabled="!!runningId || !task.enabled"
-                  @click="runTask(task)"
-                >
+                <AppButton size="sm" @click="editTask(task)">{{ t('编辑') }}</AppButton>
+                <AppButton size="sm" :disabled="!!runningId || !task.enabled" @click="runTask(task)">
                   {{ runningId === task.id ? t('运行中...') : t('立即运行') }}
-                </button>
-                <button class="btn btn-secondary btn-sm" @click="askDelete(task)">{{ t('删除') }}</button>
+                </AppButton>
+                <AppButton size="sm" @click="askDelete(task)">{{ t('删除') }}</AppButton>
               </div>
             </article>
           </div>
@@ -134,21 +130,21 @@
                 <span class="field-label">{{ t('输出目录') }}</span>
                 <div class="sched-inline">
                   <AppInput v-model="form.directory" :placeholder="defaultDirectory" spellcheck="false" />
-                  <button type="button" class="btn btn-secondary" @click="pickDirectory">{{ t('选择目录') }}</button>
+                  <AppButton type="button" @click="pickDirectory">{{ t('选择目录') }}</AppButton>
                 </div>
               </label>
             </template>
 
             <label class="sched-toggle">
-              <input v-model="form.enabled" type="checkbox" />
+              <AppCheckbox v-model="form.enabled" />
               {{ t('启用任务（关闭后不会自动执行）') }}
             </label>
 
             <div class="sched-form-actions">
-              <button class="btn btn-secondary" @click="resetForm">{{ t('清空表单') }}</button>
-              <button class="btn btn-primary" :disabled="saving" @click="saveTask">
+              <AppButton @click="resetForm">{{ t('清空表单') }}</AppButton>
+              <AppButton variant="primary" :disabled="saving" @click="saveTask">
                 {{ saving ? t('保存中...') : form.id ? t('保存修改') : t('创建任务') }}
-              </button>
+              </AppButton>
             </div>
           </div>
         </section>
@@ -172,7 +168,9 @@ import { computed, onMounted, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import RecipeStepsEditor from '@/components/RecipeStepsEditor.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
@@ -355,6 +353,10 @@ onMounted(loadTasks)
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
+}
+
+.sched-grid > .panel {
+  margin-top: 0;
 }
 
 .sched-list-pane,

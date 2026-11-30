@@ -29,6 +29,7 @@ import {
   clearMemory,
   clearProjectMemory,
   getMemoryOverview,
+  searchMemory,
   addKnowledgeSource,
   removeKnowledgeSource,
   setKnowledgeSourceEnabled,
@@ -398,5 +399,55 @@ describe('memory service', () => {
 
     state.config = { memory: { auto_capture: false } }
     expect(await buildMemoryPrompt(workspace)).toBe('')
+  })
+
+  it('searches memories across scopes with relevance ordering and filters', async () => {
+    await addMemory({ scope: 'global', content: '数据库只读连接使用只读账号', tags: ['数据库'] })
+    await addMemory({ scope: 'global', content: '界面偏好紧凑布局' })
+    await addMemory({ scope: 'project', workspacePath: workspace, content: '项目数据库使用 mysql57' })
+
+    const all = await searchMemory({ query: '数据库', workspacePath: workspace })
+    expect(all.success).toBe(true)
+    expect(all.total).toBe(2)
+    expect(all.results.map((item) => item.scope).sort()).toEqual(['global', 'project'])
+    expect(all.results[0].score).toBeGreaterThanOrEqual(all.results[1].score)
+
+    const projectOnly = await searchMemory({ query: '数据库', scope: 'project', workspacePath: workspace })
+    expect(projectOnly.total).toBe(1)
+    expect(projectOnly.results[0].scope).toBe('project')
+    expect(projectOnly.results[0].content).toContain('mysql57')
+
+    const globalOnly = await searchMemory({ query: '数据库', scope: 'global', workspacePath: workspace })
+    expect(globalOnly.total).toBe(1)
+    expect(globalOnly.results[0].scope).toBe('global')
+
+    const tagHit = await searchMemory({ query: '数据库', scope: 'global', workspacePath: workspace })
+    expect(tagHit.results[0].tags).toContain('数据库')
+
+    const miss = await searchMemory({ query: '不存在的关键词xyz', workspacePath: workspace })
+    expect(miss.success).toBe(true)
+    expect(miss.total).toBe(0)
+
+    const empty = await searchMemory({ query: '   ' })
+    expect(empty.success).toBe(false)
+
+    const limited = await searchMemory({ query: '数据库', workspacePath: workspace, limit: 1 })
+    expect(limited.results).toHaveLength(1)
+  })
+
+  it('merges near-duplicate memories instead of storing them twice', async () => {
+    const first = await addMemory({ scope: 'global', content: '用户偏好 pnpm、单引号、无分号', tags: ['偏好'] })
+    expect(first.success).toBe(true)
+
+    const near = await addMemory({ scope: 'global', content: '用户偏好 pnpm 单引号 无分号', tags: ['代码风格'] })
+    expect(near.duplicated).toBe(true)
+    expect(near.entry.id).toBe(first.entry.id)
+    expect(near.entry.tags).toEqual(['代码风格'])
+
+    const distinct = await addMemory({ scope: 'global', content: '数据库备份每天凌晨执行' })
+    expect(distinct.duplicated).toBeUndefined()
+
+    const overview = await getMemoryOverview(workspace)
+    expect(overview.global).toHaveLength(2)
   })
 })

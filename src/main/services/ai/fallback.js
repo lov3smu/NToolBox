@@ -6,6 +6,7 @@ import {
   resolveProviderDefaultModel,
   resolveProviderRuntimeConfig
 } from './index.js'
+import { getProviderEntry } from './registry.js'
 
 const MAX_AUTO_TARGETS = 3
 const MAX_TARGETS = 5
@@ -56,9 +57,10 @@ export function resolveFallbackTargets(config, primaryType, primaryModel) {
 export function createFallbackProviders(config, primaryType, primaryModel) {
   const providers = []
   for (const target of resolveFallbackTargets(config, primaryType, primaryModel)) {
-    if (!PROVIDER_INFO[target.provider]) continue
+    const entry = getProviderEntry(target.provider)
+    if (!entry) continue
     const runtime = resolveProviderRuntimeConfig(target.provider, config)
-    if (!runtime.apiKey && PROVIDER_INFO[target.provider].requiresApiKey !== false) continue
+    if (!runtime.apiKey && entry.requiresApiKey !== false) continue
     const provider = createProvider(target.provider, runtime)
     if (!provider || !provider.validateConfig().valid) continue
     const model = target.model || provider.getDefaultModel()
@@ -67,7 +69,7 @@ export function createFallbackProviders(config, primaryType, primaryModel) {
       provider,
       model,
       type: target.provider,
-      name: PROVIDER_INFO[target.provider].name
+      name: runtime.name || entry.name
     })
   }
   return providers

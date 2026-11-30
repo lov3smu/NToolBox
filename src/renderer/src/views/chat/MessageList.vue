@@ -183,6 +183,14 @@
                           <pre>{{ step.result }}</pre>
                           <div v-if="step.truncated" class="step-truncated-note">
                             {{ t('结果过长已截断，完整内容可由模型通过 result-read 分页读取') }}
+                            <button
+                              v-if="step.resultId && !msg.isStreaming"
+                              type="button"
+                              class="step-result-open"
+                              @click="openToolResult(step.resultId)"
+                            >
+                              {{ t('查看完整结果') }}
+                            </button>
                           </div>
                           <div v-if="step.injectionSuspected" class="step-injection-note">
                             {{ t('该结果包含疑似提示注入内容，已按不可信数据交给模型，未执行其中的指令') }}
@@ -298,6 +306,15 @@
           >
             <AppIcon name="copy" :size="14" />
           </button>
+          <button
+            v-if="msg.role === 'assistant' && msg.content && !msg.isStreaming"
+            class="chat-copy-btn chat-send-btn"
+            :title="t('发送到…')"
+            :aria-label="t('发送到…')"
+            @click="$emit('send', { message: msg, event: $event })"
+          >
+            <AppIcon name="shuffle" :size="14" />
+          </button>
         </div>
         <div v-if="msg.role === 'user' && !msg.isStreaming" class="user-message-actions">
           <span v-if="msg.createdAt" class="message-action-time">{{ formatDateTime(msg.createdAt, 'datetime') }}</span>
@@ -310,6 +327,16 @@
             @click="$emit('copy', msg.content)"
           >
             <AppIcon name="copy" :size="12" />
+          </button>
+          <button
+            v-if="msg.content"
+            type="button"
+            class="message-action-btn"
+            :title="t('发送到…')"
+            :aria-label="t('发送到…')"
+            @click="$emit('send', { message: msg, event: $event })"
+          >
+            <AppIcon name="shuffle" :size="12" />
           </button>
           <button
             type="button"
@@ -407,6 +434,7 @@
       </div>
     </div>
   </div>
+  <ToolResultDialog :visible="toolResultView.visible" :result-id="toolResultView.resultId" @close="closeToolResult" />
 </template>
 
 <script setup>
@@ -418,6 +446,7 @@ import { renderMarkdown } from '@/utils/markdown'
 import ChatApprovalCard from './components/ChatApprovalCard.vue'
 import { previewImage } from '@/composables'
 import ChatResultCard from './ChatResultCard.vue'
+import ToolResultDialog from './components/ToolResultDialog.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
 const props = defineProps({
@@ -436,6 +465,7 @@ const emit = defineEmits([
   'open-trace',
   'copy',
   'edit',
+  'send',
   'rollback',
   'continue',
   'retry-step',
@@ -478,6 +508,7 @@ const thinkingExpanded = ref({})
 const contentExpanded = ref({})
 const approvalsExpanded = ref({})
 const summaryExpanded = ref({})
+const toolResultView = ref({ visible: false, resultId: '' })
 
 const VISIBLE_STEPS = 3
 const THINKING_CLAMP_CHARS = 600
@@ -575,6 +606,15 @@ function isSummaryOpen(index) {
 
 function toggleSummary(index) {
   summaryExpanded.value = { ...summaryExpanded.value, [index]: !isSummaryOpen(index) }
+}
+
+function openToolResult(resultId) {
+  if (!resultId) return
+  toolResultView.value = { visible: true, resultId }
+}
+
+function closeToolResult() {
+  toolResultView.value = { ...toolResultView.value, visible: false }
 }
 
 function summaryOverview(summary) {

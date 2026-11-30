@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { markRaw, watch } from 'vue'
 import {
   dbApplyTableChanges,
   dbBeginTransaction,
@@ -11,7 +12,7 @@ import {
   dbRollbackTransaction,
   getConfig
 } from '@/api'
-import { buildPendingSql, coerceValue, keysForRow, rowKeyFor, isSameValue } from './rowEditing'
+import { buildPendingSql, coerceValue, keysForRow, rowKeyFor, isSameValue, NULL_CELL } from './rowEditing'
 import { bindSqlParams, extractSqlParams } from './sqlParams'
 import { matchesAccelerator } from '@/utils/shortcut'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
@@ -43,19 +44,76 @@ export function createTabs(state, api, options = {}) {
     return connections.value?.find((conn) => conn.name === connName)?.engine || 'mysql'
   }
 
+  function getShortcutSql(tab) {
+    const editor = tab.editorRef
+    const selected = editor?.getSelection?.() || ''
+    if (selected.trim()) return selected
+    const statement = editor?.getStatementAtCursor?.() || ''
+    if (statement.trim()) return statement
+    return tab.sqlQuery
+  }
+
   function handleKeyDown(e) {
     const accelerator = options.runShortcut?.value || DEFAULT_SHORTCUT_ACTIONS.database_run
     if (!matchesAccelerator(e, accelerator)) return
     const activeTab = tabs.value.find((t) => t.id === activeTabId.value)
     if (activeTab?.type === 'query' && activeTab.sqlQuery && activeTab.connectionName && !activeTab.executing) {
       e.preventDefault()
-      executeQueryForTab(activeTab)
+      executeQueryForTab(activeTab, getShortcutSql(activeTab))
     }
   }
 
-  function closeOtherTabs(tabId) {
+  function tabHasPendingWork(tab) {
+    if (!tab) return false
+    if (tab.inTransaction) return true
+    if (tab.type === 'table') {
+      return (
+        Object.keys(tab.rowEdits || {}).length > 0 ||
+        Object.keys(tab.rowDeletes || {}).length > 0 ||
+        (tab.rowInserts || []).length > 0
+      )
+    }
+    if (tab.type === 'query') {
+      return (tab.queryResults || []).some(hasResultPendingChanges)
+    }
+    return false
+  }
+
+  async function releaseTabTransaction(tab) {
+    try {
+      await dbRollbackTransaction(tab.connectionName)
+    } catch {
+      // 关闭标签时忽略回滚失败，避免阻塞关闭
+    }
+    for (const item of tabs.value) {
+      if (item.connectionName === tab.connectionName) item.inTransaction = false
+    }
+    transactionConnections.value = transactionConnections.value.filter((name) => name !== tab.connectionName)
+  }
+
+  async function confirmCloseTabs(list) {
+    const risky = (list || []).filter(tabHasPendingWork)
+    if (!risky.length) return true
+    const hasTransaction = risky.some((tab) => tab.inTransaction)
+    const message = hasTransaction
+      ? t('有标签正在执行事务或包含未提交的修改，关闭后将回滚事务并丢弃修改，是否继续？')
+      : t('有标签包含未提交的修改，关闭后将丢弃这些修改，是否继续？')
+    if (!(await api.showConfirm(message))) return false
+    for (const tab of risky) {
+      if (tab.inTransaction) await releaseTabTransaction(tab)
+    }
+    return true
+  }
+
+  async function closeOtherTabs(tabId) {
     const currentTab = tabs.value.find((t) => t.id === tabId)
     if (!currentTab) return
+
+    const closing = tabs.value.filter((tab) => tab.closable && tab.id !== tabId)
+    if (!(await confirmCloseTabs(closing))) {
+      api.hideTabContextMenu()
+      return
+    }
 
     tabs.value = tabs.value.filter((t) => t.id === tabId || !t.closable)
 
@@ -66,7 +124,13 @@ export function createTabs(state, api, options = {}) {
     api.hideTabContextMenu()
   }
 
-  function closeAllTabs() {
+  async function closeAllTabs() {
+    const closing = tabs.value.filter((tab) => tab.closable)
+    if (!(await confirmCloseTabs(closing))) {
+      api.hideTabContextMenu()
+      return
+    }
+
     tabs.value = tabs.value.filter((t) => !t.closable)
 
     if (tabs.value.length === 0) {
@@ -78,9 +142,15 @@ export function createTabs(state, api, options = {}) {
     api.hideTabContextMenu()
   }
 
-  function closeTabsToRight(tabId) {
+  async function closeTabsToRight(tabId) {
     const index = tabs.value.findIndex((t) => t.id === tabId)
     if (index === -1) return
+
+    const closing = tabs.value.slice(index + 1).filter((tab) => tab.closable)
+    if (!(await confirmCloseTabs(closing))) {
+      api.hideTabContextMenu()
+      return
+    }
 
     const tabsToKeep = tabs.value.slice(0, index + 1)
     const nonClosableTabs = tabs.value.filter((t) => !t.closable && tabs.value.findIndex((x) => x.id === t.id) > index)
@@ -94,9 +164,15 @@ export function createTabs(state, api, options = {}) {
     api.hideTabContextMenu()
   }
 
-  function closeTabsToLeft(tabId) {
+  async function closeTabsToLeft(tabId) {
     const index = tabs.value.findIndex((t) => t.id === tabId)
     if (index === -1) return
+
+    const closing = tabs.value.slice(0, index).filter((tab) => tab.closable)
+    if (!(await confirmCloseTabs(closing))) {
+      api.hideTabContextMenu()
+      return
+    }
 
     const tabsToKeep = tabs.value.slice(index)
     const nonClosableTabs = tabs.value.filter((t) => !t.closable && tabs.value.findIndex((x) => x.id === t.id) < index)
@@ -114,9 +190,10 @@ export function createTabs(state, api, options = {}) {
     activeTabId.value = tabId
   }
 
-  function closeTab(tabId) {
+  async function closeTab(tabId) {
     const tab = tabs.value.find((t) => t.id === tabId)
     if (!tab || !tab.closable) return
+    if (!(await confirmCloseTabs([tab]))) return
 
     const index = tabs.value.findIndex((t) => t.id === tabId)
     tabs.value.splice(index, 1)
@@ -557,6 +634,19 @@ export function createTabs(state, api, options = {}) {
     }
   }
 
+  function setResultCellNull(result, row, fieldName) {
+    updateResultCell(result, row, fieldName, NULL_CELL)
+  }
+
+  function clearResultCellEdit(result, row, fieldName) {
+    const key = resultRowKey(result, row)
+    if (!key) return
+    const entry = result.rowEdits[key]
+    if (!entry) return
+    delete entry.values[fieldName]
+    if (!Object.keys(entry.values).length) delete result.rowEdits[key]
+  }
+
   function toggleResultRowSelection(result, row) {
     if (!canEditResult(result)) return
     const key = resultRowKey(result, row)
@@ -615,18 +705,19 @@ export function createTabs(state, api, options = {}) {
 
   function addResultRow(result) {
     if (!canEditResult(result)) return
-    const values = {}
-    for (const field of result.fields || []) {
-      const column = resultColumnMeta(result, field.name)
-      if (column && !column.autoIncrement) values[field.name] = ''
-    }
-    result.rowInserts.push({ values })
+    result.rowInserts.push({ values: {} })
   }
 
   function setResultNewRowValue(result, index, fieldName, raw) {
     const draft = result.rowInserts[index]
     if (!draft) return
-    draft.values[fieldName] = coerceValue(resultColumnMeta(result, fieldName), raw) ?? ''
+    draft.values[fieldName] = coerceValue(resultColumnMeta(result, fieldName), raw)
+  }
+
+  function setResultNewRowNull(result, index, fieldName) {
+    const draft = result.rowInserts[index]
+    if (!draft) return
+    draft.values[fieldName] = null
   }
 
   function removeResultNewRow(result, index) {
@@ -696,9 +787,10 @@ export function createTabs(state, api, options = {}) {
     })
     if (!executed.success) throw new Error(executed.error || t('刷新结果失败'))
 
-    result.rows = executed.rows || []
+    result.rows = markRaw(executed.rows || [])
     result.fields = executed.fields || []
     result.rowCount = executed.rowCount || result.rows.length
+    result.pageCache = new Map()
     if (!hasLimit) {
       try {
         const countResult = await dbExecuteQuery(
@@ -738,7 +830,7 @@ export function createTabs(state, api, options = {}) {
         const values = {}
         for (const [field, raw] of Object.entries(draft.values || {})) {
           const column = resultColumnMeta(result, field)
-          if (column?.autoIncrement && (raw === '' || raw === null)) continue
+          if (column?.autoIncrement && (raw === undefined || raw === null)) continue
           values[field] = coerceValue(column, raw)
         }
         return values
@@ -784,6 +876,31 @@ export function createTabs(state, api, options = {}) {
   }
 
   const isParamValueEmpty = (value) => value === '' || value === undefined || value === null
+
+  function positionToLineColumn(text, offset) {
+    const clamped = Math.max(0, Math.min(Number(offset) || 0, text.length))
+    const before = text.slice(0, clamped)
+    return {
+      line: before.split('\n').length,
+      column: clamped - before.lastIndexOf('\n')
+    }
+  }
+
+  function locateSqlError(sqlContent, statementSql, statementOffset, result) {
+    const base = sqlContent.indexOf(statementSql, statementOffset)
+    const statementStart = base >= 0 ? base : statementOffset
+    const position = Number(result?.position)
+    if (Number.isFinite(position) && position > 0) {
+      return positionToLineColumn(sqlContent, statementStart + position - 1)
+    }
+    const match = /at line (\d+)/i.exec(String(result?.error || ''))
+    if (match) {
+      const statementLine = Number(match[1]) || 1
+      const prefixLines = sqlContent.slice(0, statementStart).split('\n').length - 1
+      return { line: prefixLines + statementLine, column: 1 }
+    }
+    return null
+  }
 
   async function executeQueryForTab(tab, sqlOverride) {
     if (!tab.connectionName) return
@@ -832,7 +949,11 @@ export function createTabs(state, api, options = {}) {
 
     tab.queryResults = []
     tab.activeResultIndex = 0
+    tab.resultSortField = null
+    tab.resultSortDirection = null
     const limitValue = autoLimit.value ? limitCount.value : 100000
+    let statementOffset = 0
+    let reconnected = false
 
     try {
       for (let i = 0; i < statements.length; i++) {
@@ -841,6 +962,8 @@ export function createTabs(state, api, options = {}) {
         if (sql.toLowerCase().endsWith(';')) {
           sql = sql.slice(0, -1)
         }
+        const statementStart = Math.max(statementOffset, sqlContent.indexOf(originalSql, statementOffset))
+        statementOffset = statementStart + originalSql.length
 
         const bound = bindSqlParams(sql, paramValues)
         sql = bound.sql
@@ -857,6 +980,7 @@ export function createTabs(state, api, options = {}) {
           database: tab.database
         })
         tab.requestId = requestId
+        if (result.reconnected) reconnected = true
         const endTime = Date.now()
 
         let totalRows = result.rowCount || (result.rows ? result.rows.length : 0)
@@ -886,19 +1010,24 @@ export function createTabs(state, api, options = {}) {
           params: statementParams,
           success: result.success,
           canceled: result.canceled,
-          rows: result.rows,
+          rows: markRaw(result.rows || []),
           fields: result.fields,
           error: result.error,
+          errorLocation: result.success ? null : locateSqlError(sqlContent, originalSql, statementStart, result),
           duration: endTime - startTime,
           rowCount: result.rowCount || 0,
           totalRows,
           currentPage: 1,
           totalPages,
           pageSize: limitValue,
+          pageCache: new Map(),
           jumpPage: 1,
           isSelect
         }
         tab.queryResults.push(entry)
+        if (entry.success && entry.isSelect && Array.isArray(entry.rows)) {
+          entry.pageCache.set(1, { rows: entry.rows, fields: entry.fields })
+        }
         if (entry.isSelect) {
           await resolveResultEditing(tab, entry)
         }
@@ -914,9 +1043,14 @@ export function createTabs(state, api, options = {}) {
           success: result.success,
           error: result.error || ''
         })
+
+        if (!entry.success && options.stopOnError?.value) break
       }
 
       tab.queryResult = tab.queryResults[0]
+      if (reconnected) {
+        await api.showMessage(t('连接已断开，已自动重连并重新执行'), 'warning')
+      }
     } catch (error) {
       logError('执行查询失败:', error)
       tab.queryResults = [
@@ -925,7 +1059,8 @@ export function createTabs(state, api, options = {}) {
           name: t('结果(1)'),
           sql: sqlContent,
           success: false,
-          error: error.message
+          error: error.message,
+          errorLocation: null
         }
       ]
       tab.queryResult = tab.queryResults[0]
@@ -1059,6 +1194,8 @@ export function createTabs(state, api, options = {}) {
     tab.queryResult = null
     tab.queryResults = []
     tab.activeResultIndex = 0
+    tab.resultSortField = null
+    tab.resultSortDirection = null
   }
 
   async function beginTransactionForTab(tab) {
@@ -1097,50 +1234,64 @@ export function createTabs(state, api, options = {}) {
     }
   }
 
-  function serializeTabs() {
-    return tabs.value
-      .filter((tab) => tab.closable)
-      .map((tab) => {
-        if (tab.type === 'query') {
-          return {
-            type: 'query',
-            connectionName: tab.connectionName,
-            database: tab.database,
-            sqlQuery: tab.sqlQuery,
-            name: tab.name,
-            previewKey: tab.previewKey || null
-          }
-        }
-        return {
-          type: 'table',
-          connectionName: tab.connectionName,
-          database: tab.database,
-          tableName: tab.tableName,
-          pageSize: tab.pageSize,
-          isView: Boolean(tab.isView)
-        }
-      })
+  function serializeTab(tab) {
+    if (tab.type === 'query') {
+      return {
+        id: tab.id,
+        type: 'query',
+        connectionName: tab.connectionName,
+        database: tab.database,
+        sqlQuery: tab.sqlQuery,
+        name: tab.name,
+        previewKey: tab.previewKey || null,
+        resultView: tab.resultView || 'table',
+        editorRatio: tab.editorRatio ?? 50
+      }
+    }
+    return {
+      id: tab.id,
+      type: 'table',
+      connectionName: tab.connectionName,
+      database: tab.database,
+      tableName: tab.tableName,
+      pageSize: tab.pageSize,
+      isView: Boolean(tab.isView),
+      filters: (tab.filters || []).map((filter) => ({ ...filter })),
+      searchKeyword: tab.searchKeyword || '',
+      sorts: (tab.sorts || []).map((sort) => ({ ...sort })),
+      hiddenFields: [...(tab.hiddenFields || [])],
+      fieldWidths: { ...(tab.fieldWidths || {}) },
+      frozenCount: tab.frozenCount || 0
+    }
   }
 
   function saveTabs() {
     try {
-      localStorage.setItem(TAB_STORAGE_KEY, JSON.stringify(serializeTabs()))
+      localStorage.setItem(
+        TAB_STORAGE_KEY,
+        JSON.stringify({
+          activeTabId: activeTabId.value,
+          tabs: tabs.value.filter((tab) => tab.closable).map(serializeTab)
+        })
+      )
     } catch (error) {
       logWarn('保存数据库标签页失败:', error)
     }
   }
 
-  function restoreTabs() {
+  async function restoreTabs() {
     let saved
     try {
-      saved = JSON.parse(localStorage.getItem(TAB_STORAGE_KEY) || '[]')
+      saved = JSON.parse(localStorage.getItem(TAB_STORAGE_KEY) || 'null')
     } catch {
       return false
     }
-    if (!Array.isArray(saved) || saved.length === 0) return false
+    const list = Array.isArray(saved) ? saved : Array.isArray(saved?.tabs) ? saved.tabs : []
+    if (!list.length) return false
 
     let lastId = null
-    for (const item of saved) {
+    let restoredActiveId = null
+    for (const item of list.slice(0, 30)) {
       if (!item?.connectionName) continue
       if (item.type === 'query') {
         const queryId = `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
@@ -1153,6 +1304,8 @@ export function createTabs(state, api, options = {}) {
           database: item.database || '',
           sqlQuery: item.sqlQuery || '',
           previewKey: item.previewKey || null,
+          resultView: item.resultView === 'chart' ? 'chart' : 'table',
+          editorRatio: Number.isFinite(item.editorRatio) ? item.editorRatio : 50,
           queryResult: null,
           queryResults: [],
           activeResultIndex: 0,
@@ -1163,6 +1316,7 @@ export function createTabs(state, api, options = {}) {
           editorRef: null
         })
         lastId = queryId
+        if (item.id && item.id === saved?.activeTabId) restoredActiveId = queryId
       } else if (item.type === 'table' && item.tableName) {
         const isView = Boolean(item.isView)
         const exists = tabs.value.some(
@@ -1188,28 +1342,69 @@ export function createTabs(state, api, options = {}) {
           columns: [],
           primaryKeys: [],
           isView,
-          filters: [],
-          searchKeyword: '',
+          filters: Array.isArray(item.filters) ? item.filters.map((filter) => ({ ...filter })) : [],
+          searchKeyword: typeof item.searchKeyword === 'string' ? item.searchKeyword : '',
           pageSize: item.pageSize || defaultPageSize.value,
           sortField: null,
           sortDirection: null,
-          sorts: [],
-          hiddenFields: [],
-          fieldWidths: {},
-          frozenCount: 0,
+          sorts: Array.isArray(item.sorts) ? item.sorts.map((sort) => ({ ...sort })) : [],
+          hiddenFields: Array.isArray(item.hiddenFields) ? [...item.hiddenFields] : [],
+          fieldWidths: item.fieldWidths && typeof item.fieldWidths === 'object' ? { ...item.fieldWidths } : {},
+          frozenCount: Number.isFinite(item.frozenCount) ? item.frozenCount : 0,
           rowEdits: {},
           rowDeletes: {},
           rowInserts: [],
           selectedRows: {},
-          inTransaction: false
+          inTransaction: false,
+          restored: true
         })
         lastId = tableId
+        if (item.id && item.id === saved?.activeTabId) restoredActiveId = tableId
       }
     }
 
-    if (lastId) activeTabId.value = lastId
+    if (restoredActiveId) activeTabId.value = restoredActiveId
+    else if (lastId) activeTabId.value = lastId
     return Boolean(lastId)
   }
+
+  let saveTimer = null
+  function scheduleSaveTabs() {
+    clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = null
+      saveTabs()
+    }, 400)
+  }
+
+  watch(
+    () =>
+      `${activeTabId.value || ''}\n${tabs.value
+        .filter((tab) => tab.closable)
+        .map((tab) => JSON.stringify(serializeTab(tab)))
+        .join('\n')}`,
+    () => scheduleSaveTabs()
+  )
+
+  function loadRestoredActiveTab() {
+    const tab = tabs.value.find((item) => item.id === activeTabId.value)
+    if (!tab || tab.type !== 'table' || !tab.restored || tab.queryResult || tab.executing) return
+    const conn = connections.value.find((item) => item.name === tab.connectionName)
+    if (!conn?.active) return
+    api.executeTableQuery?.(tab, 1)
+  }
+
+  watch(activeTabId, loadRestoredActiveTab)
+
+  watch(
+    () => {
+      const tab = tabs.value.find((item) => item.id === activeTabId.value)
+      return Boolean(connections.value.find((item) => item.name === tab?.connectionName)?.active)
+    },
+    (active, wasActive) => {
+      if (active && !wasActive) loadRestoredActiveTab()
+    }
+  )
 
   return {
     closeOtherTabs,
@@ -1242,6 +1437,8 @@ export function createTabs(state, api, options = {}) {
     getResultCellValue,
     isResultCellEdited,
     updateResultCell,
+    setResultCellNull,
+    clearResultCellEdit,
     toggleResultRowSelection,
     toggleAllResultRows,
     isAllResultRowsSelected,
@@ -1250,6 +1447,7 @@ export function createTabs(state, api, options = {}) {
     restoreResultDeletedRow,
     addResultRow,
     setResultNewRowValue,
+    setResultNewRowNull,
     removeResultNewRow,
     discardResultChanges,
     toggleResultEditMode,

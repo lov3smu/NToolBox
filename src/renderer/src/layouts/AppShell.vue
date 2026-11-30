@@ -14,21 +14,33 @@
             <div class="nav-section-title">
               {{ section.title }}
             </div>
-            <button
-              v-for="tool in section.tools"
-              :key="tool.path"
-              type="button"
-              class="nav-item"
-              :class="navItemClass(tool)"
-              :title="toolTitle(tool)"
-              @click="navigate(tool)"
-              @dragover="onToolDragOver($event, tool)"
-              @dragleave="onToolDragLeave(tool)"
-              @drop="onToolDrop($event, tool)"
-            >
-              <span class="nav-icon" v-html="tool.icon" />
-              <span class="nav-label">{{ t(tool.name) }}</span>
-            </button>
+            <div v-for="tool in section.tools" :key="tool.path" class="nav-row">
+              <button
+                type="button"
+                class="nav-item"
+                :class="navItemClass(tool)"
+                :title="toolTitle(tool)"
+                @click="navigate(tool)"
+                @dragover="onToolDragOver($event, tool)"
+                @dragleave="onToolDragLeave(tool)"
+                @drop="onToolDrop($event, tool)"
+              >
+                <span class="nav-icon" v-html="tool.icon" />
+                <span class="nav-label">{{ t(tool.name) }}</span>
+              </button>
+              <button
+                v-if="canPin(tool)"
+                type="button"
+                class="nav-pin"
+                :class="{ 'is-pinned': isPinned(tool) }"
+                :title="isPinned(tool) ? t('取消置顶') : t('置顶')"
+                :aria-label="isPinned(tool) ? t('取消置顶') : t('置顶')"
+                :aria-pressed="isPinned(tool)"
+                @click.stop="togglePin(tool)"
+              >
+                <AppIcon name="pin" :size="13" />
+              </button>
+            </div>
           </div>
         </nav>
 
@@ -71,14 +83,24 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { openSettings as openSettingsWindow, platform } from '@/api'
-import { SETTINGS_PATH, addToRecent, getToolsByMenuGroup, tools } from '@shared/navTools'
+import { openSettings as openSettingsWindow, patchConfig, platform } from '@/api'
+import {
+  SETTINGS_PATH,
+  addToRecent,
+  getToolByPath,
+  getToolsByMenuGroup,
+  isPinnableTool,
+  normalizePinnedTools,
+  PINNED_TOOLS_MAX,
+  tools
+} from '@shared/navTools'
 import { canSendResourceTo, parseSendResource, SEND_TRANSFER_TYPE } from '@shared/sendTo'
-import { draggingKind, sendResourceTo, usePaneResize, useSidebar } from '@/composables'
+import { draggingKind, sendResourceTo, useConfig, usePaneResize, useSidebar } from '@/composables'
 import { t } from '@/i18n'
 import SplitHandle from '@/components/SplitHandle.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import AppTitleBar from './AppTitleBar.vue'
 import iconUrl from '@assets/icon.png'
 
@@ -119,10 +141,27 @@ const homeTool = tools.find((tool) => tool.path === '/')
 const settingsTool = tools.find((tool) => tool.path === SETTINGS_PATH)
 const footerTools = getToolsByMenuGroup('extensions')
 
+const { config } = useConfig()
+const pinnedPaths = ref([])
+watch(
+  () => config.value?.app?.pinned_tools,
+  (value) => {
+    if (!Array.isArray(value)) return
+    const normalized = normalizePinnedTools(value)
+    if (normalized.join('\n') !== pinnedPaths.value.join('\n')) pinnedPaths.value = normalized
+  },
+  { immediate: true }
+)
+
+const pinnedTools = computed(() =>
+  pinnedPaths.value.map((path) => getToolByPath(path)).filter((tool) => isPinnableTool(tool))
+)
+
 const sections = computed(() => {
   const home = homeTool ? [homeTool] : []
   const fileTools = getToolsByMenuGroup('file').filter((tool) => tool.path !== '/')
   return [
+    ...(pinnedTools.value.length ? [{ title: t('已置顶'), tools: pinnedTools.value }] : []),
     { title: t('概览'), tools: home },
     { title: t('核心'), tools: getToolsByMenuGroup('primary') },
     ...(fileTools.length ? [{ title: t('文件'), tools: fileTools }] : []),
@@ -131,6 +170,24 @@ const sections = computed(() => {
     { title: t('系统与资源'), tools: getToolsByMenuGroup('system') }
   ].filter((section) => section.tools.length > 0)
 })
+
+function canPin(tool) {
+  return !collapsed.value && !isNarrow.value && isPinnableTool(tool)
+}
+
+function isPinned(tool) {
+  return pinnedPaths.value.includes(tool.path)
+}
+
+async function togglePin(tool) {
+  const next = isPinned(tool)
+    ? pinnedPaths.value.filter((path) => path !== tool.path)
+    : [...pinnedPaths.value, tool.path].slice(0, PINNED_TOOLS_MAX)
+  const previous = pinnedPaths.value
+  pinnedPaths.value = next
+  const saved = await patchConfig({ app: { pinned_tools: next } })
+  if (!saved) pinnedPaths.value = previous
+}
 
 function isActive(tool) {
   return route.path === tool.path
@@ -338,6 +395,67 @@ function openSettings() {
   background: var(--shell-active-bg);
   color: var(--shell-active-text);
   outline-style: solid;
+}
+
+.nav-row {
+  position: relative;
+}
+
+.nav-pin {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--shell-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    background var(--motion-fast) var(--motion-ease);
+}
+
+.nav-row:hover .nav-pin,
+.nav-pin:focus-visible,
+.nav-pin.is-pinned {
+  opacity: 1;
+}
+
+.nav-pin:hover {
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+}
+
+.nav-pin.is-pinned {
+  color: var(--accent-color);
+}
+
+/* 选中项背景为强调色实底：置顶/悬停图钉改用反色文字，避免与背景同色不可见 */
+.nav-row:has(.nav-item.active) .nav-pin {
+  color: var(--shell-active-text);
+}
+
+.nav-row:has(.nav-item.active) .nav-pin:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--shell-active-text);
+}
+
+.nav-pin:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.app-shell.collapsed .nav-pin {
+  display: none;
 }
 
 .nav-icon {

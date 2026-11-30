@@ -33,22 +33,20 @@
 
               <div class="field" :class="{ 'field-wide': operateType === 'QUERY' }">
                 <label>{{ t('数据库') }}</label>
-                <select v-model="database" class="select-field">
-                  <option value="">{{ t('请选择数据库') }}</option>
-                  <option v-for="db in databases" :key="db" :value="db">
-                    {{ db }}
-                  </option>
-                </select>
+                <AppSelect
+                  v-model="database"
+                  block
+                  :options="[{ value: '', label: t('请选择数据库') }, ...databases]"
+                />
               </div>
 
               <div v-if="operateType !== 'QUERY'" class="field">
                 <label>{{ t('脚本类型') }}</label>
-                <select v-model="scriptType" class="select-field">
-                  <option value="">{{ t('请选择脚本类型') }}</option>
-                  <option v-for="type in scriptTypes" :key="type.name" :value="type.name">
-                    {{ type.name }}
-                  </option>
-                </select>
+                <AppSelect
+                  v-model="scriptType"
+                  block
+                  :options="[{ value: '', label: t('请选择脚本类型') }, ...scriptTypes.map((type) => type.name)]"
+                />
                 <span class="field-hint">{{ t(selectedScriptTypeDesc) }}</span>
               </div>
 
@@ -65,7 +63,7 @@
                 <div v-if="lastDirName" class="dir-name-extra">
                   <span class="dir-name-last" :title="lastDirName">{{ t('上次：{name}', { name: lastDirName }) }}</span>
                   <label class="dir-name-option">
-                    <input type="checkbox" class="switch" :checked="useLastDirName" @change="toggleUseLastDirName" />
+                    <AppSwitch v-model="useLastDirName" @change="toggleUseLastDirName" />
                     <span>{{ t('使用上次目录') }}</span>
                   </label>
                 </div>
@@ -75,10 +73,10 @@
 
             <div class="form-footer">
               <span class="form-footer-hint" :title="previewPath">{{ previewPath }}</span>
-              <button class="btn btn-primary sql-generate-btn" :disabled="loading" @click="generate">
+              <AppButton variant="primary" class="sql-generate-btn" :disabled="loading" @click="generate">
                 <span v-if="loading" class="generate-spinner" aria-hidden="true" />
                 {{ loading ? t('生成中...') : t('生成脚本') }}
-              </button>
+              </AppButton>
             </div>
           </div>
         </section>
@@ -154,8 +152,8 @@
             </div>
 
             <div class="result-actions">
-              <button class="btn btn-primary btn-sm" @click="openFile">{{ t('打开文件') }}</button>
-              <button class="btn btn-secondary btn-sm" @click="openFolder">{{ t('打开文件夹') }}</button>
+              <AppButton variant="primary" size="sm" @click="openFile">{{ t('打开文件') }}</AppButton>
+              <AppButton size="sm" @click="openFolder">{{ t('打开文件夹') }}</AppButton>
             </div>
           </template>
 
@@ -196,7 +194,10 @@ import FileExplorer from '@/components/FileExplorer.vue'
 import { joinPath } from '@/utils/path'
 import { generateScript, openFile as apiOpenFile, openFolder as apiOpenFolder } from '@/api'
 import { t } from '@/i18n'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 
 const LAST_DIR_NAME_KEY = 'sqlGeneratorLastDirName'
 

@@ -3,6 +3,7 @@ import fs from 'fs'
 import { app } from 'electron'
 import { pathToFileURL } from 'url'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { getConfig } from '../config'
 import { getProvider, resolveProviderRuntimeConfig } from '../ai/index.js'
@@ -19,6 +20,11 @@ import { callMcpTool, getMcpSkill, getMcpToolDefinitions, isMcpToolName } from '
 import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../../shared/skillOverrides.js'
 import { getClawhubBase } from '../../../shared/network.js'
 import { getBuiltinHandler } from '../../skills/builtin/registry.js'
+import {
+  approveSkillHandler as persistSkillApproval,
+  getSkillApprovalStatus,
+  revokeSkillApproval
+} from './skillApproval.js'
 
 // 打包后主进程位于 out/main（skills 复制到 out/skills），测试直接运行源码（src/main/skills）。
 function resolveSkillsDirectory(name) {
@@ -40,7 +46,7 @@ function getUserSkillsPath() {
   return path.join(app.getPath('userData'), 'skills')
 }
 
-function compareVersions(a, b) {
+export function compareVersions(a, b) {
   const parse = (value) =>
     String(value || '0')
       .split('.')
@@ -190,6 +196,7 @@ class SkillsManager {
 
     return Array.from(this.skills.values()).map((skill) => {
       const override = overrides[skill.name]
+      const approval = getSkillApprovalStatus(skill)
       return {
         name: skill.name,
         version: skill.version,
@@ -209,7 +216,9 @@ class SkillsManager {
         source: skill.source?.type || 'local',
         sourceUrl: skill.source?.url || '',
         hasHandler: Boolean(skill.handlerPath) || Boolean(resolveBuiltinHandler(skill)),
-        hasPrompt: Boolean(skill.promptContent)
+        hasPrompt: Boolean(skill.promptContent),
+        approvalRequired: approval.required,
+        handlerApproved: approval.approved
       }
     })
   }
@@ -219,14 +228,16 @@ class SkillsManager {
   }
 
   getToolDefinitions() {
-    const disabled = new Set(normalizeDisabledSkills(getConfig().extensions.disabled_skills))
+    const extensions = getConfig().extensions || {}
+    const disabled = new Set(normalizeDisabledSkills(extensions.disabled_skills))
+    const overrides = normalizeSkillOverrides(extensions.skill_overrides)
     const definitions = Array.from(this.skills.values())
       .filter((skill) => !disabled.has(skill.name))
       .map((skill) => ({
         type: 'function',
         function: {
           name: skill.name,
-          description: skill.description,
+          description: overrides[skill.name]?.description || skill.description,
           parameters: skill.parameters
         }
       }))
@@ -247,6 +258,15 @@ class SkillsManager {
 
     if (normalizeDisabledSkills(getConfig().extensions.disabled_skills).includes(name)) {
       return { success: false, error: `Skill ${name} 已停用，请先在扩展管理中启用` }
+    }
+
+    const approval = getSkillApprovalStatus(skill)
+    if (approval.required && !approval.approved) {
+      return {
+        success: false,
+        needsApproval: true,
+        error: `Skill ${name} 包含可执行脚本，尚未授权。请在扩展管理中授权后重试`
+      }
     }
 
     const validation = normalizeSkillParams(skill.parameters, params)
@@ -283,12 +303,13 @@ class SkillsManager {
     try {
       let handler = resolveBuiltinHandler(skill)
       if (!handler && skill.handlerPath) {
-        const handlerModule = await import(pathToFileURL(skill.handlerPath).href)
+        const version = getSkillApprovalStatus(skill).hash.slice(0, 16)
+        const handlerModule = await import(`${pathToFileURL(skill.handlerPath).href}?v=${version}`)
         handler = handlerModule.default || handlerModule.handler
       }
 
       if (!handler || typeof handler !== 'function') {
-        return { success: false, error: 'Handler 不是有效的函数' }
+        return { success: false, error: t('Handler 不是有效的函数') }
       }
 
       const config = getConfig()
@@ -358,7 +379,7 @@ class SkillsManager {
     const result = await provider.chat(messages, [], { model })
 
     if (!result.success) {
-      return { success: false, error: result.error || 'AI 调用失败' }
+      return { success: false, error: result.error || t('AI 调用失败') }
     }
 
     return {
@@ -376,7 +397,7 @@ class SkillsManager {
 
       const skillJsonPath = path.join(skillPath, 'skill.json')
       if (!fs.existsSync(skillJsonPath)) {
-        return { success: false, error: '缺少 skill.json 定义文件' }
+        return { success: false, error: t('缺少 skill.json 定义文件') }
       }
 
       const content = await fs.promises.readFile(skillJsonPath, 'utf8')
@@ -396,15 +417,27 @@ class SkillsManager {
 
       const targetPath = path.join(getUserSkillsPath(), skillDef.name)
 
-      if (existing) {
-        await this._removeDir(existing.path)
-        this.skills.delete(skillDef.name)
-      } else if (fs.existsSync(targetPath)) {
-        await this._removeDir(targetPath)
+      if (existing && !isPathWithinBase(existing.path, getUserSkillsPath())) {
+        return { success: false, error: t('扩展目录无效，已拒绝覆盖') }
       }
 
-      await this._copyDir(skillPath, targetPath)
-      await this._loadSkill(targetPath, 'user')
+      // 先完整复制到临时目录再换入，避免覆盖中途失败导致技能目录残缺
+      await fs.promises.mkdir(getUserSkillsPath(), { recursive: true })
+      const tempPath = path.join(getUserSkillsPath(), `.install-${skillDef.name}-${Date.now()}`)
+      try {
+        await this._copyDir(skillPath, tempPath)
+        if (existing) {
+          await this._removeDir(existing.path)
+          this.skills.delete(skillDef.name)
+        } else if (fs.existsSync(targetPath)) {
+          await this._removeDir(targetPath)
+        }
+        await fs.promises.rename(tempPath, targetPath)
+        await this._loadSkill(targetPath, 'user')
+      } catch (error) {
+        if (fs.existsSync(tempPath)) await this._removeDir(tempPath).catch(() => {})
+        throw error
+      }
 
       log.info(`安装 Skill: ${skillDef.name}`)
       return { success: true, name: skillDef.name, version: skillDef.version }
@@ -426,7 +459,7 @@ class SkillsManager {
     }
 
     if (!isPathWithinBase(skill.path, getUserSkillsPath())) {
-      return { success: false, error: 'Skill 目录不在用户扩展目录内，已拒绝删除' }
+      return { success: false, error: t('Skill 目录不在用户扩展目录内，已拒绝删除') }
     }
 
     try {
@@ -435,6 +468,7 @@ class SkillsManager {
       }
 
       this.skills.delete(name)
+      await revokeSkillApproval(name).catch(() => {})
       log.info(`卸载 Skill: ${name}`)
       return { success: true }
     } catch (error) {
@@ -491,15 +525,15 @@ class SkillsManager {
     try {
       const bundle = typeof payload === 'string' ? JSON.parse(payload) : payload
       if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
-        return { success: false, error: '技能包内容不是有效对象' }
+        return { success: false, error: t('技能包内容不是有效对象') }
       }
       if (bundle.format !== 'ntoolbox-skill') {
-        return { success: false, error: '不是有效的 NToolBox 技能包' }
+        return { success: false, error: t('不是有效的 NToolBox 技能包') }
       }
 
       const rawDefinition = bundle.skill
       if (!rawDefinition || typeof rawDefinition !== 'object' || Array.isArray(rawDefinition)) {
-        return { success: false, error: '技能包缺少 skill 定义' }
+        return { success: false, error: t('技能包缺少 skill 定义') }
       }
       if (!/^[a-z0-9][a-z0-9-]*$/.test(rawDefinition.name || '')) {
         return { success: false, error: '技能包中的 name 无效（仅允许小写字母、数字和连字符）' }
@@ -530,16 +564,16 @@ class SkillsManager {
         typeof definition.handler === 'string' && definition.handler ? definition.handler : 'handler.js'
       )
       if (!prompt && !handler) {
-        return { success: false, error: '技能包既没有 Prompt 也没有 handler 脚本' }
+        return { success: false, error: t('技能包既没有 Prompt 也没有 handler 脚本') }
       }
 
       const userSkillsPath = getUserSkillsPath()
       const targetPath = path.join(userSkillsPath, name)
       if (!isPathWithinBase(targetPath, userSkillsPath)) {
-        return { success: false, error: '扩展目录无效，已拒绝导入' }
+        return { success: false, error: t('扩展目录无效，已拒绝导入') }
       }
       if (existing && !isPathWithinBase(existing.path, userSkillsPath)) {
-        return { success: false, error: '已安装扩展目录异常，已拒绝覆盖' }
+        return { success: false, error: t('已安装扩展目录异常，已拒绝覆盖') }
       }
 
       await fs.promises.mkdir(userSkillsPath, { recursive: true })
@@ -769,10 +803,10 @@ class SkillsManager {
     const targetPath = path.join(userSkillsPath, definition.name)
 
     if (!isPathWithinBase(targetPath, userSkillsPath)) {
-      return { success: false, error: '扩展目录无效，已拒绝安装' }
+      return { success: false, error: t('扩展目录无效，已拒绝安装') }
     }
     if (check.installed && !isPathWithinBase(check.installed.path, userSkillsPath)) {
-      return { success: false, error: '已安装扩展目录异常，已拒绝覆盖' }
+      return { success: false, error: t('已安装扩展目录异常，已拒绝覆盖') }
     }
 
     if (check.installed) {
@@ -867,10 +901,10 @@ class SkillsManager {
     const targetPath = path.join(userSkillsPath, name)
 
     if (!isPathWithinBase(targetPath, userSkillsPath)) {
-      return { success: false, error: '扩展目录无效，已拒绝安装' }
+      return { success: false, error: t('扩展目录无效，已拒绝安装') }
     }
     if (check.installed && !isPathWithinBase(check.installed.path, userSkillsPath)) {
-      return { success: false, error: '已安装扩展目录异常，已拒绝覆盖' }
+      return { success: false, error: t('已安装扩展目录异常，已拒绝覆盖') }
     }
 
     await fs.promises.mkdir(userSkillsPath, { recursive: true })
@@ -1019,4 +1053,22 @@ export async function installMarketSkill(name) {
 
 export function getUserSkillsDirectory() {
   return getUserSkillsPath()
+}
+
+export function getSkillApproval(name) {
+  const skill = skillsManager.getSkill(name)
+  if (!skill) return { required: false, approved: false, error: `Skill ${name} 不存在` }
+  return getSkillApprovalStatus(skill)
+}
+
+export async function approveSkillHandler(name) {
+  const skill = skillsManager.getSkill(name)
+  if (!skill?.handlerPath) {
+    return { success: false, error: `Skill ${name} 没有可执行脚本` }
+  }
+  const status = getSkillApprovalStatus(skill)
+  if (!status.hash) return { success: false, error: `Skill ${name} 的脚本文件无法读取` }
+  await persistSkillApproval(name, status.hash)
+  log.info(`授权 Skill 脚本: ${name}`)
+  return { success: true, name, hash: status.hash }
 }

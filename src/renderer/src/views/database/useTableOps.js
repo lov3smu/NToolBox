@@ -12,7 +12,7 @@ import { copyToClipboard } from '@/utils/clipboard'
 import { buildPendingSql, coerceValue, isSameValue, quoteIdentifier, escapeSqlValue } from './rowEditing'
 import { logError } from '@/utils/log'
 
-export function createTableOps(state, api) {
+export function createTableOps(state, api, options = {}) {
   const {
     connections,
     defaultPageSize,
@@ -148,7 +148,8 @@ export function createTableOps(state, api) {
         filters,
         search: tab.searchKeyword,
         sort: tab.sorts.length ? tab.sorts.map((item) => ({ field: item.field, order: item.order })) : null,
-        total: reuseTotal ? previousResult.totalRows : undefined
+        total: reuseTotal ? previousResult.totalRows : undefined,
+        exactCount: options.exactCount?.value === true
       })
 
       if (!result.success) {

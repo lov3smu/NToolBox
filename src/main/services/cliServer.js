@@ -11,6 +11,7 @@ import { log } from '../utils/index.js'
 import { getMainWindow } from '../windows/index.js'
 import { runInlineAi } from './ai/inline.js'
 import { getConfig } from './config.js'
+import { exportTableData, exportTableToFile } from './database/export.js'
 import { createConnection, isConnectionActive } from './database/index.js'
 import { executeSkill } from './extensions/skills.js'
 import { t } from './i18n.js'
@@ -23,8 +24,9 @@ const SERVICE_SUFFIX = '.json'
 const RPC_PATH = '/rpc'
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 const MAX_TEXT_LENGTH = 200000
-const DB_ACTIONS = ['databases', 'tables', 'query', 'schema']
+const DB_ACTIONS = ['databases', 'tables', 'query', 'schema', 'export']
 const SCHEMA_ACTIONS = ['describe', 'show_create', 'show_indexes', 'show_columns']
+const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown']
 const CONNECTION_SKILLS = new Set(['db-query', 'db-schema'])
 const CURRENT_UID = typeof process.getuid === 'function' ? process.getuid() : null
 
@@ -206,6 +208,37 @@ export function normalizeCliCommand(cmd, args) {
       const limit = readInteger(input, 'limit')
       if (limit.error) return { ok: false, error: limit.error }
 
+      if (action.value === 'export') {
+        const table = readString(input, 'table', { required: true })
+        if (table.error) return { ok: false, error: table.error }
+        const out = readString(input, 'out', { required: true })
+        if (out.error) return { ok: false, error: out.error }
+        const format = input.format === undefined ? 'csv' : String(input.format)
+        if (!EXPORT_FORMATS.includes(format)) return invalidValue('format', EXPORT_FORMATS)
+        const delimiter = readString(input, 'delimiter')
+        if (delimiter.error) return { ok: false, error: delimiter.error }
+        const encoding = readString(input, 'encoding')
+        if (encoding.error) return { ok: false, error: encoding.error }
+        const maxRows = readInteger(input, 'max_rows')
+        if (maxRows.error) return { ok: false, error: maxRows.error }
+        return {
+          ok: true,
+          kind: 'db-export',
+          params: compact({
+            connection_name: connection.value,
+            database: database.value,
+            table_name: table.value,
+            out: out.value,
+            format,
+            delimiter: delimiter.value,
+            encoding: encoding.value,
+            max_rows: maxRows.value,
+            header: input.header !== false && input.header !== 'false',
+            overwrite: input.overwrite === true || input.overwrite === 'true'
+          })
+        }
+      }
+
       if (action.value === 'databases' || action.value === 'tables') {
         return skillCommand(
           'db-query',
@@ -333,8 +366,55 @@ async function ensureReadOnlyConnection(name) {
   return { ok: true, saved }
 }
 
+function exportDatabaseOf(params, saved) {
+  if (params.database) return params.database
+  // SQLite 的库名就是文件名，未显式传数据库时按保存的连接推导
+  if (saved?.engine === 'sqlite') {
+    const filePath = String(saved.filePath || '').trim()
+    return filePath ? path.basename(filePath) : ''
+  }
+  return ''
+}
+
+async function executeDbExport(params) {
+  const connection = await ensureReadOnlyConnection(params.connection_name)
+  if (!connection.ok) return { ok: false, error: connection.error }
+  const name = params.connection_name
+  const database = exportDatabaseOf(params, connection.saved)
+  const options = {
+    format: params.format,
+    maxRows: params.max_rows,
+    delimiter: params.delimiter,
+    encoding: params.encoding,
+    header: params.header
+  }
+
+  if (params.out === '-') {
+    const result = await exportTableData(name, database, params.table_name, options)
+    if (!result.success) return { ok: false, error: result.error || t('导出表数据失败') }
+    return {
+      ok: true,
+      content: result.content,
+      metadata: { rowCount: result.rowCount, truncated: result.truncated === true }
+    }
+  }
+
+  const filePath = path.resolve(params.out)
+  if (!params.overwrite && fs.existsSync(filePath)) {
+    return { ok: false, error: t('文件已存在：{p0}（使用 --force 覆盖）', { p0: filePath }) }
+  }
+  const result = await exportTableToFile(name, database, params.table_name, filePath, options)
+  if (!result.success) return { ok: false, error: result.error || t('导出表数据失败') }
+  return {
+    ok: true,
+    content: t('已导出 {p0} 行到: {p1}', { p0: result.rowCount, p1: filePath }),
+    metadata: { filePath, rowCount: result.rowCount, truncated: result.truncated === true }
+  }
+}
+
 async function executeCommand(command) {
   if (command.kind === 'status') return statusResponse()
+  if (command.kind === 'db-export') return executeDbExport(command.params)
   if (command.kind === 'skill') {
     if (CONNECTION_SKILLS.has(command.skill)) {
       const connection = await ensureReadOnlyConnection(command.params.connection_name)

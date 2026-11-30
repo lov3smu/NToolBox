@@ -1,6 +1,7 @@
 import path from 'path'
 import fs from 'fs'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 import { getConfig } from '../config'
 import { getProvider, resolveProviderRuntimeConfig } from '../ai/index.js'
 import { mkdirWithElevate } from '../../utils/elevate/index.js'
@@ -438,7 +439,7 @@ export async function generateFunctionGroupSql(params) {
   const { app_group, function_groups, database = 'user_db', operate_type = 'PUBLISH', dir_name, usage } = params
 
   if (!app_group || !function_groups || function_groups.length === 0) {
-    return { success: false, error: '缺少应用代码或功能权限组数据' }
+    return { success: false, error: t('缺少应用代码或功能权限组数据') }
   }
 
   const finalDatabase = database || 'user_db'

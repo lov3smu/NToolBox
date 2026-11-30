@@ -1,32 +1,32 @@
 <template>
   <PageLayout tool-path="/html-viewer">
     <template #actions>
-      <button class="btn-icon btn-sm" :title="t('格式化')" @click="formatHtml">
+      <AppButton icon size="sm" :title="t('格式化')" @click="formatHtml">
         <AppIcon name="unfold-vertical" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('压缩')" @click="minifyHtml">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('压缩')" @click="minifyHtml">
         <AppIcon name="fold-vertical" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('复制输入')" @click="copyInput">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('复制输入')" @click="copyInput">
         <AppIcon name="copy" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('清空')" @click="clearInput">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('清空')" @click="clearInput">
         <AppIcon name="close" />
-      </button>
+      </AppButton>
       <span class="toolbar-sep" />
-      <button class="btn btn-primary btn-sm" :title="t('运行预览')" @click="runPreview">
+      <AppButton variant="primary" size="sm" :title="t('运行预览')" @click="runPreview">
         <AppIcon name="play" />
         {{ t('运行预览') }}
-      </button>
-      <button class="btn-icon btn-sm" :title="t('复制输出')" @click="copyOutput">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('复制输出')" @click="copyOutput">
         <AppIcon name="copy" />
-      </button>
-      <button class="btn-icon btn-sm" :title="t('下载')" @click="downloadHtml">
+      </AppButton>
+      <AppButton icon size="sm" :title="t('下载')" @click="downloadHtml">
         <AppIcon name="download" />
-      </button>
+      </AppButton>
       <span class="toolbar-sep" />
       <label class="auto-update-label">
-        <input v-model="autoUpdate" type="checkbox" />
+        <AppCheckbox v-model="autoUpdate" />
         <span>{{ t('自动更新') }}</span>
       </label>
       <div class="indent-control">
@@ -51,9 +51,10 @@
                 {{ n }}
               </div>
             </div>
-            <textarea
+            <AppTextarea
               ref="editorRef"
               v-model="htmlInput"
+              plain
               class="html-editor"
               spellcheck="false"
               @input="onEditorInput"
@@ -93,7 +94,10 @@ import PageLayout from '@/layouts/PageLayout.vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppSelect from '@/components/AppSelect.vue'
+import AppTextarea from '@/components/AppTextarea.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const { showSuccess, showError, showWarning, showInfo } = useToast()
 
 const htmlInput = ref('')
@@ -152,19 +156,22 @@ function onEditorInput() {
 function onKeyDown(e) {
   if (e.key === 'Tab') {
     e.preventDefault()
-    const start = editorRef.value.selectionStart
-    const end = editorRef.value.selectionEnd
+    const el = editorRef.value?.el
+    if (!el) return
+    const start = el.selectionStart
+    const end = el.selectionEnd
     const indent = ' '.repeat(indentSize.value)
     htmlInput.value = htmlInput.value.substring(0, start) + indent + htmlInput.value.substring(end)
     nextTick(() => {
-      editorRef.value.selectionStart = editorRef.value.selectionEnd = start + indentSize.value
+      el.selectionStart = el.selectionEnd = start + indentSize.value
     })
   }
 }
 
 function syncScroll() {
-  if (lineNumbersRef.value && editorRef.value) {
-    lineNumbersRef.value.scrollTop = editorRef.value.scrollTop
+  const el = editorRef.value?.el
+  if (lineNumbersRef.value && el) {
+    lineNumbersRef.value.scrollTop = el.scrollTop
   }
 }
 
@@ -215,8 +222,9 @@ function formatHtml() {
     displayLineCount.value = formatted.split('\n').length || 1
     updatePreview()
     nextTick(() => {
-      if (editorRef.value) {
-        editorRef.value.scrollLeft = 0
+      const el = editorRef.value?.el
+      if (el) {
+        el.scrollLeft = 0
       }
     })
     showSuccess(t('格式化成功'))
@@ -340,8 +348,9 @@ function minifyHtml() {
     displayLineCount.value = 1
     updatePreview()
     nextTick(() => {
-      if (editorRef.value) {
-        editorRef.value.scrollLeft = 0
+      const el = editorRef.value?.el
+      if (el) {
+        el.scrollLeft = 0
       }
     })
     showSuccess(t('压缩成功'))
@@ -373,9 +382,10 @@ function clearInput() {
   previewContent.value = ''
   displayLineCount.value = 1
   nextTick(() => {
-    if (editorRef.value) {
-      editorRef.value.scrollLeft = 0
-      editorRef.value.scrollTop = 0
+    const el = editorRef.value?.el
+    if (el) {
+      el.scrollLeft = 0
+      el.scrollTop = 0
     }
   })
   showInfo(t('已清空'))

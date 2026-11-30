@@ -28,10 +28,10 @@
           />
         </div>
         <div class="message-actions">
-          <button v-if="prompt || type === 'confirm'" class="btn btn-secondary" @click="cancel">
+          <AppButton v-if="prompt || type === 'confirm'" @click="cancel">
             {{ t('取消') }}
-          </button>
-          <button class="btn btn-primary" @click="confirm">{{ t('确定') }}</button>
+          </AppButton>
+          <AppButton variant="primary" @click="confirm">{{ t('确定') }}</AppButton>
         </div>
       </div>
     </div>
@@ -40,6 +40,7 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import ModalLayer from '@/components/ModalLayer.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'

@@ -53,6 +53,18 @@
   --activity-color: var(--text-tertiary);
 }
 
+.activity-filter.is-http {
+  --activity-color: var(--info-color);
+}
+
+.activity-filter.is-template {
+  --activity-color: var(--accent-dark);
+}
+
+.activity-filter.is-chat {
+  --activity-color: var(--success-color);
+}
+
 .activity-filter:hover {
   border-color: var(--activity-color);
 }
@@ -152,6 +164,18 @@
   --activity-color: var(--accent-dark);
 }
 
+.activity-item.is-http {
+  --activity-color: var(--info-color);
+}
+
+.activity-item.is-template {
+  --activity-color: var(--accent-dark);
+}
+
+.activity-item.is-chat {
+  --activity-color: var(--success-color);
+}
+
 .activity-icon {
   width: 30px;
   height: 30px;
@@ -238,13 +262,16 @@
 }
 
 .activity-link {
-  margin-left: auto;
   padding: 0;
   border: none;
   background: none;
   color: var(--accent-color);
   font-size: var(--font-size-xs);
   cursor: pointer;
+}
+
+.activity-link:first-of-type {
+  margin-left: auto;
 }
 
 .activity-link:hover {

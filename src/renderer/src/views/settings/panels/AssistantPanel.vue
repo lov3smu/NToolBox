@@ -13,17 +13,16 @@
           </span>
         </div>
         <div class="setting-row-control preset-actions">
-          <button
+          <AppButton
             v-for="preset in aiPresets"
             :key="preset.id"
             type="button"
-            class="btn"
-            :class="appliedPresetId === preset.id ? 'btn-primary' : 'btn-secondary'"
+            :variant="appliedPresetId === preset.id ? 'primary' : 'secondary'"
             :title="t(preset.description)"
             @click="applyAiPreset(preset)"
           >
             {{ t(preset.name) }}
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>
@@ -53,6 +52,26 @@
             spellcheck="false"
             :placeholder="t('描述希望助手扮演的角色、语气与回答偏好，留空使用默认设定')"
           />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('系统提示词') }}</h3>
+      <span class="setting-section-desc">
+        {{ t('查看当前发送给模型的内置系统提示词，包含工具说明、记忆与仓库结构；内容只读') }}
+      </span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('提示词查看') }}</span>
+          <span class="setting-row-desc">{{ t('按当前工具开关与人设组装，不包含对话历史') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppButton type="button" @click="openSystemPromptPreview">{{ t('查看') }}</AppButton>
         </div>
       </div>
     </div>
@@ -90,6 +109,24 @@
 
   <section class="setting-section">
     <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('对话显示') }}</h3>
+      <span class="setting-section-desc">{{ t('控制聊天页输入框上方的信息展示') }}</span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('显示用量统计') }}</span>
+          <span class="setting-row-desc">{{ t('在输入框上方显示上下文占比、速率、累计用量与缓存命中') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppSwitch v-model="usageShow" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('分场景模型') }}</h3>
       <span class="setting-section-desc">
         {{ t('规划与压缩等辅助任务可指定更便宜的模型；留空跟随当前对话模型，格式为 provider:model') }}
@@ -117,6 +154,19 @@
         <div class="setting-row-control">
           <SettingModelPicker
             v-model="scenarioCompression"
+            :options="scenarioModelOptions"
+            :placeholder="t('如 bailian:qwen3.8-flash')"
+          />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('就地 AI') }}</span>
+          <span class="setting-row-desc">{{ t('编辑器选区中的润色、翻译、解释等一次性操作使用') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <SettingModelPicker
+            v-model="scenarioInline"
             :options="scenarioModelOptions"
             :placeholder="t('如 bailian:qwen3.8-flash')"
           />
@@ -306,18 +356,83 @@
           <SettingSelect v-model="toolPolicy" :options="toolPolicyOptions" :placeholder="t('选择审批策略')" />
         </div>
       </div>
+      <div class="setting-row is-block">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('工具白名单') }}</span>
+          <span class="setting-row-desc">{{ t('仅向模型开放勾选的工具；全部不勾选表示不限制') }}</span>
+        </div>
+        <div class="tool-catalog">
+          <label v-for="tool in toolCatalog" :key="tool.name" class="tool-catalog-item">
+            <AppCheckbox
+              :model-value="aiToolAllowlist.includes(tool.name)"
+              @update:model-value="toggleAllowlistTool(tool.name)"
+            />
+            <span class="tool-catalog-name">{{ tool.name }}</span>
+          </label>
+          <span v-if="!toolCatalog.length" class="setting-row-desc">{{ t('暂无可用工具') }}</span>
+        </div>
+      </div>
+      <div class="setting-row is-block">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('MCP 常驻授权') }}</span>
+          <span class="setting-row-desc">{{ t('在对话中授权 MCP 工具时选择「总是允许」，会在此长期保留') }}</span>
+        </div>
+        <div class="tool-grant-list">
+          <span v-for="key in aiMcpToolGrants" :key="key" class="tool-grant-chip">
+            <code>{{ key }}</code>
+            <button type="button" class="tool-grant-remove" :aria-label="t('移除授权')" @click="removeMcpGrant(key)">
+              ×
+            </button>
+          </span>
+          <span v-if="!aiMcpToolGrants.length" class="setting-row-desc">{{ t('暂无常驻授权') }}</span>
+        </div>
+      </div>
     </div>
   </section>
+
+  <div v-if="systemPromptDialog.visible" v-modal-shell="closeSystemPromptPreview" class="system-prompt-overlay">
+    <section class="system-prompt-dialog" role="dialog" aria-modal="true" aria-labelledby="system-prompt-title">
+      <header class="system-prompt-header">
+        <h2 id="system-prompt-title">{{ t('系统提示词') }}</h2>
+        <div class="system-prompt-actions">
+          <CopyButton
+            :text="systemPromptDialog.prompt"
+            size="sm"
+            :disabled="systemPromptDialog.loading || !systemPromptDialog.prompt"
+          />
+          <AppButton type="button" icon :title="t('关闭')" @click="closeSystemPromptPreview">
+            <AppIcon name="close" :size="14" />
+          </AppButton>
+        </div>
+      </header>
+      <div class="system-prompt-body">
+        <span v-if="systemPromptDialog.loading" class="system-prompt-hint">{{ t('加载中…') }}</span>
+        <span v-else-if="systemPromptDialog.error" class="system-prompt-hint is-error">
+          {{ systemPromptDialog.error }}
+        </span>
+        <pre v-else class="system-prompt-text">{{ systemPromptDialog.prompt }}</pre>
+      </div>
+      <footer class="system-prompt-footer">
+        <AppButton type="button" @click="closeSystemPromptPreview">{{ t('关闭') }}</AppButton>
+      </footer>
+    </section>
+  </div>
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { inject, onMounted, ref } from 'vue'
+import AppButton from '@/components/AppButton.vue'
 import { t } from '@/i18n'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 import SettingModelPicker from '@/components/settings/SettingModelPicker.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 import AppInput from '@/components/AppInput.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import CopyButton from '@/components/CopyButton.vue'
+import { skillsGetToolDefinitions } from '@/api'
 
 const {
   agentMaxIterations,
@@ -332,6 +447,7 @@ const {
   aiCompressKeepRecentOptions,
   aiCompressThreshold,
   aiCompressThresholdOptions,
+  usageShow,
   aiMaxAttachmentOptions,
   aiMaxAttachments,
   aiMaxImageMb,
@@ -341,11 +457,17 @@ const {
   aiPersona,
   aiPresets,
   aiTemperature,
+  aiToolAllowlist,
+  aiMcpToolGrants,
   appliedPresetId,
   applyAiPreset,
   scenarioCompression,
+  scenarioInline,
   scenarioModelOptions,
   scenarioPlanner,
+  systemPromptDialog,
+  openSystemPromptPreview,
+  closeSystemPromptPreview,
   toolPolicy,
   toolPolicyHint,
   toolPolicyOptions,
@@ -356,4 +478,26 @@ const {
   toolResultRunKb,
   toolResultRunKbOptions
 } = inject(SETTINGS_CONTEXT)
+
+const toolCatalog = ref([])
+
+onMounted(async () => {
+  try {
+    const definitions = await skillsGetToolDefinitions()
+    toolCatalog.value = (Array.isArray(definitions) ? definitions : [])
+      .map((item) => ({ name: item?.function?.name || '' }))
+      .filter((item) => item.name)
+  } catch {
+    toolCatalog.value = []
+  }
+})
+
+function toggleAllowlistTool(name) {
+  const current = aiToolAllowlist.value
+  aiToolAllowlist.value = current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
+}
+
+function removeMcpGrant(key) {
+  aiMcpToolGrants.value = aiMcpToolGrants.value.filter((item) => item !== key)
+}
 </script>

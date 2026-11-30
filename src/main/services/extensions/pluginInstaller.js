@@ -6,8 +6,8 @@ import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import { log } from '../../utils'
 import { isPathWithinBase } from '../../utils/sanitize'
-import { getUserSkillsDirectory, initSkills, installSkill } from './skills.js'
-import { getPluginDirectory, installPluginBundle } from './plugins.js'
+import { getUserSkillsDirectory, initSkills, installSkill, compareVersions } from './skills.js'
+import { getPluginDirectory, getPluginRecord, getPluginRecords, installPluginBundle } from './plugins.js'
 import { netFetch } from '../network.js'
 
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
@@ -293,23 +293,25 @@ async function fetchBuffer(target, options = {}) {
   return buffer
 }
 
-async function downloadNpmPackage(source, registry) {
+async function fetchNpmMetadata(name, registry) {
   const headers = { accept: 'application/vnd.npm.install-v1+json, application/json' }
   const token = readNpmToken(registry)
   if (token) headers.authorization = `Bearer ${token}`
-
-  const metadataUrl = `${registry}/${source.name.replace('/', '%2f')}`
-  const text = await fetchText(metadataUrl, {
+  const text = await fetchText(`${registry}/${name.replace('/', '%2f')}`, {
     headers,
-    notFound: t('在安装源中未找到插件 {p0}', { p0: source.name })
+    timeout: 20000,
+    notFound: t('在安装源中未找到插件 {p0}', { p0: name })
   })
-
-  let metadata
   try {
-    metadata = JSON.parse(text)
+    return JSON.parse(text)
   } catch {
     throw new Error(t('安装源返回的插件信息无法解析'))
   }
+}
+
+async function downloadNpmPackage(source, registry) {
+  const token = readNpmToken(registry)
+  const metadata = await fetchNpmMetadata(source.name, registry)
 
   let version
   if (source.version) {
@@ -419,7 +421,7 @@ export async function installPluginSource(input, { registry } = {}) {
   }
 }
 
-export async function installPluginBundleSource(input, { registry } = {}) {
+export async function installPluginBundleSource(input, { registry, overwrite = false } = {}) {
   let source
   try {
     source = parsePluginSource(input)
@@ -443,7 +445,7 @@ export async function installPluginBundleSource(input, { registry } = {}) {
     ) {
       return { success: false, error: t('该目录已在扩展安装目录中，无需重复安装') }
     }
-    return await installPluginBundle(source.path, { source: 'local' })
+    return await installPluginBundle(source.path, { source: 'local', overwrite })
   }
 
   let registryUrl
@@ -462,7 +464,7 @@ export async function installPluginBundleSource(input, { registry } = {}) {
     await writeArchiveEntries(entries, tempRoot)
 
     const pluginPath = pluginRoot ? path.join(tempRoot, pluginRoot) : tempRoot
-    const result = await installPluginBundle(pluginPath, { source: archive.label })
+    const result = await installPluginBundle(pluginPath, { source: archive.label, overwrite })
     if (result.success) {
       log.info(t('已从第三方源安装插件: {p0}（{p1}）', { p0: result.name, p1: archive.label }))
     }
@@ -473,4 +475,107 @@ export async function installPluginBundleSource(input, { registry } = {}) {
   } finally {
     await fs.promises.rm(tempRoot, { recursive: true, force: true }).catch(() => {})
   }
+}
+
+export async function checkPluginUpdates({ registry } = {}) {
+  let registryUrl
+  try {
+    registryUrl = normalizeRegistry(registry)
+  } catch (error) {
+    return { success: false, error: error.message, items: [] }
+  }
+
+  const records = await getPluginRecords()
+  const latestCache = new Map()
+  const items = []
+  for (const record of records) {
+    const base = { name: record.name, version: record.version, source: record.source }
+    const source = String(record.source || '')
+    if (!source) {
+      items.push({ ...base, status: 'unavailable' })
+      continue
+    }
+    if (source === 'local') {
+      items.push({ ...base, status: record.sourcePath ? 'local' : 'unavailable' })
+      continue
+    }
+    // GitHub 归档只按 HEAD 下载，无法低成本比较版本，交给安装对话框重新安装
+    if (source.startsWith('github:')) {
+      items.push({ ...base, status: 'preview' })
+      continue
+    }
+    if (!source.startsWith('npm:')) {
+      items.push({ ...base, status: 'unavailable' })
+      continue
+    }
+    try {
+      const parsed = parsePluginSource(source.slice(4))
+      let latestVersion = latestCache.get(parsed.name)
+      if (latestVersion === undefined) {
+        const metadata = await fetchNpmMetadata(parsed.name, registryUrl)
+        latestVersion = typeof metadata['dist-tags']?.latest === 'string' ? metadata['dist-tags'].latest : ''
+        latestCache.set(parsed.name, latestVersion)
+      }
+      if (!latestVersion) {
+        items.push({ ...base, status: 'error' })
+        continue
+      }
+      items.push({
+        ...base,
+        latestVersion,
+        status: compareVersions(latestVersion, record.version) > 0 ? 'update' : 'latest'
+      })
+    } catch (error) {
+      items.push({ ...base, status: 'error', error: error.message })
+    }
+  }
+  return { success: true, items, checkedAt: new Date().toISOString() }
+}
+
+export async function updatePlugin(name, { registry } = {}) {
+  const record = await getPluginRecord(name)
+  if (!record) {
+    return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }
+  }
+  const source = String(record.source || '')
+
+  if (source === 'local') {
+    if (!record.sourcePath) {
+      return { success: false, error: t('该插件未记录来源目录，请重新选择本地目录安装') }
+    }
+    if (!fs.existsSync(path.join(record.sourcePath, 'plugin.json'))) {
+      return { success: false, error: t('来源目录缺少 plugin.json，无法更新：{p0}', { p0: record.sourcePath }) }
+    }
+    return await installPluginBundle(record.sourcePath, { source: 'local', overwrite: true })
+  }
+
+  if (source.startsWith('github:')) {
+    const [owner, repo] = source.slice(7).split('/')
+    if (!owner || !repo) {
+      return { success: false, error: t('无法识别插件来源，请重新安装插件') }
+    }
+    // GitHub 归档按 HEAD 下载，版本号可能不变但内容已更新，交由用户手动覆盖重装
+    const result = await installPluginBundleSource(`https://github.com/${owner}/${repo}`, { overwrite: true })
+    return result.success ? { ...result, reinstalled: true, previousVersion: record.version } : result
+  }
+
+  if (!source.startsWith('npm:')) {
+    return { success: false, error: t('无法识别插件来源，请重新安装插件') }
+  }
+
+  let parsed
+  try {
+    parsed = parsePluginSource(source.slice(4))
+  } catch (error) {
+    return { success: false, error: error.message }
+  }
+  const result = await installPluginBundleSource(parsed.name, { registry, overwrite: true })
+  if (result.success) {
+    return {
+      ...result,
+      previousVersion: record.version,
+      unchanged: compareVersions(result.version, record.version) <= 0
+    }
+  }
+  return result
 }

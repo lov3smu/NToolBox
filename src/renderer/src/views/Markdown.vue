@@ -15,78 +15,94 @@
       </div>
 
       <label class="md-toggle" :class="{ disabled: viewMode !== 'split' }">
-        <input v-model="syncScroll" type="checkbox" :disabled="viewMode !== 'split'" />
+        <AppCheckbox v-model="syncScroll" :disabled="viewMode !== 'split'" />
         <span>{{ t('同步滚动') }}</span>
       </label>
 
       <span class="toolbar-sep" />
 
       <div class="md-format-group">
-        <button type="button" class="btn-icon btn-sm md-format-text" :title="t('一级标题')" @click="applyFormat('h1')">
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="md-format-text"
+          :title="t('一级标题')"
+          @click="applyFormat('h1')"
+        >
           H1
-        </button>
-        <button type="button" class="btn-icon btn-sm md-format-text" :title="t('二级标题')" @click="applyFormat('h2')">
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="md-format-text"
+          :title="t('二级标题')"
+          @click="applyFormat('h2')"
+        >
           H2
-        </button>
-        <button type="button" class="btn-icon btn-sm md-format-text" :title="t('三级标题')" @click="applyFormat('h3')">
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="md-format-text"
+          :title="t('三级标题')"
+          @click="applyFormat('h3')"
+        >
           H3
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('粗体 (Ctrl+B)')" @click="applyFormat('bold')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('粗体 (Ctrl+B)')" @click="applyFormat('bold')">
           <AppIcon name="bold" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('斜体 (Ctrl+I)')" @click="applyFormat('italic')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('斜体 (Ctrl+I)')" @click="applyFormat('italic')">
           <AppIcon name="italic" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('删除线')" @click="applyFormat('strike')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('删除线')" @click="applyFormat('strike')">
           <AppIcon name="strike" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('行内代码 (Ctrl+E)')" @click="applyFormat('code')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('行内代码 (Ctrl+E)')" @click="applyFormat('code')">
           <AppIcon name="code" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('引用')" @click="applyFormat('quote')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('引用')" @click="applyFormat('quote')">
           <AppIcon name="quote" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('无序列表')" @click="applyFormat('ul')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('无序列表')" @click="applyFormat('ul')">
           <AppIcon name="list" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('有序列表')" @click="applyFormat('ol')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('有序列表')" @click="applyFormat('ol')">
           <AppIcon name="list-ordered" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('任务列表')" @click="applyFormat('task')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('任务列表')" @click="applyFormat('task')">
           <AppIcon name="task-list" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('插入链接 (Ctrl+K)')" @click="applyFormat('link')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('插入链接 (Ctrl+K)')" @click="applyFormat('link')">
           <AppIcon name="link" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('插入图片')" @click="applyFormat('image')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('插入图片')" @click="applyFormat('image')">
           <AppIcon name="image" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('代码块')" @click="applyFormat('codeblock')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('代码块')" @click="applyFormat('codeblock')">
           <AppIcon name="code-block" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('插入表格')" @click="applyFormat('table')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('插入表格')" @click="applyFormat('table')">
           <AppIcon name="table-insert" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('分割线')" @click="applyFormat('hr')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('分割线')" @click="applyFormat('hr')">
           <AppIcon name="minus" />
-        </button>
-        <button type="button" class="btn-icon btn-sm md-ai-btn" :title="t('AI 处理选中内容')" @click="openInlineAi">
+        </AppButton>
+        <AppButton icon size="sm" type="button" class="md-ai-btn" :title="t('AI 处理选中内容')" @click="openInlineAi">
           <AppIcon name="sparkles" />
-        </button>
+        </AppButton>
       </div>
 
       <span class="toolbar-sep" />
 
       <div ref="openGroupRef" class="md-open-group">
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm md-open-trigger"
-          :title="t('打开 (Ctrl+O)')"
-          @click="toggleOpenMenu"
-        >
+        <AppButton type="button" size="sm" class="md-open-trigger" :title="t('打开 (Ctrl+O)')" @click="toggleOpenMenu">
           {{ t('打开') }}
           <AppIcon name="chevron-down" :size="12" />
-        </button>
+        </AppButton>
         <div v-if="openMenuVisible" v-clamp-viewport class="md-open-menu">
           <button type="button" class="md-open-item md-open-action" @click="openDocument">
             <AppIcon name="folder-open" :size="14" />
@@ -107,23 +123,23 @@
           </button>
         </div>
       </div>
-      <button class="btn btn-secondary btn-sm" :title="t('保存 (Ctrl+S)')" @click="saveDocument()">
+      <AppButton size="sm" :title="t('保存 (Ctrl+S)')" @click="saveDocument()">
         {{ t('保存') }}
-      </button>
-      <button class="btn btn-secondary btn-sm" :title="t('另存为 (Ctrl+Shift+S)')" @click="saveDocument({ as: true })">
+      </AppButton>
+      <AppButton size="sm" :title="t('另存为 (Ctrl+Shift+S)')" @click="saveDocument({ as: true })">
         {{ t('另存为') }}
-      </button>
-      <button
-        class="btn btn-secondary btn-sm"
+      </AppButton>
+      <AppButton
+        size="sm"
         :class="{ 'is-active': outlineVisible }"
         :title="t('切换大纲')"
         @click="outlineVisible = !outlineVisible"
       >
         {{ t('大纲') }}
-      </button>
-      <button class="btn btn-secondary btn-sm" @click="copyHtml">{{ t('复制 HTML') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="loadExample">{{ t('示例') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="clearVisible = true">{{ t('清空') }}</button>
+      </AppButton>
+      <AppButton size="sm" @click="copyHtml">{{ t('复制 HTML') }}</AppButton>
+      <AppButton size="sm" @click="loadExample">{{ t('示例') }}</AppButton>
+      <AppButton size="sm" @click="clearVisible = true">{{ t('清空') }}</AppButton>
     </template>
 
     <div class="markdown-page">
@@ -205,7 +221,7 @@
                 </label>
                 <label class="md-control md-accent-control" :title="t('自定义预览强调色')">
                   <span>{{ t('强调色') }}</span>
-                  <input type="color" :value="prefs.accent || '#596bd4'" @input="prefs.accent = $event.target.value" />
+                  <AppColorPicker v-model="prefs.accent" />
                 </label>
                 <button
                   v-if="prefs.accent"
@@ -254,19 +270,24 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
+import AppColorPicker from '@/components/AppColorPicker.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import InlineAiDialog from '@/components/InlineAiDialog.vue'
-import { usePaneResize, useToast, takeSendResource } from '@/composables'
+import { usePaneResize, useSendReceiver, useToast, takeSendResource } from '@/composables'
 import { copyToClipboard } from '@/utils/clipboard'
 import {
   draftImport,
   draftList,
   draftSave,
   imageHostUploadData,
+  imageRead,
   mdListRecents,
   mdOpenDocument,
   mdReadDocument,
@@ -379,6 +400,8 @@ const buildExample = () =>
   ].join('\n')
 
 const { showToast, showSuccess, showError, showInfo } = useToast()
+const route = useRoute()
+const router = useRouter()
 
 const editorRef = ref(null)
 const previewScrollRef = ref(null)
@@ -622,6 +645,29 @@ async function openRecent(item) {
   showSuccess(t('已打开 {name}', { name: result.name }))
 }
 
+function stripDocQuery(docQuery) {
+  if (route.query.doc !== docQuery) return
+  const rest = { ...route.query }
+  delete rest.doc
+  void router.replace({ path: route.path, query: rest })
+}
+
+async function openDocumentFromQuery() {
+  const docQuery = route.query.doc
+  if (typeof docQuery !== 'string' || !docQuery) return false
+  await flushPendingSave()
+  const result = await mdReadDocument(docQuery)
+  if (!result?.success) {
+    showError(result?.error || t('打开失败'))
+    stripDocQuery(docQuery)
+    return false
+  }
+  applyDocument(result)
+  showSuccess(t('已打开 {name}', { name: result.name }))
+  stripDocQuery(docQuery)
+  return true
+}
+
 async function saveDocument({ as = false } = {}) {
   if (!as && docPath.value) {
     clearTimeout(fileSaveTimer)
@@ -670,6 +716,17 @@ function jumpToHeading(item, index) {
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+async function uploadInsertImage(name, mime, data) {
+  const result = await imageHostUploadData({ name, mime, data })
+  const url = result?.results?.find((entry) => entry?.success)?.url
+  if (!result?.success || !url) {
+    showError(t('图片上传失败：{p0}', { p0: result?.error || '' }))
+    return
+  }
+  editorRef.value?.insertText(`![${t('图片描述')}](${url})`)
+  showSuccess(t('图片已上传并插入'))
+}
+
 async function onPastedImage(file) {
   if (!file) return
   if (imageUploading.value) {
@@ -679,24 +736,86 @@ async function onPastedImage(file) {
   imageUploading.value = true
   try {
     const buffer = await file.arrayBuffer()
-    const result = await imageHostUploadData({
-      name: file.name || `image-${Date.now()}.png`,
-      mime: file.type || 'image/png',
-      data: new Uint8Array(buffer)
-    })
-    const url = result?.results?.find((entry) => entry?.success)?.url
-    if (!result?.success || !url) {
-      showError(t('图片上传失败：{p0}', { p0: result?.error || '' }))
-      return
-    }
-    editorRef.value?.insertText(`![${t('图片描述')}](${url})`)
-    showSuccess(t('图片已上传并插入'))
+    await uploadInsertImage(file.name || `image-${Date.now()}.png`, file.type || 'image/png', new Uint8Array(buffer))
   } catch (error) {
     showError(t('图片上传失败：{p0}', { p0: error?.message || '' }))
   } finally {
     imageUploading.value = false
   }
 }
+
+function dataUrlToImageBytes(dataUrl) {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(String(dataUrl || ''))
+  if (!match) return null
+  try {
+    const binary = globalThis.atob(match[2])
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+    return { mime: match[1], bytes }
+  } catch {
+    return null
+  }
+}
+
+function extensionForMime(mime) {
+  const subtype = String(mime || '').split('/')[1] || 'png'
+  const normalized = subtype.split('+')[0] || 'png'
+  return normalized === 'jpeg' ? 'jpg' : normalized
+}
+
+async function receiveSendImage(resource) {
+  if (!resource) return
+  if (imageUploading.value) {
+    showInfo(t('图片正在上传，请稍候'))
+    return
+  }
+  imageUploading.value = true
+  try {
+    let bytes
+    let mime
+    let name
+    if (resource.dataUrl) {
+      const parsed = dataUrlToImageBytes(resource.dataUrl)
+      if (!parsed) {
+        showError(t('图片上传失败：{p0}', { p0: t('无法解析图片数据') }))
+        return
+      }
+      bytes = parsed.bytes
+      mime = parsed.mime
+      name = `image-${Date.now()}.${extensionForMime(mime)}`
+    } else {
+      const res = await imageRead(resource.path)
+      if (!res?.success) {
+        showError(res?.error || t('读取图片失败'))
+        return
+      }
+      bytes = new Uint8Array(res.data)
+      mime = res.mime || 'image/png'
+      const base = String(resource.title || 'image').replace(/\.[^.]*$/, '') || 'image'
+      name = `${base}.${extensionForMime(mime)}`
+    }
+    await uploadInsertImage(name, mime, bytes)
+  } catch (error) {
+    showError(t('图片上传失败：{p0}', { p0: error?.message || '' }))
+  } finally {
+    imageUploading.value = false
+  }
+}
+
+useSendReceiver(
+  '/markdown-editor',
+  computed(() => Boolean(editorRef.value)),
+  (resource) => void receiveSendImage(resource),
+  'image',
+  () => route.path === '/markdown-editor'
+)
+
+watch(
+  () => route.query.doc,
+  (doc) => {
+    if (typeof doc === 'string' && doc && draftReady) void openDocumentFromQuery()
+  }
+)
 
 function onWindowKeydown(event) {
   const mod = event.ctrlKey || event.metaKey
@@ -848,6 +967,11 @@ onMounted(async () => {
   const list = await mdListRecents()
   if (Array.isArray(list?.recents)) recents.value = list.recents
 
+  if (await openDocumentFromQuery()) {
+    draftReady = true
+    return
+  }
+
   const legacy = readLegacyDraft()
   let saved = null
   try {
@@ -903,13 +1027,7 @@ onUnmounted(() => {
 .markdown-page {
   flex: 1;
   min-height: 0;
-  padding: 16px 20px 20px;
-}
-
-@media (max-width: 900px) {
-  .markdown-page {
-    padding: 12px 16px 20px;
-  }
+  padding: 0 0 20px;
 }
 
 .md-shell {
@@ -1004,14 +1122,9 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.md-accent-control input[type='color'] {
+.md-accent-control .app-color-trigger {
   width: 28px;
   height: 28px;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  cursor: pointer;
 }
 
 .md-reset-accent {

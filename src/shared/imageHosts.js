@@ -48,6 +48,7 @@ export const IMAGE_HOST_LINK_FORMATS = [
 export const IMAGE_HOST_PROVIDERS = [
   {
     id: 'github',
+    icon: 'branch',
     name: 'GitHub',
     description: '把图片提交到 GitHub 仓库，可配合 jsDelivr 等 CDN 加速访问',
     docsUrl: 'https://github.com/settings/tokens',
@@ -93,6 +94,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'gitee',
+    icon: 'branch',
     name: 'Gitee',
     description: '把图片提交到 Gitee 仓库，国内访问速度更稳定',
     docsUrl: 'https://gitee.com/profile/personal_access_tokens',
@@ -138,6 +140,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'smms',
+    icon: 'cloud',
     name: 'SM.MS',
     description: '免费图床，注册后获取 API Token 即可使用',
     docsUrl: 'https://sm.ms/home/apitoken',
@@ -154,6 +157,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'imgur',
+    icon: 'image',
     name: 'Imgur',
     description: '海外免费图床，使用 Client ID 匿名上传',
     docsUrl: 'https://api.imgur.com/oauth2/addclient',
@@ -170,6 +174,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'qiniu',
+    icon: 'cloud',
     name: '七牛云',
     description: '对象存储 + CDN，需要绑定自定义访问域名',
     docsUrl: 'https://portal.qiniu.com/user/key',
@@ -204,6 +209,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'aliyun',
+    icon: 'cloud',
     name: '阿里云 OSS',
     description: '阿里云对象存储，支持自定义 CDN 域名',
     docsUrl: 'https://ram.console.aliyun.com/manage/ak',
@@ -239,6 +245,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'tencent',
+    icon: 'cloud',
     name: '腾讯云 COS',
     description: '腾讯云对象存储，支持自定义 CDN 域名',
     docsUrl: 'https://console.cloud.tencent.com/cam/capi',
@@ -274,6 +281,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 's3',
+    icon: 'package',
     name: 'S3 / MinIO',
     description: '兼容 Amazon S3 协议的对象存储，也支持 MinIO、Cloudflare R2 等',
     docsUrl: 'https://docs.aws.amazon.com/AmazonS3/latest/userguide/RESTAPI.html',
@@ -310,6 +318,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'webdav',
+    icon: 'globe',
     name: 'WebDAV',
     description: '上传到坚果云、Nextcloud 等 WebDAV 服务',
     fields: [
@@ -334,6 +343,7 @@ export const IMAGE_HOST_PROVIDERS = [
   },
   {
     id: 'custom',
+    icon: 'code',
     name: '自定义 HTTP',
     description: '上传到自建接口，按 JSON 路径解析返回的图片地址',
     fields: [

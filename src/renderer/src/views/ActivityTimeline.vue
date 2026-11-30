@@ -13,14 +13,14 @@
           {{ t(option.label) }}
         </button>
       </div>
-      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load(true)">{{ t('刷新') }}</button>
+      <AppButton size="sm" :disabled="loading" @click="load(true)">{{ t('刷新') }}</AppButton>
     </template>
 
     <div class="page-body activity-page">
       <section class="panel">
         <div class="panel-header">
           <span class="panel-title">{{ t('活动时间线') }}</span>
-          <span class="panel-hint">{{ t('聚合数据库查询、图床上传、备份、AI 运行与文件改动') }}</span>
+          <span class="panel-hint">{{ t('聚合查询、上传、备份、HTTP、模板、对话、AI 运行与文件改动') }}</span>
         </div>
         <div class="panel-body">
           <div class="activity-filters">
@@ -62,10 +62,13 @@
                 </div>
                 <p v-if="detailFor(item)" class="activity-detail">{{ detailFor(item) }}</p>
                 <div
-                  v-if="metaFor(item).length || item.kind === 'query' || item.kind === 'upload'"
+                  v-if="metaFor(item).length || item.route || item.kind === 'query' || item.kind === 'upload'"
                   class="activity-meta"
                 >
                   <span v-for="meta in metaFor(item)" :key="meta" class="activity-chip">{{ meta }}</span>
+                  <button v-if="item.route" type="button" class="activity-link" @click="openItem(item)">
+                    {{ t('打开') }}
+                  </button>
                   <button
                     v-if="item.kind === 'query' && item.sql"
                     type="button"
@@ -88,9 +91,9 @@
           </ol>
 
           <div v-if="hasMore" class="activity-more">
-            <button class="btn btn-secondary btn-sm" :disabled="loading" @click="load(false)">
+            <AppButton size="sm" :disabled="loading" @click="load(false)">
               {{ loading ? t('正在加载…') : t('加载更多') }}
-            </button>
+            </AppButton>
           </div>
         </div>
       </section>
@@ -100,6 +103,8 @@
 
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import AppButton from '@/components/AppButton.vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { t } from '@/i18n'
 import { activityTimeline } from '@/api'
@@ -116,13 +121,17 @@ import {
 import '@/styles/activity.css'
 
 const { showToast } = useToast()
+const router = useRouter()
 
 const KIND_LABELS = {
   query: '查询',
   upload: '上传',
   backup: '备份',
   ai_run: 'AI 运行',
-  file_change: '文件改动'
+  file_change: '文件改动',
+  http: 'HTTP 请求',
+  template: '模板应用',
+  chat: '对话'
 }
 
 const STATUS_LABELS = {
@@ -140,7 +149,14 @@ const ICONS = {
   upload: ['M12 16V4', 'm7 9 5-5 5 5', 'M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2'],
   backup: ['M21 12a9 9 0 1 1-3-6.7', 'M21 3v6h-6'],
   ai_run: ['M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z'],
-  file_change: ['M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 3v5h5']
+  file_change: ['M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M15 3v5h5'],
+  http: [
+    'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
+    'M2 12h20',
+    'M12 2c2.4 2.7 3.8 6.2 3.8 10s-1.4 7.3-3.8 10c-2.4-2.7-3.8-6.2-3.8-10S9.6 4.7 12 2z'
+  ],
+  template: ['M4 5h16', 'M4 12h16', 'M4 19h10'],
+  chat: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']
 }
 
 const range = ref(ACTIVITY_DEFAULT_RANGE)
@@ -221,6 +237,15 @@ function titleFor(item) {
   if (item.kind === 'ai_run') {
     return t('AI 运行：{p0}', { p0: truncate(item.goal, 60) || t('未命名任务') })
   }
+  if (item.kind === 'http') {
+    return item.title || t('HTTP 请求')
+  }
+  if (item.kind === 'template') {
+    return t('应用模板：{p0}', { p0: truncate(item.title, 48) || t('模板') })
+  }
+  if (item.kind === 'chat') {
+    return t('对话：{p0}', { p0: truncate(item.title, 48) || t('新会话') })
+  }
   return t('AI 写入文件：{p0} 个', { p0: item.fileCount })
 }
 
@@ -229,6 +254,9 @@ function detailFor(item) {
   if (item.kind === 'upload') return truncate(item.url, 140)
   if (item.kind === 'backup') return truncate(item.body, 160)
   if (item.kind === 'ai_run') return truncate(item.error, 160)
+  if (item.kind === 'http') return truncate(item.body, 160)
+  if (item.kind === 'template') return truncate(item.body ? t('发送到 {p0}', { p0: item.body }) : '', 160)
+  if (item.kind === 'chat') return truncate(item.workspace, 160)
   return truncate(item.directory, 160)
 }
 
@@ -261,7 +289,24 @@ function metaFor(item) {
     if (duration) meta.push(duration)
     return meta
   }
+  if (item.kind === 'http') {
+    const meta = [item.status === 'failed' ? t('失败') : t('成功')]
+    const duration = formatDuration(item.duration)
+    if (duration) meta.push(duration)
+    return meta
+  }
+  if (item.kind === 'template') {
+    return [t('已完成')]
+  }
+  if (item.kind === 'chat') {
+    return [item.provider, item.model].filter(Boolean)
+  }
   return []
+}
+
+function openItem(item) {
+  if (!item.route) return
+  router.push(item.route)
 }
 
 async function copyText(text, message) {

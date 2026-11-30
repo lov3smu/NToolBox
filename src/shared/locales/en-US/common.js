@@ -74,6 +74,8 @@ export default {
   选择目录: 'Choose folder',
   请选择: 'Select',
   没有可选项: 'No options',
+  搜索选项: 'Search options',
+  无匹配选项: 'No matching options',
   切换到明亮主题: 'Switch to light theme',
   切换到暗黑主题: 'Switch to dark theme',
   切换到跟随系统主题: 'Follow system theme',
@@ -82,6 +84,11 @@ export default {
   主题风格: 'Theme style',
   语言: 'Language',
   剪贴板: 'Clipboard',
+  图床历史: 'Image host history',
+  最近文档: 'Recent documents',
+  'SQL 收藏': 'SQL snippets',
+  定位到具体设置项: 'Jump to the matching setting',
+  '在设置中搜索「{q}」': 'Search settings for "{q}"',
   暂停或恢复剪贴板记录: 'Pause or resume clipboard recording',
   切换到蓝宝石主题风格: 'Switch to Sapphire theme style',
   切换到森林主题风格: 'Switch to Forest theme style',
@@ -125,6 +132,12 @@ export default {
   未命名内容: 'Untitled content',
   '已发送到 {name}': 'Sent to {name}',
   作为文档内容打开: 'Open as document content',
+  '发送到 AI 对话输入框': 'Send to the AI chat input',
+  '作为图片附件发送给 AI': 'Send to AI as an image attachment',
+  '上传并插入为 Markdown 图片': 'Upload and insert as a Markdown image',
+  上传到图床: 'Upload to image host',
+  填入请求体: 'Fill as request body',
+  作为请求地址打开: 'Open as request URL',
   '收集内容，稍后再处理': 'Collect content for later use',
   '解析并校验 JSON': 'Parse and validate JSON',
   '解析并校验 YAML': 'Parse and validate YAML',
@@ -153,5 +166,7 @@ export default {
   '配置已导出到 {path}': 'Config exported to {path}',
   '将覆盖当前配置：模型服务商 {providers} 个、数据库连接 {connections} 个、MCP 连接器 {mcpServers} 个、快捷键 {shortcuts} 项。导出文件不含密钥与密码，数据库密码需重新填写。':
     'This will overwrite the current configuration: {providers} model providers, {connections} database connections, {mcpServers} MCP connectors, {shortcuts} shortcuts. Exported files contain no keys or passwords; database passwords must be re-entered.',
-  '配置已导入，设置窗口即将刷新': 'Config imported; the settings window will refresh shortly'
+  '配置已导入，设置窗口即将刷新': 'Config imported; the settings window will refresh shortly',
+  选择颜色: 'Choose color',
+  十六进制颜色值: 'Hex color'
 }

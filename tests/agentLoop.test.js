@@ -557,11 +557,22 @@ describe('上下文压缩', () => {
     expect(sent[1].content).not.toContain('消息 6')
   })
 
-  it('历史消息不足时拒绝压缩', async () => {
+  it('历史消息不足时跳过压缩且不调用模型', async () => {
     const result = await compressChatContext([{ role: 'user', content: '你好' }], { keepRecent: 4 })
 
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('无需压缩')
+    expect(result.success).toBe(true)
+    expect(result.skipped).toBe(true)
+    expect(result.reason).toBe('few_messages')
+    expect(result.error).toBeNull()
+    expect(mocks.chat).not.toHaveBeenCalled()
+  })
+
+  it('空历史且无旧摘要时同样跳过压缩', async () => {
+    const result = await compressChatContext([], { keepRecent: 4 })
+
+    expect(result.success).toBe(true)
+    expect(result.skipped).toBe(true)
+    expect(result.reason).toBe('empty')
     expect(mocks.chat).not.toHaveBeenCalled()
   })
 })

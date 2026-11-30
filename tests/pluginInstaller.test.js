@@ -1,3 +1,4 @@
+import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
@@ -10,18 +11,46 @@ vi.mock('../src/main/utils/index.js', () => ({
 
 vi.mock('../src/main/services/extensions/skills.js', () => ({
   initSkills: vi.fn(),
-  installSkill: vi.fn()
+  installSkill: vi.fn(),
+  compareVersions: (a, b) => {
+    const parse = (value) =>
+      String(value || '0')
+        .split('.')
+        .map((part) => Number.parseInt(part, 10) || 0)
+    const left = parse(a)
+    const right = parse(b)
+    for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+      const diff = (left[index] || 0) - (right[index] || 0)
+      if (diff !== 0) return diff
+    }
+    return 0
+  }
+}))
+
+vi.mock('../src/main/services/extensions/plugins.js', () => ({
+  getPluginDirectory: vi.fn(() => '/tmp/plugins'),
+  getPluginRecord: vi.fn(),
+  getPluginRecords: vi.fn(async () => []),
+  installPluginBundle: vi.fn()
+}))
+
+vi.mock('../src/main/services/network.js', () => ({
+  netFetch: vi.fn()
 }))
 
 import {
   DEFAULT_REGISTRY,
   MIRROR_REGISTRY,
+  checkPluginUpdates,
   extractTarGz,
   findPluginRoot,
   normalizeRegistry,
   parsePluginSource,
-  sanitizeArchivePath
+  sanitizeArchivePath,
+  updatePlugin
 } from '../src/main/services/extensions/pluginInstaller.js'
+import { getPluginRecord, getPluginRecords, installPluginBundle } from '../src/main/services/extensions/plugins.js'
+import { netFetch } from '../src/main/services/network.js'
 
 function octal(value, length) {
   return `${value.toString(8).padStart(length - 1, '0')}\0`
@@ -162,5 +191,93 @@ describe('findPluginRoot', () => {
       findPluginRoot([{ path: 'repo/plugins/a/skill.json' }, { path: 'repo/plugins/b/skill.json' }])
     ).toThrow('多个 skill.json')
     expect(() => findPluginRoot([{ path: 'repo/README.md' }])).toThrow('未找到 skill.json')
+  })
+})
+
+function npmResponse(body) {
+  return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) }
+}
+
+describe('checkPluginUpdates', () => {
+  it('classifies local and GitHub sources without network access', async () => {
+    netFetch.mockClear()
+    getPluginRecords.mockResolvedValueOnce([
+      { name: 'local-ok', version: '1.0.0', source: 'local', sourcePath: '/opt/local-ok' },
+      { name: 'local-missing', version: '1.0.0', source: 'local', sourcePath: '' },
+      { name: 'from-github', version: '1.0.0', source: 'github:owner/repo' }
+    ])
+    const result = await checkPluginUpdates()
+    expect(result.success).toBe(true)
+    expect(result.items.map((item) => [item.name, item.status])).toEqual([
+      ['local-ok', 'local'],
+      ['local-missing', 'unavailable'],
+      ['from-github', 'preview']
+    ])
+    expect(netFetch).not.toHaveBeenCalled()
+  })
+
+  it('compares npm versions against the registry dist-tags', async () => {
+    netFetch.mockClear()
+    getPluginRecords.mockResolvedValueOnce([{ name: 'demo', version: '1.0.0', source: 'npm:demo@1.0.0' }])
+    netFetch.mockResolvedValueOnce(npmResponse({ 'dist-tags': { latest: '1.2.0' } }))
+    const result = await checkPluginUpdates({ registry: 'https://registry.example.com' })
+    expect(result.success).toBe(true)
+    expect(result.items[0]).toMatchObject({ name: 'demo', status: 'update', latestVersion: '1.2.0' })
+    expect(netFetch).toHaveBeenCalledWith('https://registry.example.com/demo', expect.anything())
+  })
+
+  it('marks npm lookup failures as error entries', async () => {
+    netFetch.mockClear()
+    getPluginRecords.mockResolvedValueOnce([{ name: 'demo', version: '1.0.0', source: 'npm:demo@1.0.0' }])
+    netFetch.mockResolvedValueOnce({ ok: false, status: 500, headers: { get: () => null }, text: async () => '' })
+    const result = await checkPluginUpdates()
+    expect(result.success).toBe(true)
+    expect(result.items[0]).toMatchObject({ name: 'demo', status: 'error' })
+  })
+})
+
+describe('updatePlugin', () => {
+  it('reinstalls from the recorded local source path', async () => {
+    const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-plugin-update-'))
+    fs.writeFileSync(path.join(sourceDir, 'plugin.json'), '{"name":"demo"}')
+    getPluginRecord.mockResolvedValueOnce({
+      name: 'demo',
+      version: '1.0.0',
+      source: 'local',
+      sourcePath: sourceDir
+    })
+    installPluginBundle.mockResolvedValueOnce({ success: true, name: 'demo', version: '1.1.0' })
+    try {
+      const result = await updatePlugin('demo')
+      expect(result.success).toBe(true)
+      expect(installPluginBundle).toHaveBeenCalledWith(sourceDir, { source: 'local', overwrite: true })
+    } finally {
+      fs.rmSync(sourceDir, { recursive: true, force: true })
+    }
+  })
+
+  it('reinstalls GitHub sources from the HEAD archive', async () => {
+    getPluginRecord.mockResolvedValueOnce({
+      name: 'demo',
+      version: '1.0.0',
+      source: 'github:owner/repo',
+      sourcePath: ''
+    })
+    const archive = buildTarGz({ 'repo-main/plugin.json': '{"name":"demo","version":"1.0.0"}' })
+    netFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      arrayBuffer: async () => archive
+    })
+    installPluginBundle.mockResolvedValueOnce({ success: true, name: 'demo', version: '1.0.0' })
+
+    const result = await updatePlugin('demo')
+    expect(result).toMatchObject({ success: true, reinstalled: true, previousVersion: '1.0.0' })
+    expect(netFetch).toHaveBeenCalledWith('https://github.com/owner/repo/archive/HEAD.tar.gz', expect.anything())
+    expect(installPluginBundle).toHaveBeenCalledWith(expect.any(String), {
+      source: 'github:owner/repo',
+      overwrite: true
+    })
   })
 })

@@ -1,11 +1,11 @@
 <template>
   <PageLayout tool-path="/profiles">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" :disabled="loading" @click="reload">
+      <AppButton size="sm" :disabled="loading" @click="reload">
         <AppIcon name="refresh" />
         {{ loading ? t('加载中...') : t('刷新') }}
-      </button>
-      <button class="btn btn-primary btn-sm" @click="startNewProject">{{ t('新建项目') }}</button>
+      </AppButton>
+      <AppButton variant="primary" size="sm" @click="startNewProject">{{ t('新建项目') }}</AppButton>
     </template>
 
     <div class="page-body profiles-page">
@@ -34,16 +34,12 @@
               <div v-if="project.description" class="profiles-card-desc">{{ project.description }}</div>
               <div class="profiles-card-meta">{{ t('{p0} 个环境', { p0: project.environments.length }) }}</div>
               <div class="profiles-card-actions">
-                <button
-                  v-if="project.id !== activeProjectId"
-                  class="btn btn-secondary btn-sm"
-                  @click.stop="activate(project)"
-                >
+                <AppButton v-if="project.id !== activeProjectId" size="sm" @click.stop="activate(project)">
                   {{ t('设为当前') }}
-                </button>
-                <button class="btn btn-secondary btn-sm" @click.stop="askDeleteProject(project)">
+                </AppButton>
+                <AppButton size="sm" @click.stop="askDeleteProject(project)">
                   {{ t('删除') }}
-                </button>
+                </AppButton>
               </div>
             </article>
           </div>
@@ -77,9 +73,9 @@
             <div class="profiles-section">
               <div class="profiles-section-head">
                 <span class="profiles-section-title">{{ t('环境') }}</span>
-                <button type="button" class="btn btn-secondary btn-sm" @click="addEnvironment">
+                <AppButton type="button" size="sm" @click="addEnvironment">
                   {{ t('添加环境') }}
-                </button>
+                </AppButton>
               </div>
               <div class="profiles-env-tabs">
                 <button
@@ -124,18 +120,18 @@
                   <span class="profiles-hint">{{ envHint }}</span>
                   <span class="devt-spacer" />
                   <span v-if="envLineError" class="devt-error">{{ envLineError }}</span>
-                  <button type="button" class="btn btn-secondary btn-sm" @click="removeEnvironment">
+                  <AppButton type="button" size="sm" @click="removeEnvironment">
                     {{ t('删除环境') }}
-                  </button>
+                  </AppButton>
                 </div>
               </template>
             </div>
 
             <div class="profiles-form-actions">
-              <button class="btn btn-secondary" @click="startNewProject">{{ t('清空表单') }}</button>
-              <button class="btn btn-primary" :disabled="saving" @click="saveProject">
+              <AppButton @click="startNewProject">{{ t('清空表单') }}</AppButton>
+              <AppButton variant="primary" :disabled="saving" @click="saveProject">
                 {{ saving ? t('保存中...') : form.id ? t('保存修改') : t('创建项目') }}
-              </button>
+              </AppButton>
             </div>
           </div>
         </section>
@@ -148,9 +144,9 @@
           <div class="panel-body profiles-cred">
             <div v-if="vaultLocked" class="profiles-locked">
               <p>{{ t('凭据库未解锁，保存或编辑别名前请先在密码管理器中解锁。') }}</p>
-              <button class="btn btn-secondary btn-sm" @click="goPasswordManager">
+              <AppButton size="sm" @click="goPasswordManager">
                 {{ t('前往密码管理器') }}
-              </button>
+              </AppButton>
             </div>
             <template v-else>
               <div class="profiles-fields">
@@ -177,12 +173,12 @@
                 />
               </label>
               <div class="profiles-form-actions">
-                <button v-if="credForm.editing" class="btn btn-secondary" @click="resetCredForm">
+                <AppButton v-if="credForm.editing" @click="resetCredForm">
                   {{ t('取消编辑') }}
-                </button>
-                <button class="btn btn-primary" :disabled="credSaving" @click="saveCredential">
+                </AppButton>
+                <AppButton variant="primary" :disabled="credSaving" @click="saveCredential">
                   {{ credForm.editing ? t('更新别名') : t('保存别名') }}
-                </button>
+                </AppButton>
               </div>
             </template>
 
@@ -201,12 +197,12 @@
                     variant="secondary"
                     size="sm"
                   />
-                  <button class="btn btn-secondary btn-sm" @click="editCredential(credential)">
+                  <AppButton size="sm" @click="editCredential(credential)">
                     {{ t('编辑') }}
-                  </button>
-                  <button class="btn btn-secondary btn-sm" @click="askDeleteCredential(credential)">
+                  </AppButton>
+                  <AppButton size="sm" @click="askDeleteCredential(credential)">
                     {{ t('删除') }}
-                  </button>
+                  </AppButton>
                 </div>
                 <div class="profiles-cred-meta">
                   {{ vaultLocked ? t('解锁后可查看条目') : credential.entryTitle || t('密码条目不可用') }}
@@ -246,6 +242,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppSelect from '@/components/AppSelect.vue'
@@ -580,6 +577,10 @@ onMounted(reload)
   grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(300px, 360px);
   gap: 12px;
   align-items: stretch;
+}
+
+.profiles-grid > .panel {
+  margin-top: 0;
 }
 
 .profiles-list-pane,

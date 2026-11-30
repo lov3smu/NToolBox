@@ -1,17 +1,48 @@
+import fs from 'fs'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
+import { getConfig } from '../config.js'
 import { applyDataMasking, normalizeMaskPresetKeys } from '../../../shared/dataMasking.js'
 import { getEntry } from './state.js'
-import { EXPORT_BATCH_SIZE, DEFAULT_EXPORT_ROWS, loadColumns, loadPrimaryKeys, toErrorResult } from './helpers.js'
+import {
+  EXPORT_BATCH_SIZE,
+  DEFAULT_EXPORT_ROWS,
+  loadColumns,
+  loadPrimaryKeys,
+  buildWhereClause,
+  buildOrderBy,
+  toErrorResult
+} from './helpers.js'
 import { engineOf, getDialect, openEngineSession, queryEngineSession, tableRefOf } from './engines/index.js'
 import { loadEngineColumns, loadEnginePrimaryKeys } from './engines/tableData.js'
 import { getPostgresTableMeta, listPostgresTables } from './engines/postgres.js'
 import { getSqliteTableMeta, listSqliteTables } from './engines/sqlite.js'
 
-function formatCsvCell(value) {
+function resolveMaxRows(value) {
+  return Math.max(1, Number(value) || Number(getConfig().database.export_default_rows) || DEFAULT_EXPORT_ROWS)
+}
+
+const CSV_DELIMITERS = [',', ';', '\t', '|']
+
+function normalizeCsvDelimiter(value) {
+  return CSV_DELIMITERS.includes(value) ? value : ','
+}
+
+function formatCsvCell(value, delimiter = ',') {
   if (value === null || value === undefined) return ''
   const text = value instanceof Date ? value.toISOString() : String(value)
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  return text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+function resolveCsvOptions(options = {}) {
+  return {
+    delimiter: normalizeCsvDelimiter(options.delimiter),
+    header: options.header !== false
+  }
+}
+
+function withBomPrefix(content, options) {
+  return options.encoding === 'utf8bom' && !content.startsWith('\uFEFF') ? `\uFEFF${content}` : content
 }
 
 function formatMarkdownCell(value) {
@@ -74,28 +105,154 @@ async function loadBaseTables(session, entry, database) {
   return rows.map((row) => row.name)
 }
 
-async function collectRows(session, entry, database, tableName, maxRows) {
+function normalizeExportFilters(filters) {
+  return (Array.isArray(filters) ? filters : [])
+    .filter((filter) => filter?.field && filter?.operator)
+    .map((filter) => {
+      if (filter.operator === 'BETWEEN' && typeof filter.value === 'string') {
+        const [start, end] = filter.value.split(/[,~]/).map((value) => value.trim())
+        return { ...filter, value: [start ?? null, end ?? null] }
+      }
+      return { ...filter }
+    })
+}
+
+function buildExportSqlParts(columns, options, dialect) {
+  const { whereSql, params } = buildWhereClause(
+    columns,
+    { filters: normalizeExportFilters(options.filters), search: options.search },
+    dialect
+  )
+  return { whereSql, params, sortSql: buildOrderBy(columns, options.sort, dialect) }
+}
+
+async function* iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts = {}) {
   const dialect = getDialect(engineOf(entry))
   const primaryKeys = await loadSessionPrimaryKeys(session, entry, database, tableName)
-  const orderSql = buildOrderSql(primaryKeys, dialect)
+  const orderSql = sqlParts.sortSql || buildOrderSql(primaryKeys, dialect)
+  const whereSql = sqlParts.whereSql || ''
+  const params = sqlParts.params || []
   const tableRef = tableRefOf(entry, database, tableName)
-  const rows = []
   let offset = 0
-  let truncated = false
 
-  while (rows.length < maxRows) {
-    const batchSize = Math.min(EXPORT_BATCH_SIZE, maxRows - rows.length)
-    const batch = await queryRows(session, `SELECT * FROM ${tableRef}${orderSql} LIMIT ${batchSize} OFFSET ${offset}`)
-    rows.push(...batch)
-    if (batch.length < batchSize) break
-    offset += batchSize
-    if (rows.length >= maxRows) {
-      truncated = true
-      break
+  while (offset < maxRows) {
+    const remaining = maxRows - offset
+    const limit = Math.min(EXPORT_BATCH_SIZE, remaining + 1)
+    const batch = await queryRows(
+      session,
+      `SELECT * FROM ${tableRef}${whereSql}${orderSql} LIMIT ${limit} OFFSET ${offset}`,
+      params
+    )
+    if (batch.length > remaining) {
+      yield { rows: batch.slice(0, remaining), truncated: true }
+      return
     }
+    yield { rows: batch, truncated: false }
+    if (batch.length < limit) return
+    offset += batch.length
   }
+}
 
+async function collectRows(session, entry, database, tableName, maxRows, sqlParts) {
+  const rows = []
+  let truncated = false
+  for await (const batch of iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts)) {
+    rows.push(...batch.rows)
+    truncated = batch.truncated
+  }
   return { rows, truncated }
+}
+
+export async function exportTableToFile(name, database, tableName, filePath, options = {}) {
+  const entry = getEntry(name)
+  const session = await openEngineSession(entry, database)
+  let handle = null
+  try {
+    const format = String(options.format || 'csv').toLowerCase()
+    const maxRows = resolveMaxRows(options.maxRows)
+    const dialect = getDialect(engineOf(entry))
+    const tableRef = tableRefOf(entry, database, tableName)
+    const columns = await loadSessionColumns(session, entry, database, tableName)
+    if (!columns.length) {
+      throw new Error(t('表不存在或没有可导出的字段'))
+    }
+    const columnNames = columns.map((column) => column.name)
+    const maskPresets = normalizeMaskPresetKeys(options.maskPresets)
+    const maskRows = (rows) => (maskPresets.length ? applyDataMasking(rows, maskPresets).rows : rows)
+    const sqlParts = buildExportSqlParts(columns, options, dialect)
+    const csvOptions = resolveCsvOptions(options)
+
+    handle = await fs.promises.open(filePath, 'w')
+    const write = (text) => handle.write(text)
+
+    if (options.encoding === 'utf8bom') await write('\uFEFF')
+
+    if (format === 'json') {
+      await write('[')
+    } else if (format === 'sql') {
+      if (options.includeStructure) {
+        const ddl = await loadTableDdl(session, entry, database, tableName)
+        if (ddl)
+          await write(
+            `DROP TABLE IF EXISTS ${tableRef};\n${ddl.trimEnd().endsWith(';') ? ddl.trimEnd() : `${ddl.trimEnd()};`}\n\n`
+          )
+      }
+    } else if (format === 'markdown') {
+      await write(
+        `| ${columnNames.map((column) => formatMarkdownCell(column)).join(' | ')} |\n` +
+          `| ${columnNames.map(() => '---').join(' | ')} |\n`
+      )
+    } else if (csvOptions.header) {
+      await write(
+        `${columnNames.map((column) => formatCsvCell(column, csvOptions.delimiter)).join(csvOptions.delimiter)}\n`
+      )
+    }
+
+    let rowCount = 0
+    let truncated = false
+    let firstJsonRow = true
+    for await (const batch of iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts)) {
+      const rows = maskRows(batch.rows)
+      truncated = batch.truncated
+      rowCount += rows.length
+      if (!rows.length) continue
+
+      if (format === 'json') {
+        const chunks = rows.map((row) => {
+          const separator = firstJsonRow ? '' : ','
+          firstJsonRow = false
+          return `${separator}\n  ${JSON.stringify(row)}`
+        })
+        await write(chunks.join(''))
+      } else if (format === 'sql') {
+        const prefix = `INSERT INTO ${tableRef} (${columnNames.map((column) => dialect.quote(column)).join(', ')}) VALUES (`
+        const values = rows.map(
+          (row) => `${prefix}${columnNames.map((column) => formatSqlValue(row[column])).join(', ')});`
+        )
+        await write(`${values.join('\n')}\n`)
+      } else if (format === 'markdown') {
+        const lines = rows.map(
+          (row) => `| ${columnNames.map((column) => formatMarkdownCell(row[column])).join(' | ')} |`
+        )
+        await write(`${lines.join('\n')}\n`)
+      } else {
+        const lines = rows.map((row) =>
+          columnNames.map((column) => formatCsvCell(row[column], csvOptions.delimiter)).join(csvOptions.delimiter)
+        )
+        await write(`${lines.join('\n')}\n`)
+      }
+    }
+
+    if (format === 'json') await write(firstJsonRow ? ']\n' : '\n]\n')
+
+    return { success: true, filePath, rowCount, truncated }
+  } catch (error) {
+    log.error('导出表数据失败:', error)
+    return toErrorResult(error, t('导出表数据失败'))
+  } finally {
+    if (handle) await handle.close().catch(() => {})
+    session.release()
+  }
 }
 
 export async function exportTableData(name, database, tableName, options = {}) {
@@ -103,7 +260,7 @@ export async function exportTableData(name, database, tableName, options = {}) {
   const session = await openEngineSession(entry, database)
   try {
     const format = String(options.format || 'csv').toLowerCase()
-    const maxRows = Math.max(1, Number(options.maxRows) || DEFAULT_EXPORT_ROWS)
+    const maxRows = resolveMaxRows(options.maxRows)
     const dialect = getDialect(engineOf(entry))
     const tableRef = tableRefOf(entry, database, tableName)
 
@@ -111,11 +268,19 @@ export async function exportTableData(name, database, tableName, options = {}) {
     if (!columns.length) {
       throw new Error(t('表不存在或没有可导出的字段'))
     }
-    const collected = await collectRows(session, entry, database, tableName, maxRows)
+    const collected = await collectRows(
+      session,
+      entry,
+      database,
+      tableName,
+      maxRows,
+      buildExportSqlParts(columns, options, dialect)
+    )
     const truncated = collected.truncated
     const maskPresets = normalizeMaskPresetKeys(options.maskPresets)
     const rows = maskPresets.length ? applyDataMasking(collected.rows, maskPresets).rows : collected.rows
     const columnNames = columns.map((column) => column.name)
+    const csvOptions = resolveCsvOptions(options)
     let content = ''
 
     if (format === 'json') {
@@ -148,14 +313,18 @@ export async function exportTableData(name, database, tableName, options = {}) {
       }
       content = lines.join('\n')
     } else {
-      const lines = [columnNames.map((column) => formatCsvCell(column)).join(',')]
+      const lines = csvOptions.header
+        ? [columnNames.map((column) => formatCsvCell(column, csvOptions.delimiter)).join(csvOptions.delimiter)]
+        : []
       for (const row of rows) {
-        lines.push(columnNames.map((column) => formatCsvCell(row[column])).join(','))
+        lines.push(
+          columnNames.map((column) => formatCsvCell(row[column], csvOptions.delimiter)).join(csvOptions.delimiter)
+        )
       }
       content = lines.join('\n')
     }
 
-    return { success: true, content, rowCount: rows.length, truncated }
+    return { success: true, content: withBomPrefix(content, options), rowCount: rows.length, truncated }
   } catch (error) {
     log.error('导出表数据失败:', error)
     return toErrorResult(error, t('导出表数据失败'))
@@ -169,7 +338,7 @@ export async function exportDatabaseData(name, database, options = {}) {
   const session = await openEngineSession(entry, database)
   try {
     const format = String(options.format || 'sql').toLowerCase()
-    const maxRows = Math.max(1, Number(options.maxRows) || DEFAULT_EXPORT_ROWS)
+    const maxRows = resolveMaxRows(options.maxRows)
     const engine = engineOf(entry)
     const dialect = getDialect(engine)
     const tableRef = (tableName) => tableRefOf(entry, database, tableName)

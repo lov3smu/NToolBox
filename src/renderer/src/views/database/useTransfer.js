@@ -2,14 +2,16 @@ import { t } from '@/i18n'
 import { computed } from 'vue'
 import {
   dbExecuteQuery,
-  dbExportTable,
+  dbExportTableFile,
   dbGetObjectDefinition,
   dbGetTableData,
   dbGetTableMeta,
   dbGetTableStructure,
+  dbImportRows,
   dbInsertRows,
   dbQueryDatabases,
   dbQueryObjects,
+  clipboardReadText,
   dbSaveConnectionFile,
   dbSaveExportFile,
   dbSelectConnectionFile,
@@ -19,6 +21,8 @@ import {
 } from '@/api'
 import { logError } from '@/utils/log'
 import { applyDataMasking, normalizeMaskPresetKeys } from '@shared/dataMasking'
+import { DEFAULT_DATABASE_EXPORT_ROWS } from '@shared/databaseClient'
+import { normalizeDatabaseEngine } from '@shared/databaseEngines'
 import {
   DEFAULT_BATCH_SIZE,
   applyNameCase,
@@ -164,10 +168,10 @@ function parseImportContent(content, format) {
   })
 }
 
-function escapeCsvCell(value) {
+function escapeCsvCell(value, delimiter = ',') {
   if (value === null || value === undefined) return ''
   const text = String(value)
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  return text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 function escapeSqlValue(value) {
@@ -185,7 +189,9 @@ function quoteIdentifier(name) {
   return `\`${String(name).replace(/`/g, '``')}\``
 }
 
-function buildExportContent(tab, format, maskPresets = []) {
+function buildExportContent(tab, format, maskPresets = [], csvOptions = {}) {
+  const delimiter = csvOptions.delimiter || ','
+  const includeHeader = csvOptions.header !== false
   const rows = applyDataMasking(tab.queryResult?.rows || [], maskPresets).rows
   const fields = (tab.queryResult?.fields || []).map((field) => field.name)
   const tableRef = tab.tableName ? quoteIdentifier(tab.tableName) : 'query_result'
@@ -215,9 +221,9 @@ function buildExportContent(tab, format, maskPresets = []) {
     return { content: lines.join('\n'), rowCount: rows.length }
   }
 
-  const lines = [fields.map((field) => escapeCsvCell(field)).join(',')]
+  const lines = includeHeader ? [fields.map((field) => escapeCsvCell(field, delimiter)).join(delimiter)] : []
   for (const row of rows) {
-    lines.push(fields.map((field) => escapeCsvCell(row[field])).join(','))
+    lines.push(fields.map((field) => escapeCsvCell(row[field], delimiter)).join(delimiter))
   }
   return { content: lines.join('\n'), rowCount: rows.length }
 }
@@ -234,6 +240,7 @@ export function createTransfer(state, api, options = {}) {
   } = state
 
   const activeConnections = computed(() => connections.value.filter((conn) => conn.active))
+  const exportMaxRows = options.exportMaxRows || computed(() => DEFAULT_DATABASE_EXPORT_ROWS)
 
   function openImportDialog(tab) {
     if (!tab || tab.isView) {
@@ -244,6 +251,8 @@ export function createTransfer(state, api, options = {}) {
       show: true,
       tab,
       format: 'csv',
+      encoding: options.importEncoding?.value || 'auto',
+      transaction: options.importTransaction?.value !== false,
       filePath: '',
       fileName: '',
       headers: [],
@@ -261,6 +270,23 @@ export function createTransfer(state, api, options = {}) {
     importDialog.value.tab = null
   }
 
+  function applyImportContent(content, label, filePath = '') {
+    const dialog = importDialog.value
+    const rows = parseImportContent(content || '', dialog.format)
+    const headers = Array.from(
+      rows.reduce((set, row) => {
+        Object.keys(row).forEach((key) => set.add(key))
+        return set
+      }, new Set())
+    )
+
+    dialog.filePath = filePath
+    dialog.fileName = label
+    dialog.headers = headers
+    dialog.rows = rows
+    dialog.mapping = buildImportMapping(dialog.tab, headers)
+  }
+
   async function selectImportFile(format) {
     const dialog = importDialog.value
     if (!dialog.tab) return
@@ -269,31 +295,40 @@ export function createTransfer(state, api, options = {}) {
     dialog.error = ''
 
     try {
-      const result = await dbSelectImportFile(dialog.format)
+      const result = await dbSelectImportFile(dialog.format, dialog.encoding)
       if (!result || result.canceled) return
       if (result.error) {
         dialog.error = result.error
         return
       }
 
-      const rows = parseImportContent(result.content || '', dialog.format)
-      const headers = Array.from(
-        rows.reduce((set, row) => {
-          Object.keys(row).forEach((key) => set.add(key))
-          return set
-        }, new Set())
-      )
-
-      dialog.filePath = result.filePath
-      dialog.fileName = result.filePath.split(/[\\/]/).pop()
-      dialog.headers = headers
-      dialog.rows = rows
-      dialog.mapping = buildImportMapping(dialog.tab, headers)
+      applyImportContent(result.content, result.filePath.split(/[\\/]/).pop(), result.filePath)
     } catch (error) {
       dialog.error = error.message
       dialog.rows = []
       dialog.headers = []
       dialog.mapping = []
+    }
+  }
+
+  async function pasteImportClipboard() {
+    const dialog = importDialog.value
+    if (!dialog.tab) return
+    dialog.error = ''
+
+    try {
+      const result = await clipboardReadText()
+      if (!result?.success) {
+        dialog.error = result?.error || t('读取剪贴板失败')
+        return
+      }
+      if (!String(result.text || '').trim()) {
+        dialog.error = t('剪贴板中没有文本内容')
+        return
+      }
+      applyImportContent(result.text, t('剪贴板内容'))
+    } catch (error) {
+      dialog.error = error.message
     }
   }
 
@@ -350,19 +385,19 @@ export function createTransfer(state, api, options = {}) {
     dialog.importing = true
     dialog.error = ''
     const tab = dialog.tab
-    let inserted = 0
 
     try {
-      for (let i = 0; i < rows.length; i += 500) {
-        const batch = rows.slice(i, i + 500)
-        const result = await dbInsertRows(tab.connectionName, tab.database, tab.tableName, batch)
-        if (!result.success) {
-          dialog.error = t('已导入 {p0} 行后失败: {p1}', { p0: inserted, p1: result.error })
-          dialog.importing = false
-          return
-        }
-        inserted += result.inserted || batch.length
+      const result = await dbImportRows(tab.connectionName, tab.database, tab.tableName, rows, {
+        transaction: dialog.transaction !== false
+      })
+      if (!result.success) {
+        dialog.error =
+          dialog.transaction !== false
+            ? t('导入失败，已回滚本次写入: {p0}', { p0: result.error })
+            : t('导入失败，已写入的部分数据不会回滚: {p0}', { p0: result.error })
+        return
       }
+      const inserted = result.inserted || rows.length
 
       await api.showMessage(
         unmatched.length
@@ -394,6 +429,9 @@ export function createTransfer(state, api, options = {}) {
       format: 'csv',
       scope: tab.type === 'table' ? 'all' : 'page',
       includeStructure: false,
+      delimiter: options.exportDelimiter?.value || ',',
+      encoding: options.exportEncoding?.value || 'utf8',
+      header: options.exportHeader?.value !== false,
       maskPresets: loadStoredMaskPresets(),
       exporting: false
     }
@@ -412,54 +450,58 @@ export function createTransfer(state, api, options = {}) {
     const extension = format === 'markdown' ? 'md' : format
     const maskPresets = normalizeMaskPresetKeys(dialog.maskPresets)
     storeMaskPresets(maskPresets)
+    const csvOptions =
+      format === 'csv'
+        ? { delimiter: dialog.delimiter || ',', header: dialog.header !== false, encoding: dialog.encoding || 'utf8' }
+        : {}
 
     dialog.exporting = true
     try {
-      let content = ''
       let rowCount = 0
       let truncated = false
-
-      if (format === 'sql' || dialog.scope === 'all') {
-        if (tab.type === 'table' && dialog.scope === 'all') {
-          const result = await dbExportTable(tab.connectionName, tab.database, tab.tableName, {
-            format,
-            includeStructure: dialog.includeStructure,
-            maskPresets,
-            maxRows: 100000
-          })
-          if (!result.success) {
-            await api.showMessage(t('导出失败: ') + result.error, 'error')
-            return
-          }
-          content = result.content
-          rowCount = result.rowCount
-          truncated = result.truncated
-        } else {
-          const built = buildExportContent(tab, format, maskPresets)
-          content = built.content
-          rowCount = built.rowCount
-        }
-      } else {
-        const built = buildExportContent(tab, format, maskPresets)
-        content = built.content
-        rowCount = built.rowCount
-      }
+      let filePath = ''
 
       const baseName = tab.tableName || 'query_result'
       const defaultName = `${baseName}_${timestamp()}.${extension}`
-      const saveResult = await dbSaveExportFile(defaultName, content, format)
 
-      if (saveResult?.canceled) return
-      if (saveResult?.error) {
-        await api.showMessage(t('保存失败: ') + saveResult.error, 'error')
-        return
+      if (tab.type === 'table' && dialog.scope === 'all') {
+        const result = await dbExportTableFile(tab.connectionName, tab.database, tab.tableName, defaultName, {
+          format,
+          includeStructure: dialog.includeStructure,
+          maskPresets,
+          maxRows: exportMaxRows.value,
+          filters: (tab.filters || []).map((filter) => ({ ...filter })),
+          search: tab.searchKeyword || '',
+          sort: (tab.sorts || []).map((item) => ({ ...item })),
+          ...csvOptions
+        })
+        if (result?.canceled) return
+        if (!result?.success) {
+          await api.showMessage(t('导出失败: ') + (result?.error || ''), 'error')
+          return
+        }
+        rowCount = result.rowCount
+        truncated = result.truncated
+        filePath = result.filePath
+      } else {
+        const built = buildExportContent(tab, format, maskPresets, csvOptions)
+        rowCount = built.rowCount
+        const saveResult = await dbSaveExportFile(defaultName, built.content, format, {
+          encoding: csvOptions.encoding
+        })
+        if (saveResult?.canceled) return
+        if (saveResult?.error) {
+          await api.showMessage(t('保存失败: ') + saveResult.error, 'error')
+          return
+        }
+        filePath = saveResult.filePath
       }
 
       await api.showMessage(
         t('已导出 {p0} 行{p1}到: {p2}', {
           p0: rowCount,
           p1: truncated ? t('（数据量超过上限，已截断）') : '',
-          p2: saveResult.filePath
+          p2: filePath
         }),
         'success'
       )
@@ -495,10 +537,16 @@ export function createTransfer(state, api, options = {}) {
     const list = connections.value.map((conn) => {
       const item = {
         name: conn.name,
+        engine: normalizeDatabaseEngine(conn.engine),
         group: conn.group || '',
+        color: conn.color || '',
         host: conn.host,
         port: conn.port,
         user: conn.user,
+        database: conn.database || '',
+        schema: conn.schema || '',
+        filePath: conn.filePath || '',
+        readOnly: conn.readOnly === true,
         savePassword: conn.savePassword !== false,
         charset: conn.charset || '',
         enableKeepAlive: conn.enableKeepAlive,
@@ -509,7 +557,9 @@ export function createTransfer(state, api, options = {}) {
         readTimeout: conn.readTimeout,
         enableWriteTimeout: conn.enableWriteTimeout,
         writeTimeout: conn.writeTimeout,
-        autoConnect: conn.autoConnect
+        autoConnect: conn.autoConnect,
+        ssh: conn.ssh,
+        ssl: conn.ssl
       }
       if (dialog.includePasswords) item.password = conn.password || ''
       return item
@@ -574,7 +624,10 @@ export function createTransfer(state, api, options = {}) {
       let imported = 0
 
       for (const item of list) {
-        if (!item || typeof item !== 'object' || !item.name || !item.host) continue
+        if (!item || typeof item !== 'object' || !item.name || (!item.host && !item.filePath)) continue
+        const engine = normalizeDatabaseEngine(item.engine)
+        const defaultPort = engine === 'postgres' ? 5432 : engine === 'sqlite' ? 0 : 3306
+        const defaultUser = engine === 'postgres' ? 'postgres' : engine === 'sqlite' ? '' : 'root'
         let name = String(item.name)
         let suffix = 1
         while (names.has(name)) {
@@ -584,10 +637,15 @@ export function createTransfer(state, api, options = {}) {
         names.add(name)
         existing.push({
           name,
+          engine,
           group: item.group || '',
-          host: item.host,
-          port: item.port || 3306,
-          user: item.user || 'root',
+          color: item.color || '',
+          host: item.host || '',
+          port: item.port || defaultPort,
+          user: item.user || defaultUser,
+          database: item.database || '',
+          schema: item.schema || '',
+          filePath: item.filePath || '',
           password: item.password || '',
           savePassword: item.savePassword !== false,
           charset: item.charset || '',
@@ -1238,6 +1296,7 @@ export function createTransfer(state, api, options = {}) {
 
   return {
     activeConnections,
+    exportMaxRows,
     openDataTransferDialog,
     closeDataTransferDialog,
     loadTransferDatabases,
@@ -1255,6 +1314,7 @@ export function createTransfer(state, api, options = {}) {
     openImportDialog,
     closeImportDialog,
     selectImportFile,
+    pasteImportClipboard,
     getImportMapping,
     setImportMappingColumn,
     getMatchedImportRows,

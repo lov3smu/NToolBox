@@ -2,9 +2,9 @@
   <div class="dialog dialog-conn-form">
     <div class="dialog-header">
       <h3>{{ t(title) }}</h3>
-      <button class="btn-icon btn-sm" :title="t('关闭')" @click="$emit('close')">
+      <AppButton icon size="sm" :title="t('关闭')" @click="$emit('close')">
         <AppIcon name="close" />
-      </button>
+      </AppButton>
     </div>
     <div class="conn-form-tabs">
       <button
@@ -30,9 +30,9 @@
               @input="urlError = false"
               @keydown.enter.prevent="applyUrl"
             />
-            <button type="button" class="btn-icon btn-sm" :title="t('解析并填充')" @click="applyUrl">
+            <AppButton type="button" icon size="sm" :title="t('解析并填充')" @click="applyUrl">
               <AppIcon name="link" />
-            </button>
+            </AppButton>
           </div>
         </div>
         <div v-if="urlError" class="dialog-alert error">{{ t('无法解析连接 URL') }}</div>
@@ -67,14 +67,15 @@
             />
             <label :class="['conn-color-swatch', 'custom', { active: customColor }]" :title="t('自定义颜色')">
               <AppIcon name="edit" />
-              <input v-model="connection.color" type="color" class="conn-color-input" />
+              <AppColorPicker v-model="connection.color" class="conn-color-input" />
             </label>
             <span class="conn-color-divider" />
             <span class="conn-inline-label">{{ t('分组') }}</span>
-            <select v-model="connection.group" class="input-field-inline conn-group-select">
-              <option value="">{{ t('默认') }}</option>
-              <option v-for="group in groups" :key="group" :value="group">{{ group }}</option>
-            </select>
+            <AppSelect
+              v-model="connection.group"
+              class="conn-group-select"
+              :options="[{ value: '', label: t('默认') }, ...groups]"
+            />
           </div>
         </div>
         <div v-if="isSqlite" class="conn-row">
@@ -86,9 +87,9 @@
               class="input-field-inline"
               :placeholder="t('选择 SQLite 数据库文件')"
             />
-            <button class="btn btn-secondary btn-sm" type="button" @click="browseSqliteFile">
+            <AppButton type="button" size="sm" @click="browseSqliteFile">
               {{ t('浏览') }}
-            </button>
+            </AppButton>
           </div>
         </div>
         <template v-else>
@@ -129,21 +130,23 @@
                 :type="showPassword ? 'text' : 'password'"
                 class="input-field-inline"
               />
-              <button
+              <AppButton
                 type="button"
-                class="btn-icon btn-sm conn-password-toggle"
+                icon
+                size="sm"
+                class="conn-password-toggle"
                 :title="showPassword ? t('隐藏密码') : t('显示密码')"
                 @click="showPassword = !showPassword"
               >
                 <AppIcon :name="showPassword ? 'eye-off' : 'eye'" />
-              </button>
+              </AppButton>
             </div>
           </div>
           <div class="conn-row">
             <span />
             <div class="conn-check-row">
               <label class="checkbox-label-inline">
-                <input v-model="connection.savePassword" type="checkbox" />
+                <AppCheckbox v-model="connection.savePassword" />
                 <span>{{ t('保存密码') }}</span>
               </label>
               <span class="conn-info-icon" :title="t('密码将使用本机密钥加密保存')">
@@ -162,14 +165,11 @@
           <div v-if="connection.engine === 'mysql'" class="conn-row is-start">
             <span class="conn-row-label">{{ t('数据字符集（只读）') }}</span>
             <div class="conn-charset">
-              <select v-model="connection.charset" class="input-field-inline conn-charset-select">
-                <option value="">{{ t('默认') }}</option>
-                <option value="utf8mb4">utf8mb4</option>
-                <option value="utf8">utf8</option>
-                <option value="latin1">latin1</option>
-                <option value="gbk">gbk</option>
-                <option value="gb2312">gb2312</option>
-              </select>
+              <AppSelect
+                v-model="connection.charset"
+                class="conn-charset-select"
+                :options="[{ value: '', label: t('默认') }, 'utf8mb4', 'utf8', 'latin1', 'gbk', 'gb2312']"
+              />
               <p class="conn-field-hint">{{ t(CHARSET_HINT) }}</p>
             </div>
           </div>
@@ -187,7 +187,7 @@
           <span class="conn-row-label">{{ t('TLS/SSL') }}</span>
           <div class="conn-field-stack">
             <label class="checkbox-label-inline">
-              <input v-model="connection.ssl.enabled" type="checkbox" />
+              <AppCheckbox v-model="connection.ssl.enabled" />
               <span>{{ t('启用 SSL') }}</span>
             </label>
           </div>
@@ -197,7 +197,7 @@
             <span class="conn-row-label">{{ t('证书校验') }}</span>
             <div class="conn-field-stack">
               <label class="checkbox-label-inline">
-                <input v-model="connection.ssl.verify" type="checkbox" />
+                <AppCheckbox v-model="connection.ssl.verify" />
                 <span>{{ t('校验服务器证书') }}</span>
               </label>
               <p class="conn-field-hint">{{ t('关闭校验可连接自签名证书，但不再验证服务器身份') }}</p>
@@ -219,7 +219,7 @@
           <span class="conn-row-label">{{ t('SSH 隧道') }}</span>
           <div class="conn-field-stack">
             <label class="checkbox-label-inline">
-              <input v-model="connection.ssh.enabled" type="checkbox" />
+              <AppCheckbox v-model="connection.ssh.enabled" />
               <span>{{ t('启用') }}</span>
             </label>
             <p class="conn-field-hint">{{ t('通过跳板机转发连接，使用系统 OpenSSH 客户端与密钥登录') }}</p>
@@ -260,7 +260,7 @@
             <span class="conn-row-label">{{ t('保持连接间隔（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
-                <input v-model="connection.enableKeepAlive" type="checkbox" />
+                <AppCheckbox v-model="connection.enableKeepAlive" />
                 <span>{{ t('启用') }}</span>
               </label>
               <AppInput
@@ -275,7 +275,7 @@
             <span class="conn-row-label">{{ t('连接超时（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
-                <input v-model="connection.enableConnectTimeout" type="checkbox" />
+                <AppCheckbox v-model="connection.enableConnectTimeout" />
                 <span>{{ t('启用') }}</span>
               </label>
               <AppInput
@@ -290,7 +290,7 @@
             <span class="conn-row-label">{{ t('读取超时（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
-                <input v-model="connection.enableReadTimeout" type="checkbox" />
+                <AppCheckbox v-model="connection.enableReadTimeout" />
                 <span>{{ t('启用') }}</span>
               </label>
               <AppInput
@@ -305,7 +305,7 @@
             <span class="conn-row-label">{{ t('写入超时（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
-                <input v-model="connection.enableWriteTimeout" type="checkbox" />
+                <AppCheckbox v-model="connection.enableWriteTimeout" />
                 <span>{{ t('启用') }}</span>
               </label>
               <AppInput
@@ -320,7 +320,7 @@
         <div class="conn-row">
           <span class="conn-row-label">{{ t('自动连接') }}</span>
           <label class="checkbox-label-inline">
-            <input v-model="connection.autoConnect" type="checkbox" />
+            <AppCheckbox v-model="connection.autoConnect" />
             <span>{{ t('启动时自动连接') }}</span>
           </label>
         </div>
@@ -328,7 +328,7 @@
           <span class="conn-row-label">{{ t('只读连接') }}</span>
           <div class="conn-field-stack">
             <label class="checkbox-label-inline">
-              <input v-model="connection.readOnly" type="checkbox" />
+              <AppCheckbox v-model="connection.readOnly" />
               <span>{{ t('启用') }}</span>
             </label>
             <p class="conn-field-hint">{{ t('只读连接禁止执行写入与结构变更，查询与状态面板不受影响') }}</p>
@@ -337,29 +337,29 @@
       </template>
     </div>
     <div v-if="mode === 'create'" class="dialog-footer conn-form-footer">
-      <button class="btn btn-secondary conn-back" :disabled="busy" @click="$emit('back')">
+      <AppButton class="conn-back" :disabled="busy" @click="$emit('back')">
         <AppIcon name="arrow-left" />
         <span>{{ t('上一步') }}</span>
-      </button>
+      </AppButton>
       <div class="conn-footer-actions">
-        <button class="btn btn-secondary" disabled :title="t('连接后可选择显示的数据库')">
+        <AppButton disabled :title="t('连接后可选择显示的数据库')">
           {{ t('选择显示数据库') }}
-        </button>
-        <button class="btn btn-secondary" :disabled="busy" @click="$emit('test')">
+        </AppButton>
+        <AppButton :disabled="busy" @click="$emit('test')">
           {{ busy ? t('测试中...') : t('测试') }}
-        </button>
-        <button class="btn btn-primary" :disabled="busy" @click="$emit('submit')">{{ t('保存并连接') }}</button>
+        </AppButton>
+        <AppButton variant="primary" :disabled="busy" @click="$emit('submit')">{{ t('保存并连接') }}</AppButton>
       </div>
     </div>
     <div v-else class="dialog-footer">
       <div class="dialog-footer-left">
-        <button class="btn btn-secondary" :disabled="busy" @click="$emit('test')">
+        <AppButton :disabled="busy" @click="$emit('test')">
           {{ busy ? t('测试中...') : t('测试连接') }}
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-footer-right">
-        <button class="btn btn-secondary" :disabled="busy" @click="$emit('close')">{{ t('取消') }}</button>
-        <button class="btn btn-primary" :disabled="busy" @click="$emit('submit')">{{ t('保存') }}</button>
+        <AppButton :disabled="busy" @click="$emit('close')">{{ t('取消') }}</AppButton>
+        <AppButton variant="primary" :disabled="busy" @click="$emit('submit')">{{ t('保存') }}</AppButton>
       </div>
     </div>
   </div>
@@ -374,8 +374,12 @@ import { parseConnectionUrl } from '../connectionUrl'
 import { applyEngineDefaults } from '../connectionDefaults'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import EngineLogo from './EngineLogo.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
+import AppColorPicker from '@/components/AppColorPicker.vue'
 
 defineProps({
   title: { type: String, required: true },

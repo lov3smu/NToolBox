@@ -12,6 +12,7 @@ export function createConnections(state, api) {
   const {
     connections,
     createDialogStep,
+    defaultReadonly,
     editDialogStep,
     editingConnection,
     expandedGroups,
@@ -110,7 +111,7 @@ export function createConnections(state, api) {
   }
 
   function resetNewConnection() {
-    newConnection.value = createDefaultConnection()
+    newConnection.value = createDefaultConnection({ readOnly: defaultReadonly.value === true })
     createDialogStep.value = 'type'
     createDialogBaseline = ''
   }

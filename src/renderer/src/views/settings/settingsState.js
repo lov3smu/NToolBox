@@ -7,8 +7,11 @@ import {
   selectFile,
   getPackageInfo,
   getAiProviders,
+  getAiBudgetStatus,
   getProviderModels,
   validateApiKey,
+  aiTestModel,
+  aiSystemPrompt,
   getAiApiKey,
   returnToApp,
   windowMinimize,
@@ -26,6 +29,8 @@ import {
   managedProfileApply,
   managedProfileRefresh,
   managedProfileClear,
+  appearanceBackgroundSelect,
+  appearanceBackgroundClear,
   syncGetStatus,
   syncPickDirectory,
   syncPreview,
@@ -44,16 +49,43 @@ import { tools, RECENT_TOOLS_LIMIT_OPTIONS, normalizeRecentToolsLimit } from '@s
 import { SYNC_SECTION_IDS } from '@shared/syncBundle'
 import { SETTINGS_TAB_ITEMS } from '@shared/settingsTabs'
 import { DEFAULT_SHORTCUT_ACTIONS, getDefaultShortcuts } from '@shared/shortcutActions'
+import { createCustomProviderId, CUSTOM_PROVIDER_LIMIT } from '@shared/customProviders'
+import { normalizeMonthlyBudget } from '@shared/aiCost'
 import { formatAccelerator } from '@/utils/shortcut'
-import { normalizeDatabaseEditorConfig, DATABASE_EDITOR_THEME_OPTIONS } from '@shared/databaseEditor'
 import {
+  normalizeDatabaseEditorConfig,
+  DATABASE_EDITOR_FONT_SIZE_OPTIONS,
+  DATABASE_EDITOR_TAB_SIZE_OPTIONS,
+  DATABASE_EDITOR_THEME_OPTIONS
+} from '@shared/databaseEditor'
+import {
+  DATABASE_AUDIT_MAX_MB_OPTIONS,
+  DATABASE_DATE_FORMAT_OPTIONS,
+  DATABASE_EXPORT_DELIMITER_OPTIONS,
+  DATABASE_EXPORT_ENCODING_OPTIONS,
+  DATABASE_EXPORT_ROWS_OPTIONS,
   DATABASE_HISTORY_LIMIT_OPTIONS,
+  DATABASE_IMPORT_ENCODING_OPTIONS,
+  DATABASE_NULL_TEXT_OPTIONS,
   DATABASE_PAGE_SIZE_OPTIONS,
+  DATABASE_QUERY_LIMIT_OPTIONS,
+  DATABASE_QUERY_TIMEOUT_OPTIONS,
   DATABASE_REFRESH_INTERVAL_OPTIONS,
+  DATABASE_ROW_DENSITY_OPTIONS,
   DATABASE_TRANSFER_BATCH_SIZE_OPTIONS,
+  normalizeDatabaseAuditMaxMb,
+  normalizeDatabaseDateFormat,
+  normalizeDatabaseExportDelimiter,
+  normalizeDatabaseExportEncoding,
+  normalizeDatabaseExportRows,
   normalizeDatabaseHistoryLimit,
+  normalizeDatabaseImportEncoding,
+  normalizeDatabaseNullText,
   normalizeDatabasePageSize,
+  normalizeDatabaseQueryLimit,
+  normalizeDatabaseQueryTimeout,
   normalizeDatabaseRefreshInterval,
+  normalizeDatabaseRowDensity,
   normalizeDatabaseTransferBatchSize
 } from '@shared/databaseClient'
 import { UPDATE_CHECK_INTERVAL_OPTIONS, normalizeUpdateCheckInterval } from '@shared/updater'
@@ -82,9 +114,13 @@ import {
   AI_TOOL_RESULT_MAX_KB_OPTIONS,
   AI_TOOL_RESULT_RUN_KB_OPTIONS,
   AI_TOOL_RESULT_RETENTION_OPTIONS,
+  AI_RETRY_ATTEMPTS_OPTIONS,
+  AI_RETRY_BASE_DELAY_OPTIONS,
   AI_PRESETS,
   normalizeToolPolicy,
   normalizeAiTimeout,
+  normalizeAiRetryConfig,
+  normalizeAiUsageConfig,
   normalizeAiCompressThreshold,
   normalizeAiCompressKeepRecent,
   normalizeAiMaxAttachments,
@@ -97,25 +133,44 @@ import {
   normalizeAiToolResultMaxKb,
   normalizeAiToolResultRunKb,
   normalizeAiToolResultRetentionDays,
+  normalizeToolAllowlist,
+  normalizeMcpToolGrants,
   parseScenarioModel
 } from '@shared/aiBehavior'
 import { NOTIFICATION_CHANNEL_OPTIONS, NOTIFICATION_ITEMS, normalizeNotificationConfig } from '@shared/notifications'
 import { MANAGED_PROFILE_PATHS } from '@shared/managedProfile'
 import { CLIPBOARD_HISTORY_LIMITS, normalizeClipboardHistoryConfig } from '@shared/clipboardSettings'
+import { LOG_LEVEL_OPTIONS, normalizeLogLevel } from '@shared/logLevels'
 import { t, setLocale } from '@/i18n'
 import { DEFAULT_LOCALE, LOCALE_OPTIONS } from '@shared/i18n'
 import {
+  applyBackgroundSettings,
+  applyContentWidth,
+  applyFontFamily,
   applyFontSize,
   applyTheme,
   applyThemeStyle,
+  BACKGROUND_BLUR_LIMIT,
+  BACKGROUND_OPACITY_LIMIT,
+  getBackgroundBlurPreference,
+  getBackgroundOpacityPreference,
+  getBackgroundSizePreference,
+  getContentWidthPreference,
+  getFontFamilyPreference,
   getFontSizePreference,
   getThemePreference,
   getThemeStylePreference,
+  normalizeBackgroundBlurPreference,
+  normalizeBackgroundOpacityPreference,
+  normalizeBackgroundSizePreference,
+  normalizeContentWidthPreference,
+  normalizeFontFamilyPreference,
   normalizeFontSizePreference,
   normalizeThemeStyle
 } from '@/utils/theme'
+import { applySelectedBackground, clearBackgroundImage, syncBackgroundImage } from '@/utils/background'
 
-export function createSettingsState({ route }) {
+export function createSettingsState({ route, router }) {
   const { showError, showSuccess } = useToast()
   const isMac = hostPlatform === 'darwin'
   let removeSettingsTabListener = null
@@ -651,6 +706,7 @@ export function createSettingsState({ route }) {
 
   const menuItems = SETTINGS_TAB_ITEMS.map((item) => ({
     id: item.id,
+    keywords: item.keywords || '',
     get text() {
       return t(item.label)
     }
@@ -754,18 +810,21 @@ export function createSettingsState({ route }) {
   const themeOptions = [
     {
       value: 'system',
+      icon: 'monitor',
       get label() {
         return t('跟随系统')
       }
     },
     {
       value: 'light',
+      icon: 'sun',
       get label() {
         return t('明亮')
       }
     },
     {
       value: 'dark',
+      icon: 'moon',
       get label() {
         return t('暗黑')
       }
@@ -836,6 +895,80 @@ export function createSettingsState({ route }) {
       }
     }
   ]
+
+  const fontFamilyOptions = [
+    {
+      value: 'sans',
+      icon: 'align-left',
+      get label() {
+        return t('无衬线')
+      }
+    },
+    {
+      value: 'serif',
+      icon: 'book-open',
+      get label() {
+        return t('衬线')
+      }
+    }
+  ]
+
+  const contentWidthOptions = [
+    {
+      value: 'standard',
+      icon: 'layout-grid',
+      get label() {
+        return t('标准')
+      }
+    },
+    {
+      value: 'wide',
+      icon: 'maximize',
+      get label() {
+        return t('宽')
+      }
+    }
+  ]
+
+  const backgroundSizeOptions = [
+    {
+      value: 'cover',
+      icon: 'maximize',
+      get label() {
+        return t('填充')
+      }
+    },
+    {
+      value: 'contain',
+      icon: 'layout-two',
+      get label() {
+        return t('适应')
+      }
+    },
+    {
+      value: 'stretch',
+      icon: 'columns',
+      get label() {
+        return t('拉伸')
+      }
+    },
+    {
+      value: 'center',
+      icon: 'table',
+      get label() {
+        return t('居中')
+      }
+    },
+    {
+      value: 'tile',
+      icon: 'layout-grid',
+      get label() {
+        return t('平铺')
+      }
+    }
+  ]
+  const backgroundOpacityRange = BACKGROUND_OPACITY_LIMIT
+  const backgroundBlurRange = BACKGROUND_BLUR_LIMIT
 
   const databaseEditorOptions = [
     {
@@ -957,12 +1090,21 @@ export function createSettingsState({ route }) {
     )
   })
 
+  function syncTabQuery() {
+    if (!router || route.query.tab === activeTab.value) return
+    void router.replace({ query: { ...route.query, tab: activeTab.value } })
+  }
+
   function selectTab(tab) {
-    if (tab === activeTab.value) return
+    if (tab === activeTab.value) {
+      syncTabQuery()
+      return
+    }
     void flushAutoSave(false, autoSaveKind())
     tabHistory.value.push(activeTab.value)
     tabForwardHistory.value = []
     activeTab.value = tab
+    syncTabQuery()
   }
 
   function goBackTab() {
@@ -970,6 +1112,7 @@ export function createSettingsState({ route }) {
     void flushAutoSave(false, autoSaveKind())
     tabForwardHistory.value.push(activeTab.value)
     activeTab.value = tabHistory.value.pop()
+    syncTabQuery()
   }
 
   function goForwardTab() {
@@ -977,10 +1120,18 @@ export function createSettingsState({ route }) {
     void flushAutoSave(false, autoSaveKind())
     tabHistory.value.push(activeTab.value)
     activeTab.value = tabForwardHistory.value.pop()
+    syncTabQuery()
   }
   const theme = ref('system')
   const themeStyle = ref('sapphire')
   const fontSize = ref('medium')
+  const fontFamily = ref('sans')
+  const contentWidth = ref('wide')
+  const backgroundImage = ref('')
+  const backgroundPreview = ref('')
+  const backgroundSize = ref('cover')
+  const backgroundOpacity = ref(10)
+  const backgroundBlur = ref(0)
   const language = ref(DEFAULT_LOCALE)
   const languageOptions = LOCALE_OPTIONS
   const basePath = ref('')
@@ -989,10 +1140,13 @@ export function createSettingsState({ route }) {
   const textEditApp = ref('')
   const autoUpdate = ref(true)
   const autoStart = ref(false)
+  const logLevel = ref('info')
+  const logLevelOptions = LOG_LEVEL_OPTIONS
   const closeAction = ref('ask')
   const closeActionOptions = [
     {
       value: 'ask',
+      icon: 'info',
       get label() {
         return t('每次询问')
       },
@@ -1002,6 +1156,7 @@ export function createSettingsState({ route }) {
     },
     {
       value: 'hide',
+      icon: 'eye-off',
       get label() {
         return t('隐藏到托盘')
       },
@@ -1011,6 +1166,7 @@ export function createSettingsState({ route }) {
     },
     {
       value: 'quit',
+      icon: 'power',
       get label() {
         return t('直接退出')
       },
@@ -1025,7 +1181,7 @@ export function createSettingsState({ route }) {
   const recentToolsLimitOptions = toSelectOptions(RECENT_TOOLS_LIMIT_OPTIONS)
   const notificationItems = NOTIFICATION_ITEMS
   const notificationChannelOptions = NOTIFICATION_CHANNEL_OPTIONS.map((option) => ({
-    value: option.value,
+    ...option,
     label: t(option.label),
     hint: t(option.hint)
   }))
@@ -1049,11 +1205,12 @@ export function createSettingsState({ route }) {
   const textEditorOptions = computed(() => [
     {
       value: '',
+      icon: 'folder-open',
       get label() {
         return t('自定义路径')
       }
     },
-    ...editorPresets.value.map((editor) => ({ value: editor.path, label: editor.name }))
+    ...editorPresets.value.map((editor) => ({ value: editor.path, label: editor.name, icon: 'file-code' }))
   ])
   const aiProvider = ref('bailian')
   const aiApiKeys = ref({
@@ -1154,8 +1311,16 @@ export function createSettingsState({ route }) {
   const aiTemperature = ref('')
   const scenarioPlanner = ref('')
   const scenarioCompression = ref('')
+  const scenarioInline = ref('')
   const aiTimeout = ref('60')
   const aiTimeoutOptions = toSelectOptions(AI_TIMEOUT_OPTIONS)
+  const retryAttempts = ref('2')
+  const retryAttemptsOptions = toSelectOptions(AI_RETRY_ATTEMPTS_OPTIONS)
+  const retryBaseDelay = ref('800')
+  const retryBaseDelayOptions = toSelectOptions(AI_RETRY_BASE_DELAY_OPTIONS)
+  const usageShow = ref(true)
+  const aiMonthlyBudget = ref('')
+  const aiBudgetStatus = ref(null)
   const aiCompressThreshold = ref('70')
   const aiCompressThresholdOptions = toSelectOptions(AI_COMPRESS_THRESHOLD_OPTIONS)
   const aiCompressKeepRecent = ref('6')
@@ -1190,11 +1355,45 @@ export function createSettingsState({ route }) {
   const databaseTransferBatchSizeOptions = toSelectOptions(DATABASE_TRANSFER_BATCH_SIZE_OPTIONS)
   const databaseHistoryLimit = ref('200')
   const databaseHistoryLimitOptions = toSelectOptions(DATABASE_HISTORY_LIMIT_OPTIONS)
+  const databaseQueryTimeout = ref('0')
+  const databaseQueryTimeoutOptions = toSelectOptions(DATABASE_QUERY_TIMEOUT_OPTIONS)
+  const databaseQueryAutoLimit = ref(true)
+  const databaseQueryLimitRows = ref('1000')
+  const databaseQueryLimitRowsOptions = toSelectOptions(DATABASE_QUERY_LIMIT_OPTIONS)
+  const databaseExportRows = ref('100000')
+  const databaseExportRowsOptions = toSelectOptions(DATABASE_EXPORT_ROWS_OPTIONS)
+  const databaseAuditMaxMb = ref('5')
+  const databaseAuditMaxMbOptions = toSelectOptions(DATABASE_AUDIT_MAX_MB_OPTIONS)
+  const databaseDefaultReadonly = ref(false)
+  const databaseAutoReconnect = ref(true)
+  const databasePausePollingHidden = ref(true)
+  const databaseEditorFontSize = ref('13')
+  const databaseEditorFontSizeOptions = toSelectOptions(DATABASE_EDITOR_FONT_SIZE_OPTIONS)
+  const databaseEditorTabSize = ref('4')
+  const databaseEditorTabSizeOptions = toSelectOptions(DATABASE_EDITOR_TAB_SIZE_OPTIONS)
+  const databaseNullText = ref('NULL')
+  const databaseNullTextOptions = toSelectOptions(DATABASE_NULL_TEXT_OPTIONS)
+  const databaseDateFormat = ref('standard')
+  const databaseDateFormatOptions = toSelectOptions(DATABASE_DATE_FORMAT_OPTIONS)
+  const databaseRowDensity = ref('comfortable')
+  const databaseRowDensityOptions = toSelectOptions(DATABASE_ROW_DENSITY_OPTIONS)
+  const databaseStopOnError = ref(false)
+  const databaseExactCount = ref(false)
+  const databaseExportDelimiter = ref(',')
+  const databaseExportDelimiterOptions = toSelectOptions(DATABASE_EXPORT_DELIMITER_OPTIONS)
+  const databaseExportEncoding = ref('utf8')
+  const databaseExportEncodingOptions = toSelectOptions(DATABASE_EXPORT_ENCODING_OPTIONS)
+  const databaseExportHeader = ref(true)
+  const databaseImportEncoding = ref('auto')
+  const databaseImportEncodingOptions = toSelectOptions(DATABASE_IMPORT_ENCODING_OPTIONS)
+  const databaseImportTransaction = ref(true)
   const toolPolicy = ref('all')
   const toolPolicyOptions = TOOL_POLICY_OPTIONS
   const toolPolicyHint = computed(
     () => TOOL_POLICY_OPTIONS.find((option) => option.value === toolPolicy.value)?.hint || ''
   )
+  const aiToolAllowlist = ref([])
+  const aiMcpToolGrants = ref([])
   const scenarioModelOptions = computed(() =>
     aiProviders.value.flatMap((provider) =>
       (modelConfigs.value[provider.type]?.models || []).map((model) => ({
@@ -1212,6 +1411,9 @@ export function createSettingsState({ route }) {
   const revealedApiKeys = ref({})
   const testingApiKey = ref({})
   const apiKeyTestResult = ref({})
+  const testingModel = ref({})
+  const modelTestResults = ref({})
+  const systemPromptDialog = ref({ visible: false, loading: false, prompt: '', error: '' })
 
   const year = computed(() => new Date().getFullYear())
   const visibleProviders = computed(() =>
@@ -1220,6 +1422,11 @@ export function createSettingsState({ route }) {
   const addableProviders = computed(() =>
     aiProviders.value.filter((provider) => !hasProviderKey(provider.type) && !pendingProviders.value[provider.type])
   )
+  const canAddCustomProvider = computed(() => {
+    const custom = aiProviders.value.filter((provider) => provider.custom)
+    if (custom.some((provider) => pendingProviders.value[provider.type])) return false
+    return custom.length < CUSTOM_PROVIDER_LIMIT
+  })
   const chatModelOptions = computed(() =>
     visibleProviders.value.flatMap((provider) =>
       (modelConfigs.value[provider.type]?.models || [])
@@ -1295,10 +1502,15 @@ export function createSettingsState({ route }) {
         if (Number.isFinite(maxOutput) && maxOutput > 0) {
           normalized.maxOutput = Math.floor(maxOutput)
         }
-        const inputTypes = Array.isArray(model?.inputTypes)
-          ? [...new Set(model.inputTypes.filter((item) => item === 'text' || item === 'image'))]
-          : ['text', 'image']
-        normalized.inputTypes = inputTypes.length > 0 ? inputTypes : ['text']
+        const inputTypes = Array.isArray(model?.inputTypes) ? [...new Set(model.inputTypes)] : ['text']
+        normalized.inputTypes = inputTypes.filter((item) => item === 'text' || item === 'image')
+        if (normalized.inputTypes.length === 0) normalized.inputTypes = ['text']
+        for (const key of ['inputPrice', 'outputPrice']) {
+          const value = model?.[key]
+          if (value === null || value === undefined || value === '') continue
+          const price = Number(value)
+          if (Number.isFinite(price) && price >= 0) normalized[key] = Math.round(price * 10000) / 10000
+        }
         return normalized
       })
       .filter(Boolean)
@@ -1401,6 +1613,45 @@ export function createSettingsState({ route }) {
     addProviderOpen.value = false
   }
 
+  function addCustomProvider() {
+    const pending = aiProviders.value.find((provider) => provider.custom && pendingProviders.value[provider.type])
+    if (pending) {
+      expandedProviders.value = { ...expandedProviders.value, [pending.type]: true }
+      addProviderOpen.value = false
+      return pending.type
+    }
+    if (aiProviders.value.filter((provider) => provider.custom).length >= CUSTOM_PROVIDER_LIMIT) return ''
+    const type = createCustomProviderId(aiProviders.value.map((provider) => provider.type))
+    const provider = {
+      type,
+      name: t('自定义服务商'),
+      description: t('自定义 OpenAI 兼容服务商'),
+      requiresGroupId: false,
+      requiresEndpointId: false,
+      requiresApiKey: true,
+      docsUrl: '',
+      envKey: '',
+      hasEnvKey: false,
+      baseUrl: '',
+      defaultBaseUrl: '',
+      custom: true,
+      models: [],
+      defaultModel: '',
+      hasApiKey: false
+    }
+    aiProviders.value = [...aiProviders.value, provider]
+    aiApiKeys.value = { ...aiApiKeys.value, [type]: '' }
+    aiBaseUrls.value = { ...aiBaseUrls.value, [type]: '' }
+    modelConfigs.value = { ...modelConfigs.value, [type]: { default: '', models: [] } }
+    initialModelConfigs.value = { ...initialModelConfigs.value, [type]: { default: '', models: [] } }
+    modelConfigSources.value = { ...modelConfigSources.value, [type]: 'builtin' }
+    pendingProviders.value = { ...pendingProviders.value, [type]: true }
+    expandedProviders.value = { ...expandedProviders.value, [type]: true }
+    if (!aiProvider.value || !hasProviderKey(aiProvider.value)) aiProvider.value = type
+    addProviderOpen.value = false
+    return type
+  }
+
   function requestRemoveProvider(provider) {
     removeProviderTarget.value = provider.type
   }
@@ -1447,17 +1698,21 @@ export function createSettingsState({ route }) {
 
     providerSaving.value = { ...providerSaving.value, [type]: true }
     try {
-      const success = await patchConfig({
+      const patch = {
         ai: {
           provider: nextAiProvider,
           keys: nextApiKeys,
           base_urls: nextBaseUrls,
           models: nextModels,
-          fallback: {
-            models: nextFallbackModels
-          }
+          fallback: { models: nextFallbackModels }
         }
-      })
+      }
+      if (provider.custom) {
+        patch.ai.custom_providers = aiProviders.value
+          .filter((item) => item.custom && item.type !== type)
+          .map((item) => ({ id: item.type, name: String(item.name || '').trim() || t('自定义服务商') }))
+      }
+      const success = await patchConfig(patch)
       if (!success) {
         showError(t('移除失败，请检查配置'))
         return
@@ -1554,7 +1809,7 @@ export function createSettingsState({ route }) {
   }
 
   function currentInputTypes(model) {
-    if (!Array.isArray(model.inputTypes) || model.inputTypes.length === 0) return ['text', 'image']
+    if (!Array.isArray(model.inputTypes) || model.inputTypes.length === 0) return ['text']
     return model.inputTypes
   }
 
@@ -1669,6 +1924,18 @@ export function createSettingsState({ route }) {
     showApiKey.value = { ...showApiKey.value, [type]: true }
   }
 
+  watch(
+    () => route.query.tab,
+    (tabParam) => {
+      const resolved = resolveTabId(typeof tabParam === 'string' ? tabParam : '')
+      if (!resolved || resolved === activeTab.value || !menuItems.some((item) => item.id === resolved)) return
+      void flushAutoSave(false, autoSaveKind())
+      tabHistory.value = []
+      tabForwardHistory.value = []
+      activeTab.value = resolved
+    }
+  )
+
   onMounted(async () => {
     removeSettingsTabListener = onSettingsTab((tab) => {
       const resolved = resolveTabId(tab)
@@ -1743,6 +2010,28 @@ export function createSettingsState({ route }) {
     applyThemeStyle(themeStyle.value)
     fontSize.value = normalizeFontSizePreference(config.appearance.font_size || getFontSizePreference())
     applyFontSize(fontSize.value)
+    fontFamily.value = normalizeFontFamilyPreference(config.appearance.font_family || getFontFamilyPreference())
+    applyFontFamily(fontFamily.value)
+    contentWidth.value = normalizeContentWidthPreference(config.appearance.content_width || getContentWidthPreference())
+    applyContentWidth(contentWidth.value)
+    backgroundSize.value = normalizeBackgroundSizePreference(
+      config.appearance.background_size || getBackgroundSizePreference()
+    )
+    backgroundOpacity.value = normalizeBackgroundOpacityPreference(
+      config.appearance.background_opacity ?? getBackgroundOpacityPreference()
+    )
+    backgroundBlur.value = normalizeBackgroundBlurPreference(
+      config.appearance.background_blur ?? getBackgroundBlurPreference()
+    )
+    applyBackgroundSettings({
+      size: backgroundSize.value,
+      opacity: backgroundOpacity.value,
+      blur: backgroundBlur.value
+    })
+    backgroundImage.value = config.appearance.background_image || ''
+    void syncBackgroundImage(backgroundImage.value).then((url) => {
+      backgroundPreview.value = url
+    })
     language.value = config.appearance.language || DEFAULT_LOCALE
     setLocale(language.value)
     aiProvider.value = config.ai.provider || 'bailian'
@@ -1776,8 +2065,19 @@ export function createSettingsState({ route }) {
     const scenarioModels = config.ai.agent.scenario_models || {}
     scenarioPlanner.value = typeof scenarioModels.planner === 'string' ? scenarioModels.planner : ''
     scenarioCompression.value = typeof scenarioModels.compression === 'string' ? scenarioModels.compression : ''
+    scenarioInline.value = typeof scenarioModels.inline === 'string' ? scenarioModels.inline : ''
     toolPolicy.value = normalizeToolPolicy(config.ai.agent.tool_policy)
+    aiToolAllowlist.value = normalizeToolAllowlist(config.ai.agent.tool_allowlist || [])
+    aiMcpToolGrants.value = normalizeMcpToolGrants(config.ai.agent.mcp_tool_grants || [])
     aiTimeout.value = String(normalizeAiTimeout(config.ai.timeout))
+    const retryConfig = normalizeAiRetryConfig(config.ai.retry)
+    retryAttempts.value = String(retryConfig.attempts)
+    retryBaseDelay.value = String(retryConfig.baseDelayMs)
+    usageShow.value = normalizeAiUsageConfig(config.ai.usage).show
+    logLevel.value = normalizeLogLevel(config.app?.log_level)
+    const monthlyBudget = normalizeMonthlyBudget(config.ai.monthly_budget)
+    aiMonthlyBudget.value = monthlyBudget > 0 ? String(monthlyBudget) : ''
+    void refreshAiBudgetStatus()
     aiCompressThreshold.value = String(normalizeAiCompressThreshold(config.ai.context.compress_threshold))
     aiCompressKeepRecent.value = String(normalizeAiCompressKeepRecent(config.ai.context.keep_recent))
     aiMaxAttachments.value = String(normalizeAiMaxAttachments(config.ai.attachments.max_count))
@@ -1794,6 +2094,26 @@ export function createSettingsState({ route }) {
     databaseRefreshInterval.value = String(normalizeDatabaseRefreshInterval(config.database.refresh_interval))
     databaseTransferBatchSize.value = String(normalizeDatabaseTransferBatchSize(config.database.transfer_batch_size))
     databaseHistoryLimit.value = String(normalizeDatabaseHistoryLimit(config.database.history_limit))
+    databaseQueryTimeout.value = String(normalizeDatabaseQueryTimeout(config.database.query_timeout))
+    databaseQueryAutoLimit.value = config.database.query_auto_limit !== false
+    databaseQueryLimitRows.value = String(normalizeDatabaseQueryLimit(config.database.query_limit_rows))
+    databaseExportRows.value = String(normalizeDatabaseExportRows(config.database.export_default_rows))
+    databaseAuditMaxMb.value = String(normalizeDatabaseAuditMaxMb(config.database.audit_max_mb))
+    databaseDefaultReadonly.value = config.database.default_readonly === true
+    databaseAutoReconnect.value = config.database.auto_reconnect !== false
+    databasePausePollingHidden.value = config.database.pause_polling_hidden !== false
+    databaseEditorFontSize.value = String(normalizeDatabaseEditorConfig(config.database.editor).font_size)
+    databaseEditorTabSize.value = String(normalizeDatabaseEditorConfig(config.database.editor).tab_size)
+    databaseNullText.value = normalizeDatabaseNullText(config.database.null_text)
+    databaseDateFormat.value = normalizeDatabaseDateFormat(config.database.date_format)
+    databaseRowDensity.value = normalizeDatabaseRowDensity(config.database.row_density)
+    databaseStopOnError.value = config.database.stop_on_error === true
+    databaseExactCount.value = config.database.exact_count === true
+    databaseExportDelimiter.value = normalizeDatabaseExportDelimiter(config.database.export_delimiter)
+    databaseExportEncoding.value = normalizeDatabaseExportEncoding(config.database.export_encoding)
+    databaseExportHeader.value = config.database.export_header !== false
+    databaseImportEncoding.value = normalizeDatabaseImportEncoding(config.database.import_encoding)
+    databaseImportTransaction.value = config.database.import_transaction !== false
 
     const providers = await getAiProviders()
     aiProviders.value = providers || []
@@ -1837,6 +2157,61 @@ export function createSettingsState({ route }) {
   function selectFontSize(value) {
     fontSize.value = normalizeFontSizePreference(value)
     applyFontSize(fontSize.value)
+  }
+
+  function selectFontFamily(value) {
+    fontFamily.value = normalizeFontFamilyPreference(value)
+    applyFontFamily(fontFamily.value)
+  }
+
+  function selectContentWidth(value) {
+    contentWidth.value = normalizeContentWidthPreference(value)
+    applyContentWidth(contentWidth.value)
+  }
+
+  function selectBackgroundSize(value) {
+    backgroundSize.value = normalizeBackgroundSizePreference(value)
+    applyBackgroundSettings({ size: backgroundSize.value })
+  }
+
+  function updateBackgroundOpacity(value) {
+    backgroundOpacity.value = normalizeBackgroundOpacityPreference(value)
+    applyBackgroundSettings({ opacity: backgroundOpacity.value })
+  }
+
+  function updateBackgroundBlur(value) {
+    backgroundBlur.value = normalizeBackgroundBlurPreference(value)
+    applyBackgroundSettings({ blur: backgroundBlur.value })
+  }
+
+  async function chooseBackgroundImage() {
+    try {
+      const result = await appearanceBackgroundSelect()
+      if (result?.canceled) return
+      if (!result?.success) {
+        showError(result?.error || t('选择背景图片失败'))
+        return
+      }
+      backgroundImage.value = result.fileName
+      backgroundPreview.value = applySelectedBackground(result)
+    } catch (e) {
+      showError(t('选择背景图片失败: {error}', { error: e.message }))
+    }
+  }
+
+  async function removeBackgroundImage() {
+    try {
+      const result = await appearanceBackgroundClear()
+      if (!result?.success) {
+        showError(t('清除背景图片失败'))
+        return
+      }
+      backgroundImage.value = ''
+      backgroundPreview.value = ''
+      clearBackgroundImage()
+    } catch (e) {
+      showError(t('清除背景图片失败: {error}', { error: e.message }))
+    }
   }
 
   function isDragEnabled(list) {
@@ -1999,6 +2374,9 @@ export function createSettingsState({ route }) {
     if (scenarioCompression.value.trim() && !parseScenarioModel(scenarioCompression.value.trim())) {
       return t('上下文压缩模型格式无效（应为 provider:model）')
     }
+    if (scenarioInline.value.trim() && !parseScenarioModel(scenarioInline.value.trim())) {
+      return t('就地 AI 模型格式无效（应为 provider:model）')
+    }
     if (aiTemperature.value !== '') {
       const temperature = Number(aiTemperature.value)
       if (!Number.isFinite(temperature) || temperature < 0 || temperature > 2) {
@@ -2034,13 +2412,23 @@ export function createSettingsState({ route }) {
     return ''
   }
 
+  async function refreshAiBudgetStatus() {
+    try {
+      const status = await getAiBudgetStatus()
+      aiBudgetStatus.value = status && typeof status === 'object' ? status : null
+    } catch {
+      aiBudgetStatus.value = null
+    }
+  }
+
   function buildAutoSavePayload(kind) {
     if (kind === 'general') {
       return {
         app: {
           auto_start: autoStart.value,
           close_action: closeAction.value,
-          recent_tools_limit: normalizeRecentToolsLimit(recentToolsLimit.value)
+          recent_tools_limit: normalizeRecentToolsLimit(recentToolsLimit.value),
+          log_level: normalizeLogLevel(logLevel.value)
         },
         update: {
           auto_update: autoUpdate.value,
@@ -2050,6 +2438,12 @@ export function createSettingsState({ route }) {
           theme: theme.value,
           theme_style: themeStyle.value,
           font_size: fontSize.value,
+          font_family: fontFamily.value,
+          content_width: contentWidth.value,
+          background_image: backgroundImage.value,
+          background_size: backgroundSize.value,
+          background_opacity: backgroundOpacity.value,
+          background_blur: backgroundBlur.value,
           language: language.value
         },
         notifications: { ...notifications.value },
@@ -2064,6 +2458,11 @@ export function createSettingsState({ route }) {
         ai: {
           provider: aiProvider.value,
           timeout: normalizeAiTimeout(aiTimeout.value),
+          retry: {
+            attempts: Number(retryAttempts.value),
+            base_delay_ms: Number(retryBaseDelay.value)
+          },
+          monthly_budget: normalizeMonthlyBudget(aiMonthlyBudget.value),
           fallback: {
             enabled: fallbackEnabled.value,
             models: normalizedFallbackModels()
@@ -2076,6 +2475,7 @@ export function createSettingsState({ route }) {
         ai: {
           persona: aiPersona.value.trim(),
           temperature: aiTemperature.value === '' ? null : Number(aiTemperature.value),
+          usage: { show: usageShow.value },
           context: {
             compress_threshold: normalizeAiCompressThreshold(aiCompressThreshold.value),
             keep_recent: normalizeAiCompressKeepRecent(aiCompressKeepRecent.value)
@@ -2092,9 +2492,12 @@ export function createSettingsState({ route }) {
             max_parallel_tools: normalizeAiAgentParallelTools(agentParallelTools.value),
             scenario_models: {
               planner: scenarioPlanner.value.trim(),
-              compression: scenarioCompression.value.trim()
+              compression: scenarioCompression.value.trim(),
+              inline: scenarioInline.value.trim()
             },
-            tool_policy: normalizeToolPolicy(toolPolicy.value)
+            tool_policy: normalizeToolPolicy(toolPolicy.value),
+            tool_allowlist: normalizeToolAllowlist(aiToolAllowlist.value),
+            mcp_tool_grants: normalizeMcpToolGrants(aiMcpToolGrants.value)
           },
           tool_result: {
             max_kb: normalizeAiToolResultMaxKb(toolResultMaxKb.value),
@@ -2118,7 +2521,29 @@ export function createSettingsState({ route }) {
           refresh_interval: normalizeDatabaseRefreshInterval(databaseRefreshInterval.value),
           transfer_batch_size: normalizeDatabaseTransferBatchSize(databaseTransferBatchSize.value),
           history_limit: normalizeDatabaseHistoryLimit(databaseHistoryLimit.value),
-          editor: { ...databaseEditor.value }
+          query_timeout: normalizeDatabaseQueryTimeout(databaseQueryTimeout.value),
+          query_auto_limit: databaseQueryAutoLimit.value,
+          query_limit_rows: normalizeDatabaseQueryLimit(databaseQueryLimitRows.value),
+          export_default_rows: normalizeDatabaseExportRows(databaseExportRows.value),
+          export_delimiter: normalizeDatabaseExportDelimiter(databaseExportDelimiter.value),
+          export_encoding: normalizeDatabaseExportEncoding(databaseExportEncoding.value),
+          export_header: databaseExportHeader.value,
+          import_encoding: normalizeDatabaseImportEncoding(databaseImportEncoding.value),
+          import_transaction: databaseImportTransaction.value,
+          null_text: normalizeDatabaseNullText(databaseNullText.value),
+          date_format: normalizeDatabaseDateFormat(databaseDateFormat.value),
+          row_density: normalizeDatabaseRowDensity(databaseRowDensity.value),
+          stop_on_error: databaseStopOnError.value,
+          exact_count: databaseExactCount.value,
+          audit_max_mb: normalizeDatabaseAuditMaxMb(databaseAuditMaxMb.value),
+          default_readonly: databaseDefaultReadonly.value,
+          auto_reconnect: databaseAutoReconnect.value,
+          pause_polling_hidden: databasePausePollingHidden.value,
+          editor: {
+            ...databaseEditor.value,
+            font_size: normalizeDatabaseEditorConfig({ font_size: databaseEditorFontSize.value }).font_size,
+            tab_size: normalizeDatabaseEditorConfig({ tab_size: databaseEditorTabSize.value }).tab_size
+          }
         }
       }
     }
@@ -2242,6 +2667,7 @@ export function createSettingsState({ route }) {
     JSON.stringify([
       autoUpdate.value,
       autoStart.value,
+      logLevel.value,
       closeAction.value,
       updateCheckInterval.value,
       recentToolsLimit.value,
@@ -2251,14 +2677,25 @@ export function createSettingsState({ route }) {
       theme.value,
       themeStyle.value,
       fontSize.value,
+      fontFamily.value,
+      contentWidth.value,
+      backgroundImage.value,
+      backgroundSize.value,
+      backgroundOpacity.value,
+      backgroundBlur.value,
       language.value,
       aiTimeout.value,
+      retryAttempts.value,
+      retryBaseDelay.value,
+      aiMonthlyBudget.value,
+      usageShow.value,
       fallbackEnabled.value,
       fallbackModels.value,
       aiPersona.value,
       aiTemperature.value,
       scenarioPlanner.value,
       scenarioCompression.value,
+      scenarioInline.value,
       aiCompressThreshold.value,
       aiCompressKeepRecent.value,
       aiMaxAttachments.value,
@@ -2272,10 +2709,32 @@ export function createSettingsState({ route }) {
       toolResultRunKb.value,
       toolResultRetentionDays.value,
       toolPolicy.value,
+      aiToolAllowlist.value,
+      aiMcpToolGrants.value,
       databasePageSize.value,
       databaseRefreshInterval.value,
       databaseTransferBatchSize.value,
       databaseHistoryLimit.value,
+      databaseQueryTimeout.value,
+      databaseQueryAutoLimit.value,
+      databaseQueryLimitRows.value,
+      databaseExportRows.value,
+      databaseExportDelimiter.value,
+      databaseExportEncoding.value,
+      databaseExportHeader.value,
+      databaseImportEncoding.value,
+      databaseImportTransaction.value,
+      databaseNullText.value,
+      databaseDateFormat.value,
+      databaseRowDensity.value,
+      databaseStopOnError.value,
+      databaseExactCount.value,
+      databaseAuditMaxMb.value,
+      databaseDefaultReadonly.value,
+      databaseAutoReconnect.value,
+      databasePausePollingHidden.value,
+      databaseEditorFontSize.value,
+      databaseEditorTabSize.value,
       databaseSafeMode.value,
       databaseAuditEnabled.value,
       databaseAuditStrict.value,
@@ -2444,6 +2903,63 @@ export function createSettingsState({ route }) {
     testingApiKey.value = { ...testingApiKey.value, [type]: false }
   }
 
+  async function testModel(provider, modelId) {
+    const type = provider.type
+    const model = String(modelId || '').trim()
+    if (!model) {
+      showError(t('请先填写模型 ID'))
+      return
+    }
+    const key = `${type}::${model}`
+    testingModel.value = { ...testingModel.value, [key]: true }
+    modelTestResults.value = { ...modelTestResults.value, [key]: null }
+    try {
+      const result = await aiTestModel(type, model, (aiApiKeys.value[type] || '').trim(), {
+        baseUrl: (aiBaseUrls.value[type] || '').trim()
+      })
+      const ok = typeof result === 'object' && result !== null ? result.valid === true : Boolean(result)
+      const detail = typeof result === 'object' && result !== null ? String(result.error || '').trim() : ''
+      const status =
+        typeof result === 'object' && result !== null && result.status
+          ? t('（HTTP {status}）', { status: result.status })
+          : ''
+      const message = ok
+        ? t('{model} 连接正常', { model })
+        : detail
+          ? t('{model} 连接失败{status}：{detail}', { model, status, detail })
+          : t('{model} 连接失败，请检查模型 ID 与密钥', { model })
+      modelTestResults.value = { ...modelTestResults.value, [key]: { success: ok, message } }
+      if (ok) showSuccess(message)
+      else showError(message)
+    } catch (e) {
+      const message = t('{model} 连接失败：{error}', { model, error: e.message })
+      modelTestResults.value = { ...modelTestResults.value, [key]: { success: false, message } }
+      showError(message)
+    } finally {
+      testingModel.value = { ...testingModel.value, [key]: false }
+    }
+  }
+
+  async function openSystemPromptPreview() {
+    systemPromptDialog.value = { visible: true, loading: true, prompt: '', error: '' }
+    try {
+      const result = await aiSystemPrompt({ toolsEnabled: true })
+      const error = result?.success === false ? String(result.error || t('加载系统提示词失败')) : ''
+      systemPromptDialog.value = {
+        visible: true,
+        loading: false,
+        prompt: error ? '' : String(result?.prompt || ''),
+        error
+      }
+    } catch (e) {
+      systemPromptDialog.value = { visible: true, loading: false, prompt: '', error: e.message }
+    }
+  }
+
+  function closeSystemPromptPreview() {
+    systemPromptDialog.value = { ...systemPromptDialog.value, visible: false }
+  }
+
   function setModelFetchState(type, state) {
     if (state.fetching !== undefined) {
       modelFetching.value = { ...modelFetching.value, [type]: Boolean(state.fetching) }
@@ -2466,7 +2982,9 @@ export function createSettingsState({ route }) {
           name: existing.name || model.name,
           contextWindow: existing.contextWindow,
           maxOutput: existing.maxOutput,
-          inputTypes: existing.inputTypes
+          inputTypes: existing.inputTypes,
+          inputPrice: existing.inputPrice,
+          outputPrice: existing.outputPrice
         }
       })
     )
@@ -2607,9 +3125,17 @@ export function createSettingsState({ route }) {
     const type = provider.type
     const config = modelConfigs.value[type]
     if (!config) return
+    const isCustom = provider.custom === true
+    const customName = isCustom ? String(provider.name || '').trim() : ''
+
+    if (isCustom && !customName) {
+      showError(t('请填写自定义服务商的名称'))
+      return
+    }
 
     if (
       pendingProviders.value[type] &&
+      !isCustom &&
       !hasStoredApiKey(type) &&
       !provider.hasEnvKey &&
       provider.requiresApiKey !== false
@@ -2619,6 +3145,10 @@ export function createSettingsState({ route }) {
     }
 
     const baseUrl = (aiBaseUrls.value[type] || '').trim()
+    if (isCustom && !baseUrl) {
+      showError(t('请填写自定义服务商的 API 地址'))
+      return
+    }
     if (!isValidBaseUrl(baseUrl)) {
       showError(t('{name} 的 API 地址必须是有效的 http(s) URL', { name: t(provider.name) }))
       return
@@ -2650,20 +3180,31 @@ export function createSettingsState({ route }) {
     if (baseUrl) nextBaseUrls[type] = baseUrl.replace(/\/+$/, '')
     else nextBaseUrls[type] = ''
 
+    const nextCustomProviders = isCustom
+      ? aiProviders.value
+          .filter((item) => item.custom)
+          .map((item) => ({
+            id: item.type,
+            name: item.type === type ? customName : String(item.name || '').trim() || t('自定义服务商')
+          }))
+      : null
+
     providerSaving.value = { ...providerSaving.value, [type]: true }
     try {
       const nextAiProvider = visibleProviders.value.some((item) => item.type === aiProvider.value)
         ? aiProvider.value
         : type
       aiProvider.value = nextAiProvider
-      const success = await patchConfig({
+      const patch = {
         ai: {
           provider: nextAiProvider,
           keys: nextApiKeys,
           base_urls: nextBaseUrls,
           models: nextModels
         }
-      })
+      }
+      if (nextCustomProviders) patch.ai.custom_providers = nextCustomProviders
+      const success = await patchConfig(patch)
       if (!success) {
         showError(t('保存失败，请检查配置'))
         return
@@ -2746,12 +3287,14 @@ export function createSettingsState({ route }) {
     activeMeta,
     activeTab,
     addDatabase,
+    addCustomProvider,
     addFallbackModel,
     addModel,
     addProvider,
     addProviderOpen,
     addScriptType,
     addableProviders,
+    canAddCustomProvider,
     agentMaxIterations,
     agentMaxIterationsOptions,
     agentParallelTools,
@@ -2779,12 +3322,22 @@ export function createSettingsState({ route }) {
     aiTemperature,
     aiTimeout,
     aiTimeoutOptions,
+    retryAttempts,
+    retryAttemptsOptions,
+    retryBaseDelay,
+    retryBaseDelayOptions,
+    usageShow,
+    aiMonthlyBudget,
+    aiBudgetStatus,
+    refreshAiBudgetStatus,
     apiKeyTestResult,
     appliedPresetId,
     applyAiPreset,
     author,
     autoStart,
     autoUpdate,
+    logLevel,
+    logLevelOptions,
     basePath,
     canGoBackTab,
     canGoForwardTab,
@@ -2808,19 +3361,51 @@ export function createSettingsState({ route }) {
     confirmSettingsConfigImport,
     cancelManagedProfileConfirm,
     databaseAuditEnabled,
+    databaseAuditMaxMb,
+    databaseAuditMaxMbOptions,
     databaseAuditRules,
     databaseAuditStrict,
+    databaseAutoReconnect,
+    databaseDateFormat,
+    databaseDateFormatOptions,
+    databaseDefaultReadonly,
     databaseEditor,
+    databaseEditorFontSize,
+    databaseEditorFontSizeOptions,
     databaseEditorOptions,
+    databaseEditorTabSize,
+    databaseEditorTabSizeOptions,
     databaseEditorThemes,
+    databaseExactCount,
+    databaseExportDelimiter,
+    databaseExportDelimiterOptions,
+    databaseExportEncoding,
+    databaseExportEncodingOptions,
+    databaseExportHeader,
+    databaseExportRows,
+    databaseExportRowsOptions,
     databaseHistoryLimit,
     databaseHistoryLimitOptions,
+    databaseImportEncoding,
+    databaseImportEncodingOptions,
+    databaseImportTransaction,
+    databaseNullText,
+    databaseNullTextOptions,
     databaseOperationLogEnabled,
     databasePageSize,
     databasePageSizeOptions,
+    databasePausePollingHidden,
+    databaseQueryAutoLimit,
+    databaseQueryLimitRows,
+    databaseQueryLimitRowsOptions,
+    databaseQueryTimeout,
+    databaseQueryTimeoutOptions,
     databaseRefreshInterval,
     databaseRefreshIntervalOptions,
+    databaseRowDensity,
+    databaseRowDensityOptions,
     databaseSafeMode,
+    databaseStopOnError,
     databaseTransferBatchSize,
     databaseTransferBatchSizeOptions,
     databases,
@@ -2841,6 +3426,25 @@ export function createSettingsState({ route }) {
     fallbackModels,
     fontSize,
     fontSizeOptions,
+    fontFamily,
+    fontFamilyOptions,
+    contentWidth,
+    contentWidthOptions,
+    backgroundImage,
+    backgroundPreview,
+    backgroundSize,
+    backgroundSizeOptions,
+    backgroundOpacity,
+    backgroundOpacityRange,
+    backgroundBlur,
+    backgroundBlurRange,
+    chooseBackgroundImage,
+    removeBackgroundImage,
+    selectBackgroundSize,
+    updateBackgroundOpacity,
+    updateBackgroundBlur,
+    selectFontFamily,
+    selectContentWidth,
     goBackTab,
     goForwardTab,
     hasInputType,
@@ -2940,6 +3544,7 @@ export function createSettingsState({ route }) {
     defaultShortcuts,
     restoreShortcut,
     scenarioCompression,
+    scenarioInline,
     scenarioModelOptions,
     scenarioPlanner,
     scriptTypes,
@@ -2964,6 +3569,12 @@ export function createSettingsState({ route }) {
     swatchStyle,
     testApiKey,
     testingApiKey,
+    testModel,
+    testingModel,
+    modelTestResults,
+    openSystemPromptPreview,
+    closeSystemPromptPreview,
+    systemPromptDialog,
     textEditApp,
     textEditorOptions,
     theme,
@@ -2979,6 +3590,8 @@ export function createSettingsState({ route }) {
     toolPolicy,
     toolPolicyHint,
     toolPolicyOptions,
+    aiToolAllowlist,
+    aiMcpToolGrants,
     toolResultMaxKb,
     toolResultMaxKbOptions,
     toolResultRetentionDays,

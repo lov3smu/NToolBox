@@ -5,6 +5,9 @@ import { t } from '../../i18n.js'
 import { createSshTunnel } from '../sshTunnel.js'
 import { convertQuestionMarksToDollar } from '../../../../shared/sqlPlaceholders.js'
 import { getDialect, qualifyTable } from './dialect.js'
+import { buildPostgresAlterStatements } from './postgresAlter.js'
+
+export { buildPostgresAlterStatements }
 
 const { Pool, Client } = pg
 
@@ -59,6 +62,7 @@ function buildPoolConfig(config, host, port, database) {
   }
   const timeout = toMillis(config.connectTimeout)
   if (timeout) poolConfig.connectionTimeoutMillis = timeout
+  if (config.readOnly) poolConfig.options = '-c default_transaction_read_only=on'
   const ssl = buildSslOptions(config)
   if (ssl) poolConfig.ssl = ssl
   return poolConfig
@@ -716,6 +720,53 @@ export async function explainPostgresQuery(entry, database, sql) {
     // JSON 计划不可用时忽略
   }
   return { success: true, rows, json }
+}
+
+async function loadPostgresPrimaryKeyName(entry, database, tableName) {
+  const pool = getPgPool(entry, database)
+  const schema = schemaOf(entry.config)
+  const result = await pool.query(
+    `SELECT con.conname AS name
+     FROM pg_constraint con
+     JOIN pg_class c ON c.oid = con.conrelid
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = ? AND c.relname = ? AND con.contype = 'p'
+     LIMIT 1`,
+    [schema, tableName]
+  )
+  return result.rows[0]?.name || ''
+}
+
+export async function buildPostgresTableDesign(entry, database, tableName, operations = {}) {
+  const schema = schemaOf(entry.config)
+  const [columns, primaryKeyName] = await Promise.all([
+    loadPostgresColumns(entry, database, tableName),
+    loadPostgresPrimaryKeyName(entry, database, tableName)
+  ])
+  if (!columns.length) throw new Error(t('表不存在'))
+  const tableRef = `${IDENT.quote(schema)}.${IDENT.quote(tableName)}`
+  return buildPostgresAlterStatements({ schema, tableName, tableRef, primaryKeyName, columns, operations })
+}
+
+export async function runPostgresStatements(entry, database, statements) {
+  const pool = getPgPool(entry, database)
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    for (const sql of statements) {
+      await client.query(sql)
+    }
+    await client.query('COMMIT')
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK')
+    } catch {
+      // 回滚失败时保留原始错误
+    }
+    throw error
+  } finally {
+    client.release()
+  }
 }
 
 export async function cancelPostgresQuery(entry, backendPid) {

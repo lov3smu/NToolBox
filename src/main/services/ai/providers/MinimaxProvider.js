@@ -11,8 +11,8 @@ class MinimaxProvider extends BaseProvider {
       modelsPath: '/v1/models',
       validateModel: 'MiniMax-M3',
       models: [
-        { id: 'MiniMax-M3.1-Flash', name: 'MiniMax-M3.1-Flash', contextWindow: 1000000 },
-        { id: 'MiniMax-M3', name: 'MiniMax-M3', contextWindow: 1000000 }
+        { id: 'MiniMax-M3.1-Flash', name: 'MiniMax-M3.1-Flash', contextWindow: 1000000, inputTypes: ['text', 'image'] },
+        { id: 'MiniMax-M3', name: 'MiniMax-M3', contextWindow: 1000000, inputTypes: ['text', 'image'] }
       ],
       defaultModel: 'MiniMax-M3',
       thinkingStyle: getThinkingStyle('minimax'),

@@ -28,6 +28,7 @@ describe('插件包 manifest', () => {
       connectors: [
         {
           name: 'notion',
+          type: 'stdio',
           command: 'npx',
           args: ['-y', '@notionhq/notion-mcp-server'],
           env: { NOTION_TOKEN: 'x' },

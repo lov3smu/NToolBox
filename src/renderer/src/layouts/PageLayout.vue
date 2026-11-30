@@ -35,7 +35,7 @@
       </div>
     </header>
 
-    <div v-if="$slots.actions" class="page-toolbar">
+    <div v-if="$slots.actions && showToolbar" class="page-toolbar">
       <slot name="actions" />
     </div>
 
@@ -58,7 +58,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   subtitle: { type: String, default: '' },
   maxWidth: { type: [Number, String], default: 'none' },
-  pageClass: { type: String, default: '' }
+  pageClass: { type: String, default: '' },
+  showToolbar: { type: Boolean, default: true }
 })
 
 const secondaryPane = inject(SPLIT_SECONDARY_KEY, null)

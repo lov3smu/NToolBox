@@ -7,55 +7,57 @@
     <div class="dialog dialog-wide schema-diff-dialog">
       <div class="dialog-header">
         <h3>{{ t('结构对比') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeSchemaDiffDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeSchemaDiffDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content schema-diff-body">
         <div class="schema-diff-form">
           <div class="schema-diff-side">
             <div class="form-group">
               <label>{{ t('源连接') }}</label>
-              <select v-model="schemaDiffDialog.connectionName" class="select-field" @change="onSourceConnectionChange">
-                <option value="">{{ t('请选择') }}</option>
-                <option v-for="conn in connections" :key="conn.name" :value="conn.name">{{ conn.name }}</option>
-              </select>
+              <AppSelect
+                v-model="schemaDiffDialog.connectionName"
+                block
+                :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
+                @change="onSourceConnectionChange"
+              />
             </div>
             <div class="form-group">
               <label>{{ t('源数据库（以此为准）') }}</label>
-              <select v-model="schemaDiffDialog.database" class="select-field">
-                <option value="">{{ t('请选择') }}</option>
-                <option v-for="db in sourceDatabases" :key="db" :value="db">{{ db }}</option>
-              </select>
+              <AppSelect
+                v-model="schemaDiffDialog.database"
+                block
+                :options="[{ value: '', label: t('请选择') }, ...sourceDatabases]"
+              />
             </div>
           </div>
           <div class="schema-diff-arrow">→</div>
           <div class="schema-diff-side">
             <div class="form-group">
               <label>{{ t('目标连接') }}</label>
-              <select
+              <AppSelect
                 v-model="schemaDiffDialog.targetConnectionName"
-                class="select-field"
+                block
+                :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
                 @change="onTargetConnectionChange"
-              >
-                <option value="">{{ t('请选择') }}</option>
-                <option v-for="conn in connections" :key="conn.name" :value="conn.name">{{ conn.name }}</option>
-              </select>
+              />
             </div>
             <div class="form-group">
               <label>{{ t('目标数据库（待同步）') }}</label>
-              <select v-model="schemaDiffDialog.targetDatabase" class="select-field">
-                <option value="">{{ t('请选择') }}</option>
-                <option v-for="db in targetDatabases" :key="db" :value="db">{{ db }}</option>
-              </select>
+              <AppSelect
+                v-model="schemaDiffDialog.targetDatabase"
+                block
+                :options="[{ value: '', label: t('请选择') }, ...targetDatabases]"
+              />
             </div>
           </div>
         </div>
 
         <div class="schema-diff-actions">
-          <button class="btn btn-primary" :disabled="schemaDiffDialog.loading" @click="compareSchemaDiff">
+          <AppButton variant="primary" :disabled="schemaDiffDialog.loading" @click="compareSchemaDiff">
             {{ schemaDiffDialog.loading ? t('对比中...') : t('开始对比') }}
-          </button>
+          </AppButton>
           <span v-if="schemaDiffDialog.result" class="schema-diff-hint">
             {{ t('对比完成，生成') }} {{ schemaDiffDialog.result.statements.length }} {{ t('条同步语句') }}
           </span>
@@ -128,14 +130,10 @@
         </template>
       </div>
       <div class="dialog-footer">
-        <button
-          class="btn btn-secondary"
-          :disabled="!schemaDiffDialog.result?.statements.length"
-          @click="copySchemaDiffSql"
-        >
+        <AppButton :disabled="!schemaDiffDialog.result?.statements.length" @click="copySchemaDiffSql">
           {{ t('复制 SQL') }}
-        </button>
-        <button class="btn btn-primary" @click="closeSchemaDiffDialog">{{ t('关闭') }}</button>
+        </AppButton>
+        <AppButton variant="primary" @click="closeSchemaDiffDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -146,6 +144,8 @@ import { t } from '@/i18n'
 import { computed, inject, watch } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSelect from '@/components/AppSelect.vue'
 const databaseStore = inject('database')
 const {
   closeSchemaDiffDialog,

@@ -35,7 +35,7 @@ const POSTGRES_CAPABILITIES = Object.freeze({
   backup: false,
   schemaDiff: false,
   er: true,
-  tableDesigner: false,
+  tableDesigner: true,
   createTable: false,
   transfer: true,
   explain: true,

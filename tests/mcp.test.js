@@ -1,5 +1,7 @@
+import fs from 'node:fs'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createRequire } from 'node:module'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
   app: { getPath: () => path.join(process.cwd(), '.tmp-mcp-test') }
@@ -15,6 +17,8 @@ vi.mock('../src/main/utils/index.js', () => ({
 
 import {
   callMcpTool,
+  clearMcpAuditLog,
+  getMcpAuditLog,
   getMcpStatus,
   getMcpToolDefinitions,
   initMcp,
@@ -23,6 +27,7 @@ import {
 } from '../src/main/services/extensions/mcp.js'
 import { buildMcpToolName, normalizeMcpServers, parseMcpToolName, splitCommandLine } from '../src/shared/mcp.js'
 
+const requireCjs = createRequire(import.meta.url)
 const fixtureServer = path.join(__dirname, 'fixtures', 'mcpEchoServer.cjs')
 const crashServer = path.join(__dirname, 'fixtures', 'mcpCrashServer.cjs')
 
@@ -38,6 +43,8 @@ function fixtureConfig(overrides = {}) {
 
 afterEach(() => {
   stopMcp()
+  clearMcpAuditLog()
+  fs.rmSync(path.join(process.cwd(), '.tmp-mcp-test', 'mcp'), { recursive: true, force: true })
 })
 
 describe('MCP 服务', () => {
@@ -58,6 +65,23 @@ describe('MCP 服务', () => {
 
     const unknown = await callMcpTool('mcp__fixture__missing', {})
     expect(unknown.success).toBe(false)
+  })
+
+  it('工具调用写入调用审计并可清空', async () => {
+    await initMcp([fixtureConfig()])
+    await callMcpTool('mcp__fixture__echo', { text: 'audit' })
+    await callMcpTool('mcp__fixture__fail', {})
+
+    const entries = getMcpAuditLog()
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toEqual(
+      expect.objectContaining({ server: 'fixture', tool: 'fail', status: 'error', error: 'boom' })
+    )
+    expect(entries[1]).toEqual(expect.objectContaining({ tool: 'echo', status: 'ok', args: ['text'] }))
+    expect(typeof entries[0].durationMs).toBe('number')
+
+    clearMcpAuditLog()
+    expect(getMcpAuditLog()).toEqual([])
   })
 
   it('单个服务启动失败不影响其他服务', async () => {
@@ -128,11 +152,43 @@ describe('MCP 名称与配置规范化', () => {
     ])
     expect(server).toEqual({
       name: 'memory',
+      type: 'stdio',
       command: 'npx',
       args: ['-y', '@modelcontextprotocol/server-memory', '--verbose'],
       env: {},
       enabled: true
     })
+  })
+
+  it('规范化 HTTP/SSE 传输与请求头', () => {
+    const servers = normalizeMcpServers([
+      {
+        name: 'remote',
+        type: 'streamable-http',
+        url: ' https://example.com/mcp ',
+        headers: {
+          Authorization: 'Bearer token',
+          'X-Bad\n': 'value',
+          'x-trace': 42,
+          AUTHORIZATION: 'ignored'
+        }
+      },
+      { name: 'events', type: 'sse', url: 'https://example.com/sse' },
+      { name: 'no-url', type: 'http' },
+      { name: 'bad-scheme', type: 'http', url: 'ftp://example.com/mcp' },
+      { name: 'command-only', type: 'http', command: 'npx' }
+    ])
+
+    expect(servers).toEqual([
+      {
+        name: 'remote',
+        type: 'http',
+        url: 'https://example.com/mcp',
+        headers: { Authorization: 'Bearer token', 'x-trace': '42' },
+        enabled: true
+      },
+      { name: 'events', type: 'sse', url: 'https://example.com/sse', enabled: true }
+    ])
   })
 
   it('过滤非法与重复服务配置', () => {
@@ -147,10 +203,64 @@ describe('MCP 名称与配置规范化', () => {
     expect(servers).toHaveLength(1)
     expect(servers[0]).toEqual({
       name: 'filesystem',
+      type: 'stdio',
       command: 'npx',
       args: ['-y'],
       env: { TOKEN: '123' },
       enabled: true
     })
+  })
+})
+
+describe('MCP HTTP/SSE 传输', () => {
+  let fixture
+
+  beforeAll(async () => {
+    fixture = await requireCjs('./fixtures/mcpHttpServer.cjs').start()
+  })
+
+  afterAll(async () => {
+    stopMcp()
+    await fixture.close()
+  })
+
+  it('streamable HTTP：连接、列举并调用工具', async () => {
+    const status = await initMcp([{ name: 'web', type: 'http', url: `${fixture.base}/mcp` }])
+    expect(status[0]).toEqual(expect.objectContaining({ status: 'ready', type: 'http', toolCount: 2 }))
+
+    const ok = await callMcpTool('mcp__web__echo', { text: 'hi' })
+    expect(ok).toEqual(expect.objectContaining({ success: true, content: 'echo:hi' }))
+
+    const failed = await callMcpTool('mcp__web__fail', {})
+    expect(failed.success).toBe(false)
+    expect(failed.error).toBe('boom')
+  })
+
+  it('HTTP 以事件流返回响应时也能解析', async () => {
+    const status = await initMcp([{ name: 'stream', type: 'http', url: `${fixture.base}/mcp-stream` }])
+    expect(status[0]).toEqual(expect.objectContaining({ status: 'ready', type: 'http', toolCount: 2 }))
+
+    const ok = await callMcpTool('mcp__stream__echo', { text: 'sse-body' })
+    expect(ok).toEqual(expect.objectContaining({ success: true, content: 'echo:sse-body' }))
+  })
+
+  it('SSE 传输：endpoint 事件后通过消息通道调用', async () => {
+    const status = await initMcp([{ name: 'events', type: 'sse', url: `${fixture.base}/sse` }])
+    expect(status[0]).toEqual(expect.objectContaining({ status: 'ready', type: 'sse', toolCount: 2 }))
+
+    const ok = await callMcpTool('mcp__events__echo', { text: 'legacy' })
+    expect(ok).toEqual(expect.objectContaining({ success: true, content: 'echo:legacy' }))
+  })
+
+  it('HTTP 服务不可达时返回连接错误', async () => {
+    const status = await initMcp([{ name: 'down', type: 'http', url: 'http://127.0.0.1:1/mcp' }])
+    expect(status[0]).toEqual(expect.objectContaining({ status: 'error' }))
+    expect(status[0].error).toBeTruthy()
+  })
+
+  it('HTTP 返回错误状态码时提示 HTTP 状态', async () => {
+    const status = await initMcp([{ name: 'notfound', type: 'http', url: `${fixture.base}/missing` }])
+    expect(status[0]).toEqual(expect.objectContaining({ status: 'error' }))
+    expect(status[0].error).toContain('404')
   })
 })

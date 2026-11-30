@@ -1,63 +1,53 @@
+const EMPTY_DIALOG = {
+  visible: false,
+  prompt: false,
+  type: 'info',
+  title: '',
+  message: '',
+  inputValue: '',
+  resolve: null
+}
+
 export function createMessages(state) {
   const { messageDialog } = state
+  const queue = []
+
+  function showNext() {
+    const next = queue.shift()
+    messageDialog.value = next ? { ...next, visible: true } : { ...EMPTY_DIALOG }
+  }
+
+  function enqueue(dialog) {
+    return new Promise((resolve) => {
+      queue.push({ ...dialog, resolve })
+      if (!messageDialog.value.visible) showNext()
+    })
+  }
+
+  function settle(value) {
+    const resolve = messageDialog.value.resolve
+    if (typeof resolve === 'function') resolve(value)
+    showNext()
+  }
 
   function showPrompt(title, defaultValue = '') {
-    messageDialog.value = {
-      visible: true,
-      prompt: true,
-      type: 'confirm',
-      title,
-      message: '',
-      inputValue: defaultValue,
-      resolve: null
-    }
-    return new Promise((resolve) => {
-      messageDialog.value.resolve = resolve
-    })
+    return enqueue({ prompt: true, type: 'confirm', title, message: '', inputValue: defaultValue })
   }
 
   function showMessage(message, type = 'info', title = '') {
-    messageDialog.value = {
-      visible: true,
-      prompt: false,
-      type,
-      title,
-      message,
-      inputValue: '',
-      resolve: null
-    }
-    return new Promise((resolve) => {
-      messageDialog.value.resolve = resolve
-    })
+    return enqueue({ prompt: false, type, title, message, inputValue: '' })
   }
 
   function showConfirm(message, title = '') {
-    messageDialog.value = {
-      visible: true,
-      prompt: false,
-      type: 'confirm',
-      title,
-      message,
-      inputValue: '',
-      resolve: null
-    }
-    return new Promise((resolve) => {
-      messageDialog.value.resolve = resolve
-    })
+    return enqueue({ prompt: false, type: 'confirm', title, message, inputValue: '' })
   }
 
   function onMessageConfirm() {
-    if (messageDialog.value.resolve) {
-      messageDialog.value.resolve(messageDialog.value.prompt ? messageDialog.value.inputValue : true)
-    }
-    messageDialog.value.visible = false
+    settle(messageDialog.value.prompt ? messageDialog.value.inputValue : true)
   }
 
   function onMessageCancel() {
-    if (messageDialog.value.resolve) {
-      messageDialog.value.resolve(messageDialog.value.prompt ? null : false)
-    }
-    messageDialog.value.visible = false
+    settle(messageDialog.value.prompt ? null : false)
   }
 
   return { showPrompt, showMessage, showConfirm, onMessageConfirm, onMessageCancel }

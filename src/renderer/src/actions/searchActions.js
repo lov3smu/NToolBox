@@ -2,8 +2,9 @@ import { clipboardHistory, clipboardSetPaused, getConfig, openSettings, patchCon
 import { openUpdateCenter, useToast } from '@/composables'
 import { iconSvg } from '@/icons'
 import { t } from '@/i18n'
+import { copyToClipboard } from '@/utils/clipboard'
 import { LOCALE_OPTIONS } from '@shared/i18n'
-import { MENU_GROUP_LABELS, SETTINGS_PATH, visibleTools } from '@shared/navTools'
+import { MENU_GROUP_LABELS, SETTINGS_PATH, splitTools, visibleTools } from '@shared/navTools'
 import { SETTINGS_TAB_ITEMS } from '@shared/settingsTabs'
 
 const SETTINGS_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -24,9 +25,12 @@ const PLUGIN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 
 export const ACTION_GROUP_LABELS = Object.freeze({
   tool: '工具',
-  settings: '设置',
+  split: '分屏',
+  resource: '资源',
   command: '命令',
-  plugin: '插件'
+  settings: '设置',
+  plugin: '插件',
+  recent: '最近动作'
 })
 
 const THEME_CHOICES = [
@@ -46,7 +50,22 @@ const THEME_STYLE_CHOICES = [
   { id: 'parchment', label: '羊皮纸', keywords: 'theme style parchment sepia 羊皮纸 主题风格 配色' }
 ]
 
-export function buildSearchActions({ navigate, addRecent, pluginCommands = [], sendText }) {
+export function buildSearchActions({
+  navigate,
+  addRecent,
+  pluginCommands = [],
+  sendText,
+  openSplit,
+  currentPath = '',
+  templates = [],
+  connections = [],
+  httpHistory = [],
+  imageHostHistory = [],
+  clipboardEntries = [],
+  recentDocs = [],
+  dbSnippets = [],
+  searchQuery = ''
+}) {
   const { showSuccess, showError, showInfo } = useToast()
 
   async function applyTheme(theme, label) {
@@ -88,6 +107,13 @@ export function buildSearchActions({ navigate, addRecent, pluginCommands = [], s
     )
   }
 
+  async function copyResourceText(text) {
+    if (!text) return
+    const ok = await copyToClipboard(text)
+    if (ok) showSuccess(t('已复制到剪贴板'))
+    else showError(t('复制失败'))
+  }
+
   async function stepFontSize(direction) {
     const config = await getConfig()
     const current = config?.appearance?.font_size
@@ -106,6 +132,7 @@ export function buildSearchActions({ navigate, addRecent, pluginCommands = [], s
   const toolActions = visibleTools.map((tool) => ({
     id: `tool:${tool.path}`,
     group: 'tool',
+    menuGroup: tool.menuGroup,
     categoryLabel: MENU_GROUP_LABELS[tool.menuGroup],
     title: tool.name,
     subtitle: tool.description,
@@ -118,15 +145,134 @@ export function buildSearchActions({ navigate, addRecent, pluginCommands = [], s
     }
   }))
 
+  const splitActions = openSplit
+    ? splitTools
+        .filter((tool) => tool.path !== currentPath)
+        .map((tool) => ({
+          id: `split:${tool.path}`,
+          group: 'split',
+          menuGroup: tool.menuGroup,
+          title: tool.name,
+          subtitle: '在分屏打开',
+          icon: tool.icon,
+          keywords: [tool.keywords, tool.path, `分屏 split ${MENU_GROUP_LABELS[tool.menuGroup]}`]
+            .filter(Boolean)
+            .join(' '),
+          run: () => {
+            addRecent?.(tool)
+            openSplit(tool.path)
+          }
+        }))
+    : []
+
+  const resourceActions = [
+    ...(Array.isArray(templates) ? templates : []).map((template) => ({
+      id: `template:${template.id}`,
+      group: 'resource',
+      categoryLabel: '模板',
+      title: template.name,
+      subtitle: template.description || '',
+      icon: iconSvg('file-text'),
+      keywords: [template.id, template.description, ...(template.tags || []), '模板 template']
+        .filter(Boolean)
+        .join(' '),
+      run: () => navigate(`/template-center?template=${encodeURIComponent(template.id)}`)
+    })),
+    ...(Array.isArray(connections) ? connections : []).map((conn) => {
+      const name = String(conn?.name || '').trim()
+      const engine = String(conn?.engine || 'mysql')
+      const host = String(conn?.host || '')
+      const port = conn?.port ? `:${conn.port}` : ''
+      return {
+        id: `connection:${name}`,
+        group: 'resource',
+        categoryLabel: '连接',
+        title: name,
+        subtitle: [engine, `${host}${port}`, conn?.database].filter(Boolean).join(' · '),
+        icon: iconSvg('database'),
+        keywords: [name, engine, host, conn?.database, conn?.group, '连接 connection database']
+          .filter(Boolean)
+          .join(' '),
+        run: () => navigate(`/database?connect=${encodeURIComponent(name)}`)
+      }
+    }),
+    ...(Array.isArray(httpHistory) ? httpHistory : []).map((entry) => ({
+      id: `http:${entry.method} ${entry.url}`,
+      group: 'resource',
+      categoryLabel: 'HTTP 历史',
+      title: `${entry.method} ${entry.url}`,
+      subtitle: 'HTTP 客户端历史请求',
+      icon: iconSvg('globe'),
+      keywords: `http request 历史 ${entry.method} ${entry.url}`,
+      run: () =>
+        navigate(`/http-client?method=${encodeURIComponent(entry.method)}&url=${encodeURIComponent(entry.url)}`)
+    })),
+    ...(Array.isArray(imageHostHistory) ? imageHostHistory : []).map((entry) => ({
+      id: `image-host:${entry.id || entry.url}`,
+      group: 'resource',
+      categoryLabel: '图床历史',
+      title: entry.name || entry.url,
+      subtitle: [entry.providerName, entry.url].filter(Boolean).join(' · '),
+      icon: iconSvg('image'),
+      keywords: ['图床 image host 上传', entry.name, entry.url].filter(Boolean).join(' '),
+      run: () => copyResourceText(entry.url)
+    })),
+    ...(Array.isArray(clipboardEntries) ? clipboardEntries : [])
+      .filter((entry) => entry?.type === 'text' && typeof entry.text === 'string' && entry.text.trim())
+      .map((entry) => ({
+        id: `clipboard:${entry.id}`,
+        group: 'resource',
+        categoryLabel: '剪贴板',
+        title: entry.text.trim().slice(0, 80),
+        subtitle: '剪贴板文本',
+        icon: iconSvg('copy'),
+        keywords: `剪贴板 clipboard ${entry.text}`,
+        run: () => copyResourceText(entry.text)
+      })),
+    ...(Array.isArray(recentDocs) ? recentDocs : []).map((doc) => ({
+      id: `document:${doc.path}`,
+      group: 'resource',
+      categoryLabel: '最近文档',
+      title: doc.name || doc.path,
+      subtitle: doc.path,
+      icon: iconSvg('file-text'),
+      keywords: ['markdown 文档 document', doc.name, doc.path].filter(Boolean).join(' '),
+      run: () => navigate(`/markdown-editor?doc=${encodeURIComponent(doc.path)}`)
+    })),
+    ...(Array.isArray(dbSnippets) ? dbSnippets : []).map((snippet) => ({
+      id: `sql-snippet:${snippet.id}`,
+      group: 'resource',
+      categoryLabel: 'SQL 收藏',
+      title: snippet.name || snippet.sql.slice(0, 60),
+      subtitle: snippet.folder || 'SQL 片段',
+      icon: iconSvg('bookmark'),
+      keywords: ['sql 收藏 snippet', snippet.name, snippet.sql].filter(Boolean).join(' '),
+      run: () => copyResourceText(snippet.sql)
+    }))
+  ]
+
   const settingsActions = SETTINGS_TAB_ITEMS.map((tab) => ({
     id: `settings:${tab.id}`,
     group: 'settings',
     title: tab.label,
-    subtitle: '',
+    subtitle: '跳转到设置中的对应分区',
     icon: SETTINGS_ICON,
     keywords: [tab.keywords, `设置 settings ${tab.id}`].filter(Boolean).join(' '),
-    run: () => openSettings(tab.id)
+    run: () => navigate({ path: SETTINGS_PATH, query: { tab: tab.id } })
   }))
+
+  const trimmedQuery = String(searchQuery || '').trim()
+  if (trimmedQuery.length >= 2) {
+    settingsActions.push({
+      id: `settings:search:${trimmedQuery}`,
+      group: 'settings',
+      title: t('在设置中搜索「{q}」', { q: trimmedQuery }),
+      subtitle: '定位到具体设置项',
+      icon: SETTINGS_ICON,
+      keywords: `设置 settings 搜索 search ${trimmedQuery}`,
+      run: () => navigate({ path: SETTINGS_PATH, query: { q: trimmedQuery } })
+    })
+  }
 
   const commands = [
     {
@@ -227,5 +373,5 @@ export function buildSearchActions({ navigate, addRecent, pluginCommands = [], s
     }
   }))
 
-  return [...toolActions, ...settingsActions, ...commands, ...pluginActions]
+  return [...toolActions, ...splitActions, ...resourceActions, ...settingsActions, ...commands, ...pluginActions]
 }

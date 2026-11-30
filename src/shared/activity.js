@@ -1,4 +1,15 @@
-export const ACTIVITY_KINDS = Object.freeze(['query', 'upload', 'backup', 'ai_run', 'file_change'])
+export const ACTIVITY_KINDS = Object.freeze([
+  'query',
+  'upload',
+  'backup',
+  'ai_run',
+  'file_change',
+  'http',
+  'template',
+  'chat'
+])
+
+export const ACTIVITY_EVENT_KINDS = Object.freeze(['http', 'template'])
 
 export const ACTIVITY_RANGES = Object.freeze([
   { id: '24h', label: '24 小时', hours: 24 },
@@ -33,6 +44,24 @@ export function normalizeActivityLimit(limit) {
   const size = Math.floor(Number(limit))
   if (!Number.isFinite(size) || size <= 0) return ACTIVITY_DEFAULT_LIMIT
   return Math.min(size, ACTIVITY_MAX_LIMIT)
+}
+
+export function normalizeActivityEvent(input) {
+  if (!input || typeof input !== 'object') return null
+  const kind = ACTIVITY_EVENT_KINDS.includes(input.kind) ? input.kind : ''
+  if (!kind) return null
+  const title = String(input.title || '').trim()
+  if (!title) return null
+  return {
+    kind,
+    title: title.slice(0, 200),
+    body: String(input.body || '').slice(0, 500),
+    route: typeof input.route === 'string' ? input.route.slice(0, 300) : '',
+    refId: String(input.refId || '').slice(0, 120),
+    status: input.status === 'failed' ? 'failed' : 'success',
+    duration: Math.max(0, Math.floor(Number(input.duration) || 0)),
+    ts: Math.max(0, Math.floor(Number(input.ts) || Date.now()))
+  }
 }
 
 export function sortActivityItems(items) {

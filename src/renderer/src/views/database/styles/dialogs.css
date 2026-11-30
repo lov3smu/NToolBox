@@ -279,6 +279,26 @@
     gap: 12px;
   }
 
+  .import-options-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .import-option-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .import-option-field .filter-select {
+    width: auto;
+    min-width: 140px;
+  }
+
   .import-file-row {
     display: flex;
     align-items: center;
@@ -379,6 +399,26 @@
     font-size: var(--font-size-sm);
     color: var(--text-primary);
     cursor: pointer;
+  }
+
+  .export-csv-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .export-csv-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .export-csv-field .filter-select {
+    width: auto;
+    min-width: 120px;
   }
 
   .mask-preset-group {
