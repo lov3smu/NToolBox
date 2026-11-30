@@ -3,9 +3,9 @@
     <div class="dialog dialog-large">
       <div class="dialog-header">
         <h3>{{ cellViewer.field || t('单元格') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeCellViewer">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeCellViewer">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content">
         <div class="cell-viewer-meta">
@@ -17,6 +17,9 @@
         <pre class="cell-viewer-content" :class="{ 'is-binary': isBinary }">{{ displayValue }}</pre>
       </div>
       <div class="dialog-footer">
+        <AppButton v-if="canSaveBinary" :title="t('保存二进制文件')" @click="saveBinary">
+          {{ t('保存为文件') }}
+        </AppButton>
         <CopyButton
           :text="displayValue"
           :label="t('复制内容')"
@@ -24,7 +27,7 @@
           :disabled="isNull || cellViewer.loading || Boolean(cellViewer.error)"
           variant="secondary"
         />
-        <button class="btn btn-primary" @click="closeCellViewer">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeCellViewer">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -33,12 +36,14 @@
 <script setup>
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
-import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue } from '../cellFormat'
+import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue, toByteArray } from '../cellFormat'
+import { dbSaveBinaryFile } from '@/api'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 const databaseStore = inject('database')
-const { cellViewer, closeCellViewer } = databaseStore
+const { cellViewer, closeCellViewer, showMessage } = databaseStore
 
 const isNull = computed(
   () => !cellViewer.value.loading && (cellViewer.value.value === null || cellViewer.value.value === undefined)
@@ -58,4 +63,21 @@ const sizeLabel = computed(() => {
   if (isBinary.value) return t('二进制 · {p0}', { p0: formatBytes(binaryByteLength(cellViewer.value.value)) })
   return t('{p0} 字符', { p0: displayValue.value.length })
 })
+
+const canSaveBinary = computed(
+  () => !cellViewer.value.loading && !cellViewer.value.error && isBinaryValue(cellViewer.value.value)
+)
+
+async function saveBinary() {
+  const bytes = toByteArray(cellViewer.value.value)
+  if (!bytes.length) return
+  const fileName = `${cellViewer.value.field || 'cell'}.bin`
+  const result = await dbSaveBinaryFile(fileName, bytes)
+  if (!result || result.canceled) return
+  if (result.error) {
+    await showMessage(result.error, 'error')
+    return
+  }
+  await showMessage(t('已保存到「{p0}」', { p0: result.filePath }), 'success')
+}
 </script>

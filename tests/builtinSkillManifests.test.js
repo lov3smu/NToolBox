@@ -47,12 +47,18 @@ function expectParameterSchema(manifests) {
     expect(schema, definition.name).toBeTruthy()
     expect(schema.type, definition.name).toBe('object')
     expect(schema.additionalProperties, definition.name).toBe(false)
-    expect(Object.keys(schema).every((key) => ALLOWED_ROOT_KEYS.has(key)), definition.name).toBe(true)
+    expect(
+      Object.keys(schema).every((key) => ALLOWED_ROOT_KEYS.has(key)),
+      definition.name
+    ).toBe(true)
 
     for (const [paramName, param] of Object.entries(schema.properties || {})) {
       const label = `${definition.name}.${paramName}`
       expect(PARAM_TYPES.has(param.type), label).toBe(true)
-      expect(Object.keys(param).every((key) => ALLOWED_PARAM_KEYS.has(key)), label).toBe(true)
+      expect(
+        Object.keys(param).every((key) => ALLOWED_PARAM_KEYS.has(key)),
+        label
+      ).toBe(true)
 
       if (param.enum) {
         expect(Array.isArray(param.enum), label).toBe(true)

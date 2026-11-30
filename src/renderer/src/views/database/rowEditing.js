@@ -12,25 +12,33 @@ export function escapeSqlValue(value, engine = 'mysql') {
   return `'${escaped}'`
 }
 
+export const NULL_CELL = Object.freeze({ __ntbNull: true })
+
+const NUMERIC_DATA_TYPES = new Set([
+  'tinyint',
+  'smallint',
+  'mediumint',
+  'int',
+  'integer',
+  'bigint',
+  'decimal',
+  'numeric',
+  'float',
+  'double',
+  'real',
+  'year'
+])
+
+export function isNullCellValue(value) {
+  return value === NULL_CELL || Boolean(value && value.__ntbNull === true)
+}
+
 export function coerceValue(column, raw) {
-  if (raw === null || raw === undefined || raw === '') return null
+  if (raw === null || raw === undefined || isNullCellValue(raw)) return null
   const type = String(column?.dataType || '').toLowerCase()
-  if (
-    [
-      'tinyint',
-      'smallint',
-      'mediumint',
-      'int',
-      'integer',
-      'bigint',
-      'decimal',
-      'numeric',
-      'float',
-      'double',
-      'real',
-      'year'
-    ].includes(type)
-  ) {
+  const numeric = NUMERIC_DATA_TYPES.has(type)
+  if (raw === '') return numeric ? null : ''
+  if (numeric) {
     const number = Number(raw)
     return Number.isNaN(number) ? raw : number
   }
@@ -103,7 +111,7 @@ export function buildPendingSql({
   }
 
   for (const draft of rowInserts) {
-    const fields = Object.entries(draft.values || {}).filter(([, value]) => value !== '' && value !== undefined)
+    const fields = Object.entries(draft.values || {}).filter(([, value]) => value !== undefined)
     if (!fields.length) {
       lines.push(
         engine === 'mysql' ? `INSERT INTO ${tableRef} () VALUES ();` : `INSERT INTO ${tableRef} DEFAULT VALUES;`

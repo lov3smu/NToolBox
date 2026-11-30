@@ -8,9 +8,9 @@
     <div class="dialog dialog-wide">
       <div class="dialog-header">
         <h3>{{ t('执行计划') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeExplainDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeExplainDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content explain-dialog-content">
         <div v-if="explainDialog.loading" class="explain-loading">{{ t('正在分析执行计划...') }}</div>
@@ -20,7 +20,30 @@
             {{ explainDialog.result.error }}
           </div>
           <template v-else>
-            <div v-if="explainRows.length" class="explain-table-scroll">
+            <div class="dialog-tabs explain-tabs">
+              <div v-if="planTree" :class="['dialog-tab', { active: viewMode === 'tree' }]" @click="viewMode = 'tree'">
+                {{ t('可视化') }}
+              </div>
+              <div
+                v-if="explainRows.length"
+                :class="['dialog-tab', { active: viewMode === 'table' }]"
+                @click="viewMode = 'table'"
+              >
+                {{ t('表格') }}
+              </div>
+              <div
+                v-if="explainDialog.result.json"
+                :class="['dialog-tab', { active: viewMode === 'json' }]"
+                @click="viewMode = 'json'"
+              >
+                JSON
+              </div>
+            </div>
+            <div v-if="viewMode === 'tree'" class="explain-tree">
+              <ExplainPlanNode v-if="planTree" :node="planTree" />
+              <div v-else class="explain-empty">{{ t('当前引擎不支持可视化执行计划') }}</div>
+            </div>
+            <div v-else-if="viewMode === 'table'" class="explain-table-scroll">
               <table class="result-table explain-table">
                 <thead>
                   <tr>
@@ -34,24 +57,22 @@
                 </tbody>
               </table>
             </div>
-            <details v-if="explainDialog.result.json" class="explain-json">
-              <summary>{{ t('JSON 执行计划') }}</summary>
+            <div v-else class="explain-json-plain">
               <pre class="sql-preview-block">{{ formatJson(explainDialog.result.json) }}</pre>
-            </details>
+            </div>
           </template>
         </template>
       </div>
       <div class="dialog-footer">
         <div class="dialog-footer-left">
-          <button
-            class="btn btn-secondary"
+          <AppButton
             :disabled="!explainDialog.result?.success"
             @click="copySql(explainDialog.result?.json ? formatJson(explainDialog.result.json) : '')"
           >
             {{ t('复制 JSON') }}
-          </button>
+          </AppButton>
         </div>
-        <button class="btn btn-primary" @click="closeExplainDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeExplainDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -59,18 +80,40 @@
 
 <script setup>
 import { t } from '@/i18n'
-import { computed, inject } from 'vue'
+import { buildExplainPlan } from '@shared/explainPlan'
+import { computed, inject, ref, watch } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import ExplainPlanNode from './ExplainPlanNode.vue'
 const databaseStore = inject('database')
 const { closeExplainDialog, copySql, explainDialog } = databaseStore
 
 const explainRows = computed(() => explainDialog.value.result?.rows || [])
 
+const planTree = computed(() => {
+  const result = explainDialog.value.result
+  if (!result?.success) return null
+  return buildExplainPlan(result.json, result.rows)
+})
+
 const explainFields = computed(() => {
   const first = explainRows.value[0]
   return first ? Object.keys(first) : []
 })
+
+const viewMode = ref('tree')
+
+watch(
+  () => explainDialog.value.result,
+  (result) => {
+    if (!result) return
+    if (planTree.value) viewMode.value = 'tree'
+    else if (explainRows.value.length) viewMode.value = 'table'
+    else viewMode.value = 'json'
+  },
+  { immediate: true }
+)
 
 function formatJson(value) {
   return JSON.stringify(value, null, 2)

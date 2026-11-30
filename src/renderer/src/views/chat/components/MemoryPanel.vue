@@ -30,7 +30,7 @@
           <span class="memory-auto-dot" />
           {{ t('自动记忆') }}
         </button>
-        <button class="btn btn-ghost btn-sm" @click="emit('open-knowledge')">{{ t('外挂知识库') }}</button>
+        <AppButton variant="ghost" size="sm" @click="emit('open-knowledge')">{{ t('外挂知识库') }}</AppButton>
       </div>
     </div>
 
@@ -40,36 +40,53 @@
       <div v-else-if="tab === 'project' && !workspace" class="memory-empty">
         <p>{{ t('尚未绑定工作区') }}</p>
         <span>{{ t('项目记忆保存在工作区目录中，绑定后可查看与清理') }}</span>
-        <button class="btn btn-secondary btn-sm" @click="emit('bind-workspace')">{{ t('绑定工作区') }}</button>
+        <AppButton size="sm" @click="emit('bind-workspace')">{{ t('绑定工作区') }}</AppButton>
       </div>
 
-      <div v-else-if="entries.length === 0" class="memory-empty">
+      <div v-else-if="rawEntries.length === 0" class="memory-empty">
         <AppIcon name="brain" :stroke-width="1.6" />
         <p>{{ t('暂无记忆') }}</p>
         <span>{{ t('记忆会在对话中自动生成，并持续更新与升级') }}</span>
       </div>
 
       <template v-else>
-        <div class="memory-list-head">
-          <span class="memory-list-count">{{ t('{count} 条', { count: entries.length }) }}</span>
-          <span class="memory-store-path" :title="storePath">{{ storePath }}</span>
-          <button class="btn btn-ghost btn-sm" @click="requestClear">{{ t('清空') }}</button>
+        <div class="memory-filter">
+          <AppInput v-model="keyword" size="sm" prefix-icon="search" clearable :placeholder="t('搜索记忆内容或标签')" />
         </div>
-        <div class="memory-list">
-          <article v-for="entry in entries" :key="entry.id" class="memory-entry">
-            <div class="memory-entry-head">
-              <span v-for="tag in entry.tags" :key="tag" class="memory-tag">{{ tag }}</span>
-              <span class="memory-entry-source" :class="{ ai: entry.source === 'ai' }">
-                {{ entry.source === 'ai' ? t('AI 保存') : t('手动保存') }}
-              </span>
-              <span class="memory-entry-time">{{ formatTime(entry.updatedAt) }}</span>
-              <button class="btn btn-ghost btn-xs memory-danger memory-entry-delete" @click="requestRemoveEntry(entry)">
-                {{ t('删除') }}
-              </button>
-            </div>
-            <p class="memory-entry-content">{{ entry.content }}</p>
-          </article>
+
+        <div v-if="entries.length === 0" class="memory-empty memory-empty-inline">
+          <AppIcon name="search" :stroke-width="1.6" />
+          <p>{{ t('没有匹配的记忆') }}</p>
+          <span>{{ t('换个关键词，或清空搜索查看全部') }}</span>
         </div>
+
+        <template v-else>
+          <div class="memory-list-head">
+            <span class="memory-list-count">{{ listCountLabel }}</span>
+            <span class="memory-store-path" :title="storePath">{{ storePath }}</span>
+            <AppButton variant="ghost" size="sm" @click="requestClear">{{ t('清空') }}</AppButton>
+          </div>
+          <div class="memory-list">
+            <article v-for="entry in entries" :key="entry.id" class="memory-entry">
+              <div class="memory-entry-head">
+                <span v-for="tag in entry.tags" :key="tag" class="memory-tag">{{ tag }}</span>
+                <span class="memory-entry-source" :class="{ ai: entry.source === 'ai' }">
+                  {{ entry.source === 'ai' ? t('AI 保存') : t('手动保存') }}
+                </span>
+                <span class="memory-entry-time">{{ formatTime(entry.updatedAt) }}</span>
+                <AppButton
+                  variant="ghost"
+                  size="xs"
+                  class="memory-danger memory-entry-delete"
+                  @click="requestRemoveEntry(entry)"
+                >
+                  {{ t('删除') }}
+                </AppButton>
+              </div>
+              <p class="memory-entry-content">{{ entry.content }}</p>
+            </article>
+          </div>
+        </template>
       </template>
     </div>
 
@@ -93,6 +110,8 @@ import MessageDialog from '@/components/MessageDialog.vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 const props = defineProps({
   workspace: { type: String, default: '' }
 })
@@ -108,6 +127,7 @@ const { showSuccess, showError } = useToast()
 
 const tabs = TABS
 const tab = ref('global')
+const keyword = ref('')
 const overview = ref(null)
 const loading = ref(false)
 const autoCapture = ref(true)
@@ -121,10 +141,24 @@ const counts = computed(() => ({
   global: overview.value?.global?.length || 0,
   project: overview.value?.project?.length || 0
 }))
-const entries = computed(() => {
+const rawEntries = computed(() => {
   if (tab.value === 'project') return overview.value?.project || []
   return overview.value?.global || []
 })
+const entries = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  if (!query) return rawEntries.value
+  const terms = query.split(/\s+/).filter(Boolean)
+  return rawEntries.value.filter((entry) => {
+    const haystack = `${entry.content} ${entry.tags.join(' ')}`.toLowerCase()
+    return terms.every((term) => haystack.includes(term))
+  })
+})
+const listCountLabel = computed(() =>
+  keyword.value.trim()
+    ? t('匹配 {count} 条', { count: entries.value.length })
+    : t('{count} 条', { count: entries.value.length })
+)
 const storePath = computed(() => {
   if (tab.value === 'project') return overview.value?.projectDir || ''
   return overview.value?.globalDir || ''
@@ -206,8 +240,15 @@ async function toggleAutoCapture() {
 
 watch(
   () => props.workspace,
-  () => loadOverview()
+  () => {
+    keyword.value = ''
+    loadOverview()
+  }
 )
+
+watch(tab, () => {
+  keyword.value = ''
+})
 
 watch(config, (value) => {
   if (value) autoCapture.value = value.memory?.auto_capture !== false
@@ -360,6 +401,18 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.memory-filter {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.memory-empty-inline {
+  min-height: 140px;
+  padding: 20px 16px;
 }
 
 .memory-list-head {

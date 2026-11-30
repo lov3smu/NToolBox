@@ -3,9 +3,22 @@ export const MCP_TOOL_PREFIX = 'mcp__'
 // 服务名不允许下划线，保证 mcp__<server>__<tool> 能用第一个双下划线切分
 export const MCP_SERVER_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/
 
+export const MCP_TRANSPORTS = ['stdio', 'http', 'sse']
+
 const MAX_SERVERS = 16
 const MAX_ARGS = 64
 const MAX_ENV_ENTRIES = 32
+const MAX_HEADERS = 16
+const MAX_URL_LENGTH = 2048
+const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
+
+export function normalizeMcpTransport(value) {
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  // streamable-http 是官方对 HTTP 传输的另一种写法
+  if (text === 'http' || text === 'streamable-http' || text === 'streamable_http') return 'http'
+  if (text === 'sse' || text === 'http-sse') return 'sse'
+  return 'stdio'
+}
 
 export function isMcpToolName(name) {
   return typeof name === 'string' && name.startsWith(MCP_TOOL_PREFIX)
@@ -76,11 +89,59 @@ function normalizeEnv(raw) {
   return env
 }
 
+function normalizeUrl(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (!text || text.length > MAX_URL_LENGTH || /[\0\r\n]/.test(text)) return ''
+  let parsed
+  try {
+    parsed = new URL(text)
+  } catch {
+    return ''
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+  return parsed.toString()
+}
+
+function normalizeHeaders(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const headers = {}
+  const seen = new Set()
+  let count = 0
+  for (const [key, value] of Object.entries(raw)) {
+    if (count >= MAX_HEADERS) break
+    const rawKey = typeof key === 'string' ? key : ''
+    if (/[\0\r\n]/.test(rawKey)) continue
+    const name = rawKey.trim()
+    if (!name || !HEADER_NAME_PATTERN.test(name)) continue
+    if (typeof value !== 'string' && typeof value !== 'number') continue
+    const text = String(value).trim()
+    if (!text || /[\0\r\n]/.test(text)) continue
+    const lower = name.toLowerCase()
+    if (seen.has(lower)) continue
+    seen.add(lower)
+    headers[name] = text
+    count += 1
+  }
+  return headers
+}
+
 export function normalizeMcpServer(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
 
   const name = typeof raw.name === 'string' ? raw.name.trim().toLowerCase() : ''
   if (!MCP_SERVER_NAME_PATTERN.test(name)) return null
+
+  const type = normalizeMcpTransport(raw.type ?? raw.transport)
+  const enabled = raw.enabled !== false
+
+  if (type !== 'stdio') {
+    const url = normalizeUrl(raw.url)
+    if (!url) return null
+    const server = { name, type, url, enabled }
+    const headers = normalizeHeaders(raw.headers)
+    if (Object.keys(headers).length) server.headers = headers
+    return server
+  }
 
   const split = splitCommandLine(typeof raw.command === 'string' ? raw.command : '')
   const command = split.command
@@ -96,10 +157,11 @@ export function normalizeMcpServer(raw) {
 
   const server = {
     name,
+    type: 'stdio',
     command,
     args,
     env: normalizeEnv(raw.env),
-    enabled: raw.enabled !== false
+    enabled
   }
 
   const cwd = typeof raw.cwd === 'string' ? raw.cwd.trim() : ''

@@ -13,18 +13,19 @@
         </h3>
         <div class="dialog-header-actions">
           <span v-if="status.version" class="server-status-version">MySQL {{ status.version }}</span>
-          <button
-            :class="['btn btn-sm', serverStatusDialog.autoRefresh ? 'btn-primary' : 'btn-secondary']"
+          <AppButton
+            size="sm"
+            :variant="serverStatusDialog.autoRefresh ? 'primary' : 'secondary'"
             @click="toggleAutoRefresh"
           >
             {{ serverStatusDialog.autoRefresh ? t('自动刷新中') : t('自动刷新') }}
-          </button>
-          <button class="btn btn-sm btn-secondary" :disabled="serverStatusDialog.loading" @click="refreshAll">
+          </AppButton>
+          <AppButton size="sm" :disabled="serverStatusDialog.loading" @click="refreshAll">
             {{ t('刷新') }}
-          </button>
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeServerStatusDialog">
+          </AppButton>
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeServerStatusDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
 
@@ -97,13 +98,9 @@
                 >{{ t('按总耗时排序 · 来自 performance_schema')
                 }}{{ serverStatusDialog.database ? ' · ' + serverStatusDialog.database : '' }}</span
               >
-              <button
-                class="btn btn-xs btn-secondary"
-                :disabled="serverStatusDialog.slowLoading"
-                @click="loadSlowQueries"
-              >
+              <AppButton size="xs" :disabled="serverStatusDialog.slowLoading" @click="loadSlowQueries">
                 {{ t('刷新慢查询') }}
-              </button>
+              </AppButton>
             </div>
             <p v-if="serverStatusDialog.slowError" class="create-table-error">{{ serverStatusDialog.slowError }}</p>
             <div v-else-if="serverStatusDialog.slowLoading" class="session-hint">{{ t('正在读取慢查询…') }}</div>
@@ -133,7 +130,7 @@
                     <td class="server-mono">{{ formatMs(query.maxMs) }}</td>
                     <td class="server-mono">{{ formatInteger(query.rowsExamined) }}</td>
                     <td>
-                      <button class="btn btn-xs btn-secondary" @click="explainSlowQuery(query)">EXPLAIN</button>
+                      <AppButton size="xs" @click="explainSlowQuery(query)">EXPLAIN</AppButton>
                     </td>
                   </tr>
                 </tbody>
@@ -157,7 +154,7 @@
 
       <div class="dialog-footer">
         <span class="dialog-footer-hint">{{ t('每 2 秒自动采样（仅对话框打开时），EXPLAIN 会将占位符替换为 1') }}</span>
-        <button class="btn btn-primary" @click="closeServerStatusDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeServerStatusDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -168,6 +165,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const databaseStore = inject('database')
 const {
   serverStatusDialog,

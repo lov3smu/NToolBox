@@ -29,6 +29,7 @@ export {
   getTableData,
   getTableCellValue,
   insertRows,
+  importRows,
   applyTableChanges,
   alterTable,
   previewAlterTable,
@@ -42,4 +43,4 @@ export {
   setDatabaseUserPassword,
   setDatabaseUserPrivileges
 } from './users.js'
-export { exportTableData, exportDatabaseData } from './export.js'
+export { exportTableData, exportTableToFile, exportDatabaseData } from './export.js'

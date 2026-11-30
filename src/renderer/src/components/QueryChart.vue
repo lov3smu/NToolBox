@@ -14,15 +14,11 @@
       </div>
       <label class="chart-field">
         <span>{{ t('分类字段') }}</span>
-        <select v-model="labelField" class="chart-select">
-          <option v-for="name in fieldNames" :key="'label-' + name" :value="name">{{ name }}</option>
-        </select>
+        <AppSelect v-model="labelField" size="sm" :options="fieldNames" />
       </label>
       <label class="chart-field">
         <span>{{ t('数值字段') }}</span>
-        <select v-model="valueField" class="chart-select">
-          <option v-for="name in numericFields" :key="'value-' + name" :value="name">{{ name }}</option>
-        </select>
+        <AppSelect v-model="valueField" size="sm" :options="numericFields" />
       </label>
       <span v-if="truncated" class="chart-hint">
         {{ t('图表基于当前页数据，最多展示前 {p0} 行', { p0: MAX_POINTS }) }}
@@ -124,6 +120,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
+import AppSelect from '@/components/AppSelect.vue'
 
 const props = defineProps({
   fields: { type: Array, default: () => [] },
@@ -386,17 +383,6 @@ function formatNumber(value) {
   gap: 6px;
   font-size: var(--font-size-xs);
   color: var(--text-tertiary);
-}
-
-.chart-select {
-  height: var(--control-height-sm);
-  padding: 0 6px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  font-size: var(--font-size-xs);
-  color: var(--text-primary);
-  appearance: none;
 }
 
 .chart-hint {

@@ -23,7 +23,7 @@ export function toPlainRecord(record) {
   return JSON.parse(JSON.stringify(record ?? {}))
 }
 
-export function createDefaultConnection() {
+export function createDefaultConnection(options = {}) {
   return {
     name: '',
     group: '',
@@ -47,7 +47,7 @@ export function createDefaultConnection() {
     enableWriteTimeout: true,
     writeTimeout: 30,
     autoConnect: false,
-    readOnly: false,
+    readOnly: options.readOnly === true,
     ssh: normalizeSsh({}),
     ssl: normalizeSsl({})
   }

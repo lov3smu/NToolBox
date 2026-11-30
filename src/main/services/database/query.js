@@ -2,6 +2,7 @@ import mysql from 'mysql2/promise'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
 import { splitSqlStatements } from '../../../shared/sqlStatements.js'
+import { getConfig } from '../config.js'
 import { getEntry, transactions, runningQueries } from './state.js'
 import { buildPoolConfig } from './connection.js'
 import { engineOf, openEngineSession, queryEngineSession } from './engines/index.js'
@@ -27,34 +28,79 @@ function isCanceledError(error) {
   )
 }
 
+const CONNECTION_LOST_CODES = new Set([
+  'PROTOCOL_CONNECTION_LOST',
+  'PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR',
+  'ECONNRESET',
+  'EPIPE',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ER_CLIENT_INTERACTION_TIMEOUT',
+  '57P01',
+  '57P02',
+  '57P03',
+  '08000',
+  '08001',
+  '08003',
+  '08004',
+  '08006'
+])
+
+function isConnectionLostError(error) {
+  if (!error) return false
+  if (CONNECTION_LOST_CODES.has(String(error.code || ''))) return true
+  return /connection (lost|terminated|reset|closed|refused)|server closed the connection|terminating connection/i.test(
+    String(error.message || '')
+  )
+}
+
 async function executeEngineQuery(entry, name, sql, params, options, startedAt) {
   let session = null
   let shouldRelease = false
+  let reconnected = false
   const requestId = options.requestId
+  const tx = transactions.get(name)
 
   try {
-    const tx = transactions.get(name)
-    if (tx) {
-      session = tx
-    } else {
-      session = await openEngineSession(entry, options.database)
-      shouldRelease = true
-    }
-
-    if (requestId) {
-      runningQueries.set(requestId, { name, backendPid: session.pid || 0 })
-    }
-
     const autoLimit = options.autoLimit === true
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(options.limit) || DEFAULT_LIMIT))
     const finalSql = autoLimit ? addLimitToQuery(sql, limit) : sql
+    const dbConfig = getConfig().database
+    const timeout = options.timeout ?? dbConfig.query_timeout
+    const autoReconnect = dbConfig.auto_reconnect !== false
 
-    const { raw, fields } = await queryEngineSession(session, finalSql, params, options.timeout)
-    const duration = Date.now() - startedAt
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        if (tx) {
+          session = tx
+        } else {
+          session = await openEngineSession(entry, options.database)
+          shouldRelease = true
+        }
 
-    log.info(`执行查询成功: ${name} (${entry.engine}), 耗时: ${duration}ms`)
+        if (requestId) {
+          runningQueries.set(requestId, { name, backendPid: session.pid || 0 })
+        }
 
-    return auditSqlResult(name, options.database, sql, normalizeResult(raw, fields, duration), duration, 'query')
+        const { raw, fields } = await queryEngineSession(session, finalSql, params, timeout)
+        const duration = Date.now() - startedAt
+
+        log.info(`执行查询成功: ${name} (${entry.engine}), 耗时: ${duration}ms`)
+
+        const result = normalizeResult(raw, fields, duration)
+        if (reconnected) result.reconnected = true
+        return auditSqlResult(name, options.database, sql, result, duration, 'query')
+      } catch (error) {
+        if (tx || attempt > 0 || !autoReconnect || !isConnectionLostError(error)) throw error
+        log.warn(`连接已断开，尝试自动重连: ${name}`)
+        if (requestId) runningQueries.delete(requestId)
+        session?.release(true)
+        session = null
+        reconnected = true
+      }
+    }
   } catch (error) {
     const duration = Date.now() - startedAt
     if (isCanceledError(error)) {
@@ -105,31 +151,51 @@ export async function executeQuery(name, sql, params = [], options = {}) {
     }
 
     const tx = transactions.get(name)
-
-    if (tx) {
-      conn = tx.conn
-    } else {
-      conn = await entry.pool.getConnection()
-      shouldRelease = true
-      if (options.database) {
-        await conn.query(`USE ${quoteIdentifier(options.database)}`)
-      }
-    }
-
-    if (requestId) {
-      runningQueries.set(requestId, { name, threadId: conn.threadId })
-    }
-
     const autoLimit = options.autoLimit === true
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(options.limit) || DEFAULT_LIMIT))
     const finalSql = autoLimit ? addLimitToQuery(sql, limit) : sql
+    const dbConfig = getConfig().database
+    const timeout = options.timeout ?? dbConfig.query_timeout
+    const autoReconnect = dbConfig.auto_reconnect !== false
+    let reconnected = false
 
-    const [rows, fields] = await runQuery(conn, finalSql, params, options.timeout)
-    const duration = Date.now() - startedAt
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        if (tx) {
+          conn = tx.conn
+        } else {
+          conn = await entry.pool.getConnection()
+          shouldRelease = true
+          if (options.database) {
+            await conn.query(`USE ${quoteIdentifier(options.database)}`)
+          }
+        }
 
-    log.info(`执行查询成功: ${name}, 耗时: ${duration}ms`)
+        if (requestId) {
+          runningQueries.set(requestId, { name, threadId: conn.threadId })
+        }
 
-    return auditSqlResult(name, options.database, sql, normalizeResult(rows, fields, duration), duration, 'query')
+        const [rows, fields] = await runQuery(conn, finalSql, params, timeout)
+        const duration = Date.now() - startedAt
+
+        log.info(`执行查询成功: ${name}, 耗时: ${duration}ms`)
+
+        const result = normalizeResult(rows, fields, duration)
+        if (reconnected) result.reconnected = true
+        return auditSqlResult(name, options.database, sql, result, duration, 'query')
+      } catch (error) {
+        if (tx || attempt > 0 || !autoReconnect || !isConnectionLostError(error)) throw error
+        log.warn(`连接已断开，尝试自动重连: ${name}`)
+        if (requestId) runningQueries.delete(requestId)
+        try {
+          conn?.destroy()
+        } catch {
+          // 连接已失效，忽略销毁失败
+        }
+        conn = null
+        reconnected = true
+      }
+    }
   } catch (error) {
     const duration = Date.now() - startedAt
     if (error.code === 'ER_QUERY_INTERRUPTED') {
@@ -176,9 +242,10 @@ async function executeEngineScript(entry, name, sql, options) {
 
   const tx = transactions.get(name)
   const session = tx || (await openEngineSession(entry, options.database))
+  const timeout = options.timeout ?? getConfig().database.query_timeout
   try {
     for (const statement of statements) {
-      const { raw, fields: statementFields } = await queryEngineSession(session, statement, [], options.timeout)
+      const { raw, fields: statementFields } = await queryEngineSession(session, statement, [], timeout)
       const result = normalizeResult(raw, statementFields, 0)
       results.push(result)
       if (result.isSelect) {

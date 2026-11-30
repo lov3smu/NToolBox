@@ -37,11 +37,17 @@ function resolveBackupDirectory(directory) {
 }
 
 function buildConnectionConfig(conn) {
+  const engine = conn.engine || 'mysql'
+  const defaultPort = engine === 'postgres' ? 5432 : 3306
   const config = {
+    engine,
     host: conn.host || 'localhost',
-    port: Number(conn.port) || 3306,
-    user: conn.user || 'root',
+    port: Number(conn.port) || defaultPort,
+    user: conn.user || (engine === 'sqlite' ? '' : engine === 'postgres' ? 'postgres' : 'root'),
     password: conn.password,
+    schema: conn.schema,
+    filePath: conn.filePath,
+    readOnly: false,
     ssh: conn.ssh,
     ssl: conn.ssl
   }

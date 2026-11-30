@@ -1,6 +1,7 @@
 import { dialog } from 'electron'
+import { log } from '../../utils'
 import { t } from '../../services/i18n.js'
-import { getConfig } from '../../services/config.js'
+import { getConfig, patchConfig } from '../../services/config.js'
 import { chat, chatStream, compressChatContext } from '../../services/agent/chat.js'
 import {
   deleteChatSession,
@@ -25,7 +26,7 @@ import {
   searchKnowledge
 } from '../../services/agent/memory.js'
 import { createSnapshotStore, restoreSnapshot } from '../../services/agent/snapshots.js'
-import { createToolResultStore } from '../../services/agent/toolResults.js'
+import { createToolResultStore, readToolResult } from '../../services/agent/toolResults.js'
 import {
   countRunTracesByWorkspace,
   createRunTrace,
@@ -36,7 +37,8 @@ import {
 import {
   normalizeAiToolResultMaxKb,
   normalizeAiToolResultRetentionDays,
-  normalizeAiToolResultRunKb
+  normalizeAiToolResultRunKb,
+  normalizeMcpToolGrants
 } from '../../../shared/aiBehavior.js'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
 import { getDialogParentWindow } from './common'
@@ -53,7 +55,6 @@ export function registerChatHandlers(handle) {
     const requestId = options.requestId || `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const controller = { cancelled: false }
     activeChatStreams.set(requestId, controller)
-
     const sendChunk = (payload) => {
       if (event.sender.isDestroyed()) return
       const eventPayload = typeof payload === 'string' ? { kind: 'content', text: payload } : payload
@@ -76,6 +77,7 @@ export function registerChatHandlers(handle) {
       toolsEnabled: options.toolsEnabled !== false
     })
     const allowedTools = new Set(Array.isArray(options.allowedTools) ? options.allowedTools.filter(Boolean) : [])
+    const persistentGrants = new Set(normalizeMcpToolGrants(getConfig().ai.agent.mcp_tool_grants))
     const approvalsForRequest = new Set()
 
     const requestApproval = (request) => {
@@ -91,7 +93,15 @@ export function registerChatHandlers(handle) {
           pendingApprovals.delete(approvalId)
           approvalsForRequest.delete(approvalId)
           clearTimeout(timer)
-          if (decision?.always && request?.key) allowedTools.add(request.key)
+          if (decision?.always && request?.key) {
+            allowedTools.add(request.key)
+            if (request.key.startsWith('mcp:') && !persistentGrants.has(request.key)) {
+              persistentGrants.add(request.key)
+              patchConfig({ ai: { agent: { mcp_tool_grants: [...persistentGrants] } } }).catch((error) => {
+                log.warn('保存 MCP 常驻授权失败:', error.message)
+              })
+            }
+          }
           resolve(decision)
         }
 
@@ -132,7 +142,7 @@ export function registerChatHandlers(handle) {
           toolResults,
           trace,
           requestApproval,
-          isToolAllowed: (key) => allowedTools.has(key)
+          isToolAllowed: (key) => allowedTools.has(key) || persistentGrants.has(key)
         },
         sendChunk
       )
@@ -203,6 +213,13 @@ export function registerChatHandlers(handle) {
       return { success: false, error: '缺少运行标识' }
     }
     return await readRunTrace(runId)
+  })
+
+  handle(IPC_CHANNELS.agentToolResult, async (_event, resultId, options) => {
+    if (!resultId || typeof resultId !== 'string') {
+      return { success: false, error: t('缺少结果标识') }
+    }
+    return await readToolResult(resultId, options)
   })
 
   handle(IPC_CHANNELS.exportRunTrace, async (_event, runId) => {

@@ -12,18 +12,20 @@
             <span class="shortcut-value" :class="{ 'is-empty': !shortcuts[tool.shortcutKey] }">
               {{ shortcuts[tool.shortcutKey] ? shortcutLabel(shortcuts[tool.shortcutKey]) : t('未设置') }}
             </span>
-            <button
+            <AppButton
               type="button"
-              class="btn-icon btn-sm"
+              icon
+              size="sm"
               :title="t('修改')"
               :aria-label="t('修改')"
               @click="openShortcutEditor(tool.shortcutKey, t(tool.name))"
             >
               <AppIcon name="pencil" />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               type="button"
-              class="btn-icon btn-sm"
+              icon
+              size="sm"
               :title="canRestoreShortcut(tool.shortcutKey) ? t('恢复默认') : t('清除')"
               :aria-label="canRestoreShortcut(tool.shortcutKey) ? t('恢复默认') : t('清除')"
               :disabled="!shortcuts[tool.shortcutKey] && !canRestoreShortcut(tool.shortcutKey)"
@@ -34,7 +36,7 @@
               "
             >
               <AppIcon :name="canRestoreShortcut(tool.shortcutKey) ? 'rotate-ccw' : 'erase'" />
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>
@@ -60,25 +62,27 @@
                 : t('默认：{shortcut}', { shortcut: item.placeholder })
             }}
           </span>
-          <button
+          <AppButton
             type="button"
-            class="btn-icon btn-sm"
+            icon
+            size="sm"
             :title="t('修改')"
             :aria-label="t('修改')"
             @click="openShortcutEditor(item.key, t(item.label), DEFAULT_SHORTCUT_ACTIONS[item.key])"
           >
             <AppIcon name="pencil" />
-          </button>
-          <button
+          </AppButton>
+          <AppButton
             type="button"
-            class="btn-icon btn-sm"
+            icon
+            size="sm"
             :title="canRestoreShortcut(item.key) ? t('恢复默认') : t('清除')"
             :aria-label="canRestoreShortcut(item.key) ? t('恢复默认') : t('清除')"
             :disabled="!shortcuts[item.key] && !canRestoreShortcut(item.key)"
             @click="canRestoreShortcut(item.key) ? restoreShortcut(item.key) : clearShortcut(item.key)"
           >
             <AppIcon :name="canRestoreShortcut(item.key) ? 'rotate-ccw' : 'erase'" />
-          </button>
+          </AppButton>
         </div>
       </div>
     </div>
@@ -99,6 +103,7 @@
 import { inject } from 'vue'
 import { t } from '@/i18n'
 import ShortcutRecorderDialog from '@/components/ShortcutRecorderDialog.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 

@@ -3,7 +3,7 @@
     <div class="runs-toolbar">
       <label class="runs-search">
         <AppIcon name="search" size="14" />
-        <input v-model="keyword" type="text" :placeholder="t('筛选目标、模型、工作区或终止原因')" />
+        <AppInput v-model="keyword" plain type="text" :placeholder="t('筛选目标、模型、工作区或终止原因')" />
       </label>
       <span class="runs-count">{{ runs.length }} / {{ runsTotal }}</span>
       <div v-if="conversationId" class="runs-scope" role="group" :aria-label="t('轨迹范围')">
@@ -241,6 +241,7 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
+import AppInput from '@/components/AppInput.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'

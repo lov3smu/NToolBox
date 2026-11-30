@@ -12,9 +12,9 @@
           <span v-if="errorCount" class="audit-level error">{{ t('错误') }} {{ errorCount }}</span>
           <span v-if="warnCount" class="audit-level warn">{{ t('警告') }} {{ warnCount }}</span>
         </div>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeSqlAuditDialog(false)">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeSqlAuditDialog(false)">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content">
         <div class="audit-issues">
@@ -33,10 +33,10 @@
       </div>
       <div class="dialog-footer">
         <template v-if="!sqlAuditDialog.blocking">
-          <button class="btn btn-secondary" @click="closeSqlAuditDialog(false)">{{ t('取消') }}</button>
-          <button class="btn btn-primary" @click="closeSqlAuditDialog(true)">{{ t('仍然执行') }}</button>
+          <AppButton @click="closeSqlAuditDialog(false)">{{ t('取消') }}</AppButton>
+          <AppButton variant="primary" @click="closeSqlAuditDialog(true)">{{ t('仍然执行') }}</AppButton>
         </template>
-        <button v-else class="btn btn-primary" @click="closeSqlAuditDialog(false)">{{ t('返回修改') }}</button>
+        <AppButton v-else variant="primary" @click="closeSqlAuditDialog(false)">{{ t('返回修改') }}</AppButton>
       </div>
     </div>
   </div>
@@ -47,6 +47,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const databaseStore = inject('database')
 const { closeSqlAuditDialog, sqlAuditDialog } = databaseStore
 

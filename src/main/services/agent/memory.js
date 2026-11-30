@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { app } from 'electron'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 import { getConfig } from '../config.js'
 import { replaceMemoryEntries } from '../sqlite/dbToolsRepository.js'
 
@@ -25,6 +26,8 @@ const MAX_KNOWLEDGE_FILES = 600
 const MAX_KNOWLEDGE_FILE_BYTES = 512 * 1024
 const MAX_KNOWLEDGE_DEPTH = 8
 const MAX_EXCERPT_LENGTH = 320
+const MEMORY_SIMILARITY_THRESHOLD = 0.82
+const MEMORY_SEARCH_DEFAULT_LIMIT = 8
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -179,7 +182,7 @@ async function readStore(name) {
 
 async function writeStore(name, data) {
   const dir = getMemoryDir()
-  if (!dir) throw new Error('记忆目录不可用')
+  if (!dir) throw new Error(t('记忆目录不可用'))
   await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 })
   const target = path.join(dir, name)
   const temp = `${target}.${process.pid}.tmp`
@@ -387,7 +390,7 @@ async function countEntryFiles(dir) {
 }
 
 async function writeEntryFile(dir, entry) {
-  if (!dir) throw new Error('记忆目录不可用')
+  if (!dir) throw new Error(t('记忆目录不可用'))
   await fs.promises.mkdir(dir, { recursive: true })
   const target = path.join(dir, entryFileName(entry))
   const temp = `${target}.${process.pid}.${Date.now()}.tmp`
@@ -546,14 +549,25 @@ function detectSensitive(content) {
 
 function validateContent(raw) {
   const content = typeof raw === 'string' ? raw.trim() : ''
-  if (!content) return { error: '记忆内容不能为空' }
+  if (!content) return { error: t('记忆内容不能为空') }
   if (content.length > MAX_CONTENT_LENGTH) {
     return { error: `记忆内容不能超过 ${MAX_CONTENT_LENGTH} 字` }
   }
   if (detectSensitive(content)) {
-    return { error: '记忆内容疑似包含密码、密钥或令牌，请勿保存敏感信息' }
+    return { error: t('记忆内容疑似包含密码、密钥或令牌，请勿保存敏感信息') }
   }
   return { content }
+}
+
+function contentSimilarity(left, right) {
+  const a = new Set(tokenize(String(left || '')))
+  const b = new Set(tokenize(String(right || '')))
+  if (a.size === 0 || b.size === 0) return 0
+  let shared = 0
+  for (const token of a) {
+    if (b.has(token)) shared += 1
+  }
+  return shared / (a.size + b.size - shared)
 }
 
 function isIndexableFile(filePath) {
@@ -605,7 +619,7 @@ export async function getMemoryOverview(workspacePath = '') {
 
 function resolveProjectTarget(workspacePath) {
   const dir = getProjectMemoryDir(workspacePath)
-  if (!dir) return { error: '项目记忆需要先绑定工作区' }
+  if (!dir) return { error: t('项目记忆需要先绑定工作区') }
   return { dir, workspace: path.resolve(String(workspacePath).trim()) }
 }
 
@@ -631,14 +645,17 @@ export async function addMemory(input = {}) {
     const target = resolveProjectTarget(input.workspacePath)
     if (target.error) return { success: false, error: target.error }
     if (!(await isDirectory(target.workspace))) {
-      return { success: false, error: '工作区目录不存在，无法保存项目记忆' }
+      return { success: false, error: t('工作区目录不存在，无法保存项目记忆') }
     }
     dir = target.dir
     workspace = target.workspace
   }
 
   const entries = await readEntryFiles(dir)
-  const existing = entries.find((item) => item.content === entry.content)
+  const existing = entries.find(
+    (item) =>
+      item.content === entry.content || contentSimilarity(item.content, entry.content) >= MEMORY_SIMILARITY_THRESHOLD
+  )
   if (existing) {
     if (tags.length) existing.tags = tags
     existing.updatedAt = now
@@ -662,7 +679,7 @@ export async function updateMemory(input = {}) {
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
   }
-  if (typeof input.id !== 'string' || !input.id) return { success: false, error: '缺少记忆 ID' }
+  if (typeof input.id !== 'string' || !input.id) return { success: false, error: t('缺少记忆 ID') }
   const validation = validateContent(input.content)
   if (validation.error) return { success: false, error: validation.error }
   await ensureMigrated()
@@ -682,14 +699,14 @@ export async function updateMemory(input = {}) {
   }
 
   const existingFile = await findEntryFile(dir, input.id)
-  if (!existingFile) return { success: false, error: '记忆不存在或已被删除' }
+  if (!existingFile) return { success: false, error: t('记忆不存在或已被删除') }
   let entry
   try {
     entry = parseEntryFile(await fs.promises.readFile(existingFile, 'utf8'), input.id)
   } catch {
     entry = null
   }
-  if (!entry) return { success: false, error: '记忆文件无法读取' }
+  if (!entry) return { success: false, error: t('记忆文件无法读取') }
   entry.content = validation.content
   if (tags) entry.tags = tags
   entry.updatedAt = now
@@ -704,7 +721,7 @@ export async function removeMemory(input = {}) {
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
   }
-  if (typeof input.id !== 'string' || !input.id) return { success: false, error: '缺少记忆 ID' }
+  if (typeof input.id !== 'string' || !input.id) return { success: false, error: t('缺少记忆 ID') }
   await ensureMigrated()
 
   let dir
@@ -718,7 +735,7 @@ export async function removeMemory(input = {}) {
     workspace = target.workspace
   }
   const existingFile = await findEntryFile(dir, input.id)
-  if (!existingFile) return { success: false, error: '记忆不存在或已被删除' }
+  if (!existingFile) return { success: false, error: t('记忆不存在或已被删除') }
   await fs.promises.rm(existingFile, { force: true })
   await syncMemoryIndex(scope, dir, workspace)
   return { success: true }
@@ -758,6 +775,53 @@ export async function clearProjectMemory(input = {}) {
     log.warn('同步记忆索引失败:', error.message)
   )
   return { success: true, removed }
+}
+
+export async function searchMemory(input = {}) {
+  const query = typeof input.query === 'string' ? input.query.trim() : ''
+  if (!query) return { success: false, error: '请输入检索关键词' }
+  if (query.length > 200) return { success: false, error: '检索关键词不能超过 200 字' }
+  const limitRaw = Number(input.limit)
+  const limit = Number.isFinite(limitRaw)
+    ? Math.min(20, Math.max(1, Math.floor(limitRaw)))
+    : MEMORY_SEARCH_DEFAULT_LIMIT
+  const scope = input.scope === 'project' || input.scope === 'global' ? input.scope : 'all'
+  const tokens = tokenize(query)
+  await ensureMigrated()
+
+  const candidates = []
+  if (scope !== 'project') {
+    for (const entry of await readEntryFiles(getGlobalMemoryDir())) candidates.push({ scope: 'global', entry })
+  }
+  const projectDir = scope === 'global' ? '' : getProjectMemoryDir(input.workspacePath)
+  if (projectDir) {
+    for (const entry of await readEntryFiles(projectDir)) candidates.push({ scope: 'project', entry })
+  }
+
+  const phrase = query.toLowerCase()
+  const now = Date.now()
+  const results = []
+  for (const item of candidates) {
+    const haystack = `${item.entry.content} ${item.entry.tags.join(' ')}`.toLowerCase()
+    let score = 0
+    for (const token of tokens) {
+      const hits = countOccurrences(haystack, token, 5)
+      if (hits) score += hits * (token.length >= 4 ? 3 : 2)
+    }
+    for (const tag of item.entry.tags) {
+      const lower = tag.toLowerCase()
+      if (lower.includes(phrase) || tokens.some((token) => lower.includes(token))) score += 3
+    }
+    if (score <= 0) continue
+    const ageDays = Math.max(0, (now - item.entry.updatedAt) / 86400000)
+    results.push({
+      scope: item.scope,
+      ...item.entry,
+      score: Math.round((score + Math.max(0, 4 - ageDays / 15)) * 100) / 100
+    })
+  }
+  results.sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+  return { success: true, query, scope, total: results.length, results: results.slice(0, limit) }
 }
 
 export async function addKnowledgeSource(input = {}) {
@@ -952,13 +1016,13 @@ export async function searchKnowledge(input = {}) {
       results: [],
       searchedFiles: 0,
       truncated: false,
-      message: '尚未启用外挂知识库来源'
+      message: t('尚未启用外挂知识库来源')
     }
   }
 
   const tokens = tokenize(query)
   if (tokens.length === 0) {
-    return { success: true, query, results: [], searchedFiles: 0, truncated: false, message: '未提取到有效关键词' }
+    return { success: true, query, results: [], searchedFiles: 0, truncated: false, message: t('未提取到有效关键词') }
   }
 
   const collected = []
@@ -1036,6 +1100,7 @@ function formatPromptEntry(entry) {
 function rankPromptEntries(entries, query) {
   const tokens = tokenize((query || '').trim())
   if (!tokens.length) return entries
+  const now = Date.now()
   return entries
     .map((entry, index) => {
       const haystack = `${entry.content} ${entry.tags.join(' ')}`.toLowerCase()
@@ -1044,6 +1109,12 @@ function rankPromptEntries(entries, query) {
         const hits = countOccurrences(haystack, token, 5)
         if (hits) score += hits * (token.length >= 4 ? 3 : 2)
       }
+      for (const tag of entry.tags) {
+        const lower = tag.toLowerCase()
+        if (tokens.some((token) => lower.includes(token))) score += 3
+      }
+      const ageDays = Math.max(0, (now - entry.updatedAt) / 86400000)
+      score += Math.max(0, 4 - ageDays / 15)
       return { entry, index, score }
     })
     .sort((a, b) => b.score - a.score || b.entry.updatedAt - a.entry.updatedAt || a.index - b.index)

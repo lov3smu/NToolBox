@@ -12,7 +12,7 @@
         <div class="setting-row-control">
           <div class="path-input-group">
             <AppInput v-model="basePath" type="text" :placeholder="t('脚本存储根目录')" />
-            <button class="btn btn-secondary" @click="selectDir">{{ t('浏览') }}</button>
+            <AppButton @click="selectDir">{{ t('浏览') }}</AppButton>
           </div>
         </div>
       </div>
@@ -46,7 +46,7 @@
           <SettingSelect v-model="textEditApp" :options="textEditorOptions" :placeholder="t('自定义路径')" />
           <div v-if="!editorPresets.some((e) => e.path === textEditApp)" class="path-input-group">
             <AppInput v-model="textEditApp" type="text" :placeholder="t('编辑器可执行文件路径')" />
-            <button class="btn btn-secondary" @click="selectEditor">{{ t('浏览') }}</button>
+            <AppButton @click="selectEditor">{{ t('浏览') }}</AppButton>
           </div>
         </div>
       </div>
@@ -87,11 +87,11 @@
               <AppInput v-model="db.name" type="text" :placeholder="t('数据库名')" :class="{ error: db.error }" />
             </div>
             <div class="config-item-actions">
-              <button class="btn btn-danger" @click="removeDatabase(index)">{{ t('删除') }}</button>
+              <AppButton variant="danger" @click="removeDatabase(index)">{{ t('删除') }}</AppButton>
             </div>
           </div>
         </div>
-        <button class="btn btn-secondary" @click="addDatabase">{{ t('+ 添加数据库') }}</button>
+        <AppButton @click="addDatabase">{{ t('+ 添加数据库') }}</AppButton>
       </div>
     </div>
   </section>
@@ -137,11 +137,11 @@
               <AppInput v-model="st.description" type="text" :placeholder="t('描述')" style="flex: 1" />
             </div>
             <div class="config-item-actions">
-              <button class="btn btn-danger" @click="removeScriptType(index)">{{ t('删除') }}</button>
+              <AppButton variant="danger" @click="removeScriptType(index)">{{ t('删除') }}</AppButton>
             </div>
           </div>
         </div>
-        <button class="btn btn-secondary" @click="addScriptType">{{ t('+ 添加脚本类型') }}</button>
+        <AppButton @click="addScriptType">{{ t('+ 添加脚本类型') }}</AppButton>
       </div>
     </div>
   </section>
@@ -150,6 +150,7 @@
 <script setup>
 import { inject } from 'vue'
 import { t } from '@/i18n'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'

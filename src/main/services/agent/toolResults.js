@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { app } from 'electron'
 import { log } from '../../utils'
+import { t } from '../i18n.js'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { recordToolResult } from '../sqlite/artifactRepository.js'
 
@@ -173,7 +174,7 @@ export async function readToolResult(resultId, options = {}) {
   try {
     text = await fs.promises.readFile(file, 'utf8')
   } catch {
-    return { success: false, error: '工具结果不存在或已过期' }
+    return { success: false, error: t('工具结果不存在或已过期') }
   }
 
   const totalChars = text.length

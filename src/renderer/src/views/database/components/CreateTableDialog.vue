@@ -7,9 +7,9 @@
     <div class="dialog dialog-wide create-table-dialog">
       <div class="dialog-header">
         <h3>{{ t('新建表 ·') }} {{ createTableDialog.database }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeCreateTableDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeCreateTableDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content create-table-body">
         <div class="create-table-meta">
@@ -19,9 +19,7 @@
           </div>
           <div class="form-group">
             <label>{{ t('字符集') }}</label>
-            <select v-model="form.charset" class="select-field">
-              <option v-for="charset in charsets" :key="charset" :value="charset">{{ charset }}</option>
-            </select>
+            <AppSelect v-model="form.charset" block :options="charsets" />
           </div>
         </div>
         <div class="form-group">
@@ -32,7 +30,7 @@
         <div class="create-table-section">
           <div class="create-table-section-head">
             <span class="create-table-section-title">{{ t('字段') }}</span>
-            <button class="btn btn-sm btn-secondary" @click="addColumn">{{ t('+ 添加字段') }}</button>
+            <AppButton size="sm" @click="addColumn">{{ t('+ 添加字段') }}</AppButton>
           </div>
           <div class="create-column-grid create-column-head">
             <span>{{ t('字段名') }}</span>
@@ -48,19 +46,19 @@
             <AppInput v-model="column.name" type="text" :placeholder="t('字段名')" />
             <AppInput v-model="column.type" type="text" list="create-table-types" placeholder="INT" />
             <label class="create-column-check">
-              <input v-model="column.nullable" type="checkbox" :disabled="column.primaryKey" />
+              <AppCheckbox v-model="column.nullable" :disabled="column.primaryKey" />
             </label>
             <label class="create-column-check">
-              <input v-model="column.primaryKey" type="checkbox" @change="onPrimaryKeyChange(column)" />
+              <AppCheckbox v-model="column.primaryKey" @change="onPrimaryKeyChange(column)" />
             </label>
             <label class="create-column-check">
-              <input v-model="column.autoIncrement" type="checkbox" @change="onAutoIncrementChange(column)" />
+              <AppCheckbox v-model="column.autoIncrement" @change="onAutoIncrementChange(column)" />
             </label>
             <AppInput v-model="column.defaultValue" type="text" :placeholder="t('无')" />
             <AppInput v-model="column.comment" type="text" :placeholder="t('可选')" />
-            <button class="btn-icon btn-sm" :title="t('删除字段')" @click="removeColumn(index)">
+            <AppButton icon size="sm" :title="t('删除字段')" @click="removeColumn(index)">
               <AppIcon name="close" />
-            </button>
+            </AppButton>
           </div>
           <datalist id="create-table-types">
             <option v-for="type in columnTypes" :key="type" :value="type" />
@@ -70,29 +68,29 @@
         <div class="create-table-section">
           <div class="create-table-section-head">
             <span class="create-table-section-title">{{ t('索引') }}</span>
-            <button class="btn btn-sm btn-secondary" @click="addIndex">{{ t('+ 添加索引') }}</button>
+            <AppButton size="sm" @click="addIndex">{{ t('+ 添加索引') }}</AppButton>
           </div>
           <div v-if="!form.indexes.length" class="create-table-empty">{{ t('可选，主键无需重复添加') }}</div>
           <div v-for="(index, indexPosition) in form.indexes" :key="indexPosition" class="create-index-row">
             <AppInput v-model="index.name" type="text" :placeholder="t('索引名（留空自动生成）')" />
             <AppInput v-model="index.columns" type="text" :placeholder="t('字段，逗号分隔')" />
             <label class="create-column-check create-index-unique">
-              <input v-model="index.unique" type="checkbox" />
+              <AppCheckbox v-model="index.unique" />
               <span>{{ t('唯一') }}</span>
             </label>
-            <button class="btn-icon btn-sm" :title="t('删除索引')" @click="form.indexes.splice(indexPosition, 1)">
+            <AppButton icon size="sm" :title="t('删除索引')" @click="form.indexes.splice(indexPosition, 1)">
               <AppIcon name="close" />
-            </button>
+            </AppButton>
           </div>
         </div>
 
         <p v-if="error" class="create-table-error">{{ error }}</p>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-secondary" :disabled="creating" @click="closeCreateTableDialog">{{ t('取消') }}</button>
-        <button class="btn btn-primary" :disabled="creating" @click="submit">
+        <AppButton :disabled="creating" @click="closeCreateTableDialog">{{ t('取消') }}</AppButton>
+        <AppButton variant="primary" :disabled="creating" @click="submit">
           {{ creating ? t('创建中...') : t('创建表') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -103,7 +101,10 @@ import { t } from '@/i18n'
 import { inject, ref, watch } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const { closeCreateTableDialog, createTableDialog, submitCreateTable } = databaseStore
 

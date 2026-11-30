@@ -124,18 +124,23 @@
 
 - 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `layouts/PageLayout.vue`
 - `PageLayout`：页头（图标 + 标题 + 副标题，右侧 `header-extra`）+ 可选工具栏（`actions` 插槽）+ 可滚动内容区；≤900px 左右内边距收紧
-- 设置页（`views/Settings.vue`）：左侧菜单（返回应用 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容统一 `max-width: 1120px` 居中
+- 设置页（`views/Settings.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
+- 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.js`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
 - 设置标签顺序按功能分组：通用/外观/快捷键 → 模型/AI 助手/网络 → 数据库客户端/SQL 脚本生成/图床配置 → 扩展管理/关于；新增标签按语义插入对应分组，不追加到末尾
 - 页面根容器负责 `min-width: 0` 与滚动，不得用 `overflow-x: hidden` 掩盖真实的横向溢出；标准滚动容器（`page-content` / `nav-scroll` / `settings-content`）可同时锁定横向滚动，用于抑制滚动链与横向回弹，不视为掩盖溢出
+- 页面内容（面板）顶部紧贴页头 / 工具栏，左右铺满内容区，不再保留页面级内边距：`page-body` 统一 `padding: 0 0 20px`；工作台页面交由自身布局铺满（`PageLayout` 内容区无内边距，数据库 `.main-content` 无边距，文件管理 `.file-explorer.page .fx-body` 仅保留底部留白）；Dashboard / Markdown / 公众号排版 / 扩展市场 / 知识库 / 设置内容区同规则。面板内部留白负责可读性，页面级只保留底部 16–20px 留白；不得再引入 `content-inset` 之类的页面级左右 / 顶部边距
+- 设置页左侧菜单项悬停与主界面侧栏 `.nav-item` 完全一致（`--shell-hover-bg` 背景 + `--shell-text-strong` 文字，未选中项不得改用强调色调）；选中项维持 `--shell-active-bg`；无论展开还是折叠为图标模式，菜单项（含「返回应用」）与左上角导航按钮（展开/收起、后退、前进）的名称提示统一用原生 `title`（展开态同样生效，不接入自定义浮层）
+- 侧栏导航项处于选中态（`--shell-active-bg` 实底）时，行内图钉按钮改用 `--shell-active-text` 着色，不得继续用 `--accent-color`，否则图钉与选中背景同色不可见
 
 ### 7.4 通用控件
 
-- 开关一律用全局 `.switch`（36×20 轨道 + 滑块）；多选 / 勾选场景使用主题化复选框（`base.css` 全局 `input[type='checkbox']:not(.switch)`），禁止自定义外观或退回 `accent-color`
+- 开关一律用 `AppSwitch`（基于全局 `.switch` 主题，36×20 轨道 + 滑块）；多选 / 勾选场景使用 `AppCheckbox`（基于 `base.css` 全局复选框主题），禁止自定义外观或退回 `accent-color`
 - 复选框内置未选 / 选中 / 半选（`indeterminate`）/ 聚焦 / 禁用状态，整表或分组全选可用半选表达，不得另造选中图标或伪元素勾选
 - 单选场景一律用 `components/RadioOption.vue`（`v-model` + `value`，变体 `default | block | pill`），主题样式来自 `base.css` 全局 `input[type='radio']`；禁止直接写裸 `input[type='radio']` 或 `accent-color`
-- 按钮统一 `.btn` 体系（`btn-primary/secondary/ghost/danger`），同区域高度一致（默认 32px），不混用 `btn-sm`；主操作每屏至多一个
-- 输入框统一用 `AppInput`（单行）/ `AppTextarea`（多行）：内置 `.input-field` / `.app-textarea` 基础样式与五档尺寸，可选前后缀、清除、等宽、对齐等能力（见 §7.14）；页面不得裸写基础输入样式或在页面覆盖高度 / 边框 / 焦点环，既有裸写输入框按 §7.14 在修改或复用时迁移；密码类输入配「显示 / 隐藏」按钮
-- 下拉：新页面与需要自定义选项的场景用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14）；工具条等紧凑原生下拉沿用全局 `select` / `.select-field`（含主题箭头，紧凑场景 `.select-field-sm`），禁止用 `background` 简写覆盖箭头或另写一套边框焦点样式；设置页下拉按 §7.8 使用 `SettingSelect` / `SettingModelPicker`
+- 按钮一律用 `AppButton`（`variant` 取 `primary/secondary/ghost/warning/danger`，默认 secondary；`size` 五档；`icon` 渲染 `.btn-icon`），同区域高度一致，主操作每屏至多一个；渲染层不得再写 `<button class="btn …">`（见 §7.14）
+- 输入框统一用 `AppInput`（单行）/ `AppTextarea`（多行）：内置 `.input-field` / `.app-textarea` 基础样式与五档尺寸，可选前后缀、清除、等宽、对齐等能力（见 §7.14）；页面不得裸写基础输入样式或在页面覆盖高度 / 边框 / 焦点环，也不得直接写原生 `<input>` / `<textarea>`（唯一例外：数据库单元格编辑器 `TypedCellInput`）；密码类输入配「显示 / 隐藏」按钮
+- 下拉一律用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14），工具条等紧凑场景传 `size="sm"`，整行占满时传 `block`；渲染层不得再写原生 `<select>`（唯一例外：`TypedCellInput`）；设置页下拉按 §7.8 使用 `SettingSelect` / `SettingModelPicker`
+- 颜色、范围滑块、文件选择分别用 `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，不得在页面直接写对应原生输入
 - 边框规则：卡片外框实线 `1px solid var(--border-color)`，卡片内部分隔线（分组头底部、行与行之间）用 `1px dashed var(--border-color)`
 - 交互元素必须有 `:focus-visible` 焦点样式；纯图标按钮必须带 `title` / `aria-label`
 - 通用控件的尺寸统一走 §7.14 的 `size` 五档（`xl/lg/md/sm/xs`），页面不得再写局部高度 / 字号覆盖
@@ -202,6 +207,7 @@
 - Toast 全局唯一实现（`components/Toast.vue`，success/error/warning/info/loading），文案短、单一职责
 - 空态与加载态居中展示；空态应给出下一步入口（按钮或跳转设置）
 - 确认与消息弹窗统一用 `components/MessageDialog.vue`，禁止 `window.confirm / alert / prompt`；关于、更新、插件安装等弹窗沿用设计系统
+- 首次启动引导用 `components/OnboardingDialog.vue`（每台设备一次，Esc / 「跳过引导」即关闭）：卡片直达模型、数据库客户端、扩展管理与全局搜索，任一动作都写入 `app.onboarding_done`，此后不再弹出
 - 危险操作使用 `btn-danger` 并在文案中说明后果
 - 含表单输入或编辑项（新建、编辑、配置、参数录入、提示词等）的弹窗，不得因点击遮罩、失焦、滚动而自动关闭；必须由用户显式关闭（关闭 / 取消 / 保存按钮或 Esc）。只读查看、搜索 / 命令面板等无编辑内容的弹窗才允许点外关闭
 - 使用 `v-modal-shell` 的输入型弹窗必须传 `{ onClose, closeOnOutside: false }`（指令默认点外关闭）；非指令弹窗不得在遮罩上绑定 `@click.self` 关闭
@@ -226,6 +232,7 @@
 - 模态对话框内容超高时在卡片内滚动：`max-height: calc(100vh - 32px); overflow-y: auto`，不得压缩内边距或截断内容
 - 整屏模态层（overlay 铺满窗口的对话框）以卡片 `max-height` 内部滚动等价实现视口约束，不再叠加 `v-clamp-viewport`；该指令只用于菜单、气泡、下拉等非整屏浮层
 - 气泡卡片 `HoverPopover.vue` 的 `placement` 支持 `top|bottom|left|right` 与 `-start|-center|-end` 组合，空间不足时自动翻转到对侧；需要「不得覆盖指定区域」时传 `boundary` 选择器（如 `boundary=".chat-rail"`）：卡片固定在边界外侧 `offset`（默认 8px）处，空间不足时收缩自身宽度，绝不翻转回边界内侧。工作区气泡卡片必须位于会话栏宽度之外，禁止盖住工作区内容
+- 文字提示类浮层必须使用主题化 `HoverPopover`：背景取 `--surface`、文字取 `--text-secondary`，随明暗与配色主题变化，不得使用固定深色底；设置页导航是唯一例外——左侧菜单项与左上导航按钮的名称提示使用原生 `title`（系统提示框不受主题控制，属有意选择），不得再为其包裹浮层
 - 层级约定：页面内浮层 1000，下拉 / 气泡 / 弹层 1200，右键菜单 2000（子菜单 2001），模态遮罩与消息弹窗 9999，Toast 10000；新增浮层沿用既有层级，不任意放大
 - 浮层改动必须在隔离实例中验证宽窗 / 窄窗、明暗主题、贴窗口四边等场景（见 §15）
 
@@ -247,18 +254,21 @@
 
 - 同一工具条或表单区域使用同一档位；紧凑场景选 `sm`/`xs`，不得在页面里覆盖通用组件的 padding、高度、字号来「凑效果」
 - 五档共享同一套焦点态、禁用态、主题与可访问性行为（`:focus-visible`、`title` / `aria-label`），不得只为某一档另写交互
-- 表单文本输入统一使用 `AppInput` / `AppTextarea`（内置 `.input-field` / `.app-textarea` 基础样式与五档），页面只追加布局类；不得再复制边框、圆角、焦点环等基础样式；既有裸写输入框在修改或复用时迁移，不要求一次性全量替换
-- `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
-- `AppTextarea` 可选能力：`invalid`、`mono`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）
-- `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description, disabled }`；`description` 渲染为选项副说明；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内；支持方向键 / Enter / Space / Esc 与空态提示；设置页下拉仍用 `SettingSelect` / `SettingModelPicker`
-- 现存通用组件（`AppIcon`、`RadioOption`、`MessageDialog`、`SettingSelect`、`SettingModelPicker`、`HoverPopover`、`AppInput`、`AppTextarea`、`AppSelect` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
+- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.test.js` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
+- `AppButton` 能力：`variant`（`primary | secondary | ghost | warning | danger`，默认 secondary）、`size` 五档（默认 `md`）、`icon`（渲染 `.btn-icon`，配 `variant="danger"` 输出 `.btn-icon-danger`）、`type`（空字符串不渲染 `type` 属性）；根节点输出 `btn btn-<variant>` + `btn-<size>`（`icon` 时输出 `btn-icon`），布局类、`@click`、`:disabled`、`title`、`aria-*` 通过 class / attrs 透传；组件 ref 暴露 `focus` / `blur` / `el`，菜单复位焦点等场景直接用 `ref.value?.focus()`；页面只追加布局类，不再手写 `btn` 组合类
+- `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`plain`（不叠加 `.input-field`，由页面提供外壳 chrome）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
+- `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
+- `AppCheckbox` 能力：`modelValue` 支持 Boolean 与 Array（`value` 定位数组项），`indeterminate` 半选；`AppSwitch` 能力：Boolean `modelValue`，`class="switch"` 由组件内置，`disabled` 等属性透传；派生状态开关用 `:model-value` + `@update:model-value`
+- `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description, disabled }`；`description` 渲染为选项副说明；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内；`block` 让控件占满父宽；支持方向键 / Enter / Space / Esc 与空态提示；设置页下拉仍用 `SettingSelect` / `SettingModelPicker`
+- `AppColorPicker` 能力：`modelValue` 为十六进制颜色，`size` 五档（默认 `md`，触发器尺寸取 `--control-height*`）；点击打开 Teleport 到 `body` 的取色浮层（24 色预设 + HEX 输入 + 取消 / 确定），浮层按触发器位置自动上下翻转并夹在视口内，不使用系统取色弹窗；Esc、点外与滚动关闭，`class` 等属性透传到触发器
+- 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`RadioOption`、`MessageDialog`、`SettingSelect`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
 - 通用化能力落地时同步更新本节与 `AGENTS.md`，并补 props 默认值、修饰类输出与关键交互（清除、禁用项跳过、键盘选择）的测试；复用与尺寸改动必须在隔离实例中按五档 × 明暗主题截图验收（见 §15）
 
 ### 7.15 间距与高度基线
 
 页面不得逐页发明间距与控件高度，以下数值为全应用基线（超出范围用 token，不写裸数值）：
 
-- **页面纵向节奏**：`page-body` 内直接子块（面板、网格、工具条区）间距 12px。用容器 `gap: 12px` 或 `.panel + .panel` 的 12px 外边距二者之一实现；两者同时存在时必须把面板 `margin-top` 归零，禁止叠加成 24px
+- **页面纵向节奏**：`page-body` 内直接子块（面板、网格、工具条区）间距 12px。用容器 `gap: 12px` 或 `.panel + .panel` 的 12px 外边距二者之一实现；**多面板网格 / 横排容器一律用 `gap` 排布，并必须写 `.xxx-grid > .panel { margin-top: 0 }` 抵消 `.panel + .panel`**——否则同排第二块面板整体下移 12px，与首块顶边不齐、高度差 12px（Profiles / ScheduledTasks 曾因此返工）
 - **面板内部**：堆叠区（表单、工具条组）`gap: 12px`；卡片/列表行之间 `gap: 8px`；双列字段网格 `gap: 12px`（行列同值）；字段标签与控件间距 6px（字段组 `gap: 6px`）
 - **字段行**：标签统一 `.field-label`（§7.2），直接放在字段组首行；字段组为 `flex column`，组内只有标签 + 控件，禁止在字段组内再套一次带 margin 的包装
 - **控件高度**：只用 §7.14 五档 token（40/36/32/28/24）。同一水平带（工具条、动作行、卡片头、列表行）内所有控件等高；页面工具栏与卡片/列表行内操作取 `sm`，面板表单动作行取 `md`（与同区输入一致）。禁止 26px 等硬编码高度，禁止用「chip 26 + 按钮 32」混排
@@ -273,6 +283,7 @@
 - **键即中文原文**：渲染层 `src/renderer/src/i18n.js` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.js` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
 - 英文词条按域拆分在 `src/shared/locales/en-US/*.js`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.js` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
 - 共享契约（`src/shared/*.js`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
+- 主进程返回给渲染层的错误与原生对话框文案同样经 `services/i18n.js` 的 `t()` 输出，不得硬编码中文字符串；`en-US` 下这些错误应为英文
 - 语言状态：渲染层为响应式 `locale` ref 并用 localStorage `ntb_locale` 兜底，`App.vue` 在配置变更时重新 `setLocale` 即时生效；主进程在启动时读取已加载配置同步语言
 - 新增语言 = `shared/i18n.js` 的 `LOCALE_VALUES` / `LOCALE_OPTIONS` + 完整 `src/shared/locales/<locale>/` 目录 + 两套运行时同步 + 覆盖测试；不得只翻译部分界面
 - 禁止：模板/脚本硬编码可见 UI 文案、拼接已翻译片段（应按整句作为键）、翻译或改写英文目录的键名
@@ -302,12 +313,15 @@
 
 新增用户页面改 `navTools.js`；新增 AI 能力改 skill；两者都不允许在对方注册表里挂条目。
 
+侧栏置顶由 `app.pinned_tools` 持久化（`shared/navTools.js` 的 `normalizePinnedTools` / `PINNED_TOOLS_MAX = 8`）：只有 `isPinnableTool` 的页面可置顶（排除首页、设置页、隐藏项与扩展分组），`AppShell` 首段渲染「已置顶」，折叠或窄栏时隐藏置顶按钮；新增页面无需额外登记即可被置顶。
+
 ## 11. AI 助手模块约束
 
 - 单 Agent 循环位于 `src/main/services/agent/chat.js`；新流式事件必须同时实现主进程发射端与 `Chat.vue` 的 `handleStreamChunk`
 - 思考参数是服务商私有的，改动只在对应 `services/ai/providers/*` 的 `applyThinkingOptions` 内进行
 - 用量统计经 `tokens.js` 归一化；上下文压缩由渲染层在窗口用量 70% 时触发，不得进入流式路径
-- 人设、温度、分场景模型（`planner` / `compression`）、审批策略等行为配置以 `src/shared/aiBehavior.js` 为准（含长度上限、旧值兼容与 `normalize*`）；新增枚举/默认值只改这里
+- 人设、温度、分场景模型（`planner` / `compression`）、审批策略等行为配置以 `src/shared/aiBehavior.js` 为准（含长度上限、旧值兼容与 `normalize*`）；新增枚举/默认值只改这里；就地 AI（`ai/inline.js`）与对话共用同一份行为配置
+- 可调运行参数：`ai.retry { attempts 0–5, base_delay_ms 200–5000 }` 由 `ai/retry.js` 消费（配置层校验），`ai.usage.show` 控制聊天页用量显示；日志级别 `app.log_level` 经 `shared/logLevels.js`（`LOG_LEVEL_VALUES` / `LOG_LEVEL_OPTIONS` / `normalizeLogLevel`）规范化，并由 `utils/logger.js` 的 `applyLogLevel` 在配置加载与保存时应用
 - 工具风险分级与审批在 `services/agent/toolPolicy.js`：新内置工具必须在 `classifyToolRisk` 中登记（未登记工具默认按写入处理并触发审批），按 `needsApprovalForPolicy` 门控；文件写入先出 dry-run 预览
 - 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.js` 的 `notify(key)`，开关配置来自 `shared/notifications.js`
 
@@ -323,12 +337,19 @@
 - 插件 = 技能（instructions）+ 连接器（MCP），schema 与校验在 `src/shared/pluginBundle.js`；安装/卸载统一经 `services/extensions/pluginInstaller.js`，禁止手写落盘逻辑
 - 沙箱动作 = `plugin.json` 的 `sandbox.actions` 声明式能力（toolbox / http / storage），规范化与权限派生在 `shared/pluginSandbox.js`，执行在 `services/extensions/pluginSandbox.js`：不运行插件代码、不引入新依赖，HTTP 仅允许声明主机（含重定向校验），存储按插件隔离并限额；首次运行按 manifest 哈希弹窗确认权限，授权记录写入注册表，卸载时清理本地数据
 - 扩展管理 UI 按 插件/技能/连接器 分类；用户技能覆盖/禁用走 `shared/skillOverrides.js`
+- 插件生命周期：安装新版本前备份旧技能、连接器与包体；同包更新覆盖并保留原 `enabled` 状态，失败自动回滚到备份；`setPluginEnabled` 同步 `extensions.disabled_skills` 与连接器 `enabled`；`rollbackPlugin` 恢复上一版本后删除备份；`uninstallPlugin` 一并清理技能、连接器、沙箱存储与备份
+- 停用插件不得存在执行旁路：`skillsExecute` 对 `disabled_skills` 中的技能直接拒绝，MCP 重载跳过未启用的连接器
+- 第三方技能脚本以应用权限运行，执行前必须经原生弹窗显式授权（`extensions/skillApproval.js`，按脚本 SHA-256 哈希记录在 `skill-approvals.json`，脚本更新后重新询问）；`skillsApproval` / `skillsApprove` 提供状态查询与授权，内置技能无需授权
+- 连接器传输支持 `stdio | http | sse`（`shared/mcp.js` 的 `MCP_TRANSPORTS`，`streamable-http` / `http-sse` 等写法归一化）；HTTP/SSE 请求走 `netFetch`（代理与自定义 header 生效），SSE 先等待 `endpoint` 事件再回传消息，连接中断触发重连提示
+- MCP 工具调用审计写入数据目录 `mcp/audit.jsonl`（`extensions/mcpAudit.js`，最多 500 条，仅记录参数键名不记录取值，文件 0600）；查看与清空经 `mcpAudit` / `mcpAuditClear` IPC
 - 新增插件类型必须同步更新 schema、校验、测试与扩展管理界面
 
 ## 14. 配置兼容
 
 - 配置键变更必须保留旧键读取兼容，经 `src/main/services/config.js` 归一化默认值
 - 每类配置在 `src/shared/<domain>.js` 提供 `normalizeXxx`，config.js 只负责编排调用，不重复定义枚举或默认值
+- `app` 下的 `onboarding_done`（首次启动引导）与 `pinned_tools`（侧栏置顶，最多 8 条）：`onboarding_done` 显式设置优先，否则按 `first_launch_done === true` 推断，保证老用户升级后不再弹引导、全新配置仍会引导；`pinned_tools` 经 `normalizePinnedTools` 按注册表校验并去重
+- 密钥字段（AI `keys`、图床 password 字段、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.js` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
 - 团队托管配置由 `src/shared/managedProfile.js` 维护白名单路径与解析/覆盖逻辑，`services/managedProfile.js` 在配置目录存放 `managed-profile.json`（本地文件导入或 http/https 拉取，2 MB 上限）；`config.js` 在加载与保存时统一应用覆盖，托管值始终优先于本机修改，取消托管按 `restore` 快照恢复。白名单只能包含策略字段，禁止纳入密钥、数据库连接或 MCP 凭据
 - 跨设备同步由 `src/shared/syncBundle.js` 维护分区白名单与合并逻辑，`services/syncService.js` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机同步状态存配置目录 `sync-state.json`（0600，state v2）；每个分区按修改时间较新者生效并上报冲突，合并时对超前 15 分钟以上的时间戳按当前时间封顶；本机无同步记录的分区不参与「较新」比较（首次同步以共享文件为准，避免新设备默认值覆盖远端），更换同步文件夹会清空本机分区基线；应用远端数据时只接受白名单字段；密钥、数据库连接、MCP 凭据与设备路径（如 SQL 生成器 base_path）不得进入同步文件。同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认执行；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`。分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.js` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
 - 存储目录由 `src/main/utils/appPaths.js` 解析、`storageLayout.js` 在启动最早期应用：目录名固定为 `ntoolbox`，不随 app name 变化；Linux 遵循 XDG（配置 `$XDG_CONFIG_HOME/ntoolbox`、数据 `$XDG_DATA_HOME/ntoolbox`、缓存 `$XDG_CACHE_HOME/ntoolbox`、日志 `$XDG_STATE_HOME/ntoolbox/logs`），Windows 配置在 `%APPDATA%\ntoolbox`、数据/缓存/日志在 `%LOCALAPPDATA%\ntoolbox`，macOS 用 `~/Library/Application Support|Caches|Logs`
@@ -338,7 +359,7 @@
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 123 个测试文件 / 1005 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 132 个测试文件 / 1088 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.js` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.js`、注册由 `tests/ipcRegistration.test.js` 兜底
 - 多语言改动必须通过 `tests/i18n.test.js`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条

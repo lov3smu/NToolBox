@@ -13,8 +13,7 @@
     <input
       ref="inputRef"
       v-bind="$attrs"
-      class="input-field"
-      :class="[`is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
+      :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
       :aria-invalid="invalid || undefined"
       :value="modelValue"
       @input="onInput"
@@ -44,8 +43,7 @@
     v-else
     ref="inputRef"
     v-bind="$attrs"
-    class="input-field"
-    :class="[`is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
+    :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
     :aria-invalid="invalid || undefined"
     :value="modelValue"
     @input="onInput"
@@ -75,6 +73,7 @@ const props = defineProps({
   prefixIcon: { type: String, default: '' },
   suffixIcon: { type: String, default: '' },
   clearable: { type: Boolean, default: false },
+  plain: { type: Boolean, default: false },
   mono: { type: Boolean, default: false },
   align: { type: String, default: 'left' },
   fieldClass: { type: String, default: '' }
@@ -177,7 +176,7 @@ defineExpose({
   min-width: 0;
 }
 
-.app-input .input-field {
+.app-input > input {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -202,11 +201,11 @@ defineExpose({
   --app-input-affix-size: 14px;
 }
 
-.app-input.has-prefix .input-field {
+.app-input.has-prefix > input {
   padding-left: calc(var(--app-input-pad-x) + var(--app-input-prefix-size, var(--app-input-affix-size)) + 4px);
 }
 
-.app-input.has-suffix .input-field {
+.app-input.has-suffix > input {
   padding-right: calc(var(--app-input-pad-x) + var(--app-input-suffix-size, var(--app-input-affix-size)) + 4px);
 }
 

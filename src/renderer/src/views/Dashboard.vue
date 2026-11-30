@@ -12,14 +12,14 @@
           <span>{{ t('搜索工具') }}</span>
           <kbd>{{ searchShortcut }}</kbd>
         </button>
-        <button type="button" class="btn btn-secondary btn-sm" @click="navigateTo(MARKET_PATH)">
+        <AppButton type="button" size="sm" @click="navigateTo(MARKET_PATH)">
           <span class="btn-inline-icon" v-html="marketTool.icon" />
           {{ t('扩展') }}
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" @click="navigateTo(SETTINGS_PATH)">
+        </AppButton>
+        <AppButton type="button" size="sm" @click="navigateTo(SETTINGS_PATH)">
           <span class="btn-inline-icon" v-html="SETTINGS_ICON" />
           {{ t('设置') }}
-        </button>
+        </AppButton>
       </div>
     </header>
 
@@ -33,15 +33,15 @@
           </div>
           <p>{{ t('AI 助手、数据库客户端、图床与内容排版，开发日常在一个窗口完成。') }}</p>
           <div class="hero-actions">
-            <button type="button" class="btn btn-primary btn-sm" @click="navigateTo('/chat')">
+            <AppButton type="button" variant="primary" size="sm" @click="navigateTo('/chat')">
               {{ t('打开 AI 助手') }}
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="navigateTo('/database')">
+            </AppButton>
+            <AppButton type="button" size="sm" @click="navigateTo('/database')">
               {{ t('数据库客户端') }}
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="navigateTo('/wechat-formatter')">
+            </AppButton>
+            <AppButton type="button" size="sm" @click="navigateTo('/wechat-formatter')">
               {{ t('开始文章排版') }}
-            </button>
+            </AppButton>
             <button
               type="button"
               class="hero-continue"
@@ -115,9 +115,9 @@
         <div v-else class="recent-empty">
           <span>{{ t('暂无最近使用记录') }}</span>
           <span class="recent-empty-hint">{{ t('从下方选择一个工具开始使用吧') }}</span>
-          <button type="button" class="btn btn-secondary btn-sm recent-empty-action" @click="emit('open-search')">
+          <AppButton type="button" size="sm" class="recent-empty-action" @click="emit('open-search')">
             {{ t('搜索工具') }}
-          </button>
+          </AppButton>
         </div>
       </section>
 
@@ -169,6 +169,7 @@ import { useRouter } from 'vue-router'
 import { getConfig, getPackageInfo, onConfigChanged, openSettings, platform, skillsList } from '@/api'
 import { t, getLocale } from '@/i18n'
 import { iconSvg } from '@/icons'
+import AppButton from '@/components/AppButton.vue'
 import {
   MARKET_PATH,
   SETTINGS_PATH,
@@ -401,6 +402,8 @@ function navigateTo(path) {
 
   if (path === SETTINGS_PATH) {
     openSettings()
+  } else if (path === '/chat') {
+    router.push({ path, query: { tab: 'chat' } })
   } else {
     router.push(path)
   }
@@ -556,7 +559,7 @@ onUnmounted(() => {
 .dashboard-main {
   flex: 1;
   min-height: 0;
-  padding: 16px 20px 20px;
+  padding: 0 0 20px;
   overflow-y: auto;
 }
 
@@ -1180,10 +1183,6 @@ onUnmounted(() => {
     flex-wrap: wrap;
     row-gap: 10px;
     padding: 12px 16px;
-  }
-
-  .dashboard-main {
-    padding: 16px;
   }
 
   .hero-panel {

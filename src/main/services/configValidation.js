@@ -1,8 +1,23 @@
-import { VALID_CLOSE_ACTIONS, VALID_THEMES, VALID_THEME_STYLES, VALID_FONT_SIZES } from '../constants'
+import {
+  VALID_CLOSE_ACTIONS,
+  VALID_THEMES,
+  VALID_THEME_STYLES,
+  VALID_FONT_SIZES,
+  VALID_FONT_FAMILIES,
+  VALID_CONTENT_WIDTHS,
+  VALID_BACKGROUND_SIZES,
+  BACKGROUND_OPACITY_RANGE,
+  BACKGROUND_BLUR_RANGE
+} from '../constants'
 import { t } from './i18n.js'
 import { LOCALE_VALUES } from '../../shared/i18n.js'
 import { ALL_SHORTCUT_KEYS } from '../../shared/shortcutActions.js'
-import { DATABASE_EDITOR_THEMES, DATABASE_EDITOR_BOOLEAN_KEYS } from '../../shared/databaseEditor.js'
+import {
+  DATABASE_EDITOR_THEMES,
+  DATABASE_EDITOR_BOOLEAN_KEYS,
+  DATABASE_EDITOR_FONT_SIZES,
+  DATABASE_EDITOR_TAB_SIZES
+} from '../../shared/databaseEditor.js'
 import { normalizeMcpServer } from '../../shared/mcp.js'
 import { SQL_AUDIT_RULES } from '../../shared/sqlAudit.js'
 import { normalizeBackupTask } from '../../shared/backupTasks.js'
@@ -10,14 +25,44 @@ import { normalizeDisabledSkills, normalizeSkillOverrides, isValidSkillName } fr
 import { PROXY_MODES, isHttpUrl, isProxyUrl } from '../../shared/network.js'
 import { NOTIFICATION_CHANNELS, NOTIFICATION_KEYS } from '../../shared/notifications.js'
 import { CLIPBOARD_HISTORY_LIMITS } from '../../shared/clipboardSettings.js'
-import { SCENARIO_MODEL_KEYS, TOOL_POLICIES, parseScenarioModel } from '../../shared/aiBehavior.js'
+import { isCustomProviderId } from '../../shared/customProviders.js'
+import { AI_MONTHLY_BUDGET_MAX } from '../../shared/aiCost.js'
+import { LOG_LEVEL_VALUES } from '../../shared/logLevels.js'
 import {
+  AI_RETRY_ATTEMPTS_MAX,
+  AI_RETRY_ATTEMPTS_MIN,
+  AI_RETRY_BASE_DELAY_MAX,
+  AI_RETRY_BASE_DELAY_MIN,
+  MCP_GRANT_PATTERN,
+  SCENARIO_MODEL_KEYS,
+  TOOL_POLICIES,
+  normalizeMcpToolGrants,
+  normalizeToolAllowlist,
+  parseScenarioModel
+} from '../../shared/aiBehavior.js'
+import {
+  DATABASE_AUDIT_MAX_MBS,
+  DATABASE_DATE_FORMATS,
+  DATABASE_EXPORT_DELIMITERS,
+  DATABASE_EXPORT_ENCODINGS,
+  DATABASE_EXPORT_ROWS,
   DATABASE_HISTORY_LIMITS,
+  DATABASE_IMPORT_ENCODINGS,
+  DATABASE_NULL_TEXTS,
   DATABASE_PAGE_SIZES,
+  DATABASE_QUERY_LIMITS,
+  DATABASE_QUERY_TIMEOUTS,
   DATABASE_REFRESH_INTERVALS,
+  DATABASE_ROW_DENSITIES,
   DATABASE_TRANSFER_BATCH_SIZES
 } from '../../shared/databaseClient.js'
-import { RECENT_TOOLS_LIMIT_MAX, RECENT_TOOLS_LIMIT_MIN } from '../../shared/navTools.js'
+import {
+  getToolByPath,
+  isPinnableTool,
+  PINNED_TOOLS_MAX,
+  RECENT_TOOLS_LIMIT_MAX,
+  RECENT_TOOLS_LIMIT_MIN
+} from '../../shared/navTools.js'
 import { UPDATE_CHECK_INTERVALS } from '../../shared/updater.js'
 import { DATABASE_ENGINES } from '../../shared/databaseEngines.js'
 
@@ -27,6 +72,10 @@ const SQL_AUDIT_RULE_IDS = SQL_AUDIT_RULES.map((rule) => rule.id)
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function inRange(value, [min, max]) {
+  return Number.isFinite(value) && value >= min && value <= max
 }
 
 export function normalizeShortcuts(raw, defaults) {
@@ -53,6 +102,23 @@ function validateApp(app) {
   ) {
     return t('app.recent_tools_limit 值不合法')
   }
+  if (app.onboarding_done !== undefined && typeof app.onboarding_done !== 'boolean') {
+    return t('app.onboarding_done 必须是布尔值')
+  }
+  if (app.log_level !== undefined && !LOG_LEVEL_VALUES.includes(app.log_level)) {
+    return t('app.log_level 值不合法')
+  }
+  if (app.pinned_tools !== undefined) {
+    if (!Array.isArray(app.pinned_tools)) return t('app.pinned_tools 必须是数组')
+    if (app.pinned_tools.length > PINNED_TOOLS_MAX) {
+      return t('app.pinned_tools 最多置顶 {p0} 个工具', { p0: PINNED_TOOLS_MAX })
+    }
+    for (const path of app.pinned_tools) {
+      if (typeof path !== 'string' || !isPinnableTool(getToolByPath(path))) {
+        return t('app.pinned_tools 包含无效工具路径')
+      }
+    }
+  }
   if (app.shortcuts !== undefined) {
     if (!isPlainObject(app.shortcuts)) return t('app.shortcuts 必须是对象')
     for (const key of Object.keys(app.shortcuts)) {
@@ -71,6 +137,27 @@ function validateAppearance(appearance) {
   }
   if (appearance.font_size !== undefined && !VALID_FONT_SIZES.includes(appearance.font_size)) {
     return t('appearance.font_size 值不合法')
+  }
+  if (appearance.font_family !== undefined && !VALID_FONT_FAMILIES.includes(appearance.font_family)) {
+    return t('appearance.font_family 值不合法')
+  }
+  if (appearance.content_width !== undefined && !VALID_CONTENT_WIDTHS.includes(appearance.content_width)) {
+    return t('appearance.content_width 值不合法')
+  }
+  if (appearance.background_image !== undefined && typeof appearance.background_image !== 'string') {
+    return t('appearance.background_image 必须是字符串')
+  }
+  if (appearance.background_size !== undefined && !VALID_BACKGROUND_SIZES.includes(appearance.background_size)) {
+    return t('appearance.background_size 值不合法')
+  }
+  if (
+    appearance.background_opacity !== undefined &&
+    !inRange(appearance.background_opacity, BACKGROUND_OPACITY_RANGE)
+  ) {
+    return t('appearance.background_opacity 超出范围')
+  }
+  if (appearance.background_blur !== undefined && !inRange(appearance.background_blur, BACKGROUND_BLUR_RANGE)) {
+    return t('appearance.background_blur 超出范围')
   }
   if (appearance.language !== undefined && !LOCALE_VALUES.includes(appearance.language)) {
     return t('appearance.language 值不合法')
@@ -138,6 +225,50 @@ function validateDatabase(database) {
   }
   if (database.history_limit !== undefined && !DATABASE_HISTORY_LIMITS.includes(database.history_limit)) {
     return t('database.history_limit 值不合法')
+  }
+  if (database.query_timeout !== undefined && !DATABASE_QUERY_TIMEOUTS.includes(database.query_timeout)) {
+    return t('database.query_timeout 值不合法')
+  }
+  if (database.query_limit_rows !== undefined && !DATABASE_QUERY_LIMITS.includes(database.query_limit_rows)) {
+    return t('database.query_limit_rows 值不合法')
+  }
+  if (database.export_default_rows !== undefined && !DATABASE_EXPORT_ROWS.includes(database.export_default_rows)) {
+    return t('database.export_default_rows 值不合法')
+  }
+  if (database.audit_max_mb !== undefined && !DATABASE_AUDIT_MAX_MBS.includes(database.audit_max_mb)) {
+    return t('database.audit_max_mb 值不合法')
+  }
+  if (database.null_text !== undefined && !DATABASE_NULL_TEXTS.includes(database.null_text)) {
+    return t('database.null_text 值不合法')
+  }
+  if (database.date_format !== undefined && !DATABASE_DATE_FORMATS.includes(database.date_format)) {
+    return t('database.date_format 值不合法')
+  }
+  if (database.row_density !== undefined && !DATABASE_ROW_DENSITIES.includes(database.row_density)) {
+    return t('database.row_density 值不合法')
+  }
+  if (database.export_delimiter !== undefined && !DATABASE_EXPORT_DELIMITERS.includes(database.export_delimiter)) {
+    return t('database.export_delimiter 值不合法')
+  }
+  if (database.export_encoding !== undefined && !DATABASE_EXPORT_ENCODINGS.includes(database.export_encoding)) {
+    return t('database.export_encoding 值不合法')
+  }
+  if (database.import_encoding !== undefined && !DATABASE_IMPORT_ENCODINGS.includes(database.import_encoding)) {
+    return t('database.import_encoding 值不合法')
+  }
+  for (const key of [
+    'query_auto_limit',
+    'default_readonly',
+    'auto_reconnect',
+    'pause_polling_hidden',
+    'export_header',
+    'import_transaction',
+    'stop_on_error',
+    'exact_count'
+  ]) {
+    if (database[key] !== undefined && typeof database[key] !== 'boolean') {
+      return t('database.{p0} 必须是布尔值', { p0: key })
+    }
   }
   if (database.audit !== undefined) {
     const audit = database.audit
@@ -216,6 +347,12 @@ function validateDatabase(database) {
         return t('database.editor.{p0} 必须是布尔值', { p0: key })
       }
     }
+    if (editor.font_size !== undefined && !DATABASE_EDITOR_FONT_SIZES.includes(editor.font_size)) {
+      return t('database.editor.font_size 值不合法')
+    }
+    if (editor.tab_size !== undefined && !DATABASE_EDITOR_TAB_SIZES.includes(editor.tab_size)) {
+      return t('database.editor.tab_size 值不合法')
+    }
   }
   return null
 }
@@ -282,6 +419,12 @@ function validateAiModels(models) {
             }
           }
         }
+        for (const key of ['inputPrice', 'outputPrice']) {
+          if (model[key] === undefined) continue
+          if (typeof model[key] !== 'number' || !Number.isFinite(model[key]) || model[key] < 0) {
+            return t('ai.models.{p0}.models.{p1} 必须是非负数字', { p0: type, p1: key })
+          }
+        }
       }
     }
   }
@@ -308,6 +451,16 @@ function validateAi(ai) {
   if (ai.models !== undefined) {
     const error = validateAiModels(ai.models)
     if (error) return error
+  }
+  if (ai.custom_providers !== undefined) {
+    if (!Array.isArray(ai.custom_providers)) return t('ai.custom_providers 必须是数组')
+    for (const item of ai.custom_providers) {
+      if (!isPlainObject(item)) return t('ai.custom_providers 中的每项必须是对象')
+      if (!isCustomProviderId(item.id)) return t('ai.custom_providers.id 必须以 custom_ 开头')
+      if (item.name !== undefined && typeof item.name !== 'string') {
+        return t('ai.custom_providers.name 必须是字符串')
+      }
+    }
   }
   if (ai.fallback !== undefined) {
     const fallback = ai.fallback
@@ -341,6 +494,37 @@ function validateAi(ai) {
   if (ai.connection_timeout !== undefined) {
     if (!Number.isInteger(ai.connection_timeout) || ai.connection_timeout < 1 || ai.connection_timeout > 600) {
       return t('ai.connection_timeout 必须是 1 到 600 之间的整数（秒）')
+    }
+  }
+  if (ai.retry !== undefined) {
+    if (!ai.retry || typeof ai.retry !== 'object' || Array.isArray(ai.retry)) {
+      return t('ai.retry 必须是对象')
+    }
+    if (ai.retry.attempts !== undefined) {
+      const attempts = ai.retry.attempts
+      if (!Number.isInteger(attempts) || attempts < AI_RETRY_ATTEMPTS_MIN || attempts > AI_RETRY_ATTEMPTS_MAX) {
+        return t('ai.retry.attempts 必须是 {p0} 到 {p1} 之间的整数', {
+          p0: AI_RETRY_ATTEMPTS_MIN,
+          p1: AI_RETRY_ATTEMPTS_MAX
+        })
+      }
+    }
+    if (ai.retry.base_delay_ms !== undefined) {
+      const delay = ai.retry.base_delay_ms
+      if (!Number.isInteger(delay) || delay < AI_RETRY_BASE_DELAY_MIN || delay > AI_RETRY_BASE_DELAY_MAX) {
+        return t('ai.retry.base_delay_ms 必须是 {p0} 到 {p1} 之间的整数（毫秒）', {
+          p0: AI_RETRY_BASE_DELAY_MIN,
+          p1: AI_RETRY_BASE_DELAY_MAX
+        })
+      }
+    }
+  }
+  if (ai.monthly_budget !== undefined) {
+    if (typeof ai.monthly_budget !== 'number' || !Number.isFinite(ai.monthly_budget) || ai.monthly_budget < 0) {
+      return t('ai.monthly_budget 必须是非负数字（美元）')
+    }
+    if (ai.monthly_budget > AI_MONTHLY_BUDGET_MAX) {
+      return t('ai.monthly_budget 不能超过 {p0}', { p0: AI_MONTHLY_BUDGET_MAX })
     }
   }
   for (const [path, value, min, max, label] of [
@@ -377,6 +561,28 @@ function validateAi(ai) {
   if (ai.agent?.tool_policy !== undefined && !TOOL_POLICIES.includes(ai.agent.tool_policy)) {
     return t('ai.agent.tool_policy 值不合法')
   }
+  if (ai.agent?.tool_allowlist !== undefined) {
+    const allowlist = ai.agent.tool_allowlist
+    if (!Array.isArray(allowlist)) return t('ai.agent.tool_allowlist 必须是数组')
+    for (const name of allowlist) {
+      if (typeof name !== 'string' || !name.trim()) return t('ai.agent.tool_allowlist 中的每项必须是非空字符串')
+    }
+    if (normalizeToolAllowlist(allowlist).length !== allowlist.length) {
+      return t('ai.agent.tool_allowlist 中存在重复或无效的工具名')
+    }
+  }
+  if (ai.agent?.mcp_tool_grants !== undefined) {
+    const grants = ai.agent.mcp_tool_grants
+    if (!Array.isArray(grants)) return t('ai.agent.mcp_tool_grants 必须是数组')
+    for (const key of grants) {
+      if (typeof key !== 'string' || !MCP_GRANT_PATTERN.test(key.trim())) {
+        return t('ai.agent.mcp_tool_grants 每项格式应为 mcp:server:tool')
+      }
+    }
+    if (normalizeMcpToolGrants(grants).length !== grants.length) {
+      return t('ai.agent.mcp_tool_grants 中存在重复或无效的授权项')
+    }
+  }
   return null
 }
 
@@ -388,7 +594,9 @@ function validateExtensions(extensions) {
     for (const server of extensions.mcp_servers) {
       const normalized = normalizeMcpServer(server)
       if (!normalized) {
-        return t('extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符，command 不能为空）')
+        return t(
+          'extensions.mcp_servers 中存在无效配置（服务名仅允许小写字母、数字和连字符；stdio 需要启动命令，HTTP/SSE 需要 http(s) 地址）'
+        )
       }
       if (seen.has(normalized.name)) return t('extensions.mcp_servers 服务名重复：{p0}', { p0: normalized.name })
       seen.add(normalized.name)

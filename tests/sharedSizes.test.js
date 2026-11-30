@@ -13,6 +13,7 @@ const COMPONENTS = [
   'src/renderer/src/components/AppSelect.vue',
   'src/renderer/src/components/AppInput.vue',
   'src/renderer/src/components/AppTextarea.vue',
+  'src/renderer/src/components/AppColorPicker.vue',
   'src/renderer/src/components/TabBar.vue',
   'src/renderer/src/components/OverflowMenu.vue',
   'src/renderer/src/components/Toast.vue',

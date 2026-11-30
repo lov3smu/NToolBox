@@ -17,7 +17,17 @@ export const SYNC_SECTION_IDS = Object.freeze([
 
 // 每个分区只允许这些键进入同步文件，密钥、连接、凭据与设备路径一律排除
 const SECTION_FIELDS = Object.freeze({
-  appearance: ['theme', 'theme_style', 'font_size', 'language'],
+  appearance: [
+    'theme',
+    'theme_style',
+    'font_size',
+    'font_family',
+    'content_width',
+    'background_size',
+    'background_opacity',
+    'background_blur',
+    'language'
+  ],
   network: ['market_sources'],
   database: [
     'safe_mode',
@@ -25,12 +35,41 @@ const SECTION_FIELDS = Object.freeze({
     'refresh_interval',
     'transfer_batch_size',
     'history_limit',
+    'query_timeout',
+    'query_auto_limit',
+    'query_limit_rows',
+    'export_default_rows',
+    'export_delimiter',
+    'export_encoding',
+    'export_header',
+    'import_encoding',
+    'import_transaction',
+    'null_text',
+    'date_format',
+    'row_density',
+    'stop_on_error',
+    'exact_count',
+    'audit_max_mb',
+    'default_readonly',
+    'auto_reconnect',
+    'pause_polling_hidden',
     'audit',
     'operation_log_enabled',
     'editor'
   ],
   sql_generator: ['developer', 'databases', 'script_types'],
-  ai: ['persona', 'temperature', 'timeout', 'context', 'attachments', 'agent', 'tool_result'],
+  ai: [
+    'persona',
+    'temperature',
+    'timeout',
+    'context',
+    'attachments',
+    'agent',
+    'tool_result',
+    'monthly_budget',
+    'retry',
+    'usage'
+  ],
   memory: ['auto_capture']
 })
 
@@ -41,6 +80,12 @@ const AI_AGENT_FIELDS = Object.freeze([
   'max_parallel_tools',
   'tool_policy'
 ])
+
+const AI_NESTED_FIELDS = Object.freeze({
+  agent: AI_AGENT_FIELDS,
+  retry: ['attempts', 'base_delay_ms'],
+  usage: ['show']
+})
 
 const DEVICE_ID_MAX = 64
 const DEVICE_NAME_MAX = 60
@@ -95,7 +140,13 @@ function extractSectionValues(id, config) {
     case 'ai': {
       const ai = isPlainObject(config?.ai) ? config.ai : {}
       const values = pickFields(ai, SECTION_FIELDS.ai)
-      if (isPlainObject(ai.agent)) values.agent = pickFields(ai.agent, AI_AGENT_FIELDS)
+      for (const [key, fields] of Object.entries(AI_NESTED_FIELDS)) {
+        if (!isPlainObject(ai[key])) {
+          delete values[key]
+          continue
+        }
+        values[key] = pickFields(ai[key], fields)
+      }
       return values
     }
     default:
@@ -137,9 +188,14 @@ export function buildSyncPatch(valuesBySection) {
     }
     if (id === 'ai') {
       const ai = pickFields(values, SECTION_FIELDS.ai)
-      if (isPlainObject(values.agent)) {
-        const agent = pickFields(values.agent, AI_AGENT_FIELDS)
-        if (Object.keys(agent).length > 0) ai.agent = agent
+      for (const [key, fields] of Object.entries(AI_NESTED_FIELDS)) {
+        if (!isPlainObject(values[key])) {
+          delete ai[key]
+          continue
+        }
+        const nested = pickFields(values[key], fields)
+        if (Object.keys(nested).length > 0) ai[key] = nested
+        else delete ai[key]
       }
       if (Object.keys(ai).length > 0) patch.ai = ai
       continue

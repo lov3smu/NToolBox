@@ -21,7 +21,13 @@ export const NOTIFICATION_ITEMS = Object.freeze([
     level: 'success'
   },
   { key: 'update_found', label: '发现新版本', hint: '后台检查到新版本时提醒，点击查看更新内容', level: 'info' },
-  { key: 'agent_done', label: 'AI 长任务完成', hint: 'AI 助手任务执行超过 1 分钟结束时提醒', level: 'success' }
+  { key: 'agent_done', label: 'AI 长任务完成', hint: 'AI 助手任务执行超过 1 分钟结束时提醒', level: 'success' },
+  {
+    key: 'budget_alert',
+    label: 'AI 预算提醒',
+    hint: '本月 AI 用量费用达到预算的 80% 或 100% 时提醒',
+    level: 'warning'
+  }
 ])
 
 export const NOTIFICATION_KEYS = NOTIFICATION_ITEMS.map((item) => item.key)

@@ -36,6 +36,28 @@ export function maskImageHostSettings(settings) {
   return result
 }
 
+export const MCP_SECRET_FIELDS = ['env', 'headers']
+
+function cloneMcpServers(servers) {
+  return (Array.isArray(servers) ? servers : []).map((server) => ({
+    ...server,
+    env: server?.env && typeof server.env === 'object' ? { ...server.env } : server?.env,
+    headers: server?.headers && typeof server.headers === 'object' ? { ...server.headers } : server?.headers
+  }))
+}
+
+export function maskMcpServers(servers) {
+  if (!Array.isArray(servers)) return []
+  return cloneMcpServers(servers).map((server) => {
+    for (const field of MCP_SECRET_FIELDS) {
+      const values = server[field]
+      if (!values || typeof values !== 'object' || Array.isArray(values)) continue
+      for (const [key, value] of Object.entries(values)) values[key] = maskSecret(value)
+    }
+    return server
+  })
+}
+
 export function maskConfigForRenderer(config) {
   if (!config || typeof config !== 'object') return config
   return {
@@ -44,7 +66,11 @@ export function maskConfigForRenderer(config) {
       ...config.ai,
       keys: maskAiApiKeys(config.ai?.keys)
     },
-    image_hosting: maskImageHostSettings(config.image_hosting)
+    image_hosting: maskImageHostSettings(config.image_hosting),
+    extensions: {
+      ...config.extensions,
+      mcp_servers: maskMcpServers(config.extensions?.mcp_servers)
+    }
   }
 }
 
@@ -73,6 +99,28 @@ export function restoreMaskedImageHostSettings(input, stored) {
     }
   }
   return result
+}
+
+export function restoreMaskedMcpServers(input, stored) {
+  if (!Array.isArray(input)) return input
+  const storedByName = new Map(
+    (Array.isArray(stored) ? stored : [])
+      .filter((item) => item && typeof item.name === 'string')
+      .map((item) => [item.name, item])
+  )
+  return cloneMcpServers(input).map((server) => {
+    const source = storedByName.get(server?.name)
+    for (const field of MCP_SECRET_FIELDS) {
+      const values = server[field]
+      if (!values || typeof values !== 'object' || Array.isArray(values)) continue
+      for (const [key, value] of Object.entries(values)) {
+        if (!isSecretMask(value)) continue
+        const storedValue = source?.[field]?.[key]
+        values[key] = typeof storedValue === 'string' ? storedValue : ''
+      }
+    }
+    return server
+  })
 }
 
 export function transformImageHostSecrets(settings, transform) {

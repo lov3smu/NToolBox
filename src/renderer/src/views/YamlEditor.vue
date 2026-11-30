@@ -1,10 +1,10 @@
 <template>
   <PageLayout tool-path="/yaml-editor">
     <template #actions>
-      <button class="btn btn-primary btn-sm" @click="formatYaml">{{ t('格式化') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="compressYaml">{{ t('压缩') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="validateYaml">{{ t('校验') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="yamlToJson">{{ t('转 JSON') }}</button>
+      <AppButton variant="primary" size="sm" @click="formatYaml">{{ t('格式化') }}</AppButton>
+      <AppButton size="sm" @click="compressYaml">{{ t('压缩') }}</AppButton>
+      <AppButton size="sm" @click="validateYaml">{{ t('校验') }}</AppButton>
+      <AppButton size="sm" @click="yamlToJson">{{ t('转 JSON') }}</AppButton>
     </template>
 
     <div class="page-body">
@@ -13,9 +13,29 @@
           <div class="panel-header">
             <span class="panel-title">{{ t('YAML 输入') }}</span>
             <div class="panel-actions">
-              <button class="btn btn-secondary btn-sm" @click="clearInput">{{ t('清空') }}</button>
-              <button class="btn btn-secondary btn-sm" @click="loadExample">{{ t('示例') }}</button>
-              <button class="btn btn-secondary btn-sm" @click="loadFromFile">{{ t('文件') }}</button>
+              <AppButton size="sm" @click="clearInput">{{ t('清空') }}</AppButton>
+              <AppButton size="sm" @click="loadExample">{{ t('示例') }}</AppButton>
+              <AppButton size="sm" @click="loadFromFile">{{ t('文件') }}</AppButton>
+              <AppButton
+                icon
+                size="sm"
+                type="button"
+                :aria-label="t('AI 处理选中内容')"
+                :title="t('AI 处理选中内容')"
+                @click="openInlineAi"
+              >
+                <AppIcon name="bot" />
+              </AppButton>
+              <AppButton
+                icon
+                size="sm"
+                type="button"
+                :aria-label="t('发送到…')"
+                :title="t('发送到…')"
+                @click="openSendMenu($event, inputResource())"
+              >
+                <AppIcon name="shuffle" />
+              </AppButton>
             </div>
           </div>
           <div class="editor-wrapper">
@@ -31,9 +51,10 @@
                   class="code-highlight"
                   aria-hidden="true"
                 ><code v-html="highlightedInput"></code></pre>
-                <textarea
+                <AppTextarea
                   ref="textareaRef"
                   v-model="yamlInput"
+                  plain
                   class="code-editor"
                   :class="{ 'is-composing': composing }"
                   :placeholder="t('请输入 YAML 代码...')"
@@ -77,7 +98,17 @@
               </button>
             </div>
             <div class="panel-actions">
-              <button class="btn btn-secondary btn-sm" @click="copyOutput">{{ t('复制') }}</button>
+              <AppButton size="sm" @click="copyOutput">{{ t('复制') }}</AppButton>
+              <AppButton
+                icon
+                size="sm"
+                type="button"
+                :aria-label="t('发送到…')"
+                :title="t('发送到…')"
+                @click="openSendMenu($event, outputResource())"
+              >
+                <AppIcon name="shuffle" />
+              </AppButton>
             </div>
           </div>
           <div class="editor-wrapper">
@@ -93,9 +124,10 @@
                   class="code-highlight"
                   aria-hidden="true"
                 ><code v-html="highlightedOutput"></code></pre>
-                <textarea
+                <AppTextarea
                   ref="outputTextareaRef"
                   v-model="outputContent"
+                  plain
                   class="code-editor output-editor"
                   readonly
                   spellcheck="false"
@@ -161,6 +193,25 @@
         </div>
       </div>
     </div>
+
+    <SendToMenu
+      :visible="sendMenu.show"
+      :x="sendMenu.x"
+      :y="sendMenu.y"
+      :resource="sendResource"
+      exclude-path="/yaml-editor"
+      @close="sendMenu.show = false"
+      @sent="onSendDone"
+    />
+
+    <InlineAiDialog
+      :visible="inlineAiVisible"
+      :text="inlineAiText"
+      context="code"
+      :apply-label="t('替换选中内容')"
+      @apply="applyInlineAi"
+      @close="inlineAiVisible = false"
+    />
   </PageLayout>
 </template>
 
@@ -172,10 +223,21 @@ import hljs from 'highlight.js/lib/common'
 import SplitHandle from '@/components/SplitHandle.vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppTextarea from '@/components/AppTextarea.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import InlineAiDialog from '@/components/InlineAiDialog.vue'
+import SendToMenu from '@/components/SendToMenu.vue'
 import { t } from '@/i18n'
 
 const { showSuccess, showError, showWarning, showInfo } = useToast()
+
+const sendMenu = ref({ show: false, x: 0, y: 0 })
+const sendResource = ref(null)
+const inlineAiVisible = ref(false)
+const inlineAiText = ref('')
+
+let inlineAiSelection = null
 
 const textareaRef = ref(null)
 const lineNumbersRef = ref(null)
@@ -233,7 +295,7 @@ function highlight(code, language) {
 const highlightedInput = computed(() => highlight(yamlInput.value, 'yaml'))
 
 function syncScroll() {
-  const textarea = textareaRef.value
+  const textarea = textareaRef.value?.el
   if (!textarea) return
   if (lineNumbersRef.value) {
     lineNumbersRef.value.scrollTop = textarea.scrollTop
@@ -245,7 +307,7 @@ function syncScroll() {
 }
 
 function syncOutputScroll() {
-  const textarea = outputTextareaRef.value
+  const textarea = outputTextareaRef.value?.el
   if (!textarea) return
   if (outputLineNumbersRef.value) {
     outputLineNumbersRef.value.scrollTop = textarea.scrollTop
@@ -701,6 +763,54 @@ function copyOutput() {
       }
       document.body.removeChild(textarea)
     })
+}
+
+function selectedInput() {
+  const el = textareaRef.value?.el
+  if (!el || el.selectionStart === el.selectionEnd) return ''
+  return yamlInput.value.slice(el.selectionStart, el.selectionEnd)
+}
+
+function inputResource() {
+  return { kind: 'text', title: t('YAML 数据'), text: selectedInput() || yamlInput.value }
+}
+
+function outputResource() {
+  const content = outputType.value === 'tree' ? JSON.stringify(parsedData.value, null, 2) : outputContent.value
+  return { kind: 'text', title: t('YAML 结果'), text: content || '' }
+}
+
+function openSendMenu(event, resource) {
+  if (!resource?.text?.trim()) {
+    showWarning(t('当前结果没有可发送的数据'))
+    return
+  }
+  sendResource.value = resource
+  const rect = event.currentTarget.getBoundingClientRect()
+  sendMenu.value = { show: true, x: rect.right - 252, y: rect.bottom + 6 }
+}
+
+function onSendDone(target) {
+  showSuccess(t('已发送到 {name}', { name: t(target.name) }))
+}
+
+function openInlineAi() {
+  const el = textareaRef.value?.el
+  const selected = selectedInput()
+  const text = selected || yamlInput.value
+  if (!text.trim()) {
+    showWarning(t('没有可处理的内容'))
+    return
+  }
+  inlineAiSelection = selected ? { start: el.selectionStart, end: el.selectionEnd } : null
+  inlineAiText.value = text
+  inlineAiVisible.value = true
+}
+
+function applyInlineAi(result) {
+  const range = inlineAiSelection
+  yamlInput.value = range ? yamlInput.value.slice(0, range.start) + result + yamlInput.value.slice(range.end) : result
+  onInputChange()
 }
 
 onMounted(() => {

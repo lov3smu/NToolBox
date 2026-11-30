@@ -3,9 +3,9 @@
     <div class="dialog dialog-large">
       <div class="dialog-header">
         <h3>{{ t('AI 生成 SQL') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeAiDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeAiDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content ai-dialog-content">
         <div class="form-group">
@@ -30,21 +30,17 @@
       </div>
       <div class="dialog-footer">
         <div class="dialog-footer-left">
-          <button class="btn btn-secondary" :disabled="!aiDialog.result" @click="copySql(aiDialog.result)">
+          <AppButton :disabled="!aiDialog.result" @click="copySql(aiDialog.result)">
             {{ t('复制') }}
-          </button>
+          </AppButton>
         </div>
-        <button class="btn btn-secondary" :disabled="aiDialog.loading" @click="closeAiDialog">{{ t('关闭') }}</button>
-        <button
-          class="btn btn-secondary"
-          :disabled="aiDialog.loading || !aiDialog.prompt"
-          @click="generateSqlForTab(aiDialog.tab)"
-        >
+        <AppButton :disabled="aiDialog.loading" @click="closeAiDialog">{{ t('关闭') }}</AppButton>
+        <AppButton :disabled="aiDialog.loading || !aiDialog.prompt" @click="generateSqlForTab(aiDialog.tab)">
           {{ aiDialog.result ? t('重新生成') : t('生成 SQL') }}
-        </button>
-        <button class="btn btn-primary" :disabled="!aiDialog.result" @click="applyAiResultToTab">
+        </AppButton>
+        <AppButton variant="primary" :disabled="!aiDialog.result" @click="applyAiResultToTab">
           {{ t('插入编辑器') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -55,6 +51,7 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 const databaseStore = inject('database')
 const { aiDialog, applyAiResultToTab, closeAiDialog, copySql, generateSqlForTab } = databaseStore

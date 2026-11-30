@@ -221,6 +221,12 @@
       </div>
 
       <div v-else-if="selectedInfoType === 'table' && tableInfoMode === 'ddl'" class="info-content info-ddl-content">
+        <div class="definition-header">
+          <span class="definition-header-title">DDL</span>
+          <AppButton size="sm" @click="openSelectedDefinitionInQuery">
+            {{ t('在查询中打开') }}
+          </AppButton>
+        </div>
         <SqlHighlight class="info-ddl" :code="tableDDL" :placeholder="t('加载中...')" />
       </div>
     </div>
@@ -233,6 +239,7 @@ import { inject } from 'vue'
 import SqlHighlight from '@/components/SqlHighlight.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const databaseStore = inject('database')
 const {
   connectionInfo,
@@ -247,6 +254,7 @@ const {
   layoutMode,
   objectTableDetails,
   objectTypeLabel,
+  openSelectedDefinitionInQuery,
   selectedCategory,
   selectedConnection,
   selectedGroup,

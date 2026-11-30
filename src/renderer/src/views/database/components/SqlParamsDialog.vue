@@ -3,9 +3,9 @@
     <div class="dialog dialog-large">
       <div class="dialog-header">
         <h3>{{ t('SQL 参数赋值') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="cancel">
+        <AppButton icon size="sm" :title="t('关闭')" @click="cancel">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content">
         <p class="sql-params-hint">
@@ -30,8 +30,8 @@
         </details>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-secondary" @click="cancel">{{ t('取消') }}</button>
-        <button class="btn btn-primary" @click="submit">{{ t('执行') }}</button>
+        <AppButton @click="cancel">{{ t('取消') }}</AppButton>
+        <AppButton variant="primary" @click="submit">{{ t('执行') }}</AppButton>
       </div>
     </div>
   </div>
@@ -42,6 +42,7 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 const databaseStore = inject('database')
 const { sqlParamsDialog } = databaseStore

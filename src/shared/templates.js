@@ -361,6 +361,7 @@ export function collectPluginTemplates(plugins) {
   if (!Array.isArray(plugins)) return []
   const items = []
   for (const plugin of plugins) {
+    if (plugin?.enabled === false) continue
     const name = typeof plugin?.name === 'string' ? plugin.name.trim() : ''
     if (!name) continue
     const templates = Array.isArray(plugin.templates) ? plugin.templates : []

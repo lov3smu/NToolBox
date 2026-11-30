@@ -48,6 +48,20 @@ describe('sendTo resources', () => {
     expect(normalizeSendResource({ kind: 'image', path: '' })).toBe(null)
   })
 
+  it('normalizes image resources by data URL', () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo='
+    expect(normalizeSendResource({ kind: 'image', title: 'shot', dataUrl })).toEqual({
+      kind: 'image',
+      title: 'shot',
+      dataUrl
+    })
+    expect(normalizeSendResource({ kind: 'image', dataUrl: 'data:text/plain;base64,aGk=' })).toBe(null)
+    expect(normalizeSendResource({ kind: 'image', dataUrl: 'https://example.com/a.png' })).toBe(null)
+    expect(
+      normalizeSendResource({ kind: 'image', dataUrl: `data:image/png;base64,${'A'.repeat(12 * 1024 * 1024)}` })
+    ).toBe(null)
+  })
+
   it('requires non-blank text and truncates long payloads', () => {
     expect(normalizeSendResource({ kind: 'text', text: '   ' })).toBe(null)
     const long = 'x'.repeat(1024 * 1024 + 10)
@@ -70,7 +84,14 @@ describe('sendTo resources', () => {
     expect(canSendResourceTo('/image-viewer', 'image')).toBe(true)
     expect(canSendResourceTo('/clipboard', 'text')).toBe(false)
     expect(getSendTargets('text', '/markdown-editor').map((target) => target.path)).not.toContain('/markdown-editor')
-    expect(getSendTargets('image').map((target) => target.path)).toEqual(['/image-viewer'])
+    expect(getSendTargets('image').map((target) => target.path)).toEqual([
+      '/chat',
+      '/markdown-editor',
+      '/image-hosting',
+      '/image-viewer'
+    ])
+    const inMemory = getSendTargets('image', '', { kind: 'image', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' })
+    expect(inMemory.map((target) => target.path)).toEqual(['/chat', '/markdown-editor', '/image-hosting'])
   })
 })
 

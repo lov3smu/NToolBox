@@ -297,6 +297,7 @@ export default {
   '找到 {count} 个匹配项': '{count} matches found',
   '（结果过多，仅显示前 500 项）': '(too many results, showing the first 500 only)',
   打开: 'Open',
+  打开当前文件目录: 'Open containing folder',
   复制目录名称: 'Copy folder name',
   复制所有文件路径: 'Copy all file paths',
   '复制所有文件路径（含子目录）': 'Copy all file paths (including subfolders)',
@@ -395,6 +396,10 @@ export default {
   设置保存失败: 'Failed to save settings',
   自动记忆已开启: 'Auto memory enabled',
   自动记忆已关闭: 'Auto memory disabled',
+  搜索记忆内容或标签: 'Search memory content or tags',
+  没有匹配的记忆: 'No matching memories',
+  '换个关键词，或清空搜索查看全部': 'Try another keyword, or clear the search to see all',
+  '匹配 {count} 条': '{count} matched',
 
   // SQL script generator
   脚本信息: 'Script info',
@@ -508,6 +513,7 @@ export default {
   松开以打开图片: 'Release to open the image',
   复制路径: 'Copy path',
   读取图片失败: 'Failed to read image',
+  无法解析图片数据: 'Unable to parse the image data',
   没有更多图片了: 'No more images',
   图片解码失败: 'Failed to decode image',
   未找到可打开的图片: 'No openable image found',

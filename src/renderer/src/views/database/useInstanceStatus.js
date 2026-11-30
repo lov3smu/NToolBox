@@ -5,8 +5,9 @@ import { dbExplainQuery, dbQueryServerStatus, dbQuerySlowQueries } from '@/api'
 const HISTORY_LIMIT = 40
 const SLOW_QUERY_EVERY_TICKS = 5
 
-export function createInstanceStatus(state, api) {
+export function createInstanceStatus(state, api, options = {}) {
   const { selectedConnection, selectedDatabase, serverStatusDialog, explainDialog, refreshInterval } = state
+  const pausePollingHidden = options.pausePollingHidden || { value: true }
 
   let pollTimer = null
   let tick = 0
@@ -31,11 +32,19 @@ export function createInstanceStatus(state, api) {
         stopAutoRefresh()
         return
       }
+      if (document.hidden && pausePollingHidden.value !== false) return
       if (dialog.loading) return
       tick += 1
       loadServerStatus()
       if (tick % SLOW_QUERY_EVERY_TICKS === 0) loadSlowQueries()
     }, seconds * 1000)
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) return
+    const dialog = serverStatusDialog.value
+    if (!dialog.show || !dialog.autoRefresh || dialog.loading) return
+    loadServerStatus()
   }
 
   function toggleAutoRefresh() {
@@ -174,7 +183,12 @@ export function createInstanceStatus(state, api) {
     explainDialog.value = { show: true, tab: null, result, loading: false }
   }
 
-  onUnmounted(stopAutoRefresh)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+
+  onUnmounted(() => {
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    stopAutoRefresh()
+  })
 
   return {
     openServerStatusDialog,
