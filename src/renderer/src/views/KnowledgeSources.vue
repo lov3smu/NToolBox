@@ -6,8 +6,8 @@
           <span class="panel-title">{{ t('知识来源与检索') }}</span>
           <div class="panel-actions">
             <span class="knowledge-count">{{ t('{count} 个来源', { count: sources.length }) }}</span>
-            <button class="btn btn-secondary btn-sm" @click="addDirectory">{{ t('添加目录') }}</button>
-            <button class="btn btn-secondary btn-sm" @click="addFiles">{{ t('添加文件') }}</button>
+            <AppButton size="sm" @click="addDirectory">{{ t('添加目录') }}</AppButton>
+            <AppButton size="sm" @click="addFiles">{{ t('添加文件') }}</AppButton>
           </div>
         </div>
 
@@ -19,9 +19,9 @@
                 :placeholder="t('输入关键词测试检索，例如：部署流程')"
                 @keyup.enter="runSearch"
               />
-              <button class="btn btn-secondary btn-sm" :disabled="searching || !searchQuery.trim()" @click="runSearch">
+              <AppButton size="sm" :disabled="searching || !searchQuery.trim()" @click="runSearch">
                 {{ searching ? t('检索中') : t('检索') }}
-              </button>
+              </AppButton>
             </div>
             <div v-if="searchMeta" class="knowledge-search-meta">
               {{ t('扫描 {count} 个文件', { count: searchMeta.searchedFiles || 0 }) }}
@@ -59,20 +59,14 @@
               </span>
               <span class="knowledge-badge">{{ source.type === 'directory' ? t('目录') : t('文件') }}</span>
               <span v-if="!source.available" class="knowledge-missing">{{ t('路径不存在') }}</span>
-              <input
-                class="switch"
-                type="checkbox"
-                :checked="source.enabled"
+              <AppSwitch
+                :model-value="source.enabled"
                 :title="source.enabled ? t('已启用，点击停用') : t('已停用，点击启用')"
                 @change="toggleSource(source, $event)"
               />
-              <button
-                class="btn-icon btn-icon-danger btn-sm"
-                :title="t('移除来源')"
-                @click="requestRemoveSource(source)"
-              >
+              <AppButton icon variant="danger" size="sm" :title="t('移除来源')" @click="requestRemoveSource(source)">
                 <AppIcon name="trash" />
-              </button>
+              </AppButton>
             </div>
           </div>
 
@@ -135,6 +129,8 @@ import MessageDialog from '@/components/MessageDialog.vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppInput from '@/components/AppInput.vue'
 const { showSuccess, showError } = useToast()
@@ -257,7 +253,7 @@ onMounted(loadOverview)
 .knowledge-body {
   flex: 1;
   min-height: 0;
-  padding: 14px 20px 16px;
+  padding: 0 0 16px;
   display: flex;
   overflow: hidden;
 }
@@ -470,10 +466,6 @@ onMounted(loadOverview)
 }
 
 @media (max-width: 720px) {
-  .knowledge-body {
-    padding: 12px;
-  }
-
   .knowledge-panel .panel-header {
     flex-wrap: wrap;
     gap: 8px;

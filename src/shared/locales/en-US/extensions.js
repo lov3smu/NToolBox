@@ -38,6 +38,13 @@ export default {
   数据: 'Data',
 
   // Extensions manager
+  调用审计: 'Call audit',
+  '最近 {count} 条 MCP 工具调用记录': '{count} recent MCP tool calls',
+  清空记录: 'Clear log',
+  '暂无调用记录；AI 助手调用 MCP 工具后会记录在这里。':
+    'No calls yet; MCP tool calls from the AI assistant will appear here.',
+  调用记录已清空: 'Call log cleared',
+  清空调用记录失败: 'Failed to clear the call log',
   扩展管理: 'Extensions',
   扩展分类: 'Extension categories',
   刷新状态: 'Refresh status',
@@ -139,7 +146,43 @@ export default {
     'Uninstall plugin {name}? This also removes {skills} bundled skills and {connectors} connector configs.',
   '已卸载插件 {name}，{count} 个技能需手动处理': 'Plugin {name} uninstalled, {count} skills need manual removal',
   '已卸载插件 {name}': 'Plugin uninstalled: {name}',
+  '已卸载插件 {name} 失败': 'Failed to uninstall plugin {name}',
   卸载插件失败: 'Failed to uninstall plugin',
+  '检查中…': 'Checking…',
+  '发现 {count} 个可更新插件': '{count} plugins can be updated',
+  插件均为最新版本: 'All plugins are up to date',
+  '已启用插件 {name}': 'Plugin enabled: {name}',
+  '已停用插件 {name}': 'Plugin disabled: {name}',
+  更新插件失败: 'Failed to update plugin',
+  '插件 {name} 已是最新版本': 'Plugin {name} is already up to date',
+  '已更新插件 {name} 至 v{version}': 'Plugin updated: {name} to v{version}',
+  '重装中…': 'Reinstalling…',
+  重新安装: 'Reinstall',
+  '已重新安装插件 {name}': 'Plugin reinstalled: {name}',
+  回滚插件失败: 'Failed to roll back plugin',
+  '已回滚插件 {name} 至 {version}': 'Plugin rolled back: {name} to {version}',
+  旧版本: 'previous version',
+  保存插件状态失败: 'Failed to save plugin state',
+  '插件 {p0} 没有可回滚的版本': 'Plugin {p0} has no version to roll back to',
+  '插件 {p0} 已停用': 'Plugin {p0} is disabled',
+  脚本已授权: 'Script approved',
+  脚本待授权: 'Script approval required',
+  授权脚本: 'Approve script',
+  授权脚本失败: 'Failed to approve script',
+  '已授权技能 {name} 的脚本': 'Approved the script of skill {name}',
+  该技能没有需要授权的脚本: 'This skill has no script that needs approval',
+  技能权限确认: 'Skill permission confirmation',
+  '技能 {p0} 包含可执行脚本': 'Skill {p0} contains an executable script',
+  '该技能的 handler 脚本将以应用权限运行在本机，仅在信任技能来源时授权。脚本更新后会再次要求授权。\n\n脚本文件：{p0}\n内容指纹：{p1}':
+    'The handler script of this skill runs on this machine with application privileges. Approve it only if you trust the source. A script update requires approval again.\n\nScript file: {p0}\nContent fingerprint: {p1}',
+  授权运行: 'Approve and run',
+  恢复连接器配置失败: 'Failed to restore connector config',
+  '该插件未记录来源目录，请重新选择本地目录安装':
+    'This plugin has no recorded source folder; reinstall it from a local folder',
+  '来源目录缺少 plugin.json，无法更新：{p0}': 'The source folder is missing plugin.json, cannot update: {p0}',
+  'GitHub 来源的插件请在安装对话框中重新安装以获取最新版本':
+    'For plugins installed from GitHub, reinstall them in the install dialog to get the latest version',
+  '无法识别插件来源，请重新安装插件': 'Unrecognized plugin source; reinstall the plugin',
 
   // Market page
   '精选技能扩展，安装后由 AI 助手按需调用。扩展保存在本机用户目录，可在设置中随时卸载。':
@@ -151,12 +194,12 @@ export default {
   精选: 'Featured',
   '内置扩展可离线使用；在线技能来自开源技能市场 ClawHub（MIT）。':
     'Built-in extensions work offline; online skills come from the open-source ClawHub market (MIT).',
-  '插件是技能与连接器的集合打包，一次安装同时获得多个组件。已安装插件在 设置 → 扩展管理 中更新与卸载。':
-    'A plugin bundles skills and connectors, so one install adds multiple components. Manage installed plugins in Settings → Extensions.',
+  '插件是技能与连接器的集合打包，一次安装同时获得多个组件。已安装插件可在 设置 → 扩展管理 中查看组件与卸载。':
+    'A plugin bundles skills and connectors, so one install adds multiple components. View components and uninstall installed plugins in Settings → Extensions.',
   安装渠道: 'Install channels',
   搜索安装渠道: 'Search install channels',
-  '已安装插件可在 设置 → 扩展管理 中查看组件、更新与卸载。':
-    'View, update and uninstall installed plugins in Settings → Extensions.',
+  '已安装插件可在 设置 → 扩展管理 中查看组件与卸载。':
+    'View components and uninstall installed plugins in Settings → Extensions.',
   从本地目录安装: 'Install from local folder',
   '选择包含 plugin.json 的文件夹，适合自研或离线分发的插件包。':
     'Choose a folder containing plugin.json. Best for private or offline-distributed plugins.',

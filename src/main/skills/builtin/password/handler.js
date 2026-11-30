@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { t } from '../../../services/i18n.js'
 
 const DEFAULT_LENGTH = 16
 const MIN_LENGTH = 1
@@ -21,7 +22,7 @@ export default function handler(params) {
   const activeSets = CHARACTER_SETS.filter((set) => params[set.enabled] !== false)
 
   if (activeSets.length === 0) {
-    return { success: false, error: '至少需要选择一种字符类型' }
+    return { success: false, error: t('至少需要选择一种字符类型') }
   }
 
   if (requestedLength < activeSets.length) {

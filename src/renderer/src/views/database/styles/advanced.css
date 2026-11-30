@@ -345,6 +345,72 @@
     gap: 12px;
   }
 
+  .explain-tabs {
+    margin-bottom: 0;
+  }
+
+  .explain-tree {
+    max-height: 50vh;
+    overflow: auto;
+    padding: 6px;
+    background: var(--panel-muted);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  .plan-node-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: var(--radius-xs);
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
+
+  .plan-node-row:hover {
+    background: var(--panel-soft);
+  }
+
+  .plan-node-op {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .plan-node-tag {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    background: rgba(var(--accent-rgb), 0.1);
+    color: var(--accent-color);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+  }
+
+  .plan-node-metric {
+    color: var(--text-secondary);
+  }
+
+  .plan-node-metric-label {
+    margin-right: 3px;
+    color: var(--text-tertiary);
+  }
+
+  .plan-node-metric-label::after {
+    content: ':';
+  }
+
+  .plan-node-children {
+    margin-left: 14px;
+    padding-left: 10px;
+    border-left: 1px dashed var(--border-color);
+  }
+
+  .explain-json-plain {
+    max-height: 50vh;
+    overflow: auto;
+  }
+
   .explain-table-scroll {
     max-height: 40vh;
     overflow: auto;

@@ -98,7 +98,7 @@ export function registerImageViewerHandlers(handle) {
     if (result.canceled || !result.filePaths[0]) return { canceled: true }
 
     const filePath = result.filePaths[0]
-    if (!getImageMime(filePath)) return { canceled: false, error: '不支持的图片格式' }
+    if (!getImageMime(filePath)) return { canceled: false, error: t('不支持的图片格式') }
 
     grantImageRoot(path.dirname(filePath))
     return { canceled: false, filePath, dir: path.dirname(filePath) }
@@ -118,10 +118,10 @@ export function registerImageViewerHandlers(handle) {
 
   handle(IPC_CHANNELS.imageListDir, async (_event, dirPath) => {
     try {
-      if (!canAccessImagePath(dirPath)) return { success: false, error: '无权访问该文件夹' }
+      if (!canAccessImagePath(dirPath)) return { success: false, error: t('无权访问该文件夹') }
 
       const stat = await fs.promises.stat(dirPath)
-      if (!stat.isDirectory()) return { success: false, error: '不是有效的文件夹' }
+      if (!stat.isDirectory()) return { success: false, error: t('不是有效的文件夹') }
 
       const entries = await fs.promises.readdir(dirPath, { withFileTypes: true })
       const files = []
@@ -148,11 +148,11 @@ export function registerImageViewerHandlers(handle) {
   handle(IPC_CHANNELS.imageRead, async (_event, filePath) => {
     try {
       const mime = getImageMime(filePath)
-      if (!mime || !canAccessImagePath(filePath)) return { success: false, error: '无权访问该图片' }
+      if (!mime || !canAccessImagePath(filePath)) return { success: false, error: t('无权访问该图片') }
 
       const stat = await fs.promises.stat(filePath)
-      if (!stat.isFile()) return { success: false, error: '不是有效的图片文件' }
-      if (stat.size > MAX_IMAGE_FILE_SIZE) return { success: false, error: '图片超过 100MB，暂不支持' }
+      if (!stat.isFile()) return { success: false, error: t('不是有效的图片文件') }
+      if (stat.size > MAX_IMAGE_FILE_SIZE) return { success: false, error: t('图片超过 100MB，暂不支持') }
 
       const data = await fs.promises.readFile(filePath)
       return { success: true, data, mime, size: stat.size, modified: stat.mtimeMs }
@@ -191,14 +191,14 @@ export function registerImageViewerHandlers(handle) {
   handle(IPC_CHANNELS.imageDownload, async (_event, payload) => {
     const src = typeof payload?.src === 'string' ? payload.src : ''
     const name = typeof payload?.name === 'string' ? payload.name : ''
-    if (!src) return { success: false, error: '缺少图片数据' }
+    if (!src) return { success: false, error: t('缺少图片数据') }
 
     try {
       let buffer = null
       let mime = ''
       if (/^data:/i.test(src)) {
         const decoded = decodeImageDataUrl(src)
-        if (!decoded) return { success: false, error: '图片数据无效' }
+        if (!decoded) return { success: false, error: t('图片数据无效') }
         buffer = decoded.buffer
         mime = decoded.mime
       } else if (/^https?:\/\//i.test(src)) {
@@ -209,11 +209,11 @@ export function registerImageViewerHandlers(handle) {
           .split(';')[0]
           .trim()
       } else {
-        return { success: false, error: '不支持的图片地址' }
+        return { success: false, error: t('不支持的图片地址') }
       }
 
-      if (!buffer || !buffer.length) return { success: false, error: '图片内容为空' }
-      if (buffer.length > MAX_DOWNLOAD_IMAGE_SIZE) return { success: false, error: '图片过大，暂不支持下载' }
+      if (!buffer || !buffer.length) return { success: false, error: t('图片内容为空') }
+      if (buffer.length > MAX_DOWNLOAD_IMAGE_SIZE) return { success: false, error: t('图片过大，暂不支持下载') }
 
       const result = await dialog.showSaveDialog(getDialogParentWindow(), {
         title: t('保存图片'),
@@ -231,7 +231,7 @@ export function registerImageViewerHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.imageAcceptDropped, async (_event, paths) => {
-    if (!Array.isArray(paths) || !paths.length) return { success: false, error: '没有可打开的文件' }
+    if (!Array.isArray(paths) || !paths.length) return { success: false, error: t('没有可打开的文件') }
 
     for (const candidate of paths) {
       if (typeof candidate !== 'string' || !candidate) continue

@@ -98,17 +98,13 @@ describe('database query history paging', () => {
     const limit = ref(200)
     createAdvanced(createState(), {}, { historyLimit: limit })
     await flushPromises()
-    expect(api.dbToolsState).toHaveBeenLastCalledWith(
-      expect.objectContaining({ historyLimit: 200, offset: 0 })
-    )
+    expect(api.dbToolsState).toHaveBeenLastCalledWith(expect.objectContaining({ historyLimit: 200, offset: 0 }))
 
     limit.value = 50
     await nextTick()
     await flushPromises()
 
-    expect(api.dbToolsState).toHaveBeenLastCalledWith(
-      expect.objectContaining({ historyLimit: 50, offset: 0 })
-    )
+    expect(api.dbToolsState).toHaveBeenLastCalledWith(expect.objectContaining({ historyLimit: 50, offset: 0 }))
   })
 
   it('appends the next page and resets the loading flag', async () => {
@@ -125,9 +121,7 @@ describe('database query history paging', () => {
     expect(state.historyLoading.value).toBe(true)
     await pending
 
-    expect(api.dbToolsState).toHaveBeenLastCalledWith(
-      expect.objectContaining({ historyLimit: 100, offset: 50 })
-    )
+    expect(api.dbToolsState).toHaveBeenLastCalledWith(expect.objectContaining({ historyLimit: 100, offset: 50 }))
     expect(state.queryHistory.value).toHaveLength(100)
     expect(state.queryHistory.value[99].id).toBe('h99')
     expect(state.historyLoading.value).toBe(false)
@@ -148,9 +142,8 @@ describe('database query history paging', () => {
     expect(state.historyTotal.value).toBe(50)
     expect(state.historyHasMore.value).toBe(false)
     expect(api.dbHistoryAdd).toHaveBeenCalledTimes(60)
-    expect(api.dbHistoryAdd).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sql: 'SELECT 59' }),
-      { historyLimit: 50 }
-    )
+    expect(api.dbHistoryAdd).toHaveBeenLastCalledWith(expect.objectContaining({ sql: 'SELECT 59' }), {
+      historyLimit: 50
+    })
   })
 })

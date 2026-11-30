@@ -241,7 +241,7 @@
                   spellcheck="false"
                   @blur="onExpressionBlur"
                 />
-                <button class="btn btn-secondary" @click="parseExpression">{{ t('反解析') }}</button>
+                <AppButton @click="parseExpression">{{ t('反解析') }}</AppButton>
                 <CopyButton :text="cronExpression" :label="t('复制')" variant="primary" />
               </div>
             </div>
@@ -344,6 +344,7 @@ import TabBar from '@/components/TabBar.vue'
 import RadioOption from '@/components/RadioOption.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { t } from '@/i18n'

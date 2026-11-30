@@ -155,7 +155,10 @@ export function toErrorResult(error, fallbackMessage) {
     success: false,
     error: error.message || fallbackMessage,
     code: error.code,
-    sql: error.sql
+    sql: error.sql,
+    position: error.position,
+    errno: error.errno,
+    sqlState: error.sqlState
   }
 }
 

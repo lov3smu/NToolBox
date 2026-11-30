@@ -48,9 +48,9 @@
         <div class="setting-row-control">
           <div class="path-input-group">
             <AppInput v-model="networkTestUrl" type="text" placeholder="https://example.com" spellcheck="false" />
-            <button class="btn btn-secondary" :disabled="networkTesting" @click="runNetworkTest">
+            <AppButton :disabled="networkTesting" @click="runNetworkTest">
               {{ networkTesting ? t('测试中...') : t('测试') }}
-            </button>
+            </AppButton>
           </div>
           <div v-if="networkTestResult" class="api-test-result" :class="networkTestResult.ok ? 'success' : 'error'">
             {{ networkTestResult.message }}
@@ -109,6 +109,7 @@
 
 <script setup>
 import { inject } from 'vue'
+import AppButton from '@/components/AppButton.vue'
 import { t } from '@/i18n'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'

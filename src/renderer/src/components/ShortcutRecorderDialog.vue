@@ -11,9 +11,9 @@
             <h2 id="shortcut-recorder-title">{{ t('修改快捷键') }}</h2>
             <span class="recorder-sub">{{ name }}</span>
           </div>
-          <button type="button" class="btn-icon" :title="t('关闭')" @click="emit('cancel')">
+          <AppButton icon type="button" :title="t('关闭')" @click="emit('cancel')">
             <AppIcon name="close" :size="14" />
-          </button>
+          </AppButton>
         </header>
 
         <div class="recorder-body">
@@ -31,10 +31,10 @@
         </div>
 
         <footer class="recorder-footer">
-          <button type="button" class="btn btn-secondary" @click="emit('cancel')">{{ t('取消') }}</button>
-          <button type="button" class="btn btn-primary" :disabled="!captured" @click="save">
+          <AppButton type="button" @click="emit('cancel')">{{ t('取消') }}</AppButton>
+          <AppButton type="button" variant="primary" :disabled="!captured" @click="save">
             {{ t('保存快捷键') }}
-          </button>
+          </AppButton>
         </footer>
       </section>
     </div>
@@ -47,6 +47,7 @@ import { captureAccelerator, formatAccelerator } from '@/utils/shortcut'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
   name: { type: String, default: '' },

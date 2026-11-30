@@ -26,8 +26,14 @@ export async function initLogger() {
   }
 
   log.transports.file.resolvePathFn = () => path.join(logDir, 'main.log')
-  log.transports.file.level = 'info'
-  log.transports.console.level = 'debug'
+  applyLogLevel()
+}
+
+export function applyLogLevel(level) {
+  const value = ['error', 'warn', 'info', 'debug'].includes(level) ? level : 'info'
+  log.transports.file.level = value
+  log.transports.console.level = value
+  return value
 }
 
 function elevateMkdir(targetPath) {

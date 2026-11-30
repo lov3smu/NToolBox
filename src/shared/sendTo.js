@@ -5,19 +5,28 @@ export const SEND_KINDS = Object.freeze({
 
 export const SEND_MAX_TEXT = 1024 * 1024
 
+export const SEND_MAX_IMAGE_DATA_URL = 12 * 1024 * 1024
+
 export const IMAGE_EXTENSIONS = Object.freeze(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif'])
 
 export const TEXT_DOCUMENT_EXTENSIONS = Object.freeze(['md', 'markdown', 'json', 'yaml', 'yml', 'html', 'htm'])
 
+export const SEND_DEFAULT_CHANNEL = 'default'
+
 export const SEND_TARGETS = Object.freeze([
-  { path: '/staging', accepts: [SEND_KINDS.TEXT], hint: '收集内容，稍后再处理' },
-  { path: '/markdown-editor', accepts: [SEND_KINDS.TEXT], hint: '作为文档内容打开' },
-  { path: '/json-parser', accepts: [SEND_KINDS.TEXT], hint: '解析并校验 JSON' },
-  { path: '/yaml-editor', accepts: [SEND_KINDS.TEXT], hint: '解析并校验 YAML' },
-  { path: '/html-viewer', accepts: [SEND_KINDS.TEXT], hint: '渲染 HTML 代码' },
-  { path: '/http-client', accepts: [SEND_KINDS.TEXT], hint: '作为请求地址打开' },
-  { path: '/unixtimestamp', accepts: [SEND_KINDS.TEXT], hint: '转换时间戳' },
-  { path: '/image-viewer', accepts: [SEND_KINDS.IMAGE], hint: '打开这张图片' }
+  { path: '/staging', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '收集内容，稍后再处理' },
+  { path: '/chat', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '发送到 AI 对话输入框' },
+  { path: '/chat', channel: 'image', accepts: [SEND_KINDS.IMAGE], hint: '作为图片附件发送给 AI' },
+  { path: '/markdown-editor', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '作为文档内容打开' },
+  { path: '/markdown-editor', channel: 'image', accepts: [SEND_KINDS.IMAGE], hint: '上传并插入为 Markdown 图片' },
+  { path: '/image-hosting', channel: 'image', accepts: [SEND_KINDS.IMAGE], hint: '上传到图床' },
+  { path: '/json-parser', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '解析并校验 JSON' },
+  { path: '/yaml-editor', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '解析并校验 YAML' },
+  { path: '/html-viewer', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '渲染 HTML 代码' },
+  { path: '/http-client', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '作为请求地址打开' },
+  { path: '/http-client', channel: 'body', accepts: [SEND_KINDS.TEXT], hint: '填入请求体' },
+  { path: '/unixtimestamp', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '转换时间戳' },
+  { path: '/image-viewer', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.IMAGE], hint: '打开这张图片' }
 ])
 
 export const SEND_TRANSFER_TYPE = 'application/x-ntb-resource'
@@ -61,9 +70,15 @@ export function normalizeSendResource(raw) {
   if (!raw || typeof raw !== 'object') return null
 
   if (raw.kind === SEND_KINDS.IMAGE) {
+    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 200) : ''
+    const dataUrl =
+      typeof raw.dataUrl === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(raw.dataUrl) ? raw.dataUrl : ''
+    if (dataUrl) {
+      if (dataUrl.length > SEND_MAX_IMAGE_DATA_URL) return null
+      return { kind: SEND_KINDS.IMAGE, title: title || 'image', dataUrl }
+    }
     const filePath = typeof raw.path === 'string' ? raw.path.trim() : ''
     if (!filePath || !isImagePath(filePath)) return null
-    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 200) : ''
     return { kind: SEND_KINDS.IMAGE, title: title || basenameOf(filePath), path: filePath }
   }
 
@@ -78,12 +93,21 @@ export function normalizeSendResource(raw) {
 }
 
 export function canSendResourceTo(targetPath, kind) {
-  const target = SEND_TARGETS.find((entry) => entry.path === targetPath)
+  return SEND_TARGETS.some((entry) => entry.path === targetPath && entry.accepts.includes(kind))
+}
+
+export function canSendResourceToChannel(targetPath, channel, kind) {
+  const target = SEND_TARGETS.find((entry) => entry.path === targetPath && entry.channel === channel)
   return Boolean(target && target.accepts.includes(kind))
 }
 
-export function getSendTargets(kind, excludePath = '') {
-  return SEND_TARGETS.filter((target) => target.path !== excludePath && target.accepts.includes(kind))
+export function getSendTargets(kind, excludePath = '', resource = null) {
+  return SEND_TARGETS.filter((target) => {
+    if (target.path === excludePath || !target.accepts.includes(kind)) return false
+    // 图片浏览器按本地路径打开，纯 dataUrl 资源无法定位文件
+    if (resource?.dataUrl && target.path === '/image-viewer') return false
+    return true
+  })
 }
 
 export function encodeSendResource(resource) {

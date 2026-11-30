@@ -124,7 +124,7 @@
                       />
 
                       <label v-else-if="field.type === 'switch'" class="ihs-switch">
-                        <input v-model="settings.providers[provider.id][field.key]" type="checkbox" class="switch" />
+                        <AppSwitch v-model="settings.providers[provider.id][field.key]" />
                         <span>{{ settings.providers[provider.id][field.key] ? t('已开启') : t('已关闭') }}</span>
                       </label>
 
@@ -135,9 +135,9 @@
                           :placeholder="t(field.placeholder || '')"
                           spellcheck="false"
                         />
-                        <button type="button" class="btn btn-secondary" @click="toggleSecrets(provider.id)">
+                        <AppButton type="button" @click="toggleSecrets(provider.id)">
                           {{ secretsVisible[provider.id] ? t('隐藏') : t('显示') }}
-                        </button>
+                        </AppButton>
                       </div>
 
                       <AppTextarea
@@ -171,30 +171,25 @@
                 </p>
 
                 <div class="provider-card-footer">
-                  <button
+                  <AppButton
                     type="button"
-                    class="btn btn-secondary ihs-test-btn"
+                    class="ihs-test-btn"
                     :disabled="testing[provider.id]"
                     @click="testConnection(provider)"
                   >
                     {{ testing[provider.id] ? t('测试中…') : t('测试连通性') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary"
-                    :disabled="!isProviderDirty(provider.id)"
-                    @click="revertProvider(provider)"
-                  >
+                  </AppButton>
+                  <AppButton type="button" :disabled="!isProviderDirty(provider.id)" @click="revertProvider(provider)">
                     {{ t('还原') }}
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
                     type="button"
-                    class="btn btn-primary"
+                    variant="primary"
                     :disabled="Boolean(savingProvider) || !isProviderDirty(provider.id)"
                     @click="saveProvider(provider)"
                   >
                     {{ savingProvider === provider.id ? t('保存中…') : t('保存') }}
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </div>
@@ -222,7 +217,9 @@ import { t } from '@/i18n'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 const providers = IMAGE_HOST_PROVIDERS
 const historyLimitOptions = IMAGE_HOST_HISTORY_LIMIT_OPTIONS.map((option) => ({
@@ -247,6 +244,7 @@ const providerOptions = computed(() =>
   providers.map((provider) => ({
     value: provider.id,
     label: t(provider.name),
+    icon: provider.icon,
     hint: isConfigured(provider.id)
       ? provider.description
       : t('{description}（未配置）', { description: provider.description })

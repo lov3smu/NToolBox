@@ -8,32 +8,28 @@
         </span>
       </div>
       <div class="mcp-panel-actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          :disabled="loading || refreshing || busy"
-          @click="refreshStatus"
-        >
+        <AppButton type="button" :disabled="loading || refreshing || busy" @click="refreshStatus">
           {{ loading || refreshing ? t('检查中…') : t('刷新状态') }}
-        </button>
-        <button
+        </AppButton>
+        <AppButton
           type="button"
-          class="btn btn-secondary"
           :disabled="loading || refreshing || busy"
           :title="t('按已保存的配置重启连接器')"
           @click="restart"
         >
           {{ t('重启服务') }}
-        </button>
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="saveAll">
+        </AppButton>
+        <AppButton type="button" variant="primary" :disabled="busy" @click="saveAll">
           {{ busy ? t('保存中…') : t('保存连接器') }}
-        </button>
+        </AppButton>
       </div>
     </header>
 
     <p class="mcp-panel-hint">
       {{
-        t('通过 stdio 启动 MCP 服务，工具以 mcp__服务名__工具名 注册给 AI 助手；调用需审批，返回内容按不可信数据标记。')
+        t(
+          'stdio 连接器在后台启动本地命令，HTTP/SSE 连接器直连远程端点；工具以 mcp__服务名__工具名 注册给 AI 助手，调用需审批，返回内容按不可信数据标记。'
+        )
       }}
     </p>
 
@@ -63,38 +59,72 @@
           </span>
         </div>
         <label class="mcp-toggle">
-          <input v-model="server.enabled" type="checkbox" class="switch" />
+          <AppSwitch v-model="server.enabled" />
           <span>{{ server.enabled ? t('启用') : t('停用') }}</span>
         </label>
       </div>
-      <AppInput
-        v-model="server.command"
-        :placeholder="t('启动命令，如 npx（也可填完整命令行，保存时自动拆分）')"
-        spellcheck="false"
-      />
-      <AppTextarea
-        v-model="server.argsText"
-        class="mcp-input"
-        rows="2"
-        spellcheck="false"
-        :placeholder="t('参数，每行一个')"
-      />
-      <AppTextarea
-        v-model="server.envText"
-        class="mcp-input"
-        rows="2"
-        spellcheck="false"
-        :placeholder="t('环境变量，每行一个 KEY=VALUE')"
-      />
+      <div class="mcp-transport">
+        <span class="mcp-field-label">{{ t('传输方式') }}</span>
+        <AppSelect v-model="server.type" class="mcp-type" :options="transportOptions" :disabled="busy" />
+      </div>
+      <template v-if="server.type === 'stdio'">
+        <AppInput
+          v-model="server.command"
+          :placeholder="t('启动命令，如 npx（也可填完整命令行，保存时自动拆分）')"
+          spellcheck="false"
+        />
+        <AppTextarea
+          v-model="server.argsText"
+          class="mcp-input"
+          rows="2"
+          spellcheck="false"
+          :placeholder="t('参数，每行一个')"
+        />
+        <AppTextarea
+          v-model="server.envText"
+          class="mcp-input"
+          rows="2"
+          spellcheck="false"
+          :placeholder="t('环境变量，每行一个 KEY=VALUE')"
+        />
+      </template>
+      <template v-else>
+        <AppInput
+          v-model="server.url"
+          :placeholder="
+            server.type === 'http'
+              ? t('服务地址，如 https://example.com/mcp')
+              : t('服务地址，如 https://example.com/sse')
+          "
+          spellcheck="false"
+        />
+        <AppTextarea
+          v-model="server.headersText"
+          class="mcp-input"
+          rows="2"
+          spellcheck="false"
+          :placeholder="t('请求头，每行一个 Header: Value（可留空）')"
+        />
+      </template>
       <p v-if="server.error" class="mcp-error">{{ server.error }}</p>
       <p v-if="server.testMessage" class="mcp-test-result" :class="{ success: server.testSuccess }">
         {{ server.testMessage }}
       </p>
+      <details v-if="server.tools?.length" class="mcp-tools">
+        <summary>{{ t('查看 {count} 个工具', { count: server.tools.length }) }}</summary>
+        <ul class="mcp-tool-list">
+          <li v-for="tool in server.tools" :key="tool.name" class="mcp-tool">
+            <code class="mcp-tool-name">{{ tool.name }}</code>
+            <span v-if="tool.readOnly" class="mcp-tool-tag">{{ t('只读') }}</span>
+            <p v-if="tool.description" class="mcp-tool-desc">{{ tool.description }}</p>
+          </li>
+        </ul>
+      </details>
       <div class="mcp-server-actions">
-        <button type="button" class="btn btn-secondary" :disabled="Boolean(testingKey)" @click="testServer(server)">
+        <AppButton type="button" :disabled="Boolean(testingKey)" @click="testServer(server)">
           {{ testingKey === server.key ? t('测试中…') : t('测试') }}
-        </button>
-        <button type="button" class="btn btn-danger" @click="removeServer(index)">{{ t('删除') }}</button>
+        </AppButton>
+        <AppButton type="button" variant="danger" @click="removeServer(index)">{{ t('删除') }}</AppButton>
       </div>
     </article>
 
@@ -108,10 +138,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { getConfig, mcpReload, mcpStatus, mcpTest, patchConfig } from '@/api'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import { useToast } from '@/composables'
 import { MCP_SERVER_NAME_PATTERN, normalizeMcpServers, splitCommandLine } from '@shared/mcp'
 import { t } from '@/i18n'
 import AppInput from '@/components/AppInput.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 
 const { showSuccess, showError } = useToast()
@@ -124,6 +157,12 @@ const testingKey = ref('')
 let keySeed = 0
 
 const enabledCount = computed(() => servers.value.filter((server) => server.enabled).length)
+
+const transportOptions = computed(() => [
+  { value: 'stdio', label: t('本地进程 (stdio)'), description: t('在后台启动命令并按 stdio 通信') },
+  { value: 'http', label: 'HTTP', description: t('Streamable HTTP 端点，逐请求通信') },
+  { value: 'sse', label: 'SSE', description: t('HTTP + SSE 事件流（旧版远程传输）') }
+])
 
 const PRESETS = {
   slack: {
@@ -154,14 +193,21 @@ function createServer(server = {}) {
   return {
     key: `mcp-${keySeed}`,
     name: server.name || '',
+    type: server.type === 'http' || server.type === 'sse' ? server.type : 'stdio',
     command: server.command || '',
     argsText: Array.isArray(server.args) ? server.args.join('\n') : '',
     envText: Object.entries(server.env || {})
       .map(([key, value]) => `${key}=${value}`)
       .join('\n'),
+    url: server.url || '',
+    headersText: Object.entries(server.headers || {})
+      .map(([key, value]) => `${key}: ${value}`)
+      .join('\n'),
+    cwd: server.cwd || '',
     enabled: server.enabled !== false,
     status: '',
     toolCount: 0,
+    tools: [],
     error: '',
     testMessage: '',
     testSuccess: false
@@ -171,6 +217,7 @@ function createServer(server = {}) {
 function statusLabel(server) {
   if (server.status === 'ready') return t('已连接 · {count} 个工具', { count: server.toolCount })
   if (server.status === 'starting') return t('连接中')
+  if (server.status === 'reconnecting') return t('重连中')
   if (server.status === 'disabled') return t('未启用')
   if (server.status === 'error') return t('连接失败')
   return t('未连接')
@@ -180,8 +227,14 @@ function applyStatus(list) {
   const map = new Map((Array.isArray(list) ? list : []).map((item) => [item.name, item]))
   servers.value = servers.value.map((server) => {
     const live = map.get(server.name.trim().toLowerCase())
-    if (!live) return { ...server, status: server.enabled ? '' : 'disabled', toolCount: 0, error: '' }
-    return { ...server, status: live.status, toolCount: live.toolCount || 0, error: live.error || '' }
+    if (!live) return { ...server, status: server.enabled ? '' : 'disabled', toolCount: 0, tools: [], error: '' }
+    return {
+      ...server,
+      status: live.status,
+      toolCount: live.toolCount || 0,
+      tools: Array.isArray(live.tools) ? live.tools : [],
+      error: live.error || ''
+    }
   })
 }
 
@@ -246,13 +299,41 @@ function removeServer(index) {
 
 function serializeServer(server) {
   const name = server.name.trim().toLowerCase()
+  const type = server.type === 'http' || server.type === 'sse' ? server.type : 'stdio'
   const split = splitCommandLine(server.command)
   const command = split.command
-  if (!name && !command) return { skip: true }
+  const url = typeof server.url === 'string' ? server.url.trim() : ''
+  if (!name && !command && !url) return { skip: true }
 
   if (!MCP_SERVER_NAME_PATTERN.test(name)) {
     return { error: t('连接器名称「{name}」无效：仅允许小写字母、数字和连字符', { name: server.name }) }
   }
+
+  if (type !== 'stdio') {
+    if (!url) return { error: t('连接器 {name} 缺少服务地址', { name }) }
+    let parsed
+    try {
+      parsed = new URL(url)
+    } catch {
+      parsed = null
+    }
+    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+      return { error: t('连接器 {name} 的服务地址无效，需以 http:// 或 https:// 开头', { name }) }
+    }
+    const headers = {}
+    for (const line of server.headersText.split(/\r?\n/)) {
+      const text = line.trim()
+      if (!text) continue
+      const separator = text.indexOf(':')
+      const key = separator > 0 ? text.slice(0, separator).trim() : ''
+      if (!key || /[\s\0]/.test(key)) {
+        return { error: t('连接器 {name} 的请求头格式无效：{text}（应为 Header: Value）', { name, text }) }
+      }
+      headers[key] = text.slice(separator + 1).trim()
+    }
+    return { value: { name, type, url: parsed.toString(), headers, enabled: server.enabled } }
+  }
+
   if (!command) return { error: t('连接器 {name} 缺少启动命令', { name }) }
 
   const args = [
@@ -281,7 +362,10 @@ function serializeServer(server) {
     server.argsText = args.join('\n')
   }
 
-  return { value: { name, command, args, env, enabled: server.enabled } }
+  const value = { name, type: 'stdio', command, args, env, enabled: server.enabled }
+  const cwd = typeof server.cwd === 'string' ? server.cwd.trim() : ''
+  if (cwd) value.cwd = cwd
+  return { value }
 }
 
 async function saveAll() {
@@ -329,7 +413,7 @@ async function testServer(server) {
   }
   if (result.skip) {
     server.testSuccess = false
-    server.testMessage = t('请先填写服务名与启动命令')
+    server.testMessage = t('请先填写服务名与连接信息')
     return
   }
 
@@ -552,6 +636,22 @@ onMounted(load)
   border-top: 1px dashed var(--border-color);
 }
 
+.mcp-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mcp-field-label {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.mcp-type {
+  width: 220px;
+}
+
 .mcp-input {
   resize: vertical;
   font-family: var(--font-mono);
@@ -595,5 +695,63 @@ onMounted(load)
 .mcp-add:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.mcp-status.is-reconnecting {
+  color: var(--warning-dark);
+  border-color: rgba(var(--warning-rgb), 0.35);
+  background: rgba(var(--warning-rgb), 0.1);
+}
+
+.mcp-tools {
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: var(--font-size-sm);
+}
+
+.mcp-tools summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.mcp-tool-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.mcp-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mcp-tool-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-dense);
+  color: var(--text-primary);
+}
+
+.mcp-tool-tag {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--success-rgb), 0.35);
+  color: var(--success-dark);
+  font-size: var(--font-size-xs);
+}
+
+.mcp-tool-desc {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
 }
 </style>

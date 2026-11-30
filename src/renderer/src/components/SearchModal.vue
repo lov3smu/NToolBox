@@ -4,9 +4,10 @@
       <div class="search-modal">
         <div class="search-input-wrapper">
           <AppIcon name="search" class="search-icon" />
-          <input
+          <AppInput
             ref="searchInput"
             v-model="searchQuery"
+            plain
             type="text"
             class="search-input"
             :placeholder="t('搜索工具或命令...')"
@@ -41,33 +42,53 @@
             <pre v-if="quickPreview" class="quick-pre">{{ quickPreview }}</pre>
           </div>
           <div class="quick-actions">
-            <button v-if="quickFinding.send" type="button" class="btn btn-primary btn-sm" @click="openQuickTarget">
+            <AppButton v-if="quickFinding.send" type="button" variant="primary" size="sm" @click="openQuickTarget">
               {{ t('发送到 {p0}', { p0: quickTargetName }) }}
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="copyQuick">
+            </AppButton>
+            <AppButton type="button" size="sm" @click="copyQuick">
               {{ quickCopied ? t('已复制') : t('复制') }}
-            </button>
+            </AppButton>
           </div>
         </div>
-        <div v-if="recentTools.length > 0 && !searchQuery.trim()" class="recent-section">
+        <div v-if="recentTools.length > 0 && !searchQuery.trim() && activeCategory === 'all'" class="recent-section">
           <div class="section-title">{{ t('最近使用') }}</div>
           <div class="recent-tools">
-            <div
+            <button
               v-for="tool in recentTools"
               :key="tool.path"
+              type="button"
               class="recent-tool-item"
-              :title="t(tool.name)"
+              :title="t(tool.description)"
               @click="selectTool(tool)"
             >
-              <div class="tool-icon" v-html="tool.icon" />
-            </div>
+              <span class="tool-icon" v-html="tool.icon" />
+              <span class="recent-tool-name">{{ t(tool.name) }}</span>
+            </button>
           </div>
         </div>
+        <div v-if="categoryTabs.length > 1" class="search-categories" role="tablist" :aria-label="t('搜索分类')">
+          <button
+            v-for="category in categoryTabs"
+            :key="category.id"
+            type="button"
+            role="tab"
+            class="search-category"
+            :class="{ active: activeCategory === category.id }"
+            :aria-selected="activeCategory === category.id"
+            @click="setCategory(category.id)"
+          >
+            {{ t(category.label) }}
+            <span class="search-category-count">{{ category.count }}</span>
+          </button>
+        </div>
         <div v-if="groupedActions.length > 0" class="all-tools-section">
-          <div class="section-title">{{ searchQuery.trim() ? t('搜索结果') : t('所有工具') }}</div>
+          <div class="section-title">{{ resultsTitle }}</div>
           <div ref="resultsRef" class="search-results">
             <template v-for="group in groupedActions" :key="group.id">
-              <div v-if="searchQuery.trim()" class="search-group-title">{{ t(group.label) }}</div>
+              <div v-if="showGroupTitle(group)" class="search-group-title">
+                {{ t(group.label) }}
+                <span class="search-group-count">{{ group.items.length }}</span>
+              </div>
               <div
                 v-for="entry in group.items"
                 :key="entry.action.id"
@@ -80,7 +101,7 @@
                 <div class="tool-info">
                   <div class="tool-name">
                     {{ t(entry.action.title) }}
-                    <span v-if="searchQuery.trim()" class="action-kind">
+                    <span v-if="showKindBadge(entry.action)" class="action-kind">
                       {{ t(entry.action.categoryLabel || ACTION_GROUP_LABELS[entry.action.group]) }}
                     </span>
                   </div>
@@ -95,6 +116,10 @@
         <div v-else class="search-empty">
           <span>{{ t('未找到匹配的结果') }}</span>
         </div>
+        <div v-if="matchedActions.length > 0" class="search-footer">
+          <span class="search-footer-count">{{ t('{p0} 项结果', { p0: matchedActions.length }) }}</span>
+          <span>{{ t('↑↓ 选择 · Enter 打开 · Esc 关闭') }}</span>
+        </div>
       </div>
     </div>
   </Teleport>
@@ -103,16 +128,29 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { openSettings, pluginsList } from '@/api'
+import {
+  clipboardHistory,
+  dbToolsState,
+  getConfig,
+  imageHostState,
+  mdListRecents,
+  openSettings,
+  pluginsList
+} from '@/api'
 import { t } from '@/i18n'
 import { ACTION_GROUP_LABELS, buildSearchActions } from '@/actions/searchActions'
 import { filterActions } from '@shared/actionSearch'
 import { detectQuickInput } from '@shared/quickInput'
-import { getRecentTools, addToRecent, SETTINGS_PATH, visibleTools } from '@shared/navTools'
-import { sendResourceTo } from '@/composables'
+import { getRecentTools, addToRecent, MENU_GROUP_ORDER, SETTINGS_PATH, visibleTools } from '@shared/navTools'
+import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT } from '@shared/httpClient'
+import { BUILTIN_TEMPLATES, collectPluginTemplates } from '@shared/templates'
+import { addRecentAction, getRecentActions } from '@/utils/recentActions'
+import { sendResourceTo, useSplitView } from '@/composables'
 import { copyToClipboard } from '@/utils/clipboard'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 const QUICK_KIND_LABELS = Object.freeze({
   json: 'JSON',
   sql: 'SQL',
@@ -139,6 +177,7 @@ const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'
 const emit = defineEmits(['close'])
 
 const router = useRouter()
+const { openSplit } = useSplitView()
 const searchQuery = ref('')
 const searchInput = ref(null)
 const resultsRef = ref(null)
@@ -147,6 +186,16 @@ const quickText = ref('')
 const quickHidden = ref(false)
 const quickCopied = ref(false)
 const pluginCommands = ref([])
+const recentList = ref(getRecentActions())
+const resourceData = ref({
+  templates: [],
+  connections: [],
+  httpHistory: [],
+  imageHostHistory: [],
+  clipboardEntries: [],
+  recentDocs: [],
+  dbSnippets: []
+})
 
 const recentTools = computed(() => getRecentTools())
 
@@ -233,23 +282,98 @@ const allActions = computed(() =>
     navigate: (path) => router.push(path),
     addRecent: addToRecent,
     pluginCommands: pluginCommands.value,
-    sendText: (payload, path) => sendResourceTo(payload, path)
+    sendText: (payload, path) => sendResourceTo(payload, path),
+    openSplit,
+    currentPath: router.currentRoute.value.path,
+    templates: resourceData.value.templates,
+    connections: resourceData.value.connections,
+    httpHistory: resourceData.value.httpHistory,
+    imageHostHistory: resourceData.value.imageHostHistory,
+    clipboardEntries: resourceData.value.clipboardEntries,
+    recentDocs: resourceData.value.recentDocs,
+    dbSnippets: resourceData.value.dbSnippets,
+    searchQuery: searchQuery.value
   })
 )
 
+const recentActions = computed(() => {
+  const byId = new Map(allActions.value.map((action) => [action.id, action]))
+  const items = []
+  for (const stored of recentList.value) {
+    const action = byId.get(stored.id)
+    if (!action || action.group === 'tool') continue
+    items.push({
+      ...action,
+      id: `recent:${action.id}`,
+      recordId: action.id,
+      group: 'recent',
+      categoryLabel: action.categoryLabel || ACTION_GROUP_LABELS[action.group]
+    })
+  }
+  return items
+})
+
+const everything = computed(() => [...recentActions.value, ...allActions.value])
+
+const activeCategory = ref('all')
+const CATEGORY_ORDER = ['recent', 'tool', 'split', 'resource', 'command', 'settings', 'plugin']
+const GROUP_RANK = Object.freeze({ recent: 0, tool: 1, split: 2, resource: 3, command: 4, settings: 5, plugin: 6 })
+
+function sortByGroup(actions) {
+  const rank = (action) => {
+    const base = GROUP_RANK[action.group] ?? 99
+    if (action.group !== 'tool') return base * 100
+    return base * 100 + Math.max(0, MENU_GROUP_ORDER.indexOf(action.menuGroup))
+  }
+  return [...actions].sort((a, b) => rank(a) - rank(b))
+}
+
+const categoryTabs = computed(() => {
+  const counts = new Map()
+  for (const action of everything.value) {
+    counts.set(action.group, (counts.get(action.group) || 0) + 1)
+  }
+  const tabs = [{ id: 'all', label: '全部', count: everything.value.length }]
+  for (const id of CATEGORY_ORDER) {
+    if (counts.get(id)) tabs.push({ id, label: ACTION_GROUP_LABELS[id], count: counts.get(id) })
+  }
+  return tabs
+})
+
 const matchedActions = computed(() => {
   const query = searchQuery.value.trim()
-  if (!query) return allActions.value.filter((action) => action.group === 'tool')
-  return filterActions(allActions.value, query, t)
+  const category = activeCategory.value
+  if (category === 'all') {
+    if (!query) {
+      return sortByGroup(everything.value.filter((action) => action.group === 'tool' || action.group === 'recent'))
+    }
+    return sortByGroup(
+      filterActions(
+        everything.value.filter((action) => action.group !== 'recent'),
+        query,
+        t
+      )
+    )
+  }
+  const scoped = everything.value.filter((action) => action.group === category)
+  return sortByGroup(query ? filterActions(scoped, query, t) : scoped)
 })
 
 const groupedActions = computed(() => {
   let index = 0
   const groups = []
   for (const action of matchedActions.value) {
-    let group = groups.find((item) => item.id === action.group)
+    const id = action.group === 'tool' ? `tool:${action.menuGroup || ''}` : action.group
+    let group = groups.find((item) => item.id === id)
     if (!group) {
-      group = { id: action.group, label: ACTION_GROUP_LABELS[action.group], items: [] }
+      group = {
+        id,
+        label:
+          action.group === 'tool'
+            ? action.categoryLabel || ACTION_GROUP_LABELS.tool
+            : ACTION_GROUP_LABELS[action.group],
+        items: []
+      }
       groups.push(group)
     }
     group.items.push({ action, index: index++ })
@@ -257,11 +381,36 @@ const groupedActions = computed(() => {
   return groups
 })
 
+function showGroupTitle(group) {
+  if (activeCategory.value === 'all') return true
+  return groupedActions.value.length > 1 || group.id !== activeCategory.value
+}
+
+const resultsTitle = computed(() => {
+  if (searchQuery.value.trim()) return t('搜索结果')
+  if (activeCategory.value === 'all') return t('所有工具')
+  return t(ACTION_GROUP_LABELS[activeCategory.value])
+})
+
+function showKindBadge(action) {
+  return activeCategory.value === 'all' && action.group !== 'tool'
+}
+
+function setCategory(id) {
+  if (activeCategory.value === id) return
+  activeCategory.value = id
+  activeIndex.value = 0
+  nextTick(() => {
+    if (resultsRef.value) resultsRef.value.scrollTop = 0
+  })
+  searchInput.value?.focus()
+}
+
 watch(
   () => props.visible,
   (newVal) => {
     if (newVal) {
-      loadPluginCommands()
+      refreshCommandSources()
       nextTick(() => {
         searchInput.value?.focus()
       })
@@ -271,14 +420,15 @@ watch(
       quickHidden.value = false
       quickCopied.value = false
       activeIndex.value = 0
+      activeCategory.value = 'all'
     }
   }
 )
 
-async function loadPluginCommands() {
-  const list = await pluginsList()
+function collectCommandEntries(plugins) {
   const commands = []
-  for (const plugin of Array.isArray(list) ? list : []) {
+  for (const plugin of Array.isArray(plugins) ? plugins : []) {
+    if (plugin?.enabled === false) continue
     for (const command of Array.isArray(plugin?.commands) ? plugin.commands : []) {
       commands.push({ ...command, plugin: plugin.name })
     }
@@ -294,7 +444,95 @@ async function loadPluginCommands() {
       })
     }
   }
-  pluginCommands.value = commands
+  return commands
+}
+
+function loadHttpHistory() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HTTP_HISTORY_KEY) || '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((entry) => entry && typeof entry.url === 'string' && typeof entry.method === 'string')
+      .slice(0, HTTP_HISTORY_LIMIT)
+  } catch {
+    return []
+  }
+}
+
+async function loadConnections() {
+  try {
+    const config = await getConfig()
+    const list = Array.isArray(config?.database?.connections) ? config.database.connections : []
+    return list.map((conn) => ({
+      name: conn?.name,
+      engine: conn?.engine,
+      host: conn?.host,
+      port: conn?.port,
+      database: conn?.database,
+      group: conn?.group
+    }))
+  } catch {
+    return []
+  }
+}
+
+async function loadImageHostHistory() {
+  try {
+    const state = await imageHostState({ offset: 0 })
+    return Array.isArray(state?.history?.items) ? state.history.items : []
+  } catch {
+    return []
+  }
+}
+
+async function loadClipboardEntries() {
+  try {
+    const state = await clipboardHistory()
+    return Array.isArray(state?.entries) ? state.entries : []
+  } catch {
+    return []
+  }
+}
+
+async function loadRecentDocs() {
+  try {
+    const list = await mdListRecents()
+    return Array.isArray(list?.recents) ? list.recents : []
+  } catch {
+    return []
+  }
+}
+
+async function loadDbSnippets() {
+  try {
+    const state = await dbToolsState({})
+    return Array.isArray(state?.snippets) ? state.snippets : []
+  } catch {
+    return []
+  }
+}
+
+async function refreshCommandSources() {
+  const list = await pluginsList()
+  const plugins = Array.isArray(list) ? list : []
+  pluginCommands.value = collectCommandEntries(plugins)
+  const [connections, imageHostHistory, clipboardEntries, recentDocs, dbSnippets] = await Promise.all([
+    loadConnections(),
+    loadImageHostHistory(),
+    loadClipboardEntries(),
+    loadRecentDocs(),
+    loadDbSnippets()
+  ])
+  resourceData.value = {
+    templates: [...BUILTIN_TEMPLATES, ...collectPluginTemplates(plugins)],
+    connections,
+    httpHistory: loadHttpHistory(),
+    imageHostHistory,
+    clipboardEntries,
+    recentDocs,
+    dbSnippets
+  }
+  recentList.value = getRecentActions()
 }
 
 watch(searchQuery, () => {
@@ -344,8 +582,18 @@ function selectCurrent(e) {
 }
 
 function selectEntry(action) {
+  rememberAction(action)
   action.run()
   close()
+}
+
+function rememberAction(action) {
+  if (!action || action.group === 'tool') return
+  addRecentAction({
+    id: action.recordId || action.id,
+    title: action.title,
+    subtitle: action.subtitle || ''
+  })
 }
 
 function onInput() {
@@ -520,6 +768,64 @@ function close() {
   font-weight: 500;
 }
 
+.search-categories {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.search-categories::-webkit-scrollbar {
+  display: none;
+}
+
+.search-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height-sm);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--inset-bg);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.search-category:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.search-category:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.search-category.active {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: var(--btn-primary-text);
+}
+
+.search-category-count {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-category.active .search-category-count {
+  opacity: 0.85;
+}
+
 .quick-card {
   margin: 12px 16px 0;
   padding: 12px;
@@ -647,23 +953,53 @@ function close() {
 }
 
 .recent-section {
+  flex-shrink: 0;
   border-bottom: 1px solid var(--border-color);
 }
 
 .recent-tools {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 8px 16px 12px;
 }
 
 .recent-tool-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
   cursor: pointer;
   transition: var(--transition-fast);
-  border-radius: var(--radius-sm);
 }
 
 .recent-tool-item:hover {
-  transform: scale(1.05);
+  color: var(--text-primary);
+  border-color: var(--accent-color);
+}
+
+.recent-tool-item .tool-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-xs);
+}
+
+.recent-tool-item .tool-icon :deep(svg) {
+  width: var(--icon-size-2xs);
+  height: var(--icon-size-2xs);
+}
+
+.recent-tool-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .all-tools-section {
@@ -686,11 +1022,20 @@ function close() {
 }
 
 .search-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--text-tertiary);
   padding: 8px 12px 4px;
   letter-spacing: 0.4px;
+}
+
+.search-group-count {
+  font-weight: 500;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
 }
 
 .search-result-item {
@@ -766,6 +1111,22 @@ function close() {
   text-align: center;
   color: var(--text-tertiary);
   font-size: var(--font-size-base);
+}
+
+.search-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border-color);
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.search-footer-count {
+  font-variant-numeric: tabular-nums;
 }
 
 /* 入场动画只作用于卡片：遮罩层始终不透明，动画帧被节流时也不会留下不可见却拦截点击的全屏层 */

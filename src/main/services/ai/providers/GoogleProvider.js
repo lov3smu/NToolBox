@@ -1,4 +1,5 @@
 import BaseProvider from './BaseProvider.js'
+import { getThinkingStyle } from '../thinking.js'
 
 class GoogleProvider extends BaseProvider {
   constructor({ apiKey, timeout, connectionTimeout } = {}) {
@@ -54,6 +55,7 @@ class GoogleProvider extends BaseProvider {
         }
       ],
       defaultModel: 'gemini-3.8-flash',
+      thinkingStyle: getThinkingStyle('google'),
       timeout,
       connectionTimeout
     })

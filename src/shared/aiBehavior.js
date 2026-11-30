@@ -1,12 +1,18 @@
 export const TOOL_POLICY_OPTIONS = Object.freeze([
-  { value: 'all', label: '写操作前询问', hint: '写入与破坏性操作都需要确认' },
-  { value: 'high-risk', label: '仅高危操作询问', hint: '仅删除、移动等破坏性操作需要确认' },
-  { value: 'auto', label: '自动执行', hint: '不打断，自动执行所有工具调用' }
+  { value: 'all', label: '写操作前询问', hint: '写入与破坏性操作都需要确认', icon: 'check-circle' },
+  {
+    value: 'high-risk',
+    label: '仅高危操作询问',
+    hint: '仅删除、移动等破坏性操作需要确认',
+    icon: 'alert-triangle',
+    tone: 'warning'
+  },
+  { value: 'auto', label: '自动执行', hint: '不打断，自动执行所有工具调用', icon: 'zap', tone: 'danger' }
 ])
 
 export const TOOL_POLICIES = TOOL_POLICY_OPTIONS.map((option) => option.value)
 
-export const SCENARIO_MODEL_KEYS = Object.freeze(['planner', 'compression'])
+export const SCENARIO_MODEL_KEYS = Object.freeze(['planner', 'compression', 'inline'])
 
 export const DEFAULT_AI_PERSONA_MAX_CHARS = 4000
 
@@ -27,6 +33,44 @@ export function needsApprovalForPolicy(level, policy) {
   if (mode === 'auto') return false
   if (mode === 'high-risk') return level === 'destructive'
   return level === 'write' || level === 'destructive'
+}
+
+export const AI_TOOL_ALLOWLIST_MAX = 200
+
+export function normalizeToolAllowlist(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const result = []
+  for (const item of value) {
+    const name = typeof item === 'string' ? item.trim() : ''
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    result.push(name)
+    if (result.length >= AI_TOOL_ALLOWLIST_MAX) break
+  }
+  return result
+}
+
+export function isToolAllowedByList(allowlist, name) {
+  const list = Array.isArray(allowlist) ? allowlist : []
+  if (!list.length) return true
+  return list.includes(name)
+}
+
+export const MCP_GRANT_PATTERN = /^mcp:[^:]+:.+$/
+
+export function normalizeMcpToolGrants(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const result = []
+  for (const item of value) {
+    const key = typeof item === 'string' ? item.trim() : ''
+    if (!MCP_GRANT_PATTERN.test(key) || seen.has(key)) continue
+    seen.add(key)
+    result.push(key)
+    if (result.length >= AI_TOOL_ALLOWLIST_MAX) break
+  }
+  return result
 }
 
 export function normalizeAiPersona(value) {
@@ -61,6 +105,58 @@ export function normalizeScenarioModels(raw) {
     result[key] = parsed ? `${parsed.provider}:${parsed.model}` : ''
   }
   return result
+}
+
+export const AI_RETRY_ATTEMPTS_OPTIONS = Object.freeze(
+  [0, 1, 2, 3, 5].map((value) => ({
+    value,
+    label: value === 0 ? '不重试' : '{p0} 次',
+    hint:
+      value === 0
+        ? '请求失败立即返回错误'
+        : value === 2
+          ? '默认值，适合偶发限流或网络抖动'
+          : '失败后最多自动重试 {p0} 次'
+  }))
+)
+
+export const AI_RETRY_ATTEMPTS_MIN = 0
+export const AI_RETRY_ATTEMPTS_MAX = 5
+export const AI_RETRY_ATTEMPTS_DEFAULT = 2
+
+export const AI_RETRY_BASE_DELAY_OPTIONS = Object.freeze(
+  [400, 800, 1600].map((value) => ({
+    value,
+    label: '{p0} ms',
+    hint: '首次重试等待 {p0} ms，之后按指数递增'
+  }))
+)
+
+export const AI_RETRY_BASE_DELAY_MIN = 200
+export const AI_RETRY_BASE_DELAY_MAX = 5000
+export const AI_RETRY_BASE_DELAY_DEFAULT = 800
+
+export function normalizeAiRetryAttempts(value) {
+  return clampInt(value, AI_RETRY_ATTEMPTS_MIN, AI_RETRY_ATTEMPTS_MAX, AI_RETRY_ATTEMPTS_DEFAULT)
+}
+
+export function normalizeAiRetryBaseDelay(value) {
+  return clampInt(value, AI_RETRY_BASE_DELAY_MIN, AI_RETRY_BASE_DELAY_MAX, AI_RETRY_BASE_DELAY_DEFAULT)
+}
+
+export function normalizeAiRetryConfig(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  return {
+    attempts: normalizeAiRetryAttempts(source.attempts),
+    baseDelayMs: normalizeAiRetryBaseDelay(source.base_delay_ms)
+  }
+}
+
+export function normalizeAiUsageConfig(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  return {
+    show: source.show !== false
+  }
 }
 
 export const AI_TIMEOUT_MIN = 10

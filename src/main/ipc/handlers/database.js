@@ -26,6 +26,7 @@ import {
   getTableCellValue,
   getTableMeta,
   insertRows,
+  importRows,
   applyTableChanges,
   alterTable,
   previewAlterTable,
@@ -46,7 +47,8 @@ import {
   dropDatabaseUser,
   setDatabaseUserPassword,
   setDatabaseUserPrivileges,
-  exportTableData
+  exportTableData,
+  exportTableToFile
 } from '../../services/database/index.js'
 import {
   getBackupTasks,
@@ -71,9 +73,37 @@ import {
   saveDbSnippet
 } from '../../services/sqlite/dbToolsRepository.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
+import { DATABASE_HISTORY_LIMITS, DEFAULT_DATABASE_HISTORY_LIMIT } from '../../../shared/databaseClient.js'
 import { getDialogParentWindow } from './common'
 
 const MAX_IMPORT_SIZE = 50 * 1024 * 1024
+
+function decodeImportText(buffer, encoding) {
+  let mode = encoding === 'utf16le' || encoding === 'utf8' ? encoding : ''
+  if (!mode) {
+    mode = buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe ? 'utf16le' : 'utf8'
+  }
+  const text = mode === 'utf16le' ? buffer.toString('utf16le') : buffer.toString('utf8')
+  return text.replace(/^\uFEFF/, '')
+}
+
+async function pickExportPath(defaultName, format) {
+  const extensionMap = { csv: 'csv', json: 'json', sql: 'sql', markdown: 'md', md: 'md' }
+  const extension = extensionMap[format] || 'txt'
+  const filters = [
+    { name: t('{ext} 文件', { ext: extension.toUpperCase() }), extensions: [extension] },
+    { name: t('所有文件'), extensions: ['*'] }
+  ]
+
+  const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+    title: t('导出数据'),
+    defaultPath: defaultName || `export.${extension}`,
+    filters
+  })
+
+  if (result.canceled || !result.filePath) return { canceled: true }
+  return { canceled: false, filePath: result.filePath }
+}
 
 export function registerDatabaseHandlers(handle) {
   handle(IPC_CHANNELS.dbTestConnection, async (_event, config) => {
@@ -168,6 +198,10 @@ export function registerDatabaseHandlers(handle) {
     return await insertRows(name, database, tableName, rows, options)
   })
 
+  handle(IPC_CHANNELS.dbImportRows, async (_event, name, database, tableName, rows, options) => {
+    return await importRows(name, database, tableName, rows, options)
+  })
+
   handle(IPC_CHANNELS.dbApplyTableChanges, async (_event, name, database, tableName, changes) => {
     return await applyTableChanges(name, database, tableName, changes)
   })
@@ -252,6 +286,14 @@ export function registerDatabaseHandlers(handle) {
     return await exportTableData(name, database, tableName, options)
   })
 
+  handle(IPC_CHANNELS.dbExportTableFile, async (_event, name, database, tableName, defaultName, options) => {
+    const picked = await pickExportPath(defaultName, String(options?.format || 'csv').toLowerCase())
+    if (picked.canceled) return { canceled: true }
+    const exported = await exportTableToFile(name, database, tableName, picked.filePath, options)
+    if (!exported.success) return exported
+    return { canceled: false, ...exported }
+  })
+
   handle(IPC_CHANNELS.dbGetBackupTasks, async () => {
     return getBackupTasks()
   })
@@ -287,7 +329,7 @@ export function registerDatabaseHandlers(handle) {
     return await clearDbOperationLog()
   })
 
-  handle(IPC_CHANNELS.dbSelectImportFile, async (_event, format) => {
+  handle(IPC_CHANNELS.dbSelectImportFile, async (_event, format, encoding) => {
     const parentWindow = getDialogParentWindow()
     const filters =
       format === 'json'
@@ -311,8 +353,8 @@ export function registerDatabaseHandlers(handle) {
       return { canceled: false, error: '文件超过 50MB，请拆分后再导入' }
     }
 
-    const content = await fs.promises.readFile(filePath, 'utf-8')
-    return { canceled: false, filePath, content, size: stat.size }
+    const buffer = await fs.promises.readFile(filePath)
+    return { canceled: false, filePath, content: decodeImportText(buffer, encoding), size: stat.size }
   })
 
   handle(IPC_CHANNELS.dbSelectSqliteFile, async () => {
@@ -331,27 +373,30 @@ export function registerDatabaseHandlers(handle) {
     return { canceled: false, filePath: result.filePaths[0] }
   })
 
-  handle(IPC_CHANNELS.dbSaveExportFile, async (_event, defaultName, content, format) => {
-    const parentWindow = getDialogParentWindow()
-    const extensionMap = { csv: 'csv', json: 'json', sql: 'sql', markdown: 'md', md: 'md' }
-    const extension = extensionMap[format] || 'txt'
-    const filters = [
-      { name: t('{ext} 文件', { ext: extension.toUpperCase() }), extensions: [extension] },
-      { name: t('所有文件'), extensions: ['*'] }
-    ]
+  handle(IPC_CHANNELS.dbSaveExportFile, async (_event, defaultName, content, format, options) => {
+    const picked = await pickExportPath(defaultName, format)
+    if (picked.canceled) return { canceled: true }
 
-    const result = await dialog.showSaveDialog(parentWindow, {
-      title: t('导出数据'),
-      defaultPath: defaultName || `export.${extension}`,
-      filters
+    const text = String(content ?? '')
+    const withBom = options?.encoding === 'utf8bom' && !text.startsWith('\uFEFF') ? `\uFEFF${text}` : text
+    await fs.promises.writeFile(picked.filePath, withBom, 'utf-8')
+    return { canceled: false, filePath: picked.filePath }
+  })
+
+  handle(IPC_CHANNELS.dbSaveBinaryFile, async (_event, defaultName, data) => {
+    const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+      title: t('保存二进制文件'),
+      defaultPath: defaultName || 'cell.bin',
+      filters: [
+        { name: t('所有文件'), extensions: ['*'] },
+        { name: 'BIN', extensions: ['bin'] }
+      ]
     })
+    if (result.canceled || !result.filePath) return { canceled: true }
 
-    if (result.canceled || !result.filePath) {
-      return { canceled: true }
-    }
-
-    await fs.promises.writeFile(result.filePath, String(content ?? ''), 'utf-8')
-    return { canceled: false, filePath: result.filePath }
+    const bytes = data instanceof Uint8Array ? data : Uint8Array.from(data || [])
+    await fs.promises.writeFile(result.filePath, Buffer.from(bytes))
+    return { canceled: false, filePath: result.filePath, size: bytes.byteLength }
   })
 
   handle(IPC_CHANNELS.dbSelectConnectionFile, async () => {
@@ -394,8 +439,9 @@ export function registerDatabaseHandlers(handle) {
 
   function dbHistoryLimit(options = {}) {
     const configured = Number(getConfig().database?.history_limit)
-    const value = Number(options.historyLimit) || configured || 200
-    return Math.min(200, Math.max(1, Math.floor(value)))
+    const value = Math.floor(Number(options.historyLimit) || configured || DEFAULT_DATABASE_HISTORY_LIMIT)
+    const maxLimit = Math.max(...DATABASE_HISTORY_LIMITS)
+    return Math.min(maxLimit, Math.max(1, Number.isFinite(value) ? value : DEFAULT_DATABASE_HISTORY_LIMIT))
   }
 
   handle(IPC_CHANNELS.dbToolsState, async (_event, options = {}) => {

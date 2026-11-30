@@ -66,9 +66,9 @@
                     variant="secondary"
                     size="sm"
                   />
-                  <button v-if="activeTarget" class="btn btn-primary btn-sm" @click="sendTemplate">
+                  <AppButton v-if="activeTarget" variant="primary" size="sm" @click="sendTemplate">
                     {{ t('发送到 {p0}', { p0: t(activeTarget) }) }}
-                  </button>
+                  </AppButton>
                 </div>
               </div>
               <div v-if="variableNames.length" class="tpl-vars">
@@ -99,9 +99,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
-import { pluginsList } from '@/api'
+import { activityRecord, pluginsList } from '@/api'
 import { sendResourceTo, useToast } from '@/composables'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { visibleTools } from '@shared/navTools'
@@ -121,6 +123,7 @@ import '@/styles/template-center.css'
 import AppInput from '@/components/AppInput.vue'
 
 const { showError } = useToast()
+const route = useRoute()
 
 const categories = [{ id: 'all', name: '全部' }, ...TEMPLATE_CATEGORIES]
 const plugins = ref([])
@@ -129,10 +132,22 @@ const query = ref('')
 const category = ref('all')
 const activeId = ref(BUILTIN_TEMPLATES[0]?.id || '')
 
+function applyRouteTemplate() {
+  const templateId = typeof route.query.template === 'string' ? route.query.template : ''
+  if (templateId && templates.value.some((item) => item.id === templateId)) activeId.value = templateId
+}
+
 onMounted(async () => {
+  applyRouteTemplate()
   const list = await pluginsList()
-  if (Array.isArray(list)) plugins.value = list
+  if (Array.isArray(list)) {
+    plugins.value = list
+    // 插件模板在挂载后才可见，需在列表就绪后再匹配一次深链
+    applyRouteTemplate()
+  }
 })
+
+watch(() => route.query.template, applyRouteTemplate)
 
 const filteredTemplates = computed(() => filterTemplates(templates.value, query.value, category.value))
 const activeTemplate = computed(() => {
@@ -162,6 +177,16 @@ function sendTemplate() {
     { kind: 'text', text: filledContent.value, title: activeTemplate.value.name },
     activeTemplate.value.targetPath
   )
-  if (!sent) showError(t('该模板暂不支持发送'))
+  if (!sent) {
+    showError(t('该模板暂不支持发送'))
+    return
+  }
+  activityRecord({
+    kind: 'template',
+    title: t(activeTemplate.value.name),
+    body: t(activeTarget.value),
+    refId: activeTemplate.value.id,
+    route: `/template-center?template=${encodeURIComponent(activeTemplate.value.id)}`
+  })
 }
 </script>

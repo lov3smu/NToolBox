@@ -1,7 +1,7 @@
 import { app, dialog } from 'electron'
 import path from 'path'
 import fs from 'fs'
-import { log } from '../utils'
+import { log, applyLogLevel } from '../utils'
 import { getConfigPath, getInstallDir } from '../utils/path'
 import { initCrypto, encrypt, decrypt, isEncrypted, decryptDbPassword, encryptDbPassword } from '../utils/crypto'
 import { writeFileAtomic, readJsonWithBackup } from '../utils/atomicFile'
@@ -9,12 +9,23 @@ import {
   maskConfigForRenderer,
   restoreMaskedAiApiKeys,
   restoreMaskedImageHostSettings,
+  restoreMaskedMcpServers,
   transformImageHostSecrets
 } from '../../shared/secrets.js'
 import { validateConfig, normalizeShortcuts } from './configValidation'
 import { CONFIG_VERSION, migrateConfig, mergeConfig } from './configMigrations'
 import { t } from './i18n'
-import { VALID_CLOSE_ACTIONS, VALID_THEMES, VALID_THEME_STYLES, VALID_FONT_SIZES } from '../constants'
+import {
+  VALID_CLOSE_ACTIONS,
+  VALID_THEMES,
+  VALID_THEME_STYLES,
+  VALID_FONT_SIZES,
+  VALID_FONT_FAMILIES,
+  VALID_CONTENT_WIDTHS,
+  VALID_BACKGROUND_SIZES,
+  BACKGROUND_OPACITY_RANGE,
+  BACKGROUND_BLUR_RANGE
+} from '../constants'
 import { normalizeLocale } from '../../shared/i18n.js'
 import { normalizeImageHostConfig } from '../../shared/imageHosts.js'
 import { normalizeDatabaseEditorConfig } from '../../shared/databaseEditor.js'
@@ -25,6 +36,9 @@ import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../shared/s
 import { normalizeNetworkConfig, normalizeMarketSources } from '../../shared/network.js'
 import { normalizeNotificationConfig } from '../../shared/notifications.js'
 import { normalizeClipboardHistoryConfig } from '../../shared/clipboardSettings.js'
+import { normalizeCustomProviders } from '../../shared/customProviders.js'
+import { normalizeMonthlyBudget } from '../../shared/aiCost.js'
+import { normalizeLogLevel } from '../../shared/logLevels.js'
 import {
   normalizeAiAgentMaxIterations,
   normalizeAiAgentParallelTools,
@@ -36,21 +50,35 @@ import {
   normalizeAiMaxImageMb,
   normalizeAiMaxTextKb,
   normalizeAiPersona,
+  normalizeAiRetryConfig,
   normalizeAiTemperature,
   normalizeAiTimeout,
   normalizeAiToolResultMaxKb,
   normalizeAiToolResultRetentionDays,
   normalizeAiToolResultRunKb,
+  normalizeAiUsageConfig,
+  normalizeMcpToolGrants,
   normalizeScenarioModels,
+  normalizeToolAllowlist,
   normalizeToolPolicy
 } from '../../shared/aiBehavior.js'
 import {
+  normalizeDatabaseAuditMaxMb,
+  normalizeDatabaseDateFormat,
+  normalizeDatabaseExportDelimiter,
+  normalizeDatabaseExportEncoding,
+  normalizeDatabaseExportRows,
   normalizeDatabaseHistoryLimit,
+  normalizeDatabaseImportEncoding,
+  normalizeDatabaseNullText,
   normalizeDatabasePageSize,
+  normalizeDatabaseQueryLimit,
+  normalizeDatabaseQueryTimeout,
   normalizeDatabaseRefreshInterval,
+  normalizeDatabaseRowDensity,
   normalizeDatabaseTransferBatchSize
 } from '../../shared/databaseClient.js'
-import { normalizeRecentToolsLimit } from '../../shared/navTools.js'
+import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../shared/navTools.js'
 import { getDefaultShortcuts } from '../../shared/shortcutActions.js'
 import { normalizeUpdateCheckInterval } from '../../shared/updater.js'
 import { applyManagedSettings } from '../../shared/managedProfile.js'
@@ -142,6 +170,13 @@ function normalizeInputTypes(value) {
   return [...new Set(value.filter((type) => type === 'text' || type === 'image'))]
 }
 
+function normalizeModelPrice(value) {
+  if (value === null || value === undefined || value === '') return null
+  const price = Number(value)
+  if (!Number.isFinite(price) || price < 0) return null
+  return Math.round(price * 10000) / 10000
+}
+
 function normalizeAiModels(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const result = {}
@@ -165,6 +200,10 @@ function normalizeAiModels(raw) {
         if (maxOutput) normalized.maxOutput = maxOutput
         const inputTypes = normalizeInputTypes(model.inputTypes)
         if (inputTypes.length > 0) normalized.inputTypes = inputTypes
+        const inputPrice = normalizeModelPrice(model.inputPrice)
+        if (inputPrice !== null) normalized.inputPrice = inputPrice
+        const outputPrice = normalizeModelPrice(model.outputPrice)
+        if (outputPrice !== null) normalized.outputPrice = outputPrice
         models.push(normalized)
       }
     }
@@ -223,14 +262,23 @@ function getDefaultConfigContent() {
     app: {
       auto_start: true,
       first_launch_done: false,
+      onboarding_done: false,
+      log_level: normalizeLogLevel(),
       close_action: 'ask',
       recent_tools_limit: normalizeRecentToolsLimit(),
+      pinned_tools: [],
       shortcuts: getDefaultShortcuts()
     },
     appearance: {
       theme: 'system',
       theme_style: 'sapphire',
       font_size: 'medium',
+      font_family: 'sans',
+      content_width: 'wide',
+      background_image: '',
+      background_size: 'cover',
+      background_opacity: 10,
+      background_blur: 0,
       language: 'zh-CN'
     },
     update: {
@@ -247,6 +295,24 @@ function getDefaultConfigContent() {
       refresh_interval: normalizeDatabaseRefreshInterval(),
       transfer_batch_size: normalizeDatabaseTransferBatchSize(),
       history_limit: normalizeDatabaseHistoryLimit(),
+      query_timeout: normalizeDatabaseQueryTimeout(),
+      query_auto_limit: true,
+      query_limit_rows: normalizeDatabaseQueryLimit(),
+      export_default_rows: normalizeDatabaseExportRows(),
+      export_delimiter: normalizeDatabaseExportDelimiter(),
+      export_encoding: normalizeDatabaseExportEncoding(),
+      export_header: true,
+      import_encoding: normalizeDatabaseImportEncoding(),
+      import_transaction: true,
+      null_text: normalizeDatabaseNullText(),
+      date_format: normalizeDatabaseDateFormat(),
+      row_density: normalizeDatabaseRowDensity(),
+      stop_on_error: false,
+      exact_count: false,
+      audit_max_mb: normalizeDatabaseAuditMaxMb(),
+      default_readonly: false,
+      auto_reconnect: true,
+      pause_polling_hidden: true,
       audit: {
         enabled: false,
         strict: false,
@@ -311,6 +377,8 @@ function getDefaultConfigContent() {
       },
       base_urls: {},
       models: {},
+      custom_providers: [],
+      monthly_budget: 0,
       fallback: {
         enabled: true,
         models: []
@@ -319,6 +387,8 @@ function getDefaultConfigContent() {
       temperature: null,
       timeout: normalizeAiTimeout(),
       connection_timeout: 10,
+      retry: normalizeAiRetryConfig(),
+      usage: normalizeAiUsageConfig(),
       context: {
         compress_threshold: normalizeAiCompressThreshold(),
         keep_recent: normalizeAiCompressKeepRecent()
@@ -334,7 +404,9 @@ function getDefaultConfigContent() {
         max_plan_steps: normalizeAiAgentPlanSteps(),
         max_parallel_tools: normalizeAiAgentParallelTools(),
         scenario_models: normalizeScenarioModels(),
-        tool_policy: normalizeToolPolicy('all')
+        tool_policy: normalizeToolPolicy('all'),
+        tool_allowlist: normalizeToolAllowlist(),
+        mcp_tool_grants: normalizeMcpToolGrants()
       },
       tool_result: {
         max_kb: normalizeAiToolResultMaxKb(),
@@ -356,14 +428,19 @@ function getDefaultConfigContent() {
   }
 }
 
-function normalizeAppConfig(raw, defaults) {
+function normalizeAppConfig(raw, defaults, rawApp = {}) {
   const source = isPlainObject(raw) ? raw : {}
+  const explicit = isPlainObject(rawApp) ? rawApp : {}
   const appConfig = {
     auto_start: typeof source.auto_start === 'boolean' ? source.auto_start : defaults.auto_start,
     first_launch_done:
       typeof source.first_launch_done === 'boolean' ? source.first_launch_done : defaults.first_launch_done,
+    onboarding_done:
+      typeof explicit.onboarding_done === 'boolean' ? explicit.onboarding_done : source.first_launch_done === true,
+    log_level: normalizeLogLevel(source.log_level),
     close_action: VALID_CLOSE_ACTIONS.includes(source.close_action) ? source.close_action : defaults.close_action,
     recent_tools_limit: normalizeRecentToolsLimit(source.recent_tools_limit),
+    pinned_tools: normalizePinnedTools(source.pinned_tools),
     shortcuts: normalizeShortcuts(source.shortcuts, defaults.shortcuts)
   }
   return appConfig
@@ -385,6 +462,28 @@ function normalizeDatabaseConfig(raw, defaults) {
     refresh_interval: normalizeDatabaseRefreshInterval(source.refresh_interval),
     transfer_batch_size: normalizeDatabaseTransferBatchSize(source.transfer_batch_size),
     history_limit: normalizeDatabaseHistoryLimit(source.history_limit),
+    query_timeout: normalizeDatabaseQueryTimeout(source.query_timeout),
+    query_auto_limit:
+      typeof source.query_auto_limit === 'boolean' ? source.query_auto_limit : defaults.query_auto_limit,
+    query_limit_rows: normalizeDatabaseQueryLimit(source.query_limit_rows),
+    export_default_rows: normalizeDatabaseExportRows(source.export_default_rows),
+    export_delimiter: normalizeDatabaseExportDelimiter(source.export_delimiter),
+    export_encoding: normalizeDatabaseExportEncoding(source.export_encoding),
+    export_header: typeof source.export_header === 'boolean' ? source.export_header : defaults.export_header,
+    import_encoding: normalizeDatabaseImportEncoding(source.import_encoding),
+    import_transaction:
+      typeof source.import_transaction === 'boolean' ? source.import_transaction : defaults.import_transaction,
+    null_text: normalizeDatabaseNullText(source.null_text),
+    date_format: normalizeDatabaseDateFormat(source.date_format),
+    row_density: normalizeDatabaseRowDensity(source.row_density),
+    stop_on_error: typeof source.stop_on_error === 'boolean' ? source.stop_on_error : defaults.stop_on_error,
+    exact_count: typeof source.exact_count === 'boolean' ? source.exact_count : defaults.exact_count,
+    audit_max_mb: normalizeDatabaseAuditMaxMb(source.audit_max_mb),
+    default_readonly:
+      typeof source.default_readonly === 'boolean' ? source.default_readonly : defaults.default_readonly,
+    auto_reconnect: typeof source.auto_reconnect === 'boolean' ? source.auto_reconnect : defaults.auto_reconnect,
+    pause_polling_hidden:
+      typeof source.pause_polling_hidden === 'boolean' ? source.pause_polling_hidden : defaults.pause_polling_hidden,
     audit: {
       enabled: typeof audit.enabled === 'boolean' ? audit.enabled : defaults.audit.enabled,
       strict: typeof audit.strict === 'boolean' ? audit.strict : defaults.audit.strict,
@@ -445,6 +544,8 @@ function normalizeAiConfig(raw, defaults) {
     keys,
     base_urls: normalizeBaseUrls(source.base_urls),
     models: normalizeAiModels(source.models),
+    custom_providers: normalizeCustomProviders(source.custom_providers),
+    monthly_budget: normalizeMonthlyBudget(source.monthly_budget),
     fallback: {
       enabled: typeof fallback.enabled === 'boolean' ? fallback.enabled : defaults.fallback.enabled,
       models: normalizeFallbackModels(fallback.models)
@@ -453,6 +554,8 @@ function normalizeAiConfig(raw, defaults) {
     temperature: normalizeAiTemperature(source.temperature),
     timeout: normalizeAiTimeout(source.timeout),
     connection_timeout: connectionTimeout || defaults.connection_timeout,
+    retry: normalizeAiRetryConfig(source.retry),
+    usage: normalizeAiUsageConfig(source.usage),
     context: {
       compress_threshold: normalizeAiCompressThreshold(context.compress_threshold),
       keep_recent: normalizeAiCompressKeepRecent(context.keep_recent)
@@ -468,7 +571,9 @@ function normalizeAiConfig(raw, defaults) {
       max_plan_steps: normalizeAiAgentPlanSteps(agent.max_plan_steps),
       max_parallel_tools: normalizeAiAgentParallelTools(agent.max_parallel_tools),
       scenario_models: normalizeScenarioModels(agent.scenario_models),
-      tool_policy: normalizeToolPolicy(agent.tool_policy)
+      tool_policy: normalizeToolPolicy(agent.tool_policy),
+      tool_allowlist: normalizeToolAllowlist(agent.tool_allowlist),
+      mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants)
     },
     tool_result: {
       max_kb: normalizeAiToolResultMaxKb(toolResult.max_kb),
@@ -478,9 +583,16 @@ function normalizeAiConfig(raw, defaults) {
   }
 }
 
+function clampRange(value, [min, max], fallback) {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return fallback
+  return Math.min(max, Math.max(min, Math.round(num)))
+}
+
 export function normalizeConfig(raw) {
   const defaults = getDefaultConfigContent()
   const merged = mergeConfig(defaults, isPlainObject(raw) ? raw : {})
+  const rawApp = isPlainObject(raw) && isPlainObject(raw.app) ? raw.app : {}
   const appearance = isPlainObject(merged.appearance) ? merged.appearance : {}
   const update = isPlainObject(merged.update) ? merged.update : {}
   const network = normalizeNetworkConfig(merged.network)
@@ -490,13 +602,34 @@ export function normalizeConfig(raw) {
 
   return {
     config_version: CONFIG_VERSION,
-    app: normalizeAppConfig(merged.app, defaults.app),
+    app: normalizeAppConfig(merged.app, defaults.app, rawApp),
     appearance: {
       theme: VALID_THEMES.includes(appearance.theme) ? appearance.theme : defaults.appearance.theme,
       theme_style: VALID_THEME_STYLES.includes(appearance.theme_style)
         ? appearance.theme_style
         : defaults.appearance.theme_style,
       font_size: VALID_FONT_SIZES.includes(appearance.font_size) ? appearance.font_size : defaults.appearance.font_size,
+      font_family: VALID_FONT_FAMILIES.includes(appearance.font_family)
+        ? appearance.font_family
+        : defaults.appearance.font_family,
+      content_width: VALID_CONTENT_WIDTHS.includes(appearance.content_width)
+        ? appearance.content_width
+        : defaults.appearance.content_width,
+      background_image:
+        typeof appearance.background_image === 'string' ? path.basename(appearance.background_image) : '',
+      background_size: VALID_BACKGROUND_SIZES.includes(appearance.background_size)
+        ? appearance.background_size
+        : defaults.appearance.background_size,
+      background_opacity: clampRange(
+        appearance.background_opacity,
+        BACKGROUND_OPACITY_RANGE,
+        defaults.appearance.background_opacity
+      ),
+      background_blur: clampRange(
+        appearance.background_blur,
+        BACKGROUND_BLUR_RANGE,
+        defaults.appearance.background_blur
+      ),
       language: normalizeLocale(appearance.language)
     },
     update: {
@@ -521,6 +654,20 @@ export function normalizeConfig(raw) {
   }
 }
 
+function transformMcpServerSecrets(servers, transform) {
+  if (!Array.isArray(servers)) return
+  for (const server of servers) {
+    for (const field of ['env', 'headers']) {
+      const values = server?.[field]
+      if (!values || typeof values !== 'object' || Array.isArray(values)) continue
+      for (const [key, value] of Object.entries(values)) {
+        if (typeof value !== 'string' || !value) continue
+        values[key] = transform(value)
+      }
+    }
+  }
+}
+
 function decryptSecrets(target) {
   decryptAiApiKeys(target.ai?.keys)
   if (Array.isArray(target.database?.connections)) {
@@ -529,6 +676,7 @@ function decryptSecrets(target) {
     }
   }
   transformImageHostSecrets(target.image_hosting, (value) => (isEncrypted(value) ? decrypt(value) : value))
+  transformMcpServerSecrets(target.extensions?.mcp_servers, (value) => (isEncrypted(value) ? decrypt(value) : value))
 }
 
 async function persistConfig(source) {
@@ -545,6 +693,9 @@ async function persistConfig(source) {
   }
   encryptAiApiKeys(configToSave.ai?.keys)
   transformImageHostSecrets(configToSave.image_hosting, (value) => (isEncrypted(value) ? value : encrypt(value)))
+  transformMcpServerSecrets(configToSave.extensions?.mcp_servers, (value) =>
+    isEncrypted(value) ? value : encrypt(value)
+  )
   await writeFileAtomic(configPath, JSON.stringify(configToSave, null, 2), 'utf8')
   try {
     await fs.promises.copyFile(configPath, `${configPath}.bak`)
@@ -588,6 +739,7 @@ export async function loadConfig() {
     config = normalizeConfig(migration.config)
     decryptSecrets(config)
     applyManagedSettings(config, getManagedSettings())
+    applyLogLevel(config.app?.log_level)
 
     if (migration.migrated) {
       await persistConfig(config)
@@ -621,6 +773,12 @@ async function saveConfigNow(newConfig) {
       keys: restoreMaskedAiApiKeys(mergedConfig.ai?.keys, config.ai?.keys)
     }
     mergedConfig.image_hosting = restoreMaskedImageHostSettings(mergedConfig.image_hosting, config.image_hosting)
+    if (mergedConfig.extensions && Array.isArray(mergedConfig.extensions.mcp_servers)) {
+      mergedConfig.extensions.mcp_servers = restoreMaskedMcpServers(
+        mergedConfig.extensions.mcp_servers,
+        config.extensions?.mcp_servers
+      )
+    }
     applyManagedSettings(mergedConfig, getManagedSettings())
     const error = validateConfig(mergedConfig)
     if (error) {
@@ -631,6 +789,7 @@ async function saveConfigNow(newConfig) {
     const normalized = normalizeConfig(mergedConfig)
     await persistConfig(normalized)
     config = normalized
+    applyLogLevel(config.app?.log_level)
     log.info('配置保存成功')
     return true
   } catch (error) {

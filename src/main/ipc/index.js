@@ -10,6 +10,7 @@ import { registerDatabaseHandlers } from './handlers/database'
 import { registerDraftHandlers } from './handlers/drafts'
 import { registerMarkdownHandlers } from './handlers/markdown'
 import { registerImageViewerHandlers } from './handlers/imageViewer'
+import { registerAppearanceHandlers } from './handlers/appearance'
 import { registerImageHostHandlers } from './handlers/imageHost'
 import { registerPasswordVaultHandlers } from './handlers/passwordVault'
 import { registerProfileHandlers } from './handlers/profiles'
@@ -31,6 +32,7 @@ const registerHandlers = [
   registerDraftHandlers,
   registerMarkdownHandlers,
   registerImageViewerHandlers,
+  registerAppearanceHandlers,
   registerImageHostHandlers,
   registerPasswordVaultHandlers,
   registerProfileHandlers,

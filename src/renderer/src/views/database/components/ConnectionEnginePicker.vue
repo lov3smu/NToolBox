@@ -2,28 +2,32 @@
   <div class="dialog dialog-conn-picker">
     <div class="dialog-header">
       <h3>{{ t(title) }}</h3>
-      <button class="btn-icon btn-sm" :title="t('关闭')" @click="$emit('close')">
+      <AppButton icon size="sm" :title="t('关闭')" @click="$emit('close')">
         <AppIcon name="close" />
-      </button>
+      </AppButton>
     </div>
     <div class="conn-picker-toolbar">
       <div class="conn-picker-view-toggle">
-        <button
+        <AppButton
+          icon
+          size="sm"
           type="button"
-          :class="['btn-icon', 'btn-sm', { active: view === 'grid' }]"
+          :class="{ active: view === 'grid' }"
           :title="t('网格视图')"
           @click="view = 'grid'"
         >
           <AppIcon name="layout-grid" />
-        </button>
-        <button
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
           type="button"
-          :class="['btn-icon', 'btn-sm', { active: view === 'list' }]"
+          :class="{ active: view === 'list' }"
           :title="t('列表视图')"
           @click="view = 'list'"
         >
           <AppIcon name="list" />
-        </button>
+        </AppButton>
       </div>
       <label class="conn-picker-search">
         <AppIcon name="search" class="conn-picker-search-icon" />
@@ -36,10 +40,10 @@
           @keydown.enter.prevent="confirm"
         />
       </label>
-      <button class="btn btn-secondary conn-picker-jdbc" type="button" disabled :title="t('即将支持通过 JDBC 连接')">
+      <AppButton class="conn-picker-jdbc" type="button" disabled :title="t('即将支持通过 JDBC 连接')">
         <AppIcon name="database" />
         <span>{{ t('JDBC 连接') }}</span>
-      </button>
+      </AppButton>
     </div>
     <div class="conn-picker-body">
       <nav class="conn-picker-nav">
@@ -76,8 +80,8 @@
         <span>{{ t('已选择：{p0}', { p0: selectedEngine.label }) }}</span>
       </div>
       <div class="dialog-footer-right">
-        <button class="btn btn-secondary" @click="$emit('close')">{{ t('取消') }}</button>
-        <button class="btn btn-primary" @click="confirm">{{ t('下一步') }}</button>
+        <AppButton @click="$emit('close')">{{ t('取消') }}</AppButton>
+        <AppButton variant="primary" @click="confirm">{{ t('下一步') }}</AppButton>
       </div>
     </div>
   </div>
@@ -89,6 +93,7 @@ import { t } from '@/i18n'
 import { DATABASE_ENGINES, ENGINE_INFO } from '@shared/databaseEngines'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import EngineLogo from './EngineLogo.vue'
 import AppInput from '@/components/AppInput.vue'
 

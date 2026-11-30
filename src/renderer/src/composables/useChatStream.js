@@ -54,6 +54,7 @@ export function useChatStream({
   const tracePanelKey = ref(0)
   const rollbackTarget = ref(null)
   const rollbackBusy = ref(false)
+  const compressBusy = ref(false)
   const currentRequestId = ref('')
   let removeChunkListener = null
   let removeEndListener = null
@@ -94,6 +95,7 @@ export function useChatStream({
         total_tokens: 0,
         cached_tokens: 0,
         calls: 0,
+        costUSD: 0,
         estimated: false
       }
     }
@@ -103,6 +105,7 @@ export function useChatStream({
     target.total_tokens += Number(usage.total_tokens) || 0
     target.cached_tokens = (Number(target.cached_tokens) || 0) + (Number(usage.cached_tokens) || 0)
     target.calls += Number(usage.calls) || 0
+    target.costUSD = Math.round(((Number(target.costUSD) || 0) + (Number(usage.costUSD) || 0)) * 1000000) / 1000000
     if (usage.estimated) target.estimated = true
   }
 
@@ -124,6 +127,7 @@ export function useChatStream({
       target.total_tokens = Math.max(0, (Number(target.total_tokens) || 0) - (Number(usage.total_tokens) || 0))
       target.cached_tokens = Math.max(0, (Number(target.cached_tokens) || 0) - (Number(usage.cached_tokens) || 0))
       target.calls = Math.max(0, (Number(target.calls) || 0) - (Number(usage.calls) || 0))
+      target.costUSD = Math.max(0, (Number(target.costUSD) || 0) - (Number(usage.costUSD) || 0))
     }
   }
 
@@ -206,7 +210,8 @@ export function useChatStream({
   async function respondApproval(approval, decision) {
     if (!approval || approval.status !== 'pending') return
     approval.status = decision === 'deny' ? 'denied' : decision === 'allow_always' ? 'always' : 'allowed'
-    if (decision === 'allow_always' && approval.key) {
+    // MCP 常驻授权由主进程落盘，这里只记住会话级的内置工具，避免移除授权后被旧会话复活
+    if (decision === 'allow_always' && approval.key && !approval.key.startsWith('mcp:')) {
       const session = sessions.value.find((item) =>
         (item.messages || []).some((message) => (message.approvals || []).includes(approval))
       )
@@ -330,7 +335,8 @@ export function useChatStream({
         assistantMessage.notices.push(t('已停止生成'))
       } else if (!result.success) {
         const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
-        assistantMessage.content = t('{p0}错误: {p1}', { p0: prefix, p1: result.error })
+        const hint = result.hint ? `\n\n${result.hint}` : ''
+        assistantMessage.content = t('{p0}错误: {p1}{p2}', { p0: prefix, p1: result.error, p2: hint })
       }
 
       session.updatedAt = Date.now()
@@ -396,11 +402,16 @@ export function useChatStream({
       if (currentRequestId.value !== requestId) return
 
       if (result?.success) {
+        if (result.skipped) {
+          delete assistantMessage.contextNote
+          return
+        }
         session.context = {
           summary: result.summary,
           upToIndex: history.length - result.keptCount,
           beforeTokens: result.beforeTokens,
           afterTokens: result.afterTokens,
+          omittedCount: result.omittedCount || 0,
           compressedAt: Date.now()
         }
         session.contextUsage = { tokens: result.afterTokens, window }
@@ -422,6 +433,57 @@ export function useChatStream({
       }
     }
     if (currentSessionId.value === session.id) scrollToBottom()
+  }
+
+  async function compressNow() {
+    const session = currentSession.value
+    if (!session || loading.value || compressBusy.value) return
+    const history = session.messages.slice()
+    const upToIndex = Math.min(Number(session.context?.upToIndex) || 0, history.length)
+    if (history.length - upToIndex <= compressKeepRecent.value + 1) {
+      showSuccess(t('当前上下文较短，无需压缩'))
+      return
+    }
+    compressBusy.value = true
+    try {
+      const result = await compressChatContext(history.slice(upToIndex).map(toApiMessage), {
+        provider: session.provider || selectedProvider.value,
+        model: session.model || selectedModel.value,
+        contextSummary: session.context?.summary || '',
+        keepRecent: compressKeepRecent.value
+      })
+      if (!result?.success) {
+        showError(t('上下文压缩失败：{p0}', { p0: result?.error || t('未知错误') }))
+        return
+      }
+      if (result.skipped) {
+        showSuccess(t('当前上下文较短，无需压缩'))
+        return
+      }
+      session.context = {
+        summary: result.summary,
+        upToIndex: history.length - result.keptCount,
+        beforeTokens: result.beforeTokens,
+        afterTokens: result.afterTokens,
+        omittedCount: result.omittedCount || 0,
+        compressedAt: Date.now()
+      }
+      session.contextUsage = { tokens: result.afterTokens, window: contextWindowSize.value }
+      if (result.usage) mergeUsage(session, { ...result.usage, calls: 1 })
+      session.updatedAt = Date.now()
+      saveSessions(session.id)
+      showSuccess(
+        t('上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
+          p0: formatTokens(result.beforeTokens),
+          p1: formatTokens(result.afterTokens),
+          p2: result.keptCount
+        })
+      )
+    } catch (error) {
+      showError(t('上下文压缩失败：{p0}', { p0: error.message }))
+    } finally {
+      compressBusy.value = false
+    }
   }
 
   async function sendMessage(e) {
@@ -563,6 +625,7 @@ export function useChatStream({
     tracePanelKey,
     rollbackTarget,
     rollbackBusy,
+    compressBusy,
     currentRequestId,
     respondApproval,
     requestRollback,
@@ -570,6 +633,7 @@ export function useChatStream({
     openRunTrace,
     confirmRollback,
     resumePendingStream,
+    compressNow,
     sendMessage,
     continueRun,
     stopResponse

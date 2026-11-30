@@ -7,6 +7,9 @@ import {
   getContextWindow
 } from './registry.js'
 import { supportsThinking } from './thinking.js'
+import { normalizeModelInputTypes } from '../../../shared/aiAttachments.js'
+import { normalizeAiRetryConfig } from '../../../shared/aiBehavior.js'
+import { isCustomProviderId } from '../../../shared/customProviders.js'
 import { t } from '../i18n.js'
 import { log } from '../../utils'
 
@@ -52,17 +55,26 @@ export function resolveProviderRuntimeConfig(type, config = {}) {
   const baseUrls = config.ai?.base_urls || {}
   const endpointId = type === PROVIDER_TYPES.VOLCENGINE ? apiKeys.volcengine_endpoint_id || '' : ''
   const storedKey = typeof apiKeys[type] === 'string' ? apiKeys[type].trim() : ''
+  const retry = normalizeAiRetryConfig(config.ai?.retry)
   const runtime = {
     apiKey: storedKey || getProviderEnvApiKey(type),
     baseUrl: typeof baseUrls[type] === 'string' ? baseUrls[type].trim() : '',
     timeout: config.ai?.timeout ? config.ai?.timeout * 1000 : 60000,
     connectionTimeout: config.ai?.connection_timeout ? config.ai?.connection_timeout * 1000 : 10000,
+    maxRetries: retry.attempts,
+    retryBaseDelay: retry.baseDelayMs,
     models: resolveProviderModels(type, config.ai?.models),
     defaultModel: resolveProviderDefaultModel(type, config.ai?.models, endpointId)
   }
   if (type === PROVIDER_TYPES.MINIMAX) runtime.groupId = apiKeys.minimax_group_id || ''
   if (type === PROVIDER_TYPES.VOLCENGINE) runtime.endpointId = endpointId
+  if (isCustomProviderId(type)) runtime.name = resolveCustomProviderName(type, config)
   return runtime
+}
+
+function resolveCustomProviderName(type, config) {
+  const list = Array.isArray(config?.ai?.custom_providers) ? config.ai.custom_providers : []
+  return list.find((item) => item?.id === type)?.name || '自定义服务商'
 }
 
 export function getDefaultProviderModels(type) {
@@ -87,9 +99,10 @@ function normalizeModelOptions(models) {
       if (Number.isFinite(maxOutput) && maxOutput > 0) {
         normalized.maxOutput = Math.floor(maxOutput)
       }
-      if (Array.isArray(model.inputTypes)) {
-        const inputTypes = [...new Set(model.inputTypes.filter((type) => type === 'text' || type === 'image'))]
-        if (inputTypes.length > 0) normalized.inputTypes = inputTypes
+      normalized.inputTypes = normalizeModelInputTypes(model.inputTypes)
+      for (const key of ['inputPrice', 'outputPrice']) {
+        const price = Number(model[key])
+        if (Number.isFinite(price) && price >= 0) normalized[key] = price
       }
       return normalized
     })
@@ -120,7 +133,7 @@ export async function fetchProviderModels(type, config = {}) {
 export function getAvailableProviders(config = null) {
   const apiKeys = config?.ai?.keys || {}
   const baseUrls = config?.ai?.base_urls || {}
-  return Object.entries(PROVIDER_INFO).map(([key, info]) => {
+  const providers = Object.entries(PROVIDER_INFO).map(([key, info]) => {
     const models = config ? resolveProviderModels(key, config.ai?.models) : getDefaultProviderModels(key)
     const envKey = info.envKey || ''
     const hasEnvKey = Boolean(envKey && String(process.env[envKey] || '').trim())
@@ -141,6 +154,7 @@ export function getAvailableProviders(config = null) {
       defaultBaseUrl: info.defaultBaseUrl || '',
       models: models.map((model) => ({
         ...model,
+        inputTypes: normalizeModelInputTypes(model.inputTypes),
         thinking: supportsThinking(key, model.id),
         contextWindow: model.contextWindow || getContextWindow(key)
       })),
@@ -149,6 +163,43 @@ export function getAvailableProviders(config = null) {
       hasApiKey: keyless ? Boolean(storedKey || baseUrl || models.length > 0) : Boolean(storedKey || hasEnvKey)
     }
   })
+  if (!config) return providers
+
+  const customProviders = (Array.isArray(config.ai?.custom_providers) ? config.ai.custom_providers : []).map((entry) =>
+    buildCustomProviderInfo(entry, config)
+  )
+  return [...providers, ...customProviders]
+}
+
+function buildCustomProviderInfo(entry, config) {
+  const type = entry.id
+  const models = resolveProviderModels(type, config.ai?.models)
+  const apiKeys = config.ai?.keys || {}
+  const baseUrls = config.ai?.base_urls || {}
+  const storedKey = typeof apiKeys[type] === 'string' ? apiKeys[type].trim() : ''
+  const baseUrl = typeof baseUrls[type] === 'string' ? baseUrls[type].trim() : ''
+  return {
+    type,
+    name: entry.name || '自定义服务商',
+    description: '自定义 OpenAI 兼容服务商',
+    requiresGroupId: false,
+    requiresEndpointId: false,
+    requiresApiKey: true,
+    docsUrl: '',
+    envKey: '',
+    hasEnvKey: false,
+    baseUrl,
+    defaultBaseUrl: baseUrl,
+    custom: true,
+    models: models.map((model) => ({
+      ...model,
+      inputTypes: normalizeModelInputTypes(model.inputTypes),
+      thinking: false,
+      contextWindow: model.contextWindow || getContextWindow(type)
+    })),
+    defaultModel: resolveProviderDefaultModel(type, config.ai?.models),
+    hasApiKey: Boolean(storedKey)
+  }
 }
 
 export { default as BaseProvider } from './providers/BaseProvider.js'

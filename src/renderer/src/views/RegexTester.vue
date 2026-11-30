@@ -13,7 +13,7 @@
           </AppInput>
           <div class="devt-regex-flags">
             <label v-for="flag in REGEX_FLAG_OPTIONS" :key="flag.value" class="devt-check">
-              <input v-model="flags" type="checkbox" :value="flag.value" :disabled="flag.value === 'g'" />
+              <AppCheckbox v-model="flags" :value="flag.value" :disabled="flag.value === 'g'" />
               {{ t(flag.label) }}
             </label>
           </div>
@@ -21,8 +21,8 @@
             <span class="devt-hint">{{ t('支持命名分组写法') }}</span>
             <code class="devt-group">(?&lt;name&gt;pattern)</code>
             <span class="devt-spacer" />
-            <button class="btn btn-secondary" @click="clearAll">{{ t('清空') }}</button>
-            <button class="btn btn-primary" @click="runTest">{{ t('测试正则') }}</button>
+            <AppButton @click="clearAll">{{ t('清空') }}</AppButton>
+            <AppButton variant="primary" @click="runTest">{{ t('测试正则') }}</AppButton>
           </div>
         </div>
       </section>
@@ -99,6 +99,8 @@
 import { computed, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import { t } from '@/i18n'

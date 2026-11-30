@@ -22,9 +22,9 @@
               spellcheck="false"
             />
             <span class="devt-spacer" />
-            <button class="btn btn-secondary" :disabled="portsLoading" @click="loadPorts">
+            <AppButton :disabled="portsLoading" @click="loadPorts">
               {{ portsLoading ? t('读取中…') : t('刷新') }}
-            </button>
+            </AppButton>
           </div>
           <div v-if="portsError" class="devt-error">{{ portsError }}</div>
           <EmptyState v-else-if="portsLoading && !ports.length" size="sm" :description="t('正在读取监听端口…')" />
@@ -83,9 +83,9 @@
               <span class="field-label">{{ t('SNI（可选）') }}</span>
               <AppInput v-model="sslServername" type="text" spellcheck="false" />
             </label>
-            <button class="btn btn-primary" :disabled="sslLoading" @click="checkSsl">
+            <AppButton variant="primary" :disabled="sslLoading" @click="checkSsl">
               {{ sslLoading ? t('检查中…') : t('检查证书') }}
-            </button>
+            </AppButton>
           </div>
 
           <div v-if="sslError" class="devt-error">{{ sslError }}</div>
@@ -122,6 +122,7 @@ import { computed, onMounted, ref } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { useToast } from '@/composables'
 import { formatDateTime } from '@/utils/format'
+import AppButton from '@/components/AppButton.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { systemPorts, systemSslCheck } from '@/api'

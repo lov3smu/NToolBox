@@ -18,7 +18,9 @@ const READ_ONLY_DIALOGS = new Set([
   'src/renderer/src/views/database/components/ResultCompareDialog.vue',
   'src/renderer/src/views/database/components/ServerStatusDialog.vue',
   'src/renderer/src/views/database/components/SessionDialog.vue',
-  'src/renderer/src/views/database/components/SqlAuditDialog.vue'
+  'src/renderer/src/views/database/components/SqlAuditDialog.vue',
+  // 仅包含只读的系统提示词预览弹窗，页面内的可编辑控件不属于弹窗内容
+  'src/renderer/src/views/settings/panels/AssistantPanel.vue'
 ])
 
 // 文件级白名单：点外关闭仅作用于只读面板（搜索、筛选、属性、草稿箱）

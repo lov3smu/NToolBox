@@ -7,9 +7,9 @@
     <div class="dialog">
       <div class="dialog-header">
         <h3>{{ t('导出数据 ·') }} {{ exportDialog.tab?.tableName || t('查询结果') }}</h3>
-        <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeExportDialog">
+        <AppButton icon size="sm" :title="t('关闭')" @click="closeExportDialog">
           <AppIcon name="close" />
-        </button>
+        </AppButton>
       </div>
       <div class="dialog-content">
         <div class="form-group">
@@ -43,9 +43,34 @@
           class="form-group"
         >
           <label class="checkbox-label-inline">
-            <input v-model="exportDialog.includeStructure" type="checkbox" />
+            <AppCheckbox v-model="exportDialog.includeStructure" />
             <span>{{ t('包含表结构（DROP + CREATE TABLE）') }}</span>
           </label>
+        </div>
+        <div v-if="exportDialog.format === 'csv'" class="form-group">
+          <label>{{ t('CSV 选项') }}</label>
+          <div class="export-csv-grid">
+            <label class="export-csv-field">
+              <span>{{ t('分隔符') }}</span>
+              <AppSelect
+                v-model="exportDialog.delimiter"
+                size="sm"
+                :options="delimiterOptions.map((item) => ({ value: item.value, label: t(item.label) }))"
+              />
+            </label>
+            <label class="export-csv-field">
+              <span>{{ t('编码') }}</span>
+              <AppSelect
+                v-model="exportDialog.encoding"
+                size="sm"
+                :options="encodingOptions.map((item) => ({ value: item.value, label: t(item.label) }))"
+              />
+            </label>
+            <label class="checkbox-label-inline">
+              <AppCheckbox v-model="exportDialog.header" />
+              <span>{{ t('包含表头行') }}</span>
+            </label>
+          </div>
         </div>
         <div class="form-group">
           <label>{{ t('数据脱敏') }}</label>
@@ -67,18 +92,18 @@
         <p class="export-hint">
           {{
             exportDialog.scope === 'all' && exportDialog.tab?.type === 'table'
-              ? t('将导出符合条件的全部数据，最多 100000 行，超过部分会被截断。')
+              ? t('将导出符合条件的全部数据，最多 {p0} 行，超过部分会被截断。', { p0: exportMaxRows })
               : t('将导出当前页面显示的数据。')
           }}
         </p>
       </div>
       <div class="dialog-footer">
-        <button class="btn btn-secondary" :disabled="exportDialog.exporting" @click="closeExportDialog">
+        <AppButton :disabled="exportDialog.exporting" @click="closeExportDialog">
           {{ t('取消') }}
-        </button>
-        <button class="btn btn-primary" :disabled="exportDialog.exporting" @click="executeExport">
+        </AppButton>
+        <AppButton variant="primary" :disabled="exportDialog.exporting" @click="executeExport">
           {{ exportDialog.exporting ? t('导出中...') : t('导出') }}
-        </button>
+        </AppButton>
       </div>
     </div>
   </div>
@@ -88,11 +113,15 @@
 import { t } from '@/i18n'
 import { inject } from 'vue'
 import { MASK_PRESETS } from '@shared/dataMasking'
+import { DATABASE_EXPORT_DELIMITER_OPTIONS, DATABASE_EXPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 import RadioOption from '@/components/RadioOption.vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppSelect from '@/components/AppSelect.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
-const { closeExportDialog, executeExport, exportDialog } = databaseStore
+const { closeExportDialog, executeExport, exportDialog, exportMaxRows } = databaseStore
 
 const formats = [
   { value: 'csv', label: 'CSV' },
@@ -100,6 +129,9 @@ const formats = [
   { value: 'sql', label: 'SQL' },
   { value: 'markdown', label: 'Markdown' }
 ]
+
+const delimiterOptions = DATABASE_EXPORT_DELIMITER_OPTIONS
+const encodingOptions = DATABASE_EXPORT_ENCODING_OPTIONS
 
 function toggleMaskPreset(key) {
   const list = exportDialog.value.maskPresets

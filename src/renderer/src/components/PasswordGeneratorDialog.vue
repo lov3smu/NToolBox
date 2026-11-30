@@ -7,27 +7,28 @@
             <h2 id="password-generator-title">{{ t('密码生成器') }}</h2>
             <span class="generator-sub">{{ t('密码仅在本地生成，不会上传到任何服务器') }}</span>
           </div>
-          <button type="button" class="btn-icon" :title="t('关闭')" @click="emit('close')">
+          <AppButton icon type="button" :title="t('关闭')" @click="emit('close')">
             <AppIcon name="close" :size="14" />
-          </button>
+          </AppButton>
         </header>
 
         <div class="generator-body">
           <div class="generator-output">
-            <input
-              :value="password"
+            <AppInput
+              :model-value="password"
               :type="revealed ? 'text' : 'password'"
               class="output-field"
+              plain
               readonly
               :placeholder="t('点击「生成密码」创建密码')"
             />
-            <button class="btn-icon" :title="t('显示/隐藏')" @click="revealed = !revealed">
+            <AppButton icon :title="t('显示/隐藏')" @click="revealed = !revealed">
               <AppIcon v-if="revealed" name="eye" :size="15" />
               <AppIcon v-else name="eye-off" size="15" />
-            </button>
-            <button class="btn-icon" :title="t('复制密码')" :disabled="!password" @click="copyPassword">
+            </AppButton>
+            <AppButton icon :title="t('复制密码')" :disabled="!password" @click="copyPassword">
               <AppIcon name="copy" :size="15" />
-            </button>
+            </AppButton>
           </div>
 
           <div class="generator-field">
@@ -35,9 +36,8 @@
               <label>{{ t('密码长度') }}</label>
               <span class="length-number">{{ length }}</span>
             </div>
-            <input
+            <AppRangeSlider
               v-model.number="length"
-              type="range"
               class="generator-slider"
               :min="minLength"
               max="100"
@@ -57,7 +57,7 @@
             <label>{{ t('字符类型') }}</label>
             <div class="generator-types">
               <label class="generator-type" :class="{ active: useUpper }">
-                <input v-model="useUpper" type="checkbox" hidden />
+                <AppCheckbox v-model="useUpper" hidden />
                 <span class="type-icon">A</span>
                 <span class="type-text">
                   <span class="type-label">{{ t('大写字母') }}</span>
@@ -65,7 +65,7 @@
                 </span>
               </label>
               <label class="generator-type" :class="{ active: useLower }">
-                <input v-model="useLower" type="checkbox" hidden />
+                <AppCheckbox v-model="useLower" hidden />
                 <span class="type-icon">a</span>
                 <span class="type-text">
                   <span class="type-label">{{ t('小写字母') }}</span>
@@ -73,7 +73,7 @@
                 </span>
               </label>
               <label class="generator-type" :class="{ active: useNumbers }">
-                <input v-model="useNumbers" type="checkbox" hidden />
+                <AppCheckbox v-model="useNumbers" hidden />
                 <span class="type-icon">0</span>
                 <span class="type-text">
                   <span class="type-label">{{ t('数字') }}</span>
@@ -81,7 +81,7 @@
                 </span>
               </label>
               <label class="generator-type" :class="{ active: useSymbols }">
-                <input v-model="useSymbols" type="checkbox" hidden />
+                <AppCheckbox v-model="useSymbols" hidden />
                 <span class="type-icon">#</span>
                 <span class="type-text">
                   <span class="type-label">{{ t('特殊符号') }}</span>
@@ -111,9 +111,9 @@
               <div v-for="(item, index) in history" :key="index" class="generator-history-item">
                 <span class="generator-history-text">{{ maskPassword(item) }}</span>
                 <span class="generator-history-length">{{ t('{count} 位', { count: item.length }) }}</span>
-                <button class="btn-icon btn-sm" :title="t('复制')" @click="copyText(item)">
+                <AppButton icon size="sm" :title="t('复制')" @click="copyText(item)">
                   <AppIcon name="copy" :size="13" />
-                </button>
+                </AppButton>
               </div>
             </div>
           </div>
@@ -121,20 +121,20 @@
 
         <footer class="generator-footer">
           <span class="footer-spacer" />
-          <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('取消') }}</button>
-          <button
+          <AppButton type="button" @click="emit('close')">{{ t('取消') }}</AppButton>
+          <AppButton
             v-if="allowApply"
             type="button"
-            class="btn btn-primary"
+            variant="primary"
             :disabled="!password"
             @click="emit('apply', password)"
           >
             {{ t('使用此密码') }}
-          </button>
-          <button type="button" class="btn" :class="allowApply ? 'btn-secondary' : 'btn-primary'" @click="generate">
+          </AppButton>
+          <AppButton type="button" :variant="allowApply ? 'secondary' : 'primary'" @click="generate">
             <AppIcon name="refresh" :size="14" />
             {{ t('生成密码') }}
-          </button>
+          </AppButton>
         </footer>
       </section>
     </div>
@@ -146,7 +146,11 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { copyToClipboard } from '@/utils/clipboard'
 import { t } from '@/i18n'
 
+import AppCheckbox from '@/components/AppCheckbox.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppRangeSlider from '@/components/AppRangeSlider.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
   allowApply: { type: Boolean, default: false }

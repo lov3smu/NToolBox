@@ -2,18 +2,12 @@
   <PageLayout tool-path="/market">
     <template #header-extra>
       <div class="ext-header-actions">
-        <button type="button" class="btn btn-secondary" @click="openExtensionsManager">
+        <AppButton type="button" @click="openExtensionsManager">
           {{ t('扩展管理') }}
-        </button>
-        <button
-          v-if="activeEntry === 'skills'"
-          type="button"
-          class="btn btn-secondary"
-          :disabled="loading"
-          @click="refresh"
-        >
+        </AppButton>
+        <AppButton v-if="activeEntry === 'skills'" type="button" :disabled="loading" @click="refresh">
           {{ t('刷新') }}
-        </button>
+        </AppButton>
       </div>
     </template>
 
@@ -56,7 +50,7 @@
         <section class="ext-toolbar">
           <div class="ext-search">
             <AppIcon name="search" />
-            <input v-model="search" type="text" :placeholder="t('搜索扩展')" />
+            <AppInput v-model="search" plain type="text" :placeholder="t('搜索扩展')" />
           </div>
           <div class="ext-tabs market-categories">
             <button
@@ -75,7 +69,7 @@
 
         <div v-if="remote && !remote.ok" class="market-remote-warning">
           <span>{{ t('无法连接 ClawHub 技能市场：{error}。当前仅展示内置扩展。', { error: remote.error }) }}</span>
-          <button type="button" class="btn btn-ghost" @click="refresh">{{ t('重试') }}</button>
+          <AppButton type="button" variant="ghost" @click="refresh">{{ t('重试') }}</AppButton>
         </div>
 
         <div v-if="loading" class="ext-state">
@@ -123,18 +117,18 @@
             </div>
 
             <div class="ext-actions">
-              <button type="button" class="btn btn-ghost" @click="showDetails(skill)">
+              <AppButton type="button" variant="ghost" @click="showDetails(skill)">
                 {{ t('详情') }}
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 v-if="skill.status === 'available' || skill.status === 'update'"
                 type="button"
-                class="btn btn-primary"
+                variant="primary"
                 :disabled="installingName === skill.name"
                 @click="install(skill)"
               >
                 {{ installLabel(skill) }}
-              </button>
+              </AppButton>
               <span v-else class="market-state">
                 {{ skill.status === 'builtin' ? t('内置技能') : t('已安装') }}
               </span>
@@ -156,7 +150,9 @@
             <h2>{{ t('插件') }}</h2>
             <p>
               {{
-                t('插件是技能与连接器的集合打包，一次安装同时获得多个组件。已安装插件在 设置 → 扩展管理 中更新与卸载。')
+                t(
+                  '插件是技能与连接器的集合打包，一次安装同时获得多个组件。已安装插件可在 设置 → 扩展管理 中查看组件与卸载。'
+                )
               }}
             </p>
           </div>
@@ -173,7 +169,7 @@
         <section class="ext-toolbar">
           <div class="ext-search">
             <AppIcon name="search" />
-            <input v-model="pluginSearch" type="text" :placeholder="t('搜索安装渠道')" />
+            <AppInput v-model="pluginSearch" plain type="text" :placeholder="t('搜索安装渠道')" />
           </div>
           <div class="ext-tabs market-categories">
             <button
@@ -218,24 +214,23 @@
             </div>
 
             <div class="ext-actions">
-              <button
+              <AppButton
                 v-if="channel.action === 'folder'"
                 type="button"
-                class="btn btn-secondary"
                 :disabled="pluginFolderBusy"
                 @click="installPluginFromFolder"
               >
                 {{ pluginFolderBusy ? t('安装中…') : t('选择目录') }}
-              </button>
-              <button v-else type="button" class="btn btn-primary" @click="pluginDialogVisible = true">
+              </AppButton>
+              <AppButton v-else type="button" variant="primary" @click="pluginDialogVisible = true">
                 {{ t('打开安装对话框') }}
-              </button>
+              </AppButton>
             </div>
           </article>
         </section>
 
         <footer class="market-note">
-          <span>{{ t('已安装插件可在 设置 → 扩展管理 中查看组件、更新与卸载。') }}</span>
+          <span>{{ t('已安装插件可在 设置 → 扩展管理 中查看组件与卸载。') }}</span>
         </footer>
       </template>
 
@@ -270,7 +265,7 @@
         <section class="ext-toolbar">
           <div class="ext-search">
             <AppIcon name="search" />
-            <input v-model="connectorSearch" type="text" :placeholder="t('搜索连接器')" />
+            <AppInput v-model="connectorSearch" plain type="text" :placeholder="t('搜索连接器')" />
           </div>
           <div class="ext-tabs market-categories">
             <button
@@ -289,9 +284,9 @@
 
         <div v-if="registryError" class="market-remote-warning">
           <span>{{ t('无法连接 MCP 官方注册表：{error}。当前仅展示内置示例。', { error: registryError }) }}</span>
-          <button type="button" class="btn btn-ghost" :disabled="registryLoading" @click="loadRegistryConnectors">
+          <AppButton type="button" variant="ghost" :disabled="registryLoading" @click="loadRegistryConnectors">
             {{ t('重试') }}
-          </button>
+          </AppButton>
         </div>
 
         <EmptyState
@@ -342,9 +337,9 @@
 
         <div class="market-cta">
           <span>{{ t('添加连接器需要名称与启动命令，可先测试连通性再保存重载。') }}</span>
-          <button type="button" class="btn btn-secondary" @click="openExtensionsManager">
+          <AppButton type="button" @click="openExtensionsManager">
             {{ t('前往扩展管理') }}
-          </button>
+          </AppButton>
         </div>
       </template>
     </div>
@@ -357,15 +352,15 @@
       @close="detailVisible = false"
     >
       <template #actions>
-        <button
+        <AppButton
           v-if="detailSkill && (detailSkill.status === 'available' || detailSkill.status === 'update')"
           type="button"
-          class="btn btn-primary"
+          variant="primary"
           :disabled="installingName === detailSkill.name"
           @click="install(detailSkill)"
         >
           {{ installLabel(detailSkill) }}
-        </button>
+        </AppButton>
       </template>
     </SkillDetailDialog>
 
@@ -398,6 +393,8 @@ import PluginInstallDialog from '@/components/PluginInstallDialog.vue'
 import { t } from '@/i18n'
 import { iconSvg } from '@/icons'
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
+import AppInput from '@/components/AppInput.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import '@/styles/extensions.css'

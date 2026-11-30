@@ -2,6 +2,7 @@ import { log } from '../utils'
 import { getConfig } from './config.js'
 import { getStorage } from './sqlite/index.js'
 import {
+  ACTIVITY_EVENT_KINDS,
   ACTIVITY_MAX_LIMIT,
   normalizeActivityKinds,
   normalizeActivityLimit,
@@ -95,6 +96,37 @@ function backupNotificationItems(rows, since) {
     .filter((item) => item.ts >= since)
 }
 
+function eventItems(rows, since) {
+  return rows
+    .map((row) => ({
+      kind: row.kind,
+      id: row.id,
+      ts: Number(row.created_at) || 0,
+      title: row.title || '',
+      body: row.body || '',
+      route: row.route || '',
+      refId: row.ref_id || '',
+      status: row.status || 'success',
+      duration: Number(row.duration) || 0
+    }))
+    .filter((item) => item.ts >= since)
+}
+
+function chatItems(rows, since) {
+  return rows
+    .map((row) => ({
+      kind: 'chat',
+      id: row.id,
+      ts: Number(row.updated_at) || 0,
+      title: row.title || '',
+      workspace: row.workspace || '',
+      provider: row.provider || '',
+      model: row.model || '',
+      route: `/chat?session=${encodeURIComponent(row.id)}`
+    }))
+    .filter((item) => item.ts >= since)
+}
+
 function backupTaskItems(since, existing) {
   const tasks = getConfig()?.database?.backup_tasks
   if (!Array.isArray(tasks)) return []
@@ -176,6 +208,30 @@ export async function listActivityTimeline(options = {}) {
           [BACKUP_KIND, since, fetchLimit]
         )
         .then((rows) => backupNotificationItems(rows, since))
+    )
+  }
+  const eventKinds = ACTIVITY_EVENT_KINDS.filter((kind) => kinds.includes(kind))
+  if (eventKinds.length > 0) {
+    const placeholders = eventKinds.map(() => '?').join(', ')
+    tasks.push(
+      db
+        .all(
+          `SELECT id, kind, title, body, route, ref_id, status, duration, created_at FROM activity_events
+            WHERE kind IN (${placeholders}) AND created_at >= ? ORDER BY created_at DESC LIMIT ?`,
+          [...eventKinds, since, fetchLimit]
+        )
+        .then((rows) => eventItems(rows, since))
+    )
+  }
+  if (kinds.includes('chat')) {
+    tasks.push(
+      db
+        .all(
+          `SELECT id, title, workspace, provider, model, updated_at FROM chat_sessions
+            WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT ?`,
+          [since, fetchLimit]
+        )
+        .then((rows) => chatItems(rows, since))
     )
   }
 

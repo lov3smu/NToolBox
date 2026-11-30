@@ -15,79 +15,91 @@
       </div>
 
       <label class="wx-toggle" :class="{ disabled: viewMode !== 'split' }">
-        <input v-model="syncScroll" type="checkbox" :disabled="viewMode !== 'split'" />
+        <AppCheckbox v-model="syncScroll" :disabled="viewMode !== 'split'" />
         <span>{{ t('同步滚动') }}</span>
       </label>
 
       <span class="toolbar-sep" />
 
       <div class="wx-format-group">
-        <button type="button" class="btn-icon btn-sm wx-format-text" :title="t('一级标题')" @click="applyFormat('h1')">
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="wx-format-text"
+          :title="t('一级标题')"
+          @click="applyFormat('h1')"
+        >
           H1
-        </button>
-        <button type="button" class="btn-icon btn-sm wx-format-text" :title="t('二级标题')" @click="applyFormat('h2')">
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="wx-format-text"
+          :title="t('二级标题')"
+          @click="applyFormat('h2')"
+        >
           H2
-        </button>
-        <button type="button" class="btn-icon btn-sm wx-format-text" :title="t('三级标题')" @click="applyFormat('h3')">
+        </AppButton>
+        <AppButton
+          icon
+          size="sm"
+          type="button"
+          class="wx-format-text"
+          :title="t('三级标题')"
+          @click="applyFormat('h3')"
+        >
           H3
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('粗体 (Ctrl+B)')" @click="applyFormat('bold')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('粗体 (Ctrl+B)')" @click="applyFormat('bold')">
           <AppIcon name="bold" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('斜体 (Ctrl+I)')" @click="applyFormat('italic')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('斜体 (Ctrl+I)')" @click="applyFormat('italic')">
           <AppIcon name="italic" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('引用')" @click="applyFormat('quote')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('引用')" @click="applyFormat('quote')">
           <AppIcon name="quote" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('无序列表')" @click="applyFormat('ul')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('无序列表')" @click="applyFormat('ul')">
           <AppIcon name="list" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('有序列表')" @click="applyFormat('ol')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('有序列表')" @click="applyFormat('ol')">
           <AppIcon name="list-ordered" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('行内代码 (Ctrl+E)')" @click="applyFormat('code')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('行内代码 (Ctrl+E)')" @click="applyFormat('code')">
           <AppIcon name="code" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('插入链接 (Ctrl+K)')" @click="applyFormat('link')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('插入链接 (Ctrl+K)')" @click="applyFormat('link')">
           <AppIcon name="link" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('代码块')" @click="applyFormat('codeblock')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('代码块')" @click="applyFormat('codeblock')">
           <AppIcon name="code-block" />
-        </button>
-        <button type="button" class="btn-icon btn-sm" :title="t('插入表格')" @click="applyFormat('table')">
+        </AppButton>
+        <AppButton icon size="sm" type="button" :title="t('插入表格')" @click="applyFormat('table')">
           <AppIcon name="table-insert" />
-        </button>
+        </AppButton>
       </div>
 
       <span class="toolbar-sep" />
 
-      <button class="btn btn-secondary btn-sm" @click="styleVisible = true">{{ t('样式') }}</button>
-      <button
-        class="btn btn-secondary btn-sm"
-        :class="{ 'is-active': outlineVisible }"
-        @click="outlineVisible = !outlineVisible"
-      >
+      <AppButton size="sm" @click="styleVisible = true">{{ t('样式') }}</AppButton>
+      <AppButton size="sm" :class="{ 'is-active': outlineVisible }" @click="outlineVisible = !outlineVisible">
         {{ t('大纲') }}
-      </button>
-      <button class="btn btn-secondary btn-sm" @click="openDrafts">{{ t('草稿') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="openAi">{{ t('AI 助手') }}</button>
-      <button class="btn btn-secondary btn-sm" @click="triggerImage">{{ t('图片') }}</button>
+      </AppButton>
+      <AppButton size="sm" @click="openDrafts">{{ t('草稿') }}</AppButton>
+      <AppButton size="sm" @click="openAi">{{ t('AI 助手') }}</AppButton>
+      <AppButton size="sm" @click="triggerImage">{{ t('图片') }}</AppButton>
 
       <span class="toolbar-sep" />
 
-      <button class="btn btn-primary btn-sm" @click="copyArticle">{{ t('复制到公众号') }}</button>
+      <AppButton variant="primary" size="sm" @click="copyArticle">{{ t('复制到公众号') }}</AppButton>
       <OverflowMenu :items="moreActions" @select="onMoreAction">
         <template #trigger="{ open, toggle }">
-          <button
-            class="btn btn-secondary btn-sm wx-more-trigger"
-            aria-haspopup="menu"
-            :aria-expanded="open"
-            @click="toggle"
-          >
+          <AppButton size="sm" class="wx-more-trigger" aria-haspopup="menu" :aria-expanded="open" @click="toggle">
             {{ t('更多') }}
             <AppIcon name="chevron-down" />
-          </button>
+          </AppButton>
         </template>
       </OverflowMenu>
     </template>
@@ -116,7 +128,11 @@
         </div>
         <label class="wx-control wx-accent-control" :title="t('自定义强调色')">
           <span>{{ t('强调色') }}</span>
-          <input type="color" :value="prefs.accent || activeTheme.accent" @input="prefs.accent = $event.target.value" />
+          <AppColorPicker
+            mode="full"
+            :model-value="prefs.accent || activeTheme.accent"
+            @update:model-value="prefs.accent = $event"
+          />
           <em>{{ prefs.accent || activeTheme.accent }}</em>
         </label>
         <button v-if="prefs.accent" type="button" class="wx-reset-accent" @click="prefs.accent = ''">
@@ -205,21 +221,13 @@
         </section>
       </div>
 
-      <input
+      <AppFilePicker
         ref="fileInputRef"
-        type="file"
         accept=".md,.markdown,.txt,text/markdown,text/plain"
         class="wx-hidden-input"
         @change="onImportFile"
       />
-      <input
-        ref="imageInputRef"
-        type="file"
-        accept="image/*"
-        multiple
-        class="wx-hidden-input"
-        @change="onImageChange"
-      />
+      <AppFilePicker ref="imageInputRef" accept="image/*" multiple class="wx-hidden-input" @change="onImageChange" />
     </div>
 
     <div v-if="styleVisible" class="wx-overlay wx-drawer-overlay">
@@ -236,11 +244,11 @@
               <AppSelect v-model="prefs.blockSpacing" :options="blockSpacingOptions" />
             </div>
             <label class="wx-check">
-              <input v-model="prefs.justify" type="checkbox" />
+              <AppCheckbox v-model="prefs.justify" />
               <span>{{ t('正文两端对齐') }}</span>
             </label>
             <label class="wx-check">
-              <input v-model="prefs.indent" type="checkbox" />
+              <AppCheckbox v-model="prefs.indent" />
               <span>{{ t('正文首行缩进') }}</span>
             </label>
             <div class="wx-field">
@@ -264,11 +272,11 @@
               <AppSelect v-model="prefs.codeTheme" :options="codeThemeOptions" />
             </div>
             <label class="wx-check">
-              <input v-model="prefs.macCode" type="checkbox" />
+              <AppCheckbox v-model="prefs.macCode" />
               <span>{{ t('Mac 风格窗口栏') }}</span>
             </label>
             <label class="wx-check">
-              <input v-model="prefs.lineNumbers" type="checkbox" />
+              <AppCheckbox v-model="prefs.lineNumbers" />
               <span>{{ t('显示代码行号') }}</span>
             </label>
           </section>
@@ -281,7 +289,7 @@
             </div>
             <label class="wx-field wx-field-stack">
               <span>{{ t('PlantUML 服务地址') }}</span>
-              <input
+              <AppInput
                 v-model.lazy="prefs.plantUmlServer"
                 type="url"
                 placeholder="https://www.plantuml.com/plantuml/svg/"
@@ -318,8 +326,8 @@
           </section>
         </div>
         <footer class="wx-drawer-footer">
-          <button class="btn btn-secondary btn-sm" @click="resetStyles">{{ t('恢复默认样式') }}</button>
-          <button class="btn btn-primary btn-sm" @click="styleVisible = false">{{ t('完成') }}</button>
+          <AppButton size="sm" @click="resetStyles">{{ t('恢复默认样式') }}</AppButton>
+          <AppButton variant="primary" size="sm" @click="styleVisible = false">{{ t('完成') }}</AppButton>
         </footer>
       </aside>
     </div>
@@ -335,7 +343,7 @@
             <span class="wx-field-hint">{{
               t('共 {count} 篇草稿，保存在本机数据库中。', { count: drafts.length })
             }}</span>
-            <button class="btn btn-primary btn-sm" @click="saveDraft">{{ t('保存当前为新草稿') }}</button>
+            <AppButton variant="primary" size="sm" @click="saveDraft">{{ t('保存当前为新草稿') }}</AppButton>
           </div>
           <ul v-if="drafts.length" class="wx-draft-list">
             <li v-for="draft in drafts" :key="draft.id" class="wx-draft-item">
@@ -346,8 +354,8 @@
                 }}</span>
               </div>
               <div class="wx-draft-actions">
-                <button class="btn btn-secondary btn-xs" @click="loadDraft(draft)">{{ t('载入') }}</button>
-                <button class="btn btn-danger btn-xs" @click="deleteDraft(draft.id)">{{ t('删除') }}</button>
+                <AppButton size="xs" @click="loadDraft(draft)">{{ t('载入') }}</AppButton>
+                <AppButton variant="danger" size="xs" @click="deleteDraft(draft.id)">{{ t('删除') }}</AppButton>
               </div>
             </li>
           </ul>
@@ -415,18 +423,18 @@
           <p v-if="aiError" class="wx-ai-error">{{ aiError }}</p>
         </div>
         <footer class="wx-modal-footer">
-          <button class="btn btn-primary btn-sm wx-ai-run" :disabled="aiLoading" @click="runAi">
+          <AppButton variant="primary" size="sm" class="wx-ai-run" :disabled="aiLoading" @click="runAi">
             {{ aiLoading ? t('生成中…') : t('开始生成') }}
-          </button>
-          <button class="btn btn-secondary btn-sm" :disabled="!aiResult.trim()" @click="copyAiResult">
+          </AppButton>
+          <AppButton size="sm" :disabled="!aiResult.trim()" @click="copyAiResult">
             {{ t('复制') }}
-          </button>
-          <button class="btn btn-secondary btn-sm" :disabled="!aiResult.trim()" @click="insertAiResult">
+          </AppButton>
+          <AppButton size="sm" :disabled="!aiResult.trim()" @click="insertAiResult">
             {{ t('插入') }}
-          </button>
-          <button class="btn btn-primary btn-sm" :disabled="!aiResult.trim()" @click="replaceWithAiResult">
+          </AppButton>
+          <AppButton variant="primary" size="sm" :disabled="!aiResult.trim()" @click="replaceWithAiResult">
             {{ t('替换{scope}', { scope: aiScope === 'selection' ? t('选中') : t('全文') }) }}
-          </button>
+          </AppButton>
         </footer>
       </div>
     </div>
@@ -445,6 +453,7 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import PageLayout from '@/layouts/PageLayout.vue'
@@ -452,6 +461,10 @@ import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import OverflowMenu from '@/components/OverflowMenu.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import AppSelect from '@/components/AppSelect.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppColorPicker from '@/components/AppColorPicker.vue'
+import AppFilePicker from '@/components/AppFilePicker.vue'
+import AppCheckbox from '@/components/AppCheckbox.vue'
 import { usePaneResize, useToast } from '@/composables'
 import { chat, copyRichText, draftImport, draftList, draftRemove, draftSave, getConfig, openExternal } from '@/api'
 import { copyToClipboard } from '@/utils/clipboard'
@@ -1339,7 +1352,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 20px 20px;
+  padding: 0 0 20px;
 }
 
 .wx-config-bar {
@@ -1368,14 +1381,9 @@ onUnmounted(() => {
   min-width: 74px;
 }
 
-.wx-accent-control input[type='color'] {
+.wx-accent-control .app-color-trigger {
   width: 28px;
   height: 24px;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: none;
-  cursor: pointer;
 }
 
 .wx-accent-control em {
@@ -2044,10 +2052,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 900px) {
-  .wechat-page {
-    padding: 12px 16px 20px;
-  }
-
   .wx-cursor-stats {
     display: none;
   }

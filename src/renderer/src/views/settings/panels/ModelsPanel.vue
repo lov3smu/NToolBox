@@ -25,6 +25,39 @@
           <SettingSelect v-model="aiTimeout" :options="aiTimeoutOptions" :placeholder="t('选择超时时间')" />
         </div>
       </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('失败重试次数') }}</span>
+          <span class="setting-row-desc">{{ t('遇到限流、超时或服务端错误时自动重试的次数，0 表示不重试') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <SettingSelect v-model="retryAttempts" :options="retryAttemptsOptions" :placeholder="t('选择重试次数')" />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('重试初始间隔') }}</span>
+          <span class="setting-row-desc">{{ t('首次重试前的等待时间，后续重试按指数递增，最多 8 秒') }}</span>
+        </div>
+        <div class="setting-row-control">
+          <SettingSelect v-model="retryBaseDelay" :options="retryBaseDelayOptions" :placeholder="t('选择等待时间')" />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('月度预算') }}</span>
+          <span class="setting-row-desc">{{ budgetHint }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppInput
+            v-model="aiMonthlyBudget"
+            type="number"
+            min="0"
+            step="1"
+            :placeholder="t('留空表示不限额（美元）')"
+          />
+        </div>
+      </div>
     </div>
   </section>
 
@@ -46,13 +79,16 @@
         @keydown.enter.prevent="toggleProviderExpanded(provider.type)"
       >
         <div class="provider-title">
-          <span class="provider-name">{{ t(provider.name) }}</span>
+          <span class="provider-name">{{ provider.custom ? provider.name : t(provider.name) }}</span>
           <span class="provider-id">{{ provider.type }}</span>
+          <span v-if="provider.custom" class="provider-tag custom">{{ t('自定义服务商') }}</span>
           <span class="provider-tag" :class="{ configured: hasProviderKey(provider.type) }">
             {{ hasProviderKey(provider.type) ? t('已配置') : t('未配置') }}
           </span>
           <span v-if="provider.type === aiProvider" class="provider-tag default-chat">{{ t('默认对话') }}</span>
-          <span v-if="aiBaseUrls[provider.type]" class="provider-tag custom">{{ t('自定义地址') }}</span>
+          <span v-if="!provider.custom && aiBaseUrls[provider.type]" class="provider-tag custom">{{
+            t('自定义地址')
+          }}</span>
         </div>
         <div class="provider-header-actions">
           <button v-if="provider.docsUrl" type="button" class="link-btn" @click.stop="openProviderDocs(provider)">
@@ -83,6 +119,17 @@
       >
         <div class="provider-collapse-inner">
           <div class="provider-card-body">
+            <div v-if="provider.custom" class="provider-field">
+              <div class="setting-row">
+                <div class="setting-row-text">
+                  <span class="setting-row-label">{{ t('服务商名称') }}</span>
+                  <span class="setting-row-desc">{{ t('用于在聊天页与设置中区分不同的自定义服务商') }}</span>
+                </div>
+                <div class="setting-row-control">
+                  <AppInput v-model="provider.name" :placeholder="t('自定义服务商')" />
+                </div>
+              </div>
+            </div>
             <div class="provider-field">
               <div v-if="provider.requiresApiKey !== false" class="setting-row">
                 <div class="setting-row-text">
@@ -106,18 +153,18 @@
                           : t('输入 {provider} API Key', { provider: t(provider.name) })
                       "
                     />
-                    <button class="btn btn-secondary" @click="toggleShowApiKey(provider.type)">
+                    <AppButton @click="toggleShowApiKey(provider.type)">
                       {{ showApiKey[provider.type] ? t('隐藏') : t('显示') }}
-                    </button>
-                    <button
-                      class="btn btn-primary"
+                    </AppButton>
+                    <AppButton
+                      variant="primary"
                       :disabled="
                         (!hasStoredApiKey(provider.type) && !provider.hasEnvKey) || testingApiKey[provider.type]
                       "
                       @click="testApiKey(provider)"
                     >
                       {{ testingApiKey[provider.type] ? t('验证中...') : t('验证') }}
-                    </button>
+                    </AppButton>
                   </div>
                 </div>
               </div>
@@ -127,13 +174,9 @@
                   <span class="setting-row-desc">{{ t('本地服务无需 API Key，启动服务后获取模型即可') }}</span>
                 </div>
                 <div class="setting-row-control">
-                  <button
-                    class="btn btn-primary"
-                    :disabled="testingApiKey[provider.type]"
-                    @click="testApiKey(provider)"
-                  >
+                  <AppButton variant="primary" :disabled="testingApiKey[provider.type]" @click="testApiKey(provider)">
                     {{ testingApiKey[provider.type] ? t('验证中...') : t('测试连接') }}
-                  </button>
+                  </AppButton>
                 </div>
               </div>
               <div
@@ -186,20 +229,12 @@
                   <span class="setting-row-desc">{{ t('模型列表用于聊天时选择；可手动增删并配置高级参数') }}</span>
                 </div>
                 <div class="model-config-actions">
-                  <button
-                    class="btn btn-secondary"
-                    :disabled="modelFetching[provider.type]"
-                    @click="refreshModels(provider)"
-                  >
+                  <AppButton :disabled="modelFetching[provider.type]" @click="refreshModels(provider)">
                     {{ modelFetching[provider.type] ? t('获取中...') : t('获取最新模型') }}
-                  </button>
-                  <button
-                    class="btn btn-secondary"
-                    :disabled="modelFetching[provider.type]"
-                    @click="resetModels(provider)"
-                  >
+                  </AppButton>
+                  <AppButton :disabled="modelFetching[provider.type]" @click="resetModels(provider)">
                     {{ t('恢复内置模型') }}
-                  </button>
+                  </AppButton>
                 </div>
               </div>
               <div class="setting-hint">{{ t(modelSourceHint(provider.type)) }}</div>
@@ -250,6 +285,15 @@
                     <button
                       type="button"
                       class="model-icon-btn"
+                      :title="t('测试该模型连通性')"
+                      :disabled="isModelTesting(provider, model)"
+                      @click="testModel(provider, model.id)"
+                    >
+                      <AppIcon name="plug" size="14" />
+                    </button>
+                    <button
+                      type="button"
+                      class="model-icon-btn"
                       :title="isModelExpanded(provider.type, index) ? t('收起高级参数') : t('展开高级参数')"
                       @click="toggleModelExpanded(provider.type, index)"
                     >
@@ -268,6 +312,13 @@
                     >
                       <AppIcon name="trash" size="14" />
                     </button>
+                  </div>
+                  <div
+                    v-if="modelTestResult(provider, model)"
+                    class="model-test-result"
+                    :class="modelTestResult(provider, model).success ? 'success' : 'error'"
+                  >
+                    {{ modelTestResult(provider, model).message }}
                   </div>
                   <div v-if="isModelExpanded(provider.type, index)" class="model-advanced">
                     <div class="setting-row">
@@ -302,26 +353,52 @@
                     </div>
                     <div class="setting-row">
                       <div class="setting-row-text">
+                        <span class="setting-row-label">{{ t('输入价格（美元 / 百万 tokens）') }}</span>
+                        <span class="setting-row-desc">{{ t('用于估算对话费用，留空按模型名称内置价格估算') }}</span>
+                      </div>
+                      <div class="setting-row-control">
+                        <AppInput
+                          v-model.number="model.inputPrice"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          :placeholder="t('默认按内置价格')"
+                        />
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-row-text">
+                        <span class="setting-row-label">{{ t('输出价格（美元 / 百万 tokens）') }}</span>
+                        <span class="setting-row-desc">{{ t('用于估算对话费用，留空按模型名称内置价格估算') }}</span>
+                      </div>
+                      <div class="setting-row-control">
+                        <AppInput
+                          v-model.number="model.outputPrice"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          :placeholder="t('默认按内置价格')"
+                        />
+                      </div>
+                    </div>
+                    <div class="setting-row">
+                      <div class="setting-row-text">
                         <span class="setting-row-label">{{ t('输入类型') }}</span>
                         <span class="setting-row-desc">{{ t('该模型支持的消息输入类型') }}</span>
                       </div>
                       <div class="setting-row-control">
                         <div class="input-type-options">
                           <label class="checkbox-field">
-                            <input
-                              type="checkbox"
-                              class="switch"
-                              :checked="hasInputType(model, 'text')"
-                              @change="toggleInputType(model, 'text')"
+                            <AppSwitch
+                              :model-value="hasInputType(model, 'text')"
+                              @update:model-value="toggleInputType(model, 'text')"
                             />
                             {{ t('文本') }}
                           </label>
                           <label class="checkbox-field">
-                            <input
-                              type="checkbox"
-                              class="switch"
-                              :checked="hasInputType(model, 'image')"
-                              @change="toggleInputType(model, 'image')"
+                            <AppSwitch
+                              :model-value="hasInputType(model, 'image')"
+                              @update:model-value="toggleInputType(model, 'image')"
                             />
                             {{ t('图片') }}
                           </label>
@@ -341,24 +418,25 @@
             </div>
 
             <div class="provider-card-footer">
-              <button
+              <AppButton
                 type="button"
-                class="btn btn-danger provider-remove-btn"
+                variant="danger"
+                class="provider-remove-btn"
                 :disabled="providerSaving[provider.type]"
                 @click="requestRemoveProvider(provider)"
               >
                 {{ t('移除服务商') }}
-              </button>
-              <button class="btn btn-secondary" @click="cancelProviderCard(provider)">
+              </AppButton>
+              <AppButton @click="cancelProviderCard(provider)">
                 {{ pendingProviders[provider.type] ? t('取消添加') : t('还原') }}
-              </button>
-              <button
-                class="btn btn-primary"
+              </AppButton>
+              <AppButton
+                variant="primary"
                 :disabled="providerSaving[provider.type]"
                 @click="saveProviderCard(provider)"
               >
                 {{ providerSaving[provider.type] ? t('保存中...') : t('保存') }}
-              </button>
+              </AppButton>
             </div>
           </div>
         </div>
@@ -369,15 +447,17 @@
       type="button"
       class="provider-add-toggle"
       :class="{ open: addProviderOpen }"
-      :disabled="addableProviders.length === 0 && !addProviderOpen"
+      :disabled="addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen"
       :aria-expanded="addProviderOpen"
       @click="addProviderOpen = !addProviderOpen"
     >
       <span>{{
-        addableProviders.length === 0 && !addProviderOpen ? t('全部模型服务商已添加') : t('+ 添加模型服务商')
+        addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen
+          ? t('全部模型服务商已添加')
+          : t('+ 添加模型服务商')
       }}</span>
       <AppIcon
-        v-if="addableProviders.length > 0 || addProviderOpen"
+        v-if="addableProviders.length > 0 || canAddCustomProvider || addProviderOpen"
         name="chevron-down"
         class="provider-chevron"
         :class="{ rotated: addProviderOpen }"
@@ -397,6 +477,11 @@
         <span class="provider-add-option-desc">{{ t(provider.description) }}</span>
         <span class="provider-add-option-action">{{ t('添加') }}</span>
       </button>
+      <button v-if="canAddCustomProvider" type="button" class="provider-add-option" @click="addCustomProvider">
+        <span class="provider-add-option-name">{{ t('自定义 OpenAI 兼容服务商') }}</span>
+        <span class="provider-add-option-desc">{{ t('适用于任意兼容 OpenAI 协议的服务，需填写名称与 API 地址') }}</span>
+        <span class="provider-add-option-action">{{ t('添加') }}</span>
+      </button>
     </div>
   </div>
 
@@ -414,7 +499,7 @@
           <span class="setting-row-desc">{{ t('主模型调用失败并重试后，自动尝试备用模型') }}</span>
         </div>
         <div class="setting-row-control">
-          <input v-model="fallbackEnabled" type="checkbox" class="switch" />
+          <AppSwitch v-model="fallbackEnabled" />
         </div>
       </div>
       <div class="setting-row is-block">
@@ -461,16 +546,20 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import { t } from '@/i18n'
+import { formatCostUSD } from '@shared/aiCost'
 import SettingSelect from '@/components/settings/SettingSelect.vue'
 import SettingModelPicker from '@/components/settings/SettingModelPicker.vue'
 import MessageDialog from '@/components/MessageDialog.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
+import AppButton from '@/components/AppButton.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
+import AppSwitch from '@/components/AppSwitch.vue'
 const {
+  addCustomProvider,
   addFallbackModel,
   addModel,
   addProvider,
@@ -478,12 +567,19 @@ const {
   addableProviders,
   aiApiKeys,
   aiBaseUrls,
+  aiBudgetStatus,
+  aiMonthlyBudget,
   aiProvider,
   aiProviderModel,
   aiTimeout,
   aiTimeoutOptions,
+  retryAttempts,
+  retryAttemptsOptions,
+  retryBaseDelay,
+  retryBaseDelayOptions,
   apiKeyTestResult,
   cancelProviderCard,
+  canAddCustomProvider,
   chatModelOptions,
   confirmRemoveProvider,
   defaultContextWindow,
@@ -524,6 +620,9 @@ const {
   startModelDrag,
   testApiKey,
   testingApiKey,
+  testModel,
+  testingModel,
+  modelTestResults,
   toggleCustomSettings,
   toggleInputType,
   toggleModelExpanded,
@@ -531,4 +630,26 @@ const {
   toggleShowApiKey,
   visibleProviders
 } = inject(SETTINGS_CONTEXT)
+
+const budgetHint = computed(() => {
+  const status = aiBudgetStatus.value
+  if (!status || !status.limitUSD) return t('按估算费用统计本月 AI 用量，留空表示不限额；达到 80% 和 100% 时提醒')
+  return t('本月已花费 {spent} / {limit}（{percent}%）；达到 80% 和 100% 时提醒', {
+    spent: formatCostUSD(status.spentUSD),
+    limit: formatCostUSD(status.limitUSD),
+    percent: Math.round(Math.min(100, (status.ratio || 0) * 100))
+  })
+})
+
+function modelTestKey(provider, model) {
+  return `${provider.type}::${String(model.id || '').trim()}`
+}
+
+function isModelTesting(provider, model) {
+  return Boolean(testingModel.value?.[modelTestKey(provider, model)])
+}
+
+function modelTestResult(provider, model) {
+  return modelTestResults.value?.[modelTestKey(provider, model)] || null
+}
 </script>

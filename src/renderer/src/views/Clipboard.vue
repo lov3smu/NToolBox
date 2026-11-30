@@ -1,14 +1,14 @@
 <template>
   <PageLayout tool-path="/clipboard">
     <template #actions>
-      <button class="btn btn-secondary btn-sm" @click="togglePause">
+      <AppButton size="sm" @click="togglePause">
         <AppIcon :name="paused ? 'play' : 'pause'" />
         {{ paused ? t('恢复记录') : t('暂停记录') }}
-      </button>
-      <button class="btn btn-danger btn-sm" :disabled="entries.length === 0" @click="clearVisible = true">
+      </AppButton>
+      <AppButton variant="danger" size="sm" :disabled="entries.length === 0" @click="clearVisible = true">
         <AppIcon name="trash" />
         {{ t('清空历史') }}
-      </button>
+      </AppButton>
     </template>
 
     <div class="page-body clipboard-page">
@@ -18,13 +18,15 @@
       </div>
 
       <div class="clipboard-toolbar">
-        <div class="clipboard-search">
-          <AppIcon name="search" />
-          <input v-model="query" type="text" :placeholder="t('搜索剪贴板内容')" spellcheck="false" />
-          <button v-if="query" type="button" class="clipboard-search-clear" :title="t('清除搜索')" @click="query = ''">
-            <AppIcon name="close" />
-          </button>
-        </div>
+        <AppInput
+          v-model="query"
+          class="clipboard-search"
+          prefix-icon="search"
+          clearable
+          type="text"
+          :placeholder="t('搜索剪贴板内容')"
+          spellcheck="false"
+        />
 
         <div class="segmented clipboard-filter">
           <button
@@ -49,10 +51,10 @@
           <span class="snippet-count">{{ snippets.length }}/{{ SNIPPET_LIMITS.max }}</span>
           <span class="snippet-hint">{{ t('固定常用文本，点击复制，或发送到任意工具') }}</span>
           <span class="snippet-spacer" />
-          <button type="button" class="btn btn-secondary btn-sm" @click="openSnippetEditor(null)">
+          <AppButton type="button" size="sm" @click="openSnippetEditor(null)">
             <AppIcon name="plus" />
             {{ t('新建片段') }}
-          </button>
+          </AppButton>
         </div>
 
         <div v-if="editorVisible" class="snippet-editor">
@@ -64,10 +66,10 @@
               spellcheck="false"
             />
             <span class="snippet-spacer" />
-            <button type="button" class="btn btn-secondary btn-sm" @click="closeSnippetEditor">{{ t('取消') }}</button>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="!editorText.trim()" @click="saveSnippet">
+            <AppButton type="button" size="sm" @click="closeSnippetEditor">{{ t('取消') }}</AppButton>
+            <AppButton type="button" variant="primary" size="sm" :disabled="!editorText.trim()" @click="saveSnippet">
               {{ editingId ? t('保存修改') : t('保存片段') }}
-            </button>
+            </AppButton>
           </div>
           <AppTextarea
             v-model="editorText"
@@ -154,7 +156,7 @@
               <AppIcon name="copy" />
             </button>
             <button
-              v-if="entry.type === 'text'"
+              v-if="entry.type === 'text' || entry.type === 'image'"
               type="button"
               :title="t('发送到…')"
               :aria-label="t('发送到…')"
@@ -231,6 +233,7 @@ import {
 } from '@/api'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppTextarea from '@/components/AppTextarea.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -269,7 +272,12 @@ const visibleSnippets = computed(() => {
 })
 
 function entryResource(entry) {
-  if (!entry || entry.type !== 'text') return null
+  if (!entry) return null
+  if (entry.type === 'image') {
+    if (typeof entry.image !== 'string' || !entry.image.startsWith('data:image/')) return null
+    return { kind: 'image', title: t('剪贴板图片'), dataUrl: entry.image }
+  }
+  if (entry.type !== 'text') return null
   return { kind: 'text', title: t('剪贴板文本'), text: entry.text }
 }
 
@@ -518,58 +526,8 @@ onUnmounted(() => {
 }
 
 .clipboard-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   width: 320px;
   max-width: 100%;
-  padding: 0 10px;
-  height: 32px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  transition: var(--transition-fast);
-}
-
-.clipboard-search:focus-within {
-  border-color: var(--accent-color);
-  box-shadow: var(--shadow-glow);
-}
-
-.clipboard-search > svg {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-  color: var(--text-tertiary);
-  flex-shrink: 0;
-}
-
-.clipboard-search input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--font-size-dense);
-}
-
-.clipboard-search-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-.clipboard-search-clear svg {
-  width: 12px;
-  height: 12px;
 }
 
 .clipboard-filter .segmented-item {

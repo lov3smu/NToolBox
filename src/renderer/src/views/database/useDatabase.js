@@ -1,11 +1,16 @@
-import { computed, onMounted, onUnmounted } from 'vue'
-import { dbCloseAllConnections } from '@/api'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import {
+  normalizeDatabaseExportDelimiter,
+  normalizeDatabaseExportEncoding,
+  normalizeDatabaseExportRows,
   normalizeDatabaseHistoryLimit,
+  normalizeDatabaseImportEncoding,
   normalizeDatabasePageSize,
+  normalizeDatabaseQueryLimit,
   normalizeDatabaseRefreshInterval,
   normalizeDatabaseTransferBatchSize
 } from '@shared/databaseClient'
+import { setCellDisplayOptions } from './cellFormat'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { createState } from './state'
 import { createMessages } from './useMessages'
@@ -34,7 +39,10 @@ import { createOperationLog } from './useOperationLog'
 export function useDatabase(appConfig) {
   const state = createState({
     defaultPageSize: computed(() => normalizeDatabasePageSize(appConfig?.value?.database?.page_size)),
-    refreshInterval: computed(() => normalizeDatabaseRefreshInterval(appConfig?.value?.database?.refresh_interval))
+    refreshInterval: computed(() => normalizeDatabaseRefreshInterval(appConfig?.value?.database?.refresh_interval)),
+    autoLimit: computed(() => appConfig?.value?.database?.query_auto_limit !== false),
+    limitCount: computed(() => normalizeDatabaseQueryLimit(appConfig?.value?.database?.query_limit_rows)),
+    defaultReadonly: computed(() => appConfig?.value?.database?.default_readonly === true)
   })
   const api = {}
   const transferBatchSize = computed(() =>
@@ -44,6 +52,19 @@ export function useDatabase(appConfig) {
   const runShortcut = computed(
     () => appConfig?.value?.app?.shortcuts?.database_run || DEFAULT_SHORTCUT_ACTIONS.database_run
   )
+  const stopOnError = computed(() => appConfig?.value?.database?.stop_on_error === true)
+
+  const databaseConfig = () => appConfig?.value?.database || {}
+
+  function applyDisplayOptions() {
+    setCellDisplayOptions({
+      nullText: databaseConfig().null_text,
+      dateFormat: databaseConfig().date_format
+    })
+  }
+
+  applyDisplayOptions()
+  watch(() => [appConfig?.value?.database?.null_text, appConfig?.value?.database?.date_format], applyDisplayOptions)
 
   Object.assign(
     api,
@@ -51,7 +72,7 @@ export function useDatabase(appConfig) {
     createLayout(state),
     createMenus(state, api),
     createSidebar(state, api),
-    createTabs(state, api, { runShortcut }),
+    createTabs(state, api, { runShortcut, stopOnError }),
     createPagination(state, api),
     createFormat(state, api),
     createObjects(state, api),
@@ -60,10 +81,22 @@ export function useDatabase(appConfig) {
     createConnectionActions(state, api),
     createGroups(state, api),
     createDatabaseOps(state, api),
-    createTableOps(state, api),
-    createTransfer(state, api, { defaultBatchSize: transferBatchSize }),
+    createTableOps(state, api, {
+      exactCount: computed(() => appConfig?.value?.database?.exact_count === true)
+    }),
+    createTransfer(state, api, {
+      defaultBatchSize: transferBatchSize,
+      exportMaxRows: computed(() => normalizeDatabaseExportRows(appConfig?.value?.database?.export_default_rows)),
+      exportDelimiter: computed(() => normalizeDatabaseExportDelimiter(appConfig?.value?.database?.export_delimiter)),
+      exportEncoding: computed(() => normalizeDatabaseExportEncoding(appConfig?.value?.database?.export_encoding)),
+      exportHeader: computed(() => appConfig?.value?.database?.export_header !== false),
+      importEncoding: computed(() => normalizeDatabaseImportEncoding(appConfig?.value?.database?.import_encoding)),
+      importTransaction: computed(() => appConfig?.value?.database?.import_transaction !== false)
+    }),
     createSessions(state, api),
-    createInstanceStatus(state, api),
+    createInstanceStatus(state, api, {
+      pausePollingHidden: computed(() => appConfig?.value?.database?.pause_polling_hidden !== false)
+    }),
     createHealthCheck(state, api),
     createSqlAudit(state),
     createBackupTasks(state, api),
@@ -71,17 +104,35 @@ export function useDatabase(appConfig) {
     createAdvanced(state, api, { historyLimit: queryHistoryLimit })
   )
 
+  function saveTabsBeforeUnload() {
+    api.saveTabs()
+  }
+
   onMounted(async () => {
     window.addEventListener('keydown', api.handleKeyDown)
     window.addEventListener('click', api.hideMenus)
+    window.addEventListener('beforeunload', saveTabsBeforeUnload)
     await api.loadConnections()
+    await api.restoreTabs()
   })
 
-  onUnmounted(async () => {
+  onUnmounted(() => {
     window.removeEventListener('keydown', api.handleKeyDown)
     window.removeEventListener('click', api.hideMenus)
-    await dbCloseAllConnections()
+    window.removeEventListener('beforeunload', saveTabsBeforeUnload)
+    api.saveTabs()
   })
 
-  return { ...state, ...api }
+  async function connectSavedConnection(name) {
+    const target = String(name || '').trim()
+    if (!target) return false
+    await api.loadConnections()
+    const conn = state.connections.value.find((item) => item.name === target)
+    if (!conn) return false
+    api.selectConnection(conn)
+    if (!conn.active) await api.connectToDatabase()
+    return true
+  }
+
+  return { ...state, ...api, connectSavedConnection }
 }

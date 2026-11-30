@@ -7,9 +7,9 @@
           <span v-if="layout" class="er-summary"
             >{{ layout.tables.length }} {{ t('张表 ·') }} {{ layout.edges.length }} {{ t('个外键') }}</span
           >
-          <button class="btn-icon btn-sm" :title="t('关闭')" @click="closeErDialog">
+          <AppButton icon size="sm" :title="t('关闭')" @click="closeErDialog">
             <AppIcon name="close" />
-          </button>
+          </AppButton>
         </div>
       </div>
       <div class="dialog-content er-content">
@@ -71,7 +71,7 @@
         <div class="dialog-footer-left">
           <span class="er-hint">{{ t('点击表可打开数据页') }}</span>
         </div>
-        <button class="btn btn-primary" @click="closeErDialog">{{ t('关闭') }}</button>
+        <AppButton variant="primary" @click="closeErDialog">{{ t('关闭') }}</AppButton>
       </div>
     </div>
   </div>
@@ -82,6 +82,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
+import AppButton from '@/components/AppButton.vue'
 const { closeErDialog, connections, erDialog, openTable, showMessage } = inject('database')
 
 const tableWidth = 230

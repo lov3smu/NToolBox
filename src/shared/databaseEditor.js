@@ -17,6 +17,26 @@ export const DATABASE_EDITOR_THEME_OPTIONS = [
 
 export const DATABASE_EDITOR_THEMES = DATABASE_EDITOR_THEME_OPTIONS.map((option) => option.value)
 
+export const DATABASE_EDITOR_FONT_SIZE_OPTIONS = Object.freeze([
+  { value: 12, label: '12 px', hint: '紧凑，一屏显示更多 SQL' },
+  { value: 13, label: '13 px（默认）', hint: '默认字号' },
+  { value: 14, label: '14 px', hint: '更易阅读' },
+  { value: 15, label: '15 px', hint: '大字号，适合高分屏' },
+  { value: 16, label: '16 px', hint: '最大字号' }
+])
+
+export const DATABASE_EDITOR_FONT_SIZES = DATABASE_EDITOR_FONT_SIZE_OPTIONS.map((option) => option.value)
+export const DEFAULT_DATABASE_EDITOR_FONT_SIZE = 13
+
+export const DATABASE_EDITOR_TAB_SIZE_OPTIONS = Object.freeze([
+  { value: 2, label: '2 空格', hint: '紧凑缩进，适合窄屏' },
+  { value: 4, label: '4 空格（默认）', hint: '默认缩进宽度' },
+  { value: 8, label: '8 空格', hint: '宽缩进，层级更醒目' }
+])
+
+export const DATABASE_EDITOR_TAB_SIZES = DATABASE_EDITOR_TAB_SIZE_OPTIONS.map((option) => option.value)
+export const DEFAULT_DATABASE_EDITOR_TAB_SIZE = 4
+
 export const DATABASE_EDITOR_BOOLEAN_KEYS = [
   'line_numbers',
   'run_button',
@@ -37,13 +57,17 @@ export const DEFAULT_DATABASE_EDITOR_CONFIG = Object.freeze({
   autocomplete: true,
   diagnostics: true,
   hover_ddl: true,
-  statement_outline: true
+  statement_outline: true,
+  font_size: DEFAULT_DATABASE_EDITOR_FONT_SIZE,
+  tab_size: DEFAULT_DATABASE_EDITOR_TAB_SIZE
 })
 
 export function normalizeDatabaseEditorConfig(raw) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const config = { ...DEFAULT_DATABASE_EDITOR_CONFIG }
   if (DATABASE_EDITOR_THEMES.includes(source.theme)) config.theme = source.theme
+  if (DATABASE_EDITOR_FONT_SIZES.includes(Number(source.font_size))) config.font_size = Number(source.font_size)
+  if (DATABASE_EDITOR_TAB_SIZES.includes(Number(source.tab_size))) config.tab_size = Number(source.tab_size)
   for (const key of DATABASE_EDITOR_BOOLEAN_KEYS) {
     if (typeof source[key] === 'boolean') config[key] = source[key]
   }

@@ -3,7 +3,7 @@
     <div class="setting-combo-control">
       <AppInput
         ref="inputRef"
-        :value="modelValue"
+        :value="inputValue"
         class="setting-combo-input"
         type="text"
         spellcheck="false"
@@ -61,7 +61,8 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   options: { type: Array, default: () => [] },
   placeholder: { type: String, default: '' },
-  size: { type: String, default: 'md' }
+  size: { type: String, default: 'md' },
+  displayValue: { type: String, default: '' }
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -74,6 +75,8 @@ const query = ref('')
 const highlighted = ref(0)
 const panelStyle = ref({})
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+// displayValue 仅用于收起态展示友好名称，展开后回到真实 provider:model 便于筛选
+const inputValue = computed(() => (open.value ? props.modelValue : props.displayValue || props.modelValue))
 
 const visibleOptions = computed(() => {
   const keyword = query.value.trim().toLowerCase()

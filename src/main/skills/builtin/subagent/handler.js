@@ -1,3 +1,4 @@
+import { t } from '../../../services/i18n.js'
 const ALLOWED_TOOLS = new Set([
   'web-fetch',
   'knowledge-search',
@@ -43,8 +44,8 @@ export default async function handler(params, runtime = {}) {
 
   const extra = typeof params.context === 'string' ? params.context.trim().slice(0, MAX_CONTEXT_LENGTH) : ''
   const tools = selectReadOnlyTools(runtime)
-  if (tools.length === 0) return { success: false, error: '当前没有可供子代理使用的只读工具' }
-  if (typeof runtime.runChat !== 'function') return { success: false, error: '子代理运行环境不可用' }
+  if (tools.length === 0) return { success: false, error: t('当前没有可供子代理使用的只读工具') }
+  if (typeof runtime.runChat !== 'function') return { success: false, error: t('子代理运行环境不可用') }
 
   const config = runtime.config || {}
 
@@ -62,7 +63,7 @@ export default async function handler(params, runtime = {}) {
     }
 
     const content = String(result.content || '').trim()
-    if (!content) return { success: false, error: '子代理没有返回结论' }
+    if (!content) return { success: false, error: t('子代理没有返回结论') }
 
     return {
       success: true,

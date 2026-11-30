@@ -184,9 +184,9 @@ describe('migrateConfig', () => {
 
   it('absorbs the legacy bailian_api_key without overriding ai_api_keys', () => {
     expect(migrateConfig({ bailian_api_key: 'sk-legacy' }).config.ai.keys).toEqual({ bailian: 'sk-legacy' })
-    expect(
-      migrateConfig({ ai_api_keys: { bailian: 'sk-new' }, bailian_api_key: 'sk-legacy' }).config.ai.keys
-    ).toEqual({ bailian: 'sk-new' })
+    expect(migrateConfig({ ai_api_keys: { bailian: 'sk-new' }, bailian_api_key: 'sk-legacy' }).config.ai.keys).toEqual({
+      bailian: 'sk-new'
+    })
     expect(migrateConfig({ bailian_api_key: '   ' }).config.ai).toBeUndefined()
   })
 

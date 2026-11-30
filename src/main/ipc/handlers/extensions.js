@@ -16,9 +16,16 @@ import {
   installMarketSkill,
   getUserSkillsDirectory,
   exportSkillBundle,
-  importSkillBundle
+  importSkillBundle,
+  getSkillApproval,
+  approveSkillHandler
 } from '../../services/extensions/skills.js'
-import { installPluginSource, installPluginBundleSource } from '../../services/extensions/pluginInstaller.js'
+import {
+  checkPluginUpdates,
+  installPluginSource,
+  installPluginBundleSource,
+  updatePlugin
+} from '../../services/extensions/pluginInstaller.js'
 import {
   approvePluginSandbox,
   getInstalledPlugins,
@@ -26,15 +33,24 @@ import {
   getPluginRecord,
   getSandboxHash,
   installPluginBundle,
+  rollbackPlugin,
+  setPluginEnabled,
   uninstallPlugin
 } from '../../services/extensions/plugins.js'
 import { executeSandboxAction } from '../../services/extensions/pluginSandbox.js'
 import { SANDBOX_OUTPUT_MAX, SANDBOX_PERMISSIONS } from '../../../shared/pluginSandbox.js'
-import { getMcpStatus, reloadMcpFromConfig, testMcpServer } from '../../services/extensions/mcp.js'
+import {
+  clearMcpAuditLog,
+  getMcpAuditLog,
+  getMcpStatus,
+  reloadMcpFromConfig,
+  testMcpServer
+} from '../../services/extensions/mcp.js'
 import { testNetwork } from '../../services/network.js'
 import { getMcpRegistryBase } from '../../../shared/network.js'
 import { fetchMcpRegistryServers } from '../../services/extensions/mcpRegistry.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
+import { restoreMaskedMcpServers } from '../../../shared/secrets.js'
 import { getDialogParentWindow } from './common'
 
 const SANDBOX_RISK_LABELS = { low: '低风险', medium: '中风险', high: '高风险' }
@@ -51,7 +67,7 @@ function describeSandboxPermissions(ids) {
 }
 
 async function ensureSandboxApproval(record, action) {
-  const hash = getSandboxHash(record.sandbox)
+  const hash = getSandboxHash(record.sandbox, record.version)
   if (record.approvedSandbox === hash) return true
   const hosts = [...new Set((record.sandbox.actions || []).flatMap((item) => item.params?.hosts || []))]
   const permissionText = describeSandboxPermissions(record.sandbox.permissions)
@@ -151,6 +167,37 @@ export function registerExtensionHandlers(handle) {
     }
   })
 
+  handle(IPC_CHANNELS.skillsApproval, async (_event, name) => {
+    await initSkills()
+    return getSkillApproval(String(name || ''))
+  })
+
+  handle(IPC_CHANNELS.skillsApprove, async (_event, name) => {
+    await initSkills()
+    const skillName = String(name || '')
+    const status = getSkillApproval(skillName)
+    if (!status.required) return { success: false, error: t('该技能没有需要授权的脚本') }
+    const skill = getSkill(skillName)
+    const { response } = await dialog.showMessageBox(getDialogParentWindow(), {
+      type: 'warning',
+      title: t('技能权限确认'),
+      message: t('技能 {p0} 包含可执行脚本', { p0: skillName }),
+      detail: t(
+        '该技能的 handler 脚本将以应用权限运行在本机，仅在信任技能来源时授权。脚本更新后会再次要求授权。\n\n脚本文件：{p0}\n内容指纹：{p1}',
+        {
+          p0: skill?.handlerPath || '',
+          p1: String(status.hash || '').slice(0, 16)
+        }
+      ),
+      buttons: [t('授权运行'), t('取消')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true
+    })
+    if (response !== 0) return { success: false, canceled: true }
+    return await approveSkillHandler(skillName)
+  })
+
   handle(IPC_CHANNELS.mcpStatus, async () => {
     return getMcpStatus()
   })
@@ -161,8 +208,16 @@ export function registerExtensionHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.mcpTest, async (_event, server) => {
-    return await testMcpServer(server)
+    const stored = getConfig().extensions?.mcp_servers
+    const [restored] = restoreMaskedMcpServers([server], stored)
+    return await testMcpServer(restored)
   })
+
+  handle(IPC_CHANNELS.mcpAudit, async (_event, options = {}) => {
+    return getMcpAuditLog({ limit: options?.limit })
+  })
+
+  handle(IPC_CHANNELS.mcpAuditClear, async () => clearMcpAuditLog())
 
   handle(IPC_CHANNELS.mcpRegistryServers, async (_event, options = {}) => {
     return await fetchMcpRegistryServers({
@@ -244,9 +299,26 @@ export function registerExtensionHandlers(handle) {
     return await uninstallPlugin(name)
   })
 
+  handle(IPC_CHANNELS.pluginsCheckUpdates, async (_event, payload = {}) => {
+    return await checkPluginUpdates({ registry: payload?.registry })
+  })
+
+  handle(IPC_CHANNELS.pluginsUpdate, async (_event, payload = {}) => {
+    return await updatePlugin(payload?.name, { registry: payload?.registry })
+  })
+
+  handle(IPC_CHANNELS.pluginsSetEnabled, async (_event, payload = {}) => {
+    return await setPluginEnabled(payload?.name, payload?.enabled)
+  })
+
+  handle(IPC_CHANNELS.pluginsRollback, async (_event, name) => {
+    return await rollbackPlugin(String(name || ''))
+  })
+
   handle(IPC_CHANNELS.pluginsRunAction, async (_event, name, actionId) => {
     const record = await getPluginRecord(String(name || ''))
     if (!record) return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }
+    if (record.enabled === false) return { success: false, error: t('插件 {p0} 已停用', { p0: record.name }) }
     const action = record.sandbox.actions.find((item) => item.id === actionId)
     if (!action) return { success: false, error: t('插件动作不存在') }
     if (!(await ensureSandboxApproval(record, action))) return { success: false, canceled: true }

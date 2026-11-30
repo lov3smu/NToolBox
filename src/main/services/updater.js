@@ -105,7 +105,7 @@ export async function getUpdateReleases() {
 
     const data = await response.json()
     if (!Array.isArray(data)) {
-      return { success: false, releases: [], error: '历史版本数据格式异常' }
+      return { success: false, releases: [], error: t('历史版本数据格式异常') }
     }
 
     const releases = data
