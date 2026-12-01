@@ -8,7 +8,7 @@
       { 'is-invalid': invalid, 'is-mono': mono, 'is-auto-grow': autoGrow }
     ]"
     :aria-invalid="invalid || undefined"
-    :value="modelValue"
+    :value="displayValue"
     @input="onInput"
     @compositionstart="onCompositionStart"
     @compositionend="onCompositionEnd"
@@ -23,7 +23,9 @@ defineOptions({ inheritAttrs: false })
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = defineProps({
-  modelValue: { type: [String, Number], default: '' },
+  modelValue: { type: [String, Number], default: undefined },
+  // 只读展示场景可直接传 value，无需绑定 update:modelValue
+  value: { type: [String, Number], default: undefined },
   modelModifiers: { type: Object, default: () => ({}) },
   size: { type: String, default: 'md' },
   invalid: { type: Boolean, default: false },
@@ -35,6 +37,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const displayValue = computed(() => props.modelValue ?? props.value ?? '')
 const textareaRef = ref(null)
 const composing = ref(false)
 

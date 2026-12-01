@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import { migrateLegacyLayout, samePath } from '../src/main/utils/layoutMigration.js'
 
@@ -16,7 +16,7 @@ function writeFile(target, content = 'x') {
 function buildLegacyProfile(root) {
   fs.mkdirSync(root, { recursive: true })
   const dbPath = path.join(root, 'ntoolbox.db')
-  const db = new DatabaseSync(dbPath)
+  const db = new Database(dbPath)
   db.exec(`
     CREATE TABLE run_traces (id TEXT PRIMARY KEY, file_path TEXT NOT NULL DEFAULT '');
     CREATE TABLE tool_results (id TEXT PRIMARY KEY, file_path TEXT NOT NULL DEFAULT '');
@@ -99,7 +99,7 @@ describe('旧存储布局迁移', () => {
     expect(fs.existsSync(path.join(paths.chromiumDir, 'Cookies'))).toBe(true)
     expect(fs.existsSync(path.join(paths.dataDir, 'repo-skills', 'repo-skill', 'skill.json'))).toBe(true)
 
-    const db = new DatabaseSync(path.join(paths.dataDir, 'ntoolbox.db'))
+    const db = new Database(path.join(paths.dataDir, 'ntoolbox.db'))
     const trace = db.prepare('SELECT file_path FROM run_traces WHERE id = ?').get('run-1')
     const tool = db.prepare('SELECT file_path FROM tool_results WHERE id = ?').get('call-1')
     const snapshot = db.prepare('SELECT directory FROM tool_snapshots WHERE request_id = ?').get('chat-1')

@@ -46,6 +46,7 @@ import {
   getConfig,
   getPublicConfig,
   loadConfig,
+  normalizeConfig,
   patchConfig,
   saveConfig,
   setConfig
@@ -354,5 +355,28 @@ describe('onboarding and pinned tools', () => {
     await expect(patchConfig({ app: { pinned_tools: ['/cron', '/cron', '/json-parser'] } })).resolves.toBe(true)
     expect(getConfig().app.pinned_tools).toEqual(['/cron', '/json-parser'])
     expect(readDisk().app.pinned_tools).toEqual(['/cron', '/json-parser'])
+  })
+})
+
+describe('update skip version', () => {
+  it('defaults to an empty skipped version', () => {
+    expect(normalizeConfig({}).update.skip_version).toBe('')
+  })
+
+  it('normalizes the skipped version and drops invalid values', () => {
+    expect(normalizeConfig({ update: { skip_version: 'v1.2.3' } }).update.skip_version).toBe('1.2.3')
+    expect(normalizeConfig({ update: { skip_version: '../x' } }).update.skip_version).toBe('')
+  })
+
+  it('persists and clears the skipped version', async () => {
+    await seedConfig()
+    await loadConfig()
+
+    await expect(patchConfig({ update: { skip_version: 'v2.0.0' } })).resolves.toBe(true)
+    expect(getConfig().update.skip_version).toBe('2.0.0')
+    expect(readDisk().update.skip_version).toBe('2.0.0')
+
+    await expect(patchConfig({ update: { skip_version: '' } })).resolves.toBe(true)
+    expect(readDisk().update.skip_version).toBe('')
   })
 })

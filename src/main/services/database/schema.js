@@ -699,6 +699,10 @@ export async function getErData(name, database, limit = 200) {
   }
 }
 
+export function getConnectionEngine(name) {
+  return engineOf(getEntry(name))
+}
+
 export async function getConnectionInfo(name) {
   let conn = null
   try {

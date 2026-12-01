@@ -1,7 +1,9 @@
-// 以字符串形式注入 worker：electron-vite 会把主进程打包成单文件，独立 worker 文件无法随包分发
-export const SQLITE_WORKER_SOURCE = String.raw`
+// 以字符串形式注入 worker：electron-vite 会把主进程打包成单文件，独立 worker 文件无法随包分发。
+// eval worker 没有文件名，裸模块名不可靠，这里注入主进程解析出的绝对模块 URL。
+export function createWorkerSource(moduleUrl) {
+  return String.raw`
 import { parentPort } from 'node:worker_threads'
-import { DatabaseSync } from 'node:sqlite'
+import Database from ${JSON.stringify(moduleUrl)}
 
 let db = null
 
@@ -26,7 +28,7 @@ function execute(statement) {
 function handle(message) {
   switch (message.op) {
     case 'open':
-      db = new DatabaseSync(message.path)
+      db = new Database(message.path)
       db.exec('PRAGMA journal_mode = WAL')
       db.exec('PRAGMA synchronous = NORMAL')
       db.exec('PRAGMA busy_timeout = 5000')
@@ -70,3 +72,4 @@ parentPort.on('message', (message) => {
   }
 })
 `
+}

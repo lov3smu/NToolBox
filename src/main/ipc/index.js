@@ -20,6 +20,8 @@ import { registerNotificationHandlers } from './handlers/notifications'
 import { registerActivityHandlers } from './handlers/activity'
 import { registerSystemHandlers } from './handlers/system'
 import { registerScheduledTaskHandlers } from './handlers/scheduledTasks'
+import { registerSqlTemplateHandlers } from './handlers/sqlTemplates'
+import { registerEmailTemplateHandlers } from './handlers/emailTemplates'
 
 const registerHandlers = [
   registerAppHandlers,
@@ -41,7 +43,9 @@ const registerHandlers = [
   registerNotificationHandlers,
   registerActivityHandlers,
   registerSystemHandlers,
-  registerScheduledTaskHandlers
+  registerScheduledTaskHandlers,
+  registerSqlTemplateHandlers,
+  registerEmailTemplateHandlers
 ]
 
 export function registerIPCHandlers(ipc = ipcMain) {

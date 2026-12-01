@@ -191,7 +191,7 @@ export default {
   当前连接已在事务中: 'The current connection is already in a transaction',
   当前连接没有进行中的事务: 'The current connection has no active transaction',
   当前数据库引擎暂不支持该功能: 'The current database engine does not support this feature',
-  '当前运行环境不支持内置 SQLite 驱动': 'The current runtime does not support the built-in SQLite driver',
+  '无法加载 SQLite 驱动': 'Failed to load the SQLite driver',
   '请选择 SQLite 数据库文件': 'Please select a SQLite database file',
   '选择 SQLite 数据库文件': 'Select a SQLite database file',
   'SQLite 数据库': 'SQLite database',
@@ -483,6 +483,7 @@ export default {
   'update 必须是对象': 'update must be an object',
   'update.auto_update 必须是布尔值': 'update.auto_update must be a boolean',
   'update.check_interval 值不合法': 'update.check_interval has an invalid value',
+  'update.skip_version 必须是字符串': 'update.skip_version must be a string',
 
   'app.shortcuts.{p0} 必须是字符串': 'app.shortcuts.{p0} must be a string',
   'network.market_sources.{p0} 必须是字符串': 'network.market_sources.{p0} must be a string',
