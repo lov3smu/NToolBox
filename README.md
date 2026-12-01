@@ -314,7 +314,7 @@ NToolBox/
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL 客户端              |
 | [pg](https://github.com/brianc/node-postgres)                                                                       | PostgreSQL 客户端         |
-| `node:sqlite`                                                                                                       | SQLite 内置驱动           |
+| [better-sqlite3](https://github.com/WiseLibs/better-sqlite3)                                                       | SQLite 驱动（N-API）      |
 | [CodeMirror 6](https://codemirror.net/)                                                                             | 代码编辑器                |
 | [marked](https://github.com/markedjs/marked) / [DOMPurify](https://github.com/cure53/DOMPurify)                     | Markdown 渲染与 HTML 过滤 |
 | [highlight.js](https://highlightjs.org/) / [Mermaid](https://mermaid.js.org/) / [MathJax](https://www.mathjax.org/) | 高亮、图表与公式          |

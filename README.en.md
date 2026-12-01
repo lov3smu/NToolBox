@@ -314,7 +314,7 @@ NToolBox/
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | Auto update                    |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL client                   |
 | [pg](https://github.com/brianc/node-postgres)                                                                       | PostgreSQL client              |
-| `node:sqlite`                                                                                                       | Built-in SQLite driver         |
+| [better-sqlite3](https://github.com/WiseLibs/better-sqlite3)                                                       | SQLite driver (N-API)          |
 | [CodeMirror 6](https://codemirror.net/)                                                                             | Code editor                    |
 | [marked](https://github.com/markedjs/marked) / [DOMPurify](https://github.com/cure53/DOMPurify)                     | Markdown rendering and HTML sanitizing |
 | [highlight.js](https://highlightjs.org/) / [Mermaid](https://mermaid.js.org/) / [MathJax](https://www.mathjax.org/) | Highlighting, diagrams and formulas |

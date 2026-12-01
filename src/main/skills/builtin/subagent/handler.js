@@ -3,10 +3,10 @@ const ALLOWED_TOOLS = new Set([
   'web-fetch',
   'knowledge-search',
   'db-query',
+  'db-schema',
   'result-read',
   'timestamp',
-  'json-format',
-  'yaml-validate'
+  'toolbox'
 ])
 const MAX_TASK_LENGTH = 4000
 const MAX_CONTEXT_LENGTH = 4000

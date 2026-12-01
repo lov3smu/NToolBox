@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 import { formatBytes } from '../../shared/format.js'
 
 // 旧版把配置、数据库、Agent 产物与 Chromium profile 全部平铺在 userData 根目录；
@@ -238,7 +238,7 @@ function rewriteArtifactPaths(dbPath, pairs, actions, warnings) {
   if (!pairs.length || !fs.existsSync(dbPath)) return
   let db
   try {
-    db = new DatabaseSync(dbPath)
+    db = new Database(dbPath)
   } catch (error) {
     warnings.push(`打开数据库改写轨迹路径失败：${error.message}`)
     return

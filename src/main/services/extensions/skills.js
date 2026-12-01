@@ -14,6 +14,9 @@ import {
 } from '../templates/sqlGenerator.js'
 import * as database from '../database/index.js'
 import { generateSQLFile } from '../templates/sqlScriptFile.js'
+import { getEmailTemplate, listEmailTemplates } from '../templates/emailTemplates.js'
+import { generateSqlTemplate, listSqlTemplates } from '../templates/sqlTemplates.js'
+import { learnSqlTemplate, inferSqlTemplateValues } from '../templates/sqlLearning.js'
 import { fetchClawHubMarket, fetchClawHubSkillDetail, normalizeSkillName, searchClawHubSkills } from './clawhub.js'
 import { normalizeSkillParams, renderPromptTemplate } from './skillSchema.js'
 import { callMcpTool, getMcpSkill, getMcpToolDefinitions, isMcpToolName } from './mcp.js'
@@ -328,6 +331,13 @@ class SkillsManager {
         dryRun: runtime.dryRun === true,
         snapshots: runtime.snapshots && typeof runtime.snapshots.record === 'function' ? runtime.snapshots : null,
         generateSQLFile,
+        sqlTemplatesList: listSqlTemplates,
+        emailTemplatesList: listEmailTemplates,
+        emailTemplateGet: getEmailTemplate,
+        sqlTemplateGenerate: generateSqlTemplate,
+        sqlTemplateLearn: learnSqlTemplate,
+        sqlTemplateInfer: inferSqlTemplateValues,
+        t,
         executeDictionarySql: (params) => {
           if (params.dict_list) return generateDictionarySqlBatch(params)
           return generateDictionarySql(params)

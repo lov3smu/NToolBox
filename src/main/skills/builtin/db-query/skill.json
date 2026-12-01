@@ -1,11 +1,11 @@
 {
   "name": "db-query",
-  "version": "1.5.0",
-  "description": "执行数据库查询：列出数据库/表、执行只读 SQL（SELECT/SHOW/DESCRIBE/EXPLAIN）。只返回真实结果，失败时不得编造数据。",
+  "version": "1.6.0",
+  "description": "执行数据库查询（MySQL/PostgreSQL/SQLite）：列出数据库/表、执行只读 SQL（SELECT/SHOW/DESCRIBE/EXPLAIN）。只返回真实结果，失败时不得编造数据。",
   "author": "system",
   "type": "builtin",
   "category": "database",
-  "tags": ["数据库", "查询", "SQL", "MySQL"],
+  "tags": ["数据库", "查询", "SQL", "多引擎"],
   "icon": "database",
   "parameters": {
     "type": "object",

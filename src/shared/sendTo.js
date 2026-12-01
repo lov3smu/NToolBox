@@ -15,6 +15,8 @@ export const SEND_DEFAULT_CHANNEL = 'default'
 
 export const SEND_TARGETS = Object.freeze([
   { path: '/staging', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '收集内容，稍后再处理' },
+  { path: '/database', channel: 'sql', accepts: [SEND_KINDS.TEXT], hint: '在 SQL 编辑器中打开' },
+  { path: '/sql-generator', channel: 'sql', accepts: [SEND_KINDS.TEXT], hint: '填入 SQL 脚本内容' },
   { path: '/chat', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '发送到 AI 对话输入框' },
   { path: '/chat', channel: 'image', accepts: [SEND_KINDS.IMAGE], hint: '作为图片附件发送给 AI' },
   { path: '/markdown-editor', channel: SEND_DEFAULT_CHANNEL, accepts: [SEND_KINDS.TEXT], hint: '作为文档内容打开' },

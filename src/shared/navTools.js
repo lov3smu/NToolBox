@@ -363,9 +363,9 @@ export const tools = [
   },
   {
     name: '模板中心',
-    description: '可复用的文档、配置与数据模板',
+    description: '可复用的文档、配置、SQL 与邮件模板',
     path: '/template-center',
-    keywords: '模板 template 片段 snippet 复用 文档 配置',
+    keywords: '模板 template 片段 snippet 复用 文档 配置 sql 邮件 email',
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <rect x="3" y="3" width="18" height="7" rx="1"/>
       <rect x="3" y="14" width="8" height="7" rx="1"/>

@@ -9,6 +9,7 @@ import chat from './chat.js'
 import database from './database.js'
 import main from './main.js'
 import services from './services.js'
+import sqlTemplates from './sqlTemplates.js'
 
 export default {
   ...common,
@@ -21,5 +22,6 @@ export default {
   ...chat,
   ...database,
   ...main,
-  ...services
+  ...services,
+  ...sqlTemplates
 }

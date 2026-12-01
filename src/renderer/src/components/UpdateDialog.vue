@@ -241,6 +241,14 @@
           <span class="update-footer-spacer" />
 
           <template v-if="center.phase === 'available'">
+            <AppButton
+              type="button"
+              size="sm"
+              :title="t('跳过本次更新后，该版本不再自动提醒，发布下一个版本时会再次提示')"
+              @click="handleSkipUpdate"
+            >
+              {{ t('跳过本次更新') }}
+            </AppButton>
             <AppButton type="button" size="sm" @click="closeUpdateCenter">
               {{ t('稍后') }}
             </AppButton>
@@ -308,7 +316,9 @@ import {
   loadUpdateReleases,
   openUpdateCenter,
   openUpdateReleasePage,
+  skipUpdateAndClose,
   startUpdateDownload,
+  useToast,
   useUpdateCenter
 } from '@/composables'
 import { renderMarkdown } from '@/utils/markdown'
@@ -317,6 +327,16 @@ import { t, getLocale } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import AppButton from '@/components/AppButton.vue'
 const { updateCenter: center } = useUpdateCenter()
+const { showSuccess, showError } = useToast()
+
+async function handleSkipUpdate() {
+  const result = await skipUpdateAndClose()
+  if (result?.success) {
+    showSuccess(t('已跳过 v{version}，该版本不再自动提醒', { version: result.version }))
+  } else {
+    showError(result?.error || t('跳过版本失败'))
+  }
+}
 
 const activeTab = ref('app')
 const historyOpen = ref(false)

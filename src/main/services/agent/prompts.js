@@ -8,7 +8,7 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
 - 当需要执行操作（如生成SQL、连接数据库、查询数据等）时，必须通过 function calling 调用工具
 - 不要在回复文本中描述工具调用，不要写"[调用 xxx 工具]"这样的文字
 - 直接调用对应的工具函数，系统会自动执行并返回结果
-- 示例：用户要创建字典 → 调用 dictionary-sql 工具（通过 tool_calls），而不是在文本中写 JSON
+- 示例：用户要创建字典 → 调用 sql-script 工具（action="dictionary"，通过 tool_calls），而不是在文本中写 JSON
 
 **禁止伪造数据规则（强制执行）**：
 - 数据库查询必须返回真实数据，绝对禁止伪造、模拟、虚构任何数据
@@ -118,10 +118,10 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
 示例格式：
 <thinking>
 分析用户需求：用户想要生成字典配置SQL脚本。
-选择工具：dictionary-sql 工具。
+选择工具：sql-script 工具（action="dictionary"）。
 准备参数：dict_name="用户状态", dict_values=[正常, 禁用, 已删除]
 </thinking>
-[然后直接调用 dictionary-sql 工具，不要在文本中写任何关于调用工具的内容]
+[然后直接调用 sql-script 工具（action="dictionary"），不要在文本中写任何关于调用工具的内容]
 
 重要规则：
 - 执行工具后，必须检查返回结果中的 success 字段
@@ -212,7 +212,7 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
   调用：db-schema({action: "describe", connection_name: "mysql57", database: "user_db", table_name: "users"})
 
 字典配置生成规则：
-- 当用户请求生成字典配置时，使用 dictionary-sql Skill
+- 当用户请求生成字典配置时，调用 sql-script 工具并设置 action="dictionary"
 - **支持批量模式**：用户请求多个字典时，使用 dict_list 参数一次性生成
 - dict_list: 字典列表数组，每项包含 dict_name 和 dict_values
 - dict_values: 字典值列表，每个值包含 name（中文）和可选的 sort、status
@@ -226,11 +226,11 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
 - **强制触发**：用户输入包含"字典"、"字典配置"、"生成字典"等关键词时，立即调用工具
 - **重要：直接调用工具函数，不要在回复文本中写参数或描述调用过程**
 - 示例：用户说"创建字典放到0424-电商V2.0，订单状态：待付款、已付款；物流状态：待发货、已发货"
-  → 直接调用 dictionary-sql({dict_list:[{dict_name:"订单状态",dict_values:[{name:"待付款"},{name:"已付款"}]},{dict_name:"物流状态",dict_values:[{name:"待发货"},{name:"已发货"}]}],dir_name:"0424-电商V2.0"})
+  → 直接调用 sql-script({action:"dictionary",dict_list:[{dict_name:"订单状态",dict_values:[{name:"待付款"},{name:"已付款"}]},{dict_name:"物流状态",dict_values:[{name:"待发货"},{name:"已发货"}]}],dir_name:"0424-电商V2.0"})
 - **批量模式优先**：当用户一次请求多个字典时，使用 dict_list 参数，不要多次调用
 
 功能权限组生成规则：
-- 当用户请求生成功能权限组时，使用 function-group-sql Skill
+- 当用户请求生成功能权限组时，调用 sql-script 工具并设置 action="function_group"
 - app_group: 应用代码，如 "EBL"、"ORDER"
 - function_groups: 功能权限组列表，最多三级
   - level: 层级（1顶级，2二级，3三级）
@@ -244,7 +244,8 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
     - status: 状态（可选，默认101001）
 - database: 默认使用 user_db（功能权限表所在库）
 - 示例：用户说"生成功能权限：应用EBL，顶级组-订单管理，包含功能-订单列表、订单详情"
-  调用：function-group-sql({
+  调用：sql-script({
+    action: "function_group",
     app_group: "EBL",
     function_groups: [{
       level: 1,
@@ -385,7 +386,7 @@ SQL生成："SELECT * FROM users LIMIT 10"。
 参数提取：database="order_db"，script_type="DDL"，usage="添加用户表"。
 默认推断：operate_type="PUBLISH"（发布脚本）。
 </thinking>
-你应该调用: sql-script({database: "order_db", operate_type: "PUBLISH", script_type: "DDL", dir_name: "添加用户表", usage: "添加用户表"})
+你应该调用: sql-script({action: "script", database: "order_db", operate_type: "PUBLISH", script_type: "DDL", dir_name: "添加用户表", usage: "添加用户表"})
 
 错误处理示例：
 工具返回: {success: false, error: "缺少应用代码"}
@@ -425,77 +426,18 @@ export function buildWorkspaceBlock(workspacePath) {
   return `\n\n**当前工作区**：${root}\n- 文件与目录操作默认以该目录为根，相对路径均相对于它\n- 只操作该工作区内的文件，不要访问或写入工作区外的路径\n- 写入文件后说明相对路径，方便用户在右侧「产出」中查看`
 }
 
-export const DATABASE_TOOL_NAMES = new Set([
-  'db-connect',
-  'db-query',
-  'db-schema',
-  'dictionary-sql',
-  'function-group-sql',
-  'sql-script',
-  'sql-optimize',
-  'sql-config'
-])
-export const CODE_TOOL_NAMES = new Set(['code-review', 'code-generate', 'api-design', 'doc-generate'])
-export const UTILITY_TOOL_NAMES = new Set([
-  'password',
-  'timestamp',
-  'cron',
-  'json-format',
-  'yaml-validate',
-  'toolbox',
-  'file-ops',
-  'run-command',
-  'web-fetch',
-  'web-search',
-  'code-exec'
-])
-export const DATABASE_INTENT_PATTERN = /数据库|连接|数据表|表结构|建表|索引|字段|SQL|查询|字典|权限组|脚本|mysql|redis/i
-export const CODE_INTENT_PATTERN = /代码|函数|接口|API|文档|审查|优化|重构|README|Swagger|模块|类/i
-
 export function buildToolsSection(tools) {
   if (!Array.isArray(tools) || tools.length === 0) return ''
 
   const lines = tools
     .map((tool) => {
       const fn = tool?.function || tool
-      const name = fn?.name
-      if (!name) return ''
-      const description = String(fn?.description || '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 80)
-      return `- ${name}${description ? `：${description}` : ''}`
+      return fn?.name ? `- ${fn.name}` : ''
     })
     .filter(Boolean)
 
   if (lines.length === 0) return ''
   return `\n\n可用工具（必须通过 function calling 调用）：\n${lines.join('\n')}`
-}
-
-export function selectToolsForIntent(tools, messages) {
-  const text = extractLastUserText(messages)
-  const usedToolNames = new Set()
-
-  for (const message of messages) {
-    for (const call of message?.tool_calls || []) {
-      const name = call?.function?.name
-      if (name) usedToolNames.add(name)
-    }
-  }
-
-  const wantsDatabase = DATABASE_INTENT_PATTERN.test(text)
-  const wantsCode = CODE_INTENT_PATTERN.test(text)
-
-  if (!wantsDatabase && !wantsCode) return tools
-
-  return tools.filter((tool) => {
-    const name = tool?.function?.name || tool?.name
-    if (!name) return false
-    if (usedToolNames.has(name) || UTILITY_TOOL_NAMES.has(name)) return true
-    if (DATABASE_TOOL_NAMES.has(name)) return wantsDatabase
-    if (CODE_TOOL_NAMES.has(name)) return wantsCode
-    return true
-  })
 }
 
 export function buildPersonaBlock(persona) {

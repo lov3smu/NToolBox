@@ -190,6 +190,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } f
 import { useRoute, useRouter } from 'vue-router'
 import PageLayout from '@/layouts/PageLayout.vue'
 import { useConfig } from '@/composables'
+import { useSendReceiver } from '@/composables/useSendTo'
 import { normalizeDatabaseEditorConfig } from '@shared/databaseEditor'
 import { useDatabase } from './database/useDatabase'
 import ConnectionSidebar from './database/components/ConnectionSidebar.vue'
@@ -287,6 +288,19 @@ function consumeRouteConnection() {
 }
 
 watch(() => route.query.connect, consumeRouteConnection)
+
+useSendReceiver(
+  '/database',
+  computed(() => Boolean(appConfig.value)),
+  (resource) => {
+    if (resource.kind !== 'text') return
+    createQueryTab(selectedConnection.value?.name || '', selectedDatabase.value || '', {
+      name: resource.title || t('SQL 模板'),
+      sqlQuery: resource.text
+    })
+  },
+  'sql'
+)
 
 function onHeaderOpsOutsideClick(event) {
   if (!event.target?.closest?.('.header-ops')) headerOpsOpen.value = false
