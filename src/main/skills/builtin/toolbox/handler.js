@@ -1,3 +1,4 @@
+import * as yaml from 'js-yaml'
 import { CODEC_MODES, transformCodec } from '../../../../shared/codec.js'
 import { TEXT_OPERATIONS, transformText } from '../../../../shared/textTools.js'
 import { runRegex } from '../../../../shared/regexTester.js'
@@ -7,6 +8,8 @@ import { BUILTIN_TEMPLATES, filterTemplates, getTemplateById } from '../../../..
 const MAX_TEXT_LENGTH = 200000
 const MAX_OUTPUT = 20000
 const MAX_LIMIT = 500
+const DEFAULT_JSON_INDENT = 2
+const MAX_JSON_INDENT = 10
 
 const CODEC_MODES_SET = new Set(CODEC_MODES.map((mode) => mode.id))
 const TEXT_OPERATIONS_SET = new Set(TEXT_OPERATIONS.map((operation) => operation.id))
@@ -124,30 +127,175 @@ function runDiffAction(params) {
   }
 }
 
-function runTemplateAction(params) {
-  if (typeof params.template_id === 'string' && params.template_id.trim()) {
-    const template = getTemplateById(BUILTIN_TEMPLATES, params.template_id.trim())
-    if (!template) return { success: false, error: `未找到模板：${params.template_id}` }
-    return {
-      success: true,
-      content: template.content,
-      metadata: { action: 'template', templateId: template.id, targetPath: template.targetPath || '' }
-    }
+function runJson(params) {
+  if (typeof params.json_string !== 'string' || !params.json_string.trim()) {
+    return { success: false, error: '请提供要格式化的 JSON 字符串' }
+  }
+  const indent = params.indent === undefined || params.indent === null ? DEFAULT_JSON_INDENT : Number(params.indent)
+  if (!Number.isInteger(indent) || indent < 0 || indent > MAX_JSON_INDENT) {
+    return { success: false, error: `indent 必须是 0-${MAX_JSON_INDENT} 之间的整数` }
   }
 
-  const matches = filterTemplates(BUILTIN_TEMPLATES, params.query || '', 'all')
-  const lines = [`共 ${matches.length} 个模板`]
-  for (const template of matches) {
-    lines.push(`- ${template.id}：${template.name}（${template.description}）${template.targetPath || '仅复制'}`)
+  try {
+    const formatted = JSON.stringify(JSON.parse(params.json_string), null, indent)
+    return {
+      success: true,
+      content: formatted,
+      metadata: {
+        action: 'json',
+        original_length: params.json_string.length,
+        formatted_length: formatted.length,
+        indent,
+        valid: true
+      }
+    }
+  } catch (error) {
+    return { success: false, error: `JSON格式错误: ${error.message}`, metadata: { action: 'json', valid: false } }
+  }
+}
+
+function runYaml(params) {
+  if (typeof params.yaml_string !== 'string' || !params.yaml_string.trim()) {
+    return { success: false, error: '请提供要验证的 YAML 字符串' }
+  }
+  const lineCount = params.yaml_string.split('\n').length
+
+  try {
+    yaml.load(params.yaml_string)
+    return {
+      success: true,
+      content: 'YAML格式验证通过',
+      metadata: { action: 'yaml', valid: true, errors: [], line_count: lineCount }
+    }
+  } catch (error) {
+    const line = error.mark?.line === undefined ? null : error.mark.line + 1
+    const column = error.mark?.column === undefined ? null : error.mark.column + 1
+    const message = error.reason || error.message || '未知的 YAML 解析错误'
+    const position = line === null ? '' : `第 ${line} 行${column === null ? '' : `第 ${column} 列`}：`
+
+    return {
+      success: true,
+      content: `YAML格式错误：${position}${message}`,
+      metadata: { action: 'yaml', valid: false, errors: [{ line, column, message }], line_count: lineCount }
+    }
+  }
+}
+
+function formatTeamSqlTemplate(template) {
+  const status = template.status === 'active' ? '已启用' : '草稿'
+  const variables =
+    Array.isArray(template.variables) && template.variables.length ? template.variables.join('、') : '无变量'
+  return `- [${status}] ${template.name}（${template.id}）${template.operateType} · ${template.engine} · v${template.version} · 变量：${variables}`
+}
+
+function formatEmailTemplate(template) {
+  const format = template.format === 'html' ? 'HTML' : '纯文本'
+  const to = Array.isArray(template.to) ? template.to.length : 0
+  const cc = Array.isArray(template.cc) ? template.cc.length : 0
+  const ccText = cc ? ` · 抄送 ${cc}` : ''
+  return `- [邮件模板] ${template.name}（${template.id}）${format} · 收件人 ${to}${ccText} · 标题：${template.subject}`
+}
+
+async function runTemplateAction(params, context) {
+  const listTeam = typeof context.sqlTemplatesList === 'function' ? context.sqlTemplatesList : null
+  const listMail = typeof context.emailTemplatesList === 'function' ? context.emailTemplatesList : null
+  const getMail = typeof context.emailTemplateGet === 'function' ? context.emailTemplateGet : null
+  const templateId = typeof params.template_id === 'string' ? params.template_id.trim() : ''
+
+  if (templateId) {
+    const template = getTemplateById(BUILTIN_TEMPLATES, templateId)
+    if (template) {
+      return {
+        success: true,
+        content: template.content,
+        metadata: { action: 'template', templateId: template.id, targetPath: template.targetPath || '' }
+      }
+    }
+    if (listTeam) {
+      const teamTemplates = await listTeam()
+      const teamTemplate = Array.isArray(teamTemplates)
+        ? teamTemplates.find((item) => item.id === templateId)
+        : undefined
+      if (teamTemplate) {
+        return {
+          success: true,
+          content: teamTemplate.body,
+          metadata: {
+            action: 'template',
+            templateId: teamTemplate.id,
+            source: 'team-sql',
+            name: teamTemplate.name,
+            status: teamTemplate.status,
+            variables: teamTemplate.variables
+          }
+        }
+      }
+    }
+    if (getMail) {
+      const mailTemplate = await getMail(templateId)
+      if (mailTemplate) {
+        return {
+          success: true,
+          content: mailTemplate.body,
+          metadata: {
+            action: 'template',
+            templateId: mailTemplate.id,
+            source: 'email',
+            name: mailTemplate.name,
+            subject: mailTemplate.subject,
+            format: mailTemplate.format,
+            to: mailTemplate.to,
+            cc: mailTemplate.cc
+          }
+        }
+      }
+    }
+    return { success: false, error: `未找到模板：${params.template_id}` }
+  }
+
+  const query = typeof params.query === 'string' ? params.query : ''
+  const builtinMatches = filterTemplates(BUILTIN_TEMPLATES, query, 'all')
+  const teamMatches = listTeam ? (await listTeam({ query })) || [] : []
+  const mailMatches = listMail ? (await listMail({ query })) || [] : []
+  const total = teamMatches.length + builtinMatches.length + mailMatches.length
+  const headerParts = []
+  if (listTeam) headerParts.push(`团队 SQL ${teamMatches.length}`)
+  if (listMail) headerParts.push(`邮件模板 ${mailMatches.length}`)
+  const lines = []
+  if (headerParts.length) {
+    headerParts.push(`内置 ${builtinMatches.length}`)
+    lines.push(`共 ${total} 个模板（${headerParts.join(' · ')}）`)
+  } else {
+    lines.push(`共 ${total} 个模板`)
+  }
+  if (teamMatches.length) {
+    lines.push('[团队 SQL 模板]')
+    for (const template of teamMatches) lines.push(formatTeamSqlTemplate(template))
+  }
+  if (mailMatches.length) {
+    lines.push('[邮件模板]')
+    for (const template of mailMatches) lines.push(formatEmailTemplate(template))
+  }
+  if (builtinMatches.length) {
+    if (headerParts.length) lines.push('[内置模板]')
+    for (const template of builtinMatches) {
+      lines.push(`- ${template.id}：${template.name}（${template.description}）${template.targetPath || '仅复制'}`)
+    }
   }
   return {
     success: true,
     content: truncate(lines.join('\n')),
-    metadata: { action: 'template', count: matches.length }
+    metadata: {
+      action: 'template',
+      count: total,
+      teamCount: teamMatches.length,
+      emailCount: mailMatches.length,
+      builtinCount: builtinMatches.length
+    }
   }
 }
 
-export default function handler(params) {
+export default async function handler(params, context = {}) {
   switch (params.action) {
     case 'codec':
       return runCodec(params)
@@ -158,8 +306,12 @@ export default function handler(params) {
     case 'diff':
       return runDiffAction(params)
     case 'template':
-      return runTemplateAction(params)
+      return runTemplateAction(params, context)
+    case 'json':
+      return runJson(params)
+    case 'yaml':
+      return runYaml(params)
     default:
-      return { success: false, error: 'action 必须是 codec、text、regex、diff 或 template' }
+      return { success: false, error: 'action 必须是 codec、text、regex、diff、template、json 或 yaml' }
   }
 }

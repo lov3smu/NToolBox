@@ -39,6 +39,7 @@ export const CLI_COMMANDS = Object.freeze([
   'timestamp',
   'json',
   'db',
+  'sql-template',
   'ai',
   'open'
 ])
@@ -194,7 +195,7 @@ export function normalizeCliCommand(cmd, args) {
       if (text.error) return { ok: false, error: text.error }
       const indent = readInteger(input, 'indent')
       if (indent.error) return { ok: false, error: indent.error }
-      return skillCommand('json-format', compact({ json_string: text.value, indent: indent.value }))
+      return skillCommand('toolbox', compact({ action: 'json', json_string: text.value, indent: indent.value }))
     }
 
     case 'db': {
@@ -281,6 +282,46 @@ export function normalizeCliCommand(cmd, args) {
           table_name: table.value
         })
       )
+    }
+
+    case 'sql-template': {
+      const action = readString(input, 'action', { required: true })
+      if (action.error) return { ok: false, error: action.error }
+      if (action.value === 'list') {
+        const status = readString(input, 'status')
+        if (status.error) return { ok: false, error: status.error }
+        const query = readString(input, 'query')
+        if (query.error) return { ok: false, error: query.error }
+        return skillCommand(
+          'sql-script',
+          compact({
+            action: 'template',
+            template_action: 'list',
+            status: status.value,
+            query: query.value
+          })
+        )
+      }
+      if (action.value === 'generate') {
+        const id = readString(input, 'id', { required: true })
+        if (id.error) return { ok: false, error: id.error }
+        const intent = readString(input, 'intent')
+        if (intent.error) return { ok: false, error: intent.error }
+        const values =
+          input.values && typeof input.values === 'object' && !Array.isArray(input.values) ? input.values : undefined
+        return skillCommand(
+          'sql-script',
+          compact({
+            action: 'template',
+            template_action: 'generate',
+            template_id: id.value,
+            intent: intent.value,
+            template_values: values,
+            allow_draft: readBoolean(input, 'allow_draft').value
+          })
+        )
+      }
+      return invalidValue('action', ['list', 'generate'])
     }
 
     case 'ai': {

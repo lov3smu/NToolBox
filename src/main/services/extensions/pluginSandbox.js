@@ -27,7 +27,7 @@ async function readStorage(pluginName) {
   }
 }
 
-function runToolboxAction(action, text) {
+async function runToolboxAction(action, text) {
   const params = { ...action.params }
   if (action.input === 'clipboard') {
     if (!text.trim()) {
@@ -35,7 +35,7 @@ function runToolboxAction(action, text) {
     }
     params.text = text
   }
-  const result = toolboxHandler(params)
+  const result = await toolboxHandler(params)
   return result.success ? { success: true, output: result.content } : result
 }
 

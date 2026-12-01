@@ -91,6 +91,16 @@ export function classifyToolRisk(name, args = {}) {
     return buildResult('read', 'db-query:*', `查询数据库 ${scope}`.trim(), { action })
   }
 
+  if (tool === 'sql-script' && action === 'template') {
+    const templateAction =
+      typeof args?.template_action === 'string' && args.template_action ? args.template_action : 'list'
+    if (templateAction === 'learn') {
+      return buildResult('write', 'sql-script:template:learn', '学习 SQL 模板（写入模板库）', { action })
+    }
+    const summary = templateAction === 'generate' ? '按模板生成 SQL' : '查看 SQL 模板'
+    return buildResult('read', `sql-script:template:${templateAction}`, summary, { action })
+  }
+
   if (PASSIVE_WRITE_TOOLS.has(tool)) {
     return buildResult('write', `${tool}:*`, `生成文件（${tool}）`)
   }
@@ -101,20 +111,10 @@ export function classifyToolRisk(name, args = {}) {
     tool === 'knowledge-search' ||
     tool === 'result-read' ||
     tool === 'subagent' ||
-    tool === 'sql-config' ||
     tool === 'timestamp' ||
     tool === 'cron' ||
     tool === 'password' ||
-    tool === 'json-format' ||
-    tool === 'yaml-validate' ||
-    tool === 'toolbox' ||
-    tool === 'code-generate' ||
-    tool === 'code-review' ||
-    tool === 'doc-generate' ||
-    tool === 'api-design' ||
-    tool === 'sql-optimize' ||
-    tool === 'dictionary-sql' ||
-    tool === 'function-group-sql'
+    tool === 'toolbox'
 
   if (known) {
     return buildResult('read', `${tool}:*`, `调用 ${tool}`)

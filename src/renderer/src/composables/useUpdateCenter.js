@@ -9,7 +9,8 @@ import {
   getUpdateReleases,
   installUpdate,
   onUpdateState,
-  openExternal
+  openExternal,
+  skipUpdateVersion
 } from '@/api'
 
 export const UPDATE_RELEASE_URL = 'https://github.com/lov3smu/NToolBox/releases/latest'
@@ -108,6 +109,17 @@ export async function startUpdateDownload() {
   await downloadUpdate()
 }
 
+export async function skipUpdateAndClose() {
+  const result = await skipUpdateVersion(updateCenter.latestVersion)
+  if (result?.success) {
+    updateCenter.phase = 'idle'
+    updateCenter.progress = null
+    updateCenter.error = ''
+    closeUpdateCenter()
+  }
+  return result
+}
+
 export async function cancelUpdateDownloadNow() {
   await cancelUpdateDownload()
 }
@@ -128,6 +140,7 @@ export function useUpdateCenter() {
     openUpdateCenter,
     closeUpdateCenter,
     startUpdateDownload,
+    skipUpdateAndClose,
     cancelUpdateDownloadNow,
     installUpdateNow,
     openUpdateReleasePage,

@@ -11,12 +11,12 @@ let sqliteModule = null
 async function loadSqliteModule() {
   if (!sqliteModule) {
     try {
-      sqliteModule = await import('node:sqlite')
+      sqliteModule = await import('better-sqlite3')
     } catch {
-      throw new Error(t('当前运行环境不支持内置 SQLite 驱动'))
+      throw new Error(t('无法加载 SQLite 驱动'))
     }
   }
-  return sqliteModule
+  return sqliteModule.default
 }
 
 function databaseName(config) {
@@ -52,8 +52,8 @@ export async function testSqliteConnection(config) {
   if (!fs.existsSync(filePath)) return { success: false, error: t('数据库文件不存在: {p0}', { p0: filePath }) }
   let db = null
   try {
-    const { DatabaseSync } = await loadSqliteModule()
-    db = new DatabaseSync(filePath, { readOnly: true })
+    const Database = await loadSqliteModule()
+    db = new Database(filePath, { readonly: true, fileMustExist: true })
     db.prepare('SELECT 1 AS ok').get()
     return { success: true, message: t('连接成功') }
   } catch (error) {
@@ -75,11 +75,9 @@ export async function openSqliteConnection(name, config) {
     const dir = path.dirname(filePath)
     if (!fs.existsSync(dir)) throw new Error(t('数据库目录不存在: {p0}', { p0: dir }))
   }
-  const { DatabaseSync } = await loadSqliteModule()
-  const db = new DatabaseSync(filePath, {
-    readOnly,
-    enableForeignKeyConstraints: true
-  })
+  const Database = await loadSqliteModule()
+  const db = new Database(filePath, { readonly: readOnly, fileMustExist: readOnly })
+  db.pragma('foreign_keys = ON')
   return {
     name,
     engine: 'sqlite',

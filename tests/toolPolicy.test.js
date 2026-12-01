@@ -44,9 +44,19 @@ describe('classifyToolRisk', () => {
     expect(classifyToolRisk('sql-script', {}).level).toBe('write')
   })
 
-  it('keeps prompt-only skills passive', () => {
-    expect(classifyToolRisk('code-generate', {}).level).toBe('read')
+  it('treats builtin query skills as read', () => {
+    expect(classifyToolRisk('subagent', {}).level).toBe('read')
     expect(classifyToolRisk('knowledge-search', {}).level).toBe('read')
+  })
+
+  it('classifies sql template actions by side effect', () => {
+    expect(classifyToolRisk('sql-script', { action: 'template', template_action: 'list' }).level).toBe('read')
+    const generate = classifyToolRisk('sql-script', { action: 'template', template_action: 'generate' })
+    expect(generate.level).toBe('read')
+    expect(generate.key).toBe('sql-script:template:generate')
+    const learn = classifyToolRisk('sql-script', { action: 'template', template_action: 'learn' })
+    expect(learn.level).toBe('write')
+    expect(learn.key).toBe('sql-script:template:learn')
   })
 
   it('requires approval for MCP tools', () => {

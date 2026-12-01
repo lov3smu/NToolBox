@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import cronHandler from '../src/main/skills/builtin/cron/handler.js'
 import timestampHandler from '../src/main/skills/builtin/timestamp/handler.js'
 import passwordHandler from '../src/main/skills/builtin/password/handler.js'
-import jsonFormatHandler from '../src/main/skills/builtin/json-format/handler.js'
-import yamlValidateHandler from '../src/main/skills/builtin/yaml-validate/handler.js'
+import toolboxHandler from '../src/main/skills/builtin/toolbox/handler.js'
+import sqlScriptHandler from '../src/main/skills/builtin/sql-script/handler.js'
 import dbQueryHandler from '../src/main/skills/builtin/db-query/handler.js'
 import dbSchemaHandler from '../src/main/skills/builtin/db-schema/handler.js'
 
@@ -16,6 +16,8 @@ function createDatabase(overrides = {}) {
     queryDatabases: vi.fn(async () => ({ success: true, databases: [] })),
     queryTables: vi.fn(async () => ({ success: true, tables: [] })),
     getTableStructure: vi.fn(async () => ({ success: true, fields: [] })),
+    getTableMeta: vi.fn(async () => ({ success: true, indexes: [] })),
+    getObjectDefinition: vi.fn(async () => ({ success: true, ddl: '' })),
     ...overrides
   }
 }
@@ -123,36 +125,171 @@ describe('password skill', () => {
   })
 })
 
-describe('json-format and yaml-validate skills', () => {
-  it('supports zero indentation', () => {
-    const result = jsonFormatHandler({ json_string: '{ "a": 1 }', indent: 2 })
+describe('toolbox json and yaml actions', () => {
+  it('supports zero indentation', async () => {
+    const result = await toolboxHandler({ action: 'json', json_string: '{ "a": 1 }', indent: 2 })
     expect(result.content).toBe('{\n  "a": 1\n}')
 
-    const compact = jsonFormatHandler({ json_string: '{ "a": 1 }', indent: 0 })
+    const compact = await toolboxHandler({ action: 'json', json_string: '{ "a": 1 }', indent: 0 })
     expect(compact.success).toBe(true)
     expect(compact.content).toBe('{"a":1}')
     expect(compact.metadata.indent).toBe(0)
   })
 
-  it('rejects invalid JSON and out-of-range indentation', () => {
-    expect(jsonFormatHandler({ json_string: '{' }).success).toBe(false)
-    expect(jsonFormatHandler({ json_string: '{}', indent: 11 }).success).toBe(false)
-    expect(jsonFormatHandler({ json_string: '' }).success).toBe(false)
+  it('rejects invalid JSON and out-of-range indentation', async () => {
+    expect((await toolboxHandler({ action: 'json', json_string: '{' })).success).toBe(false)
+    expect((await toolboxHandler({ action: 'json', json_string: '{}', indent: 11 })).success).toBe(false)
+    expect((await toolboxHandler({ action: 'json', json_string: '' })).success).toBe(false)
   })
 
-  it('validates YAML and reports the error position', () => {
-    const valid = yamlValidateHandler({ yaml_string: 'a: 1\nb:\n  - x\n' })
+  it('validates YAML and reports the error position', async () => {
+    const valid = await toolboxHandler({ action: 'yaml', yaml_string: 'a: 1\nb:\n  - x\n' })
     expect(valid.success).toBe(true)
     expect(valid.metadata.valid).toBe(true)
 
-    const invalid = yamlValidateHandler({ yaml_string: 'a: [1, 2\nb: 3' })
+    const invalid = await toolboxHandler({ action: 'yaml', yaml_string: 'a: [1, 2\nb: 3' })
     expect(invalid.success).toBe(true)
     expect(invalid.metadata.valid).toBe(false)
     expect(invalid.metadata.errors[0].line).toBeGreaterThan(0)
   })
 
-  it('requires a non-empty YAML string', () => {
-    expect(yamlValidateHandler({ yaml_string: '   ' }).success).toBe(false)
+  it('requires a non-empty YAML string', async () => {
+    expect((await toolboxHandler({ action: 'yaml', yaml_string: '   ' })).success).toBe(false)
+  })
+})
+
+describe('toolbox template action', () => {
+  const emailTemplate = {
+    id: 'tpl_mail_1',
+    name: '周报邮件',
+    subject: '本周数据汇总',
+    format: 'html',
+    body: '<p>{{name}} 你好</p>',
+    to: ['team@example.com'],
+    cc: []
+  }
+  const context = () => ({
+    sqlTemplatesList: vi.fn(async () => []),
+    emailTemplatesList: vi.fn(async ({ query } = {}) => {
+      const haystack = `${emailTemplate.name} ${emailTemplate.subject} ${emailTemplate.body}`
+      return query && !haystack.includes(query) ? [] : [emailTemplate]
+    }),
+    emailTemplateGet: vi.fn(async (id) => (id === emailTemplate.id ? emailTemplate : null))
+  })
+
+  it('lists email templates alongside builtin templates', async () => {
+    const result = await toolboxHandler({ action: 'template', query: '邮件' }, context())
+    expect(result.success).toBe(true)
+    expect(result.content).toContain('邮件模板 1')
+    expect(result.content).toContain('[邮件模板]')
+    expect(result.content).toContain('tpl_mail_1')
+    expect(result.metadata.emailCount).toBe(1)
+    expect(result.metadata.count).toBe(2)
+  })
+
+  it('returns email template detail by id', async () => {
+    const result = await toolboxHandler({ action: 'template', template_id: 'tpl_mail_1' }, context())
+    expect(result.success).toBe(true)
+    expect(result.content).toBe('<p>{{name}} 你好</p>')
+    expect(result.metadata.source).toBe('email')
+    expect(result.metadata.to).toEqual(['team@example.com'])
+    expect(result.metadata.format).toBe('html')
+  })
+
+  it('reports unknown ids and tolerates a missing email store', async () => {
+    expect((await toolboxHandler({ action: 'template', template_id: 'nope' }, context())).success).toBe(false)
+    const legacy = await toolboxHandler({ action: 'template', query: '周报' }, {})
+    expect(legacy.success).toBe(true)
+    expect(legacy.metadata.emailCount).toBe(0)
+  })
+})
+
+describe('sql-script skill', () => {
+  const baseContext = (overrides = {}) => ({
+    log,
+    generateSQLFile: vi.fn(async () => ({
+      success: true,
+      filename: '001_add_users.sql',
+      filePath: '/tmp/a/001_add_users.sql',
+      targetPath: '/tmp/a'
+    })),
+    executeDictionarySql: vi.fn(async () => ({
+      success: true,
+      message: '字典已生成',
+      filename: 'dict.sql',
+      file_path: '/tmp/dict.sql',
+      translations: { 状态: 'STATUS' },
+      sql_content: 'INSERT INTO t_dictionary'
+    })),
+    executeFunctionGroupSql: vi.fn(async () => ({
+      success: true,
+      message: '权限组已生成',
+      filename: 'group.sql',
+      file_path: '/tmp/group.sql',
+      translations: { 用户管理: 'UserManage' },
+      sql_content: 'INSERT INTO t_function'
+    })),
+    getConfig: vi.fn(() => ({
+      sql_generator: {
+        databases: ['order_db'],
+        script_types: [{ name: 'DDL', description: '结构变更' }],
+        developer: { ch_name: '张三', en_name: 'zhangsan' }
+      }
+    })),
+    ...overrides
+  })
+
+  it('routes script generation through generateSQLFile', async () => {
+    const context = baseContext()
+    const result = await sqlScriptHandler(
+      {
+        action: 'script',
+        database: 'order_db',
+        operate_type: 'PUBLISH',
+        script_type: 'DDL',
+        dir_name: 'add-users',
+        usage: '添加用户表'
+      },
+      context
+    )
+
+    expect(result.success).toBe(true)
+    expect(result.metadata.action).toBe('script')
+    expect(context.generateSQLFile).toHaveBeenCalledWith({
+      database: 'order_db',
+      operateType: 'PUBLISH',
+      scriptType: 'DDL',
+      dirName: 'add-users',
+      usage: '添加用户表'
+    })
+  })
+
+  it('routes dictionary batches and function groups', async () => {
+    const context = baseContext()
+    const batch = await sqlScriptHandler(
+      { action: 'dictionary', dict_list: [{ dict_name: '状态', dict_values: [{ name: '启用', sort: 1, status: 1 }] }] },
+      context
+    )
+    expect(batch.success).toBe(true)
+    expect(batch.metadata.action).toBe('dictionary')
+
+    const group = await sqlScriptHandler({ action: 'function_group', function_groups: [] }, context)
+    expect(group.success).toBe(true)
+    expect(group.metadata.action).toBe('function_group')
+  })
+
+  it('rejects unknown actions and missing dictionary arguments', async () => {
+    const context = baseContext()
+    const unknown = await sqlScriptHandler({ action: 'drop' }, context)
+    expect(unknown.success).toBe(false)
+
+    const missing = await sqlScriptHandler({ action: 'dictionary' }, context)
+    expect(missing.success).toBe(false)
+    expect(missing.error).toContain('dict_list')
+
+    const config = await sqlScriptHandler({ action: 'config' }, context)
+    expect(config.success).toBe(true)
+    expect(config.metadata.action).toBe('config')
   })
 })
 
@@ -303,12 +440,9 @@ describe('db-schema skill', () => {
     expect(database.getTableStructure).toHaveBeenCalledWith('main', 'fallback_db', 'user')
   })
 
-  it('quotes identifiers and escapes backticks in SHOW statements', async () => {
+  it('reads the create statement through the object definition service', async () => {
     const database = createDatabase({
-      executeQuery: vi.fn(async () => ({
-        success: true,
-        rows: [{ 'Create Table': 'CREATE TABLE `a``b` (id int)' }]
-      }))
+      getObjectDefinition: vi.fn(async () => ({ success: true, ddl: 'CREATE TABLE `a``b` (id int)' }))
     })
 
     const result = await dbSchemaHandler(
@@ -322,7 +456,78 @@ describe('db-schema skill', () => {
     )
 
     expect(result.success).toBe(true)
-    expect(database.executeQuery.mock.calls[0][1]).toBe('SHOW CREATE TABLE `demo`.`a``b`')
+    expect(result.metadata.create_sql).toBe('CREATE TABLE `a``b` (id int)')
+    expect(database.getObjectDefinition).toHaveBeenCalledWith('main', 'demo', 'table', 'a`b')
+  })
+
+  it('quotes identifiers when reading MySQL column details', async () => {
+    const database = createDatabase({
+      executeQuery: vi.fn(async () => ({
+        success: true,
+        rows: [{ Field: 'id', Type: 'int', Null: 'NO', Key: 'PRI', Default: null, Extra: '', Privileges: 'select' }]
+      }))
+    })
+
+    const result = await dbSchemaHandler(
+      {
+        action: 'show_columns',
+        connection_name: 'main',
+        database: 'demo',
+        table_name: 'a`b'
+      },
+      { log, database }
+    )
+
+    expect(result.success).toBe(true)
+    expect(database.executeQuery.mock.calls[0][1]).toBe('SHOW FULL COLUMNS FROM `demo`.`a``b`')
+  })
+
+  it('resolves the engine and skips MySQL-only lookups for PostgreSQL', async () => {
+    const database = createDatabase({
+      getConnectionEngine: vi.fn(() => 'postgres'),
+      getTableStructure: vi.fn(async () => ({
+        success: true,
+        fields: [
+          {
+            name: 'id',
+            columnType: 'integer',
+            nullable: false,
+            columnKey: 'PRI',
+            defaultValue: null,
+            extra: '',
+            comment: ''
+          }
+        ]
+      })),
+      getTableMeta: vi.fn(async () => ({
+        success: true,
+        indexes: [{ name: 'PRIMARY', unique: true, primary: true, columns: ['id'] }]
+      }))
+    })
+
+    const describe = await dbSchemaHandler(
+      { action: 'describe', connection_name: 'main', table_name: 'user' },
+      { log, database }
+    )
+    expect(describe.success).toBe(true)
+    expect(describe.metadata.engine).toBe('postgres')
+    expect(database.executeQuery).not.toHaveBeenCalled()
+    expect(database.getTableStructure).toHaveBeenCalledWith('main', '', 'user')
+
+    const columns = await dbSchemaHandler(
+      { action: 'show_columns', connection_name: 'main', table_name: 'user' },
+      { log, database }
+    )
+    expect(columns.success).toBe(true)
+    expect(columns.content).toContain('| id | integer | NO | PRI |')
+
+    const indexes = await dbSchemaHandler(
+      { action: 'show_indexes', connection_name: 'main', table_name: 'user' },
+      { log, database }
+    )
+    expect(indexes.success).toBe(true)
+    expect(indexes.content).toContain('类型: PRIMARY')
+    expect(database.getTableMeta).toHaveBeenCalledWith('main', '', 'user')
   })
 
   it('reports missing default database and empty structures', async () => {

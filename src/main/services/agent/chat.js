@@ -24,7 +24,7 @@ import { createFallbackProviders } from '../ai/fallback.js'
 import { getSkillsManager, initSkills } from '../extensions/skills.js'
 import { addMemory, buildMemoryPrompt, getMemoryOverview } from './memory.js'
 import { getProviderConfig, resolveScenarioRoute } from './providerRoutes.js'
-import { buildContextSummaryBlock, buildSystemPrompt, extractLastUserText, selectToolsForIntent } from './prompts.js'
+import { buildContextSummaryBlock, buildSystemPrompt, extractLastUserText } from './prompts.js'
 import { buildRepoMap } from './repoMap.js'
 import { collectRemainingSteps, computeIterationBudget } from './budget.js'
 import { recordUsageCost } from '../ai/budget.js'
@@ -745,7 +745,7 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
 
 async function chatWithTools(messages, options = {}) {
   const toolsEnabled = options.toolsEnabled !== false
-  const tools = toolsEnabled ? selectToolsForIntent(options.tools || (await getAllToolDefinitions()), messages) : []
+  const tools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(messages))
   const behavior = getAiBehavior()
   const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
@@ -865,9 +865,7 @@ export async function chatStream(messages, options = {}, onChunk) {
   const model = options.model || provider.getDefaultModel()
   const safeMessages = sanitizeMessagesForModel(messages, provider, model)
   if (typeof options.trace?.setGoal === 'function') options.trace.setGoal(extractLastUserText(safeMessages))
-  const allTools = toolsEnabled
-    ? selectToolsForIntent(options.tools || (await getAllToolDefinitions()), safeMessages)
-    : []
+  const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(safeMessages))
   const behavior = getAiBehavior()
   const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
