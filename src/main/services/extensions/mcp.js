@@ -6,6 +6,7 @@ import { t } from '../i18n.js'
 import { log } from '../../utils'
 import { getConfig } from '../config.js'
 import { buildMcpToolName, isMcpToolName, normalizeMcpServers, parseMcpToolName } from '../../../shared/mcp.js'
+import { pickMailDraftTool, pickMailSendTool } from '../../../shared/emailTemplates.js'
 import { getNetworkEnv, netFetch } from '../network.js'
 import { getDataDir } from '../../utils/path'
 import { clearMcpAuditLog as clearAuditLog, getMcpAuditLog as getAuditLog, recordMcpToolCall } from './mcpAudit.js'
@@ -1017,6 +1018,16 @@ export function getMcpSkill(name) {
 
 export async function callMcpTool(name, args) {
   return await manager.callTool(name, args)
+}
+
+// 供邮件模板发送使用：只在已连接、已启用的 MCP 工具里挑选
+export function findMailSendTool() {
+  return pickMailSendTool(Array.from(manager.toolIndex.values()))
+}
+
+// 供邮件模板存草稿使用：仅挑选具备草稿写入语义的 MCP 工具
+export function findMailDraftTool() {
+  return pickMailDraftTool(Array.from(manager.toolIndex.values()))
 }
 
 export function getMcpAuditLog(options) {

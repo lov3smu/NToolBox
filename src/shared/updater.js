@@ -11,3 +11,17 @@ export function normalizeUpdateCheckInterval(value) {
   const num = Number(value)
   return UPDATE_CHECK_INTERVALS.includes(num) ? num : DEFAULT_UPDATE_CHECK_INTERVAL_HOURS
 }
+
+const VERSION_PATTERN = /^[0-9][0-9A-Za-z.+-]{0,31}$/
+
+export function normalizeUpdateSkipVersion(value) {
+  if (typeof value !== 'string') return ''
+  const version = value.trim().replace(/^v/i, '')
+  return VERSION_PATTERN.test(version) ? version : ''
+}
+
+export function isSkippedUpdateVersion(version, skipVersion) {
+  const current = normalizeUpdateSkipVersion(String(version ?? ''))
+  const skipped = normalizeUpdateSkipVersion(skipVersion)
+  return Boolean(current) && current === skipped
+}

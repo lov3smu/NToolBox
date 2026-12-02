@@ -1,11 +1,11 @@
 {
   "name": "db-schema",
-  "version": "1.3.0",
-  "description": "查询 MySQL 表结构：字段、建表语句、索引、字段详情。只返回真实结构，表不存在时如实报错，不得编造字段。",
+  "version": "1.4.0",
+  "description": "查询表结构（MySQL/PostgreSQL/SQLite）：字段、建表语句、索引、字段详情。只返回真实结构，表不存在时如实报错，不得编造字段。",
   "author": "system",
   "type": "builtin",
   "category": "database",
-  "tags": ["数据库", "表结构", "MySQL"],
+  "tags": ["数据库", "表结构", "多引擎"],
   "icon": "database",
   "parameters": {
     "type": "object",

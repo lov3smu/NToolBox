@@ -42,6 +42,7 @@ import { openFile, openFolder } from '../../services/fileOpener.js'
 import { setAutoStart, getAutoStart } from '../../services/autostart.js'
 import {
   checkForUpdates,
+  skipUpdateVersion,
   startAutoUpdateCheck,
   getUpdateReleases,
   downloadUpdate,
@@ -350,6 +351,8 @@ export function registerAppHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.getUpdateReleases, async () => await getUpdateReleases())
+
+  handle(IPC_CHANNELS.skipUpdateVersion, async (_event, version) => await skipUpdateVersion(version))
 
   handle(IPC_CHANNELS.downloadUpdate, async (event) => {
     const senderWindow = BrowserWindow.fromWebContents(event.sender)

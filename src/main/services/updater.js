@@ -1,8 +1,12 @@
 import { app } from 'electron'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { log } from '../utils'
-import { getConfig } from './config'
-import { normalizeUpdateCheckInterval } from '../../shared/updater.js'
+import { getConfig, patchConfig } from './config'
+import {
+  isSkippedUpdateVersion,
+  normalizeUpdateCheckInterval,
+  normalizeUpdateSkipVersion
+} from '../../shared/updater.js'
 import { netFetch } from './network.js'
 import { getUpdateFeedUrl } from '../../shared/network.js'
 import { IPC_EVENTS } from '../../shared/ipc'
@@ -16,6 +20,8 @@ autoUpdater.autoDownload = false
 autoUpdater.allowPrerelease = false
 
 let updateCheckInterval = null
+let initialCheckTimer = null
+let initialCheckDone = false
 let targetWindow = null
 let downloadCancellation = null
 let downloadCancelled = false
@@ -23,6 +29,7 @@ let manualCheck = false
 let initialized = false
 
 const RELEASES_TIMEOUT = 12000
+const INITIAL_CHECK_DELAY = 30 * 1000
 
 let updateState = {
   phase: 'idle',
@@ -136,6 +143,11 @@ function initUpdater() {
 
   autoUpdater.on('update-available', (info) => {
     log.info('发现新版本:', info.version)
+    if (!manualCheck && isSkippedUpdateVersion(info.version, getConfig().update?.skip_version)) {
+      log.info('该版本已被跳过，不再提醒:', info.version)
+      publish({ phase: 'idle', ...describeInfo(info), progress: null, error: '' })
+      return
+    }
     publish({ phase: 'available', ...describeInfo(info), progress: null, error: '' }, { open: true })
     if (!manualCheck) {
       void notify('update_found', {
@@ -245,6 +257,18 @@ export async function checkForUpdates(manual = true, win = null) {
   }
 }
 
+export async function skipUpdateVersion(version = '') {
+  const target = normalizeUpdateSkipVersion(String(version || updateState.latestVersion || ''))
+  if (!target) return { success: false, error: t('无法识别要跳过的版本') }
+
+  const saved = await patchConfig({ update: { skip_version: target } })
+  if (!saved) return { success: false, error: t('保存跳过版本失败') }
+
+  log.info('已跳过版本:', target)
+  publish({ phase: 'idle', progress: null, error: '' })
+  return { success: true, version: target }
+}
+
 export async function downloadUpdate(win = null) {
   initUpdater()
   setTargetWindow(win)
@@ -298,6 +322,7 @@ export function installUpdate() {
 
 export function startAutoUpdateCheck(mainWindow) {
   if (updateCheckInterval) clearInterval(updateCheckInterval)
+  updateCheckInterval = null
 
   const config = getConfig()
   if (config.update.auto_update && app.isPackaged) {
@@ -309,8 +334,21 @@ export function startAutoUpdateCheck(mainWindow) {
       },
       hours * 60 * 60 * 1000
     )
+    if (!initialCheckDone && !initialCheckTimer) {
+      initialCheckTimer = setTimeout(() => {
+        initialCheckTimer = null
+        initialCheckDone = true
+        log.info('启动后首次检查更新')
+        checkForUpdates(false, mainWindow)
+      }, INITIAL_CHECK_DELAY)
+      initialCheckTimer.unref?.()
+    }
     log.info(`已启动定时更新检查，间隔: ${hours} 小时`)
   } else {
+    if (initialCheckTimer) {
+      clearTimeout(initialCheckTimer)
+      initialCheckTimer = null
+    }
     log.info('定时更新检查未开启')
   }
 }

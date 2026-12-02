@@ -37,12 +37,31 @@ export function needsApprovalForPolicy(level, policy) {
 
 export const AI_TOOL_ALLOWLIST_MAX = 200
 
+const LEGACY_TOOL_NAMES = Object.freeze({
+  'dictionary-sql': 'sql-script',
+  'function-group-sql': 'sql-script',
+  'sql-config': 'sql-script',
+  'json-format': 'toolbox',
+  'yaml-validate': 'toolbox',
+  'sql-optimize': '',
+  'code-review': '',
+  'code-generate': '',
+  'api-design': '',
+  'doc-generate': ''
+})
+
+function migrateToolName(name) {
+  return Object.hasOwn(LEGACY_TOOL_NAMES, name) ? LEGACY_TOOL_NAMES[name] : name
+}
+
 export function normalizeToolAllowlist(value) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
   const result = []
   for (const item of value) {
-    const name = typeof item === 'string' ? item.trim() : ''
+    const raw = typeof item === 'string' ? item.trim() : ''
+    if (!raw) continue
+    const name = migrateToolName(raw)
     if (!name || seen.has(name)) continue
     seen.add(name)
     result.push(name)

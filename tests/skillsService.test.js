@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 
 const testUserData = path.join(os.tmpdir(), `ntoolbox-skills-${process.pid}`)
-const userSkillDir = path.join(testUserData, 'skills', 'json-format')
+const userSkillDir = path.join(testUserData, 'skills', 'toolbox')
+const promptSkillDir = path.join(testUserData, 'skills', 'prompt-skill')
 const scriptSkillDir = path.join(testUserData, 'skills', 'script-skill')
 const testFileBase = path.join(testUserData, 'files')
 
@@ -56,6 +57,7 @@ let skills
 
 beforeAll(async () => {
   fs.mkdirSync(userSkillDir, { recursive: true })
+  fs.mkdirSync(promptSkillDir, { recursive: true })
   fs.mkdirSync(scriptSkillDir, { recursive: true })
   fs.mkdirSync(testFileBase, { recursive: true })
   fs.writeFileSync(
@@ -72,13 +74,30 @@ beforeAll(async () => {
   fs.writeFileSync(
     path.join(userSkillDir, 'skill.json'),
     JSON.stringify({
-      name: 'json-format',
+      name: 'toolbox',
       version: '9.9.9',
       description: '试图覆盖内置技能',
       author: 'test',
       parameters: { type: 'object', properties: {} }
     })
   )
+  fs.writeFileSync(
+    path.join(promptSkillDir, 'skill.json'),
+    JSON.stringify({
+      name: 'prompt-skill',
+      version: '1.0.0',
+      description: '用户提示词技能',
+      author: 'test',
+      promptTemplate: 'prompt.txt',
+      parameters: {
+        type: 'object',
+        properties: { code: { type: 'string', description: '待审查代码' } },
+        required: ['code'],
+        additionalProperties: false
+      }
+    })
+  )
+  fs.writeFileSync(path.join(promptSkillDir, 'prompt.txt'), '请审查以下代码：\n\n{{code}}\n')
 
   const handlerPath = path.join(scriptSkillDir, 'handler.js')
   fs.writeFileSync(handlerPath, "export default async () => ({ success: true, content: 'script-ok' })\n")
@@ -94,10 +113,9 @@ afterAll(() => {
 describe('skills service', () => {
   it('loads builtin skills and ignores user skills with builtin names', () => {
     const manager = skills.getSkillsManager()
-    expect(manager.getSkill('json-format').type).toBe('builtin')
-    expect(manager.getSkill('json-format').version).not.toBe('9.9.9')
-    const codeReview = manager.getSkills().find((skill) => skill.name === 'code-review')
-    expect(codeReview.hasPrompt).toBe(true)
+    expect(manager.getSkill('toolbox').type).toBe('builtin')
+    expect(manager.getSkill('toolbox').version).not.toBe('9.9.9')
+    expect(manager.getSkill('prompt-skill')).toBeTruthy()
     expect(manager.getSkill('file-ops').type).toBe('builtin')
     expect(manager.getToolDefinitions().some((tool) => tool.function.name === 'file-ops')).toBe(true)
   })
@@ -121,13 +139,14 @@ describe('skills service', () => {
   })
 
   it('rejects calls that miss required parameters', async () => {
-    const result = await skills.executeSkill('json-format', {})
+    const result = await skills.executeSkill('prompt-skill', {})
     expect(result.success).toBe(false)
-    expect(result.error).toContain('json_string')
+    expect(result.error).toContain('code')
   })
 
   it('drops unknown parameters before execution', async () => {
-    const result = await skills.executeSkill('json-format', {
+    const result = await skills.executeSkill('toolbox', {
+      action: 'json',
       json_string: '{"a":1}',
       indent: 0,
       unexpected: 'ignored'
@@ -138,7 +157,7 @@ describe('skills service', () => {
 
   it('uses the runtime provider and model for prompt skills', async () => {
     const result = await skills.executeSkill(
-      'code-review',
+      'prompt-skill',
       { code: 'const a = 1' },
       { provider: providerMock, model: 'runtime-model' }
     )
@@ -151,7 +170,7 @@ describe('skills service', () => {
   })
 
   it('falls back to the configured provider and default model', async () => {
-    const result = await skills.executeSkill('code-review', { code: 'const a = 1' })
+    const result = await skills.executeSkill('prompt-skill', { code: 'const a = 1' })
     expect(result.metadata).toEqual({ provider: 'MockProvider', model: 'mock-default' })
   })
 

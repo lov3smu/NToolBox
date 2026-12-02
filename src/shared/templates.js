@@ -1,3 +1,5 @@
+import { matchKeyword } from './keywordMatch.js'
+
 export const TEMPLATE_CATEGORIES = Object.freeze([
   { id: 'docs', name: '通用文档' },
   { id: 'config', name: '开发配置' },
@@ -336,15 +338,10 @@ export function fillTemplate(content, values = {}) {
 }
 
 export function filterTemplates(templates, query, category) {
-  const keyword = typeof query === 'string' ? query.trim().toLowerCase() : ''
   const targetCategory = typeof category === 'string' && category !== 'all' ? category : ''
   return templates.filter((template) => {
     if (targetCategory && template.category !== targetCategory) return false
-    if (!keyword) return true
-    const haystack = [template.name, template.description, ...(template.tags || []), template.content]
-      .join('\n')
-      .toLowerCase()
-    return haystack.includes(keyword)
+    return matchKeyword([template.name, template.description, template.content, ...(template.tags || [])], query)
   })
 }
 

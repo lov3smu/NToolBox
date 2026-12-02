@@ -57,6 +57,45 @@ describe('CLI 命令归一化', () => {
     expect(normalizeCliCommand('db', { action: 'query', connection: 'local' }).ok).toBe(false)
   })
 
+  it('sql-template 归一化到 sql-script 模板动作', () => {
+    expect(normalizeCliCommand('sql-template', { action: 'list', status: 'active', query: '冻结' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'sql-script',
+      params: { action: 'template', template_action: 'list', status: 'active', query: '冻结' }
+    })
+    expect(normalizeCliCommand('sql-template', { action: 'list' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'sql-script',
+      params: { action: 'template', template_action: 'list' }
+    })
+    expect(
+      normalizeCliCommand('sql-template', {
+        action: 'generate',
+        id: 'tpl_abc123',
+        intent: '冻结用户 42',
+        values: { 用户ID: '42' },
+        allow_draft: true
+      })
+    ).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'sql-script',
+      params: {
+        action: 'template',
+        template_action: 'generate',
+        template_id: 'tpl_abc123',
+        intent: '冻结用户 42',
+        template_values: { 用户ID: '42' },
+        allow_draft: true
+      }
+    })
+    expect(normalizeCliCommand('sql-template', { action: 'generate' }).ok).toBe(false)
+    expect(normalizeCliCommand('sql-template', { action: 'learn' }).ok).toBe(false)
+    expect(normalizeCliCommand('sql-template', {}).ok).toBe(false)
+  })
+
   it('db export 归一化为只读导出命令', () => {
     expect(normalizeCliCommand('db', { action: 'export', connection: 'local', table: 'users', out: '-' })).toEqual({
       ok: true,

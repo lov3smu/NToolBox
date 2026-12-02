@@ -229,6 +229,11 @@ export default {
   '暂无更新日志。': 'No changelog yet.',
   稍后: 'Later',
   立即下载: 'Download now',
+  跳过本次更新: 'Skip this version',
+  '已跳过 v{version}，该版本不再自动提醒': 'Skipped v{version}; this version will not be reminded automatically.',
+  跳过版本失败: 'Failed to skip this version',
+  '跳过本次更新后，该版本不再自动提醒，发布下一个版本时会再次提示':
+    'After skipping, this version will not be reminded automatically again until the next release.',
   取消下载: 'Cancel download',
   '下载中 {percent}%': 'Downloading {percent}%',
   立即重启安装: 'Restart & install',

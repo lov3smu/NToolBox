@@ -121,6 +121,26 @@
         </aside>
       </div>
 
+      <section v-if="sqlContent.trim()" class="panel sql-body-panel">
+        <div class="panel-header">
+          <span class="panel-title">{{ t('SQL 内容') }}</span>
+          <span class="panel-hint">{{ t('来自模板的 SQL，生成脚本时会写入占位处') }}</span>
+          <div class="sql-body-actions">
+            <CopyButton
+              :text="sqlContent"
+              :label="t('复制内容')"
+              :success-message="t('已复制模板内容')"
+              variant="secondary"
+              size="sm"
+            />
+            <AppButton size="sm" @click="sqlContent = ''">{{ t('清空') }}</AppButton>
+          </div>
+        </div>
+        <div class="panel-body">
+          <AppTextarea v-model="sqlContent" size="sm" mono :rows="8" spellcheck="false" />
+        </div>
+      </section>
+
       <section v-if="result" class="panel result-panel" :class="result.success ? 'is-success' : 'is-error'">
         <div class="panel-header">
           <span class="panel-title">{{ t('生成结果') }}</span>
@@ -188,9 +208,10 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useAutoDirName, useConfig } from '@/composables'
+import { useAutoDirName, useConfig, useSendReceiver } from '@/composables'
 import PageLayout from '@/layouts/PageLayout.vue'
 import FileExplorer from '@/components/FileExplorer.vue'
+import CopyButton from '@/components/CopyButton.vue'
 import { joinPath } from '@/utils/path'
 import { generateScript, openFile as apiOpenFile, openFolder as apiOpenFolder } from '@/api'
 import { t } from '@/i18n'
@@ -198,6 +219,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppSelect from '@/components/AppSelect.vue'
 import AppSwitch from '@/components/AppSwitch.vue'
+import AppTextarea from '@/components/AppTextarea.vue'
 
 const LAST_DIR_NAME_KEY = 'sqlGeneratorLastDirName'
 
@@ -239,7 +261,17 @@ const database = ref('')
 const scriptType = ref('')
 const loading = ref(false)
 const result = ref(null)
+const sqlContent = ref('')
 const scriptManagerRef = ref(null)
+
+useSendReceiver(
+  '/sql-generator',
+  ref(true),
+  (resource) => {
+    if (resource.kind === 'text') sqlContent.value = resource.text
+  },
+  'sql'
+)
 
 const databases = computed(() => config.value?.sql_generator.databases || [])
 const scriptTypes = computed(() => config.value?.sql_generator.script_types || [])
@@ -310,7 +342,8 @@ async function generate() {
       usage: usage.value.trim(),
       database: database.value,
       scriptType: scriptType.value,
-      dirName: finalDirName
+      dirName: finalDirName,
+      content: sqlContent.value.trim() ? sqlContent.value : ''
     })
     result.value = res
     if (res?.success) {
@@ -714,6 +747,27 @@ watch(config, () => {
 .result-panel {
   flex-shrink: 0;
   margin-top: 14px;
+}
+
+.sql-body-panel {
+  flex-shrink: 0;
+  margin-top: 14px;
+}
+
+.sql-body-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.sql-body-panel .panel-header {
+  flex-wrap: wrap;
+}
+
+.sql-body-panel :deep(textarea) {
+  min-height: 140px;
+  resize: vertical;
 }
 
 .result-panel.is-success {

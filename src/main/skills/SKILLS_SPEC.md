@@ -167,35 +167,34 @@ const manager = getSkillsManager()
 
 manager.getSkills() // 展示用列表
 manager.getToolDefinitions() // function calling 定义（只含 name/description/parameters）
-await executeSkill('code-review', { code }, { provider, model }) // 第三个参数可选
+await executeSkill('timestamp', { timestamp: 1704067200 }, { timezone: 'Asia/Shanghai' }) // 第三个参数可选
 ```
 
 ## 内置 Skills
 
-| 名称               | 执行方式 | 说明                                                  |
-| ------------------ | -------- | ----------------------------------------------------- |
-| db-connect         | handler  | 列出/测试/建立/断开数据库连接                         |
-| db-query           | handler  | 列出数据库、表，执行只读 SQL                          |
-| db-schema          | handler  | 表结构、建表语句、索引、字段详情                      |
-| dictionary-sql     | handler  | 生成字典配置 SQL                                      |
-| function-group-sql | handler  | 生成功能权限组 SQL                                    |
-| sql-script         | handler  | 生成规范命名的 SQL 脚本文件                           |
-| sql-optimize       | prompt   | SQL 性能优化建议                                      |
-| sql-config         | handler  | 读取脚本生成配置                                      |
-| code-review        | prompt   | 代码质量/安全/性能审查                                |
-| code-generate      | prompt   | 按需求生成代码                                        |
-| api-design         | prompt   | 设计 RESTful/GraphQL/RPC API                          |
-| doc-generate       | prompt   | 生成行内注释、API 文档或 README                       |
-| password           | handler  | 密码学安全随机密码                                    |
-| timestamp          | handler  | 时间戳与日期互转，支持时区                            |
-| cron               | handler  | 生成 5 段 Cron 表达式                                 |
-| file-ops           | handler  | 在 base_path 内列出、读写、复制、移动、删除、搜索文件 |
-| json-format        | handler  | 格式化/校验 JSON                                      |
-| yaml-validate      | handler  | 使用 js-yaml 校验 YAML                                |
+| 名称             | 执行方式 | 说明                                                                                                   |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| db-connect       | handler  | 列出/测试/建立/断开数据库连接                                                                          |
+| db-query         | handler  | 列出数据库、表，执行只读 SQL（MySQL/PostgreSQL/SQLite）                                                |
+| db-schema        | handler  | 表结构、建表语句、索引、字段详情（MySQL/PostgreSQL/SQLite）                                            |
+| sql-script       | handler  | SQL 脚本：script 生成脚本文件、dictionary 字典配置、function_group 功能权限组、config 读取脚本生成配置 |
+| file-ops         | handler  | 在 base_path 内列出、读写、精确替换、复制、移动、删除、搜索文件                                        |
+| run-command      | handler  | 在受限白名单内运行测试/lint/git 只读命令                                                               |
+| code-exec        | handler  | 沙箱内执行 JavaScript 代码                                                                             |
+| web-fetch        | handler  | 安全读取公开网页/API 文本                                                                              |
+| web-search       | handler  | 联网搜索公开网页                                                                                       |
+| knowledge-search | handler  | 检索外挂知识库                                                                                         |
+| memory           | handler  | 长期记忆的检索、保存、修改与删除                                                                       |
+| result-read      | handler  | 分页读取被预算截断的工具结果全文                                                                       |
+| subagent         | handler  | 委派只读调查子任务                                                                                     |
+| toolbox          | handler  | 编码/解码、文本转换、正则测试、文本对比、模板查询、JSON 格式化与 YAML 校验                             |
+| timestamp        | handler  | 时间戳与日期互转，支持时区                                                                             |
+| cron             | handler  | 生成 5 段 Cron 表达式                                                                                  |
+| password         | handler  | 密码学安全随机密码                                                                                     |
 
 ## 最佳实践
 
-1. **命名**：小写字母、数字、连字符，如 `code-review`。
+1. **命名**：小写字母、数字、连字符，如 `sql-script`。
 2. **描述**：一句话写清能力、触发词和禁止事项；不要写成长篇规则。
 3. **参数**：必填尽量少，默认值写进 schema，数值参数给出 `minimum`/`maximum`。
 4. **错误**：失败返回 `success: false` 与可执行的 `error`，不要编造结果。

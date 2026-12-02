@@ -92,6 +92,7 @@ export default defineConfig(({ command }) => ({
           'electron',
           'electron-log',
           'electron-updater',
+          'better-sqlite3',
           'fs',
           'path',
           'child_process',
