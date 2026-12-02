@@ -106,11 +106,8 @@ export class SqliteClient {
       entry.reject(new Error('SQLite worker 不可用'))
     }
     this.pending.clear()
-    try {
-      worker?.terminate()
-    } catch {
-      // worker 已退出
-    }
+    if (!worker) return Promise.resolve()
+    return worker.terminate().catch(() => {})
   }
 
   _handleFatal(error) {
@@ -213,8 +210,7 @@ export class SqliteClient {
       } catch {
         // worker 已失效，直接终止
       }
-      this._resetWorker()
-      this.worker = null
+      await this._resetWorker()
     }
     if (this.inline) {
       try {

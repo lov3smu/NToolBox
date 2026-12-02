@@ -70,7 +70,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await storage?.closeStorage()
-  fs.rmSync(tempRoot, { recursive: true, force: true })
+  fs.rmSync(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 })
 
 describe('database audit log service', () => {
