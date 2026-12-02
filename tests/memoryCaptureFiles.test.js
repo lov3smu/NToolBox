@@ -113,7 +113,7 @@ describe('真实 Provider 链路自动沉淀记忆', () => {
   afterEach(async () => {
     const { closeStorage } = await import('../src/main/services/sqlite/index.js')
     await closeStorage()
-    if (state.userDataDir) fs.rmSync(state.userDataDir, { recursive: true, force: true })
+    if (state.userDataDir) fs.rmSync(state.userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   })
 
   it('流式对话结束后写入全局与项目记忆文件', async () => {
