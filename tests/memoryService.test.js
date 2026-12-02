@@ -50,7 +50,7 @@ describe('memory service', () => {
   afterEach(async () => {
     const { closeStorage } = await import('../src/main/services/sqlite/index.js')
     await closeStorage()
-    fs.rmSync(state.userDataDir, { recursive: true, force: true })
+    fs.rmSync(state.userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   })
 
   it('stores global and project memory with workspace isolation', async () => {
