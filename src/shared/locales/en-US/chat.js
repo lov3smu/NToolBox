@@ -356,6 +356,19 @@ export default {
   已允许: 'Allowed',
   已拒绝: 'Denied',
   已失效: 'Expired',
+  已超时未确认: 'Timed out without confirmation',
+  已随任务停止: 'Stopped with the task',
+  等待超时: 'Timing out',
+  '剩余 {count}s': '{count}s left',
+
+  // Run summary & notices
+  系统: 'System',
+  调整轮次与时长: 'Adjust iterations & time limit',
+  '已停止 · 可继续': 'Stopped · can continue',
+  '停止（Esc）': 'Stop (Esc)',
+  '已运行 {time}': 'Elapsed {time}',
+  '上限 {time}': 'Limit {time}',
+  即将到达时限: 'Approaching the time limit',
 
   // Run trace panel
   '筛选目标、模型、工作区或终止原因': 'Filter by goal, model, workspace, or termination',

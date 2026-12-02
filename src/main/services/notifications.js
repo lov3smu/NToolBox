@@ -43,12 +43,17 @@ function broadcast(record, unread) {
   }
 }
 
-async function showSystemNotification(electron, { title, body, silent }) {
+async function showSystemNotification(electron, { title, body, silent, target }) {
   const Notification = electron?.Notification
   if (typeof Notification !== 'function' || Notification.isSupported?.() === false) return false
   try {
     const notification = new Notification({ title, body, ...(silent ? { silent: true } : {}) })
-    notification.on?.('click', () => focusMainWindow(electron.BrowserWindow))
+    notification.on?.('click', () => {
+      focusMainWindow(electron.BrowserWindow)
+      if (!target) return
+      const win = electron.BrowserWindow?.getAllWindows?.().find((item) => !item.isDestroyed())
+      win?.webContents.send(IPC_EVENTS.navigateTo, target)
+    })
     notification.show()
     return true
   } catch (error) {
@@ -57,14 +62,14 @@ async function showSystemNotification(electron, { title, body, silent }) {
   }
 }
 
-export async function notify(key, { title, body, silent = false, level } = {}) {
+export async function notify(key, { title, body, silent = false, level, target = '' } = {}) {
   const channel = getNotificationChannel(key)
   if (channel === 'off') return false
 
   const electron = await loadElectron()
   let record = null
   try {
-    record = await addNotification({ kind: key, level: level || getNotificationLevel(key), title, body })
+    record = await addNotification({ kind: key, level: level || getNotificationLevel(key), title, body, target })
   } catch (error) {
     log.warn('写入通知中心失败:', error.message)
   }
@@ -78,7 +83,7 @@ export async function notify(key, { title, body, silent = false, level } = {}) {
   }
 
   if (channel !== 'system') return true
-  return showSystemNotification(electron, { title, body, silent })
+  return showSystemNotification(electron, { title, body, silent, target })
 }
 
 export async function listNotificationCenter(options) {

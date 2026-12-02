@@ -60,6 +60,7 @@ import {
   normalizeMcpToolGrants,
   normalizeScenarioModels,
   normalizeToolAllowlist,
+  normalizeToolLoading,
   normalizeToolPolicy
 } from '../../shared/aiBehavior.js'
 import {
@@ -406,6 +407,7 @@ function getDefaultConfigContent() {
         max_parallel_tools: normalizeAiAgentParallelTools(),
         scenario_models: normalizeScenarioModels(),
         tool_policy: normalizeToolPolicy('all'),
+        tool_loading: normalizeToolLoading(),
         tool_allowlist: normalizeToolAllowlist(),
         mcp_tool_grants: normalizeMcpToolGrants()
       },
@@ -573,6 +575,7 @@ function normalizeAiConfig(raw, defaults) {
       max_parallel_tools: normalizeAiAgentParallelTools(agent.max_parallel_tools),
       scenario_models: normalizeScenarioModels(agent.scenario_models),
       tool_policy: normalizeToolPolicy(agent.tool_policy),
+      tool_loading: normalizeToolLoading(agent.tool_loading),
       tool_allowlist: normalizeToolAllowlist(agent.tool_allowlist),
       mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants)
     },

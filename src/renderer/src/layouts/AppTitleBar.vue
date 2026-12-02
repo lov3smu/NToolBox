@@ -71,6 +71,18 @@
 
     <span class="titlebar-spacer" aria-hidden="true" />
 
+    <button
+      v-if="attention"
+      type="button"
+      class="attention-pill no-drag"
+      :class="attention.tone"
+      :title="attention.label"
+      @click="gotoChat"
+    >
+      <span class="attention-dot" :class="{ spin: attention.tone === 'running' }" aria-hidden="true" />
+      {{ attention.text }}
+    </button>
+
     <NotificationCenter />
 
     <WindowControls
@@ -101,7 +113,7 @@ import {
   windowToggleMaximize
 } from '@/api'
 import { openUpdateCenter } from '@/composables'
-import { useSidebar } from '@/composables'
+import { useChatAttention, useSidebar } from '@/composables'
 import { t } from '@/i18n'
 import { SETTINGS_PATH, getToolAccelerator, getToolByPath } from '@shared/navTools'
 import WindowControls from '@/components/WindowControls.vue'
@@ -112,6 +124,32 @@ const isDev = import.meta.env.DEV
 
 const router = useRouter()
 const { collapsed, toggleSidebar } = useSidebar()
+const chatAttention = useChatAttention()
+
+const attention = computed(() => {
+  if (chatAttention.approvals > 0) {
+    return {
+      tone: 'warning',
+      text: t('{count} 个操作待授权', { count: chatAttention.approvals }),
+      label: t('点击前往 AI 助手处理授权')
+    }
+  }
+  if (chatAttention.running) {
+    return { tone: 'running', text: t('AI 运行中'), label: t('AI 正在执行任务，点击查看') }
+  }
+  if (chatAttention.unread > 0) {
+    return {
+      tone: 'unread',
+      text: t('{count} 个会话未读', { count: chatAttention.unread }),
+      label: t('点击查看新任务')
+    }
+  }
+  return null
+})
+
+function gotoChat() {
+  router.push('/chat')
+}
 
 const historyState = ref(router.options.history.state || {})
 const removeHistoryListener = router.afterEach(() => {
@@ -570,5 +608,73 @@ async function selectItem(item) {
 .titlebar-spacer {
   flex: 1;
   min-width: 8px;
+}
+
+.attention-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+  font: inherit;
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.attention-pill:hover {
+  background: var(--shell-menu-hover-bg);
+}
+
+.attention-pill:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.attention-pill.warning {
+  border-color: rgba(var(--warning-rgb), 0.5);
+  color: var(--warning-color);
+}
+
+.attention-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.attention-pill.unread .attention-dot {
+  background: var(--warning-color);
+}
+
+.attention-pill.running .attention-dot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid rgba(var(--accent-rgb), 0.3);
+  border-top-color: var(--accent-color);
+  background: transparent;
+}
+
+.attention-pill .attention-dot.spin {
+  animation: attention-spin 0.9s linear infinite;
+}
+
+@keyframes attention-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attention-pill .attention-dot.spin {
+    animation-duration: 3s;
+  }
 }
 </style>

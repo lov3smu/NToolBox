@@ -14,6 +14,7 @@ import sqlScript from './sql-script/handler.js'
 import subagent from './subagent/handler.js'
 import timestamp from './timestamp/handler.js'
 import toolbox from './toolbox/handler.js'
+import toolSearch from './tool-search/handler.js'
 import webFetch from './web-fetch/handler.js'
 import webSearch from './web-search/handler.js'
 
@@ -35,6 +36,7 @@ export const builtinHandlers = {
   subagent,
   timestamp,
   toolbox,
+  'tool-search': toolSearch,
   'web-fetch': webFetch,
   'web-search': webSearch
 }

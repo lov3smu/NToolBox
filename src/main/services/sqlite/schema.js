@@ -262,5 +262,8 @@ export const MIGRATIONS = [
     payload TEXT NOT NULL DEFAULT '{}'
   );
   CREATE INDEX IF NOT EXISTS idx_email_templates_updated ON email_templates (updated_at DESC);
+  `,
+  `
+  ALTER TABLE notifications ADD COLUMN target TEXT NOT NULL DEFAULT '';
   `
 ]

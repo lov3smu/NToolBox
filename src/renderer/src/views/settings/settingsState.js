@@ -101,6 +101,7 @@ import {
 } from '@shared/network'
 import {
   TOOL_POLICY_OPTIONS,
+  TOOL_LOADING_MODE_OPTIONS,
   AI_TIMEOUT_OPTIONS,
   AI_COMPRESS_THRESHOLD_OPTIONS,
   AI_COMPRESS_KEEP_RECENT_OPTIONS,
@@ -118,6 +119,7 @@ import {
   AI_RETRY_BASE_DELAY_OPTIONS,
   AI_PRESETS,
   normalizeToolPolicy,
+  normalizeToolLoading,
   normalizeAiTimeout,
   normalizeAiRetryConfig,
   normalizeAiUsageConfig,
@@ -1392,6 +1394,11 @@ export function createSettingsState({ route, router }) {
   const toolPolicyHint = computed(
     () => TOOL_POLICY_OPTIONS.find((option) => option.value === toolPolicy.value)?.hint || ''
   )
+  const toolLoadingMode = ref('core')
+  const toolLoadingOptions = TOOL_LOADING_MODE_OPTIONS
+  const toolLoadingHint = computed(
+    () => TOOL_LOADING_MODE_OPTIONS.find((option) => option.value === toolLoadingMode.value)?.hint || ''
+  )
   const aiToolAllowlist = ref([])
   const aiMcpToolGrants = ref([])
   const scenarioModelOptions = computed(() =>
@@ -2067,6 +2074,7 @@ export function createSettingsState({ route, router }) {
     scenarioCompression.value = typeof scenarioModels.compression === 'string' ? scenarioModels.compression : ''
     scenarioInline.value = typeof scenarioModels.inline === 'string' ? scenarioModels.inline : ''
     toolPolicy.value = normalizeToolPolicy(config.ai.agent.tool_policy)
+    toolLoadingMode.value = normalizeToolLoading(config.ai.agent.tool_loading)
     aiToolAllowlist.value = normalizeToolAllowlist(config.ai.agent.tool_allowlist || [])
     aiMcpToolGrants.value = normalizeMcpToolGrants(config.ai.agent.mcp_tool_grants || [])
     aiTimeout.value = String(normalizeAiTimeout(config.ai.timeout))
@@ -2496,6 +2504,7 @@ export function createSettingsState({ route, router }) {
               inline: scenarioInline.value.trim()
             },
             tool_policy: normalizeToolPolicy(toolPolicy.value),
+            tool_loading: normalizeToolLoading(toolLoadingMode.value),
             tool_allowlist: normalizeToolAllowlist(aiToolAllowlist.value),
             mcp_tool_grants: normalizeMcpToolGrants(aiMcpToolGrants.value)
           },
@@ -2709,6 +2718,7 @@ export function createSettingsState({ route, router }) {
       toolResultRunKb.value,
       toolResultRetentionDays.value,
       toolPolicy.value,
+      toolLoadingMode.value,
       aiToolAllowlist.value,
       aiMcpToolGrants.value,
       databasePageSize.value,
@@ -3590,6 +3600,9 @@ export function createSettingsState({ route, router }) {
     toolPolicy,
     toolPolicyHint,
     toolPolicyOptions,
+    toolLoadingMode,
+    toolLoadingHint,
+    toolLoadingOptions,
     aiToolAllowlist,
     aiMcpToolGrants,
     toolResultMaxKb,

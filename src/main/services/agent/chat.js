@@ -34,6 +34,7 @@ import { trimToolMessagesForBudget } from './contextTrim.js'
 import { classifyToolRisk, needsApproval, summarizeToolArgs } from './toolPolicy.js'
 import {
   AI_AGENT_PLAN_STEPS_DEFAULT,
+  TOOL_LOADING_DEFAULT,
   needsApprovalForPolicy,
   normalizeAiAgentMaxIterations,
   normalizeAiAgentParallelTools,
@@ -43,11 +44,18 @@ import {
   normalizeAiMaxImageMb,
   normalizeAiPersona,
   normalizeAiTemperature,
-  normalizeToolAllowlist
+  normalizeToolAllowlist,
+  normalizeToolLoading
 } from '../../../shared/aiBehavior.js'
 import { modelSupportsImage, sanitizeAttachmentMessages } from '../../../shared/aiAttachments.js'
 import { isSecretMask } from '../../../shared/secrets.js'
 import { buildToolPreview } from './toolPreview.js'
+import {
+  MAX_ACTIVE_EXTRA_TOOLS,
+  TOOLS_TOKEN_BUDGET_RATIO,
+  buildToolCatalog,
+  selectToolDefinitions
+} from './toolCatalog.js'
 import { detectPromptInjection, isUntrustedTool, wrapUntrustedContent } from './promptSafety.js'
 import { notify } from '../notifications.js'
 import { t } from '../i18n.js'
@@ -66,9 +74,13 @@ function getAgentRuntime() {
     maxIterations: normalizeAiAgentMaxIterations(config.ai.agent.max_iterations),
     maxPlanSteps: normalizeAiAgentPlanSteps(config.ai.agent.max_plan_steps),
     maxParallelTools: normalizeAiAgentParallelTools(config.ai.agent.max_parallel_tools),
-    timeoutMs: normalizeAiAgentTimeoutMin(config.ai.agent.timeout_min) * 60 * 1000
+    timeoutMs: normalizeAiAgentTimeoutMin(config.ai.agent.timeout_min) * 60 * 1000,
+    toolLoading: normalizeToolLoading(config.ai.agent.tool_loading)
   }
 }
+
+const DEFERRED_TOOLS_HINT =
+  '其余工具与连接器未加载：需要其他能力时先调用 tool-search，用关键词检索并加载后再调用；不要猜测未加载工具的参数。'
 
 const TERMINATION_TEXT = {
   goal_reached: '目标完成',
@@ -124,6 +136,66 @@ async function getAllToolDefinitions() {
   return definitions.filter((item) => allowlist.includes(item?.function?.name))
 }
 
+function createToolContext(definitions, options = {}) {
+  const names = Array.isArray(options.seedNames) ? options.seedNames : []
+  const seen = new Set()
+  const activeToolNames = []
+  for (const item of names) {
+    const name = typeof item === 'string' ? item.trim() : ''
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    activeToolNames.push(name)
+  }
+  return {
+    mode: options.mode === 'all' ? 'all' : TOOL_LOADING_DEFAULT,
+    definitions: Array.isArray(definitions) ? definitions : [],
+    catalog: buildToolCatalog(definitions),
+    activeToolNames
+  }
+}
+
+function resolveIterationTools(toolContext, contextWindow = 0) {
+  if (!toolContext) return []
+  const budgetTokens = contextWindow > 0 ? Math.floor(contextWindow * TOOLS_TOKEN_BUDGET_RATIO) : 0
+  return selectToolDefinitions(toolContext.definitions, {
+    mode: toolContext.mode,
+    activeNames: toolContext.activeToolNames,
+    maxExtra: MAX_ACTIVE_EXTRA_TOOLS,
+    budgetTokens
+  })
+}
+
+function activateToolsForContext(toolContext, names, onChunk) {
+  if (!toolContext || toolContext.mode === 'all' || !Array.isArray(names)) return []
+  const known = new Set(toolContext.catalog.map((entry) => entry.name))
+  const active = new Set(toolContext.activeToolNames)
+  const added = []
+  for (const item of names) {
+    const name = typeof item === 'string' ? item.trim() : ''
+    if (!name || active.has(name) || !known.has(name)) continue
+    active.add(name)
+    toolContext.activeToolNames.push(name)
+    added.push(name)
+  }
+  if (added.length && typeof onChunk === 'function') {
+    onChunk({ kind: 'status', text: t('已加载工具：{p0}', { p0: added.join('、') }), source: 'tool' })
+  }
+  return added
+}
+
+function toolRuntimeOptions(toolContext, onChunk) {
+  if (!toolContext) return {}
+  return {
+    toolLoadingMode: toolContext.mode,
+    getActiveTools: () => [...toolContext.activeToolNames],
+    activateTools: (names) => activateToolsForContext(toolContext, names, onChunk)
+  }
+}
+
+function toolsHintForContext(toolContext) {
+  return toolContext && toolContext.mode !== 'all' ? DEFERRED_TOOLS_HINT : ''
+}
+
 async function executeToolCall(name, args, runtime = {}) {
   try {
     const params = typeof args === 'string' ? JSON.parse(args) : args
@@ -134,6 +206,12 @@ async function executeToolCall(name, args, runtime = {}) {
 
     if (skill) {
       return await skillsManager.executeSkill(name, params, runtime)
+    }
+
+    // 未随本轮发送、但存在于工具目录里的工具：自动激活并提示模型重试
+    const activated = typeof runtime.activateTools === 'function' ? runtime.activateTools([name]) : []
+    if (activated.length) {
+      return { success: false, error: `工具 ${name} 尚未加载，已自动加载，请重新调用` }
     }
 
     return { success: false, error: `未知工具: ${name}` }
@@ -421,6 +499,10 @@ async function reflectOnProgress({ provider, model, messages, state, entries, on
 
   if (verdict === 'replan' && state.planRevisions < MAX_PLAN_REVISIONS) {
     if (!applyPlanRevision(state, parsed.steps)) return
+    state.maxIterations = Math.max(
+      state.maxIterations,
+      computeIterationBudget(state.plan, state.configuredMaxIterations)
+    )
     const note = sanitizePlanText(parsed.note, 160) || t('执行结果与计划不符，已调整剩余步骤')
     const text = t('已调整执行计划：{p0}', { p0: note })
     state.reflections.push({ name: 'plan', status: 'warning', text })
@@ -446,7 +528,7 @@ async function reflectOnProgress({ provider, model, messages, state, entries, on
 function createAgentState(plan, options = {}) {
   const runtime = options.runtime || getAgentRuntime()
   const timeout = Number(options.agentTimeout) > 0 ? Number(options.agentTimeout) : runtime.timeoutMs
-  const startedAt = Date.now()
+  const startedAt = Number(options.startedAt) > 0 ? Number(options.startedAt) : Date.now()
   return {
     plan,
     planCursor: 0,
@@ -455,6 +537,7 @@ function createAgentState(plan, options = {}) {
     assessments: 0,
     onPlanChange: null,
     timeout,
+    configuredMaxIterations: runtime.maxIterations,
     maxIterations: runtime.maxIterations,
     maxParallelTools: runtime.maxParallelTools,
     startedAt,
@@ -473,6 +556,7 @@ function createAgentState(plan, options = {}) {
     fallbackModel: '',
     fallbackContextWindow: 0,
     termination: null,
+    timeoutNotified: false,
     usage: {
       prompt_tokens: 0,
       completion_tokens: 0,
@@ -570,7 +654,14 @@ function buildAgentSummary(state, result) {
     limitations.push(t('{p0} 次工具结果包含疑似提示注入内容，已按不可信数据处理', { p0: state.injections }))
   }
   if (termination === 'timeout') limitations.push(t('执行超过时长上限被终止，计划可能未全部完成'))
-  if (termination === 'max_steps') limitations.push(t('执行达到最大轮次被终止，计划可能未全部完成'))
+  if (termination === 'max_steps') {
+    const remainingCount = collectRemainingSteps(state.plan).length
+    limitations.push(
+      remainingCount > 0
+        ? t('执行达到最大轮次被终止，还有 {p0} 步未完成', { p0: remainingCount })
+        : t('执行达到最大轮次被终止，计划可能未全部完成')
+    )
+  }
   if (termination === 'cancelled') limitations.push(t('用户手动停止，结果可能不完整'))
   if (termination === 'error') limitations.push(t('执行过程发生错误，回答可能不完整'))
   if (state.toolCalls === 0 && state.plan) limitations.push(t('未调用工具，结论基于模型已有知识'))
@@ -683,9 +774,11 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
 
   const model = options.model || provider.getDefaultModel()
   const toolsEnabled = options.toolsEnabled !== false
-  const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  const toolContext = toolsEnabled ? options.toolContext || null : null
+  const contextWindow = provider.getModelInfo?.(model)?.contextWindow || getContextWindow(providerType)
+  const tools = resolveIterationTools(toolContext, contextWindow)
 
-  const result = await provider.chat(sanitizeMessagesForModel(messages, provider, model), allTools, {
+  const result = await provider.chat(sanitizeMessagesForModel(messages, provider, model), tools, {
     model,
     ...options
   })
@@ -716,7 +809,8 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
         isToolAllowed: options.isToolAllowed,
         requestApproval: options.requestApproval,
         toolCallId: call.id,
-        runChat: chat
+        runChat: chat,
+        ...toolRuntimeOptions(toolContext, null)
       }
       const approval = await requestToolApproval(call.function.name, call.function.arguments, runtime)
       const toolResult = approval.approved
@@ -745,23 +839,29 @@ async function chatWithToolsInternal(messages, options = {}, iteration = 0) {
 
 async function chatWithTools(messages, options = {}) {
   const toolsEnabled = options.toolsEnabled !== false
-  const tools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  const toolMode = toolsEnabled && !options.tools ? getAgentRuntime().toolLoading : 'all'
+  const toolContext = toolsEnabled
+    ? createToolContext(allTools, { mode: toolMode, seedNames: options.activeTools })
+    : null
+  const promptTools = resolveIterationTools(toolContext, 0)
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(messages))
   const behavior = getAiBehavior()
   const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
-    tools,
+    promptTools,
     options.workspacePath,
     memoryBlock,
     behavior.persona,
-    repoMap
+    repoMap,
+    toolsHintForContext(toolContext)
   )
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...messages]
   const behaviorOptions = behavior.temperature === null ? options : { ...options, temperature: behavior.temperature }
 
-  return chatWithToolsInternal(messagesWithSystem, { ...behaviorOptions, tools })
+  return chatWithToolsInternal(messagesWithSystem, { ...behaviorOptions, toolContext })
 }
 
 export async function chat(messages, options = {}) {
@@ -866,17 +966,24 @@ export async function chatStream(messages, options = {}, onChunk) {
   const safeMessages = sanitizeMessagesForModel(messages, provider, model)
   if (typeof options.trace?.setGoal === 'function') options.trace.setGoal(extractLastUserText(safeMessages))
   const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  const toolMode = toolsEnabled && !options.tools ? getAgentRuntime().toolLoading : 'all'
+  const toolContext = toolsEnabled
+    ? createToolContext(allTools, { mode: toolMode, seedNames: options.activeTools })
+    : null
+  const promptWindow = provider.getModelInfo?.(model)?.contextWindow || getContextWindow(providerType)
+  const promptTools = resolveIterationTools(toolContext, promptWindow)
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(safeMessages))
   const behavior = getAiBehavior()
   const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
-    allTools,
+    promptTools,
     options.workspacePath,
     memoryBlock,
     behavior.persona,
-    repoMap
+    repoMap,
+    toolsHintForContext(toolContext)
   )
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...safeMessages]
 
@@ -885,18 +992,44 @@ export async function chatStream(messages, options = {}, onChunk) {
   }
 
   const runtime = getAgentRuntime()
+  const userShouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
+  const taskTimeout = Number(options.agentTimeout) > 0 ? Number(options.agentTimeout) : runtime.timeoutMs
+  const deadline = startedAt + taskTimeout
+  const plannerShouldStop = () => userShouldStop() || Date.now() >= deadline
   const plannerRoute = toolsEnabled ? resolveScenarioRoute('planner') : null
   const planResult = toolsEnabled
     ? await generatePlan(plannerRoute?.provider || provider, safeMessages, allTools, {
         model: plannerRoute?.model || model,
-        shouldStop: options.shouldStop,
+        shouldStop: plannerShouldStop,
         contextSummary: options.contextSummary,
         conversationId: options.conversationId,
         maxPlanSteps: runtime.maxPlanSteps
       })
     : null
-  const state = createAgentState(planResult?.plan || null, { ...options, runtime })
+  const state = createAgentState(planResult?.plan || null, { ...options, runtime, startedAt })
   state.maxIterations = computeIterationBudget(state.plan, runtime.maxIterations)
+  // 统一停止判定：用户停止优先，其次为任务截止时间，超时只提示一次并保留收尾机会
+  const emitDeadline = () => {
+    if (!onChunk) return
+    onChunk({
+      kind: 'deadline',
+      elapsedMs: Math.max(0, Date.now() - state.startedAt),
+      timeoutMs: Math.max(0, state.deadline - state.startedAt)
+    })
+  }
+  const shouldStop = () => {
+    if (userShouldStop()) return true
+    if (Date.now() >= state.deadline) {
+      if (!state.timeoutNotified) {
+        state.timeoutNotified = true
+        state.termination = 'timeout'
+        if (onChunk) onChunk({ kind: 'status', text: timeoutMessage(state), source: 'system' })
+      }
+      emitDeadline()
+      return true
+    }
+    return false
+  }
   state.onPlanChange = (plan) => {
     if (onChunk) onChunk({ kind: 'plan', plan })
     if (typeof options.trace?.setPlan === 'function') options.trace.setPlan(plan)
@@ -915,10 +1048,18 @@ export async function chatStream(messages, options = {}, onChunk) {
   }
   if (typeof options.trace?.setPlan === 'function') options.trace.setPlan(state.plan)
   emitPlanUpdate(state)
+  emitDeadline()
 
-  const streamOptions = { ...options, providerType, model, modelChain: buildModelChain(provider, providerType, model) }
+  const streamOptions = {
+    ...options,
+    providerType,
+    model,
+    modelChain: buildModelChain(provider, providerType, model),
+    shouldStop,
+    userShouldStop
+  }
   if (behavior.temperature !== null) streamOptions.temperature = behavior.temperature
-  const result = await chatStreamInternal(provider, messagesWithSystem, allTools, streamOptions, onChunk, state)
+  const result = await chatStreamInternal(provider, messagesWithSystem, toolContext, streamOptions, onChunk, state)
 
   if (!state.termination) {
     state.termination = result?.cancelled ? 'cancelled' : result?.success ? 'goal_reached' : 'error'
@@ -937,12 +1078,15 @@ export async function chatStream(messages, options = {}, onChunk) {
       timeout: t('AI 任务超时结束'),
       max_steps: t('AI 任务达到步数上限')
     }
+    const levels = { goal_reached: 'success', error: 'error', timeout: 'warning', max_steps: 'warning' }
     void notify('agent_done', {
       title: titles[state.termination] || t('AI 任务结束'),
       body: t('用时约 {minutes} 分钟，工具调用 {count} 次', {
         minutes: Math.max(1, Math.round(elapsed / 60000)),
         count: state.toolCalls
-      })
+      }),
+      level: levels[state.termination] || 'info',
+      target: options.conversationId ? `/chat?session=${encodeURIComponent(options.conversationId)}` : ''
     })
   }
 
@@ -979,7 +1123,7 @@ export async function chatStream(messages, options = {}, onChunk) {
           cost: formatCostUSD(budgetStatus.spentUSD),
           limit: formatCostUSD(budgetStatus.limitUSD)
         })
-    if (onChunk) onChunk({ kind: 'status', text })
+    if (onChunk) onChunk({ kind: 'status', text, source: 'system' })
     void notify('budget_alert', { title: t('AI 预算提醒'), body: text })
   }
 
@@ -1053,7 +1197,7 @@ async function runAgentModelRequest(chain, messages, tools, options, onChunk, st
         })
       }
       if (onChunk) {
-        onChunk({ kind: 'status', text: `主模型不可用，已切换到备用模型 ${label}` })
+        onChunk({ kind: 'status', text: `主模型不可用，已切换到备用模型 ${label}`, source: 'model' })
       }
     }
 
@@ -1101,18 +1245,37 @@ async function runWithConcurrency(items, limit, worker) {
 const STEP_LIMIT_FINAL_PROMPT =
   '【系统】本轮已达到最大工具调用轮次，不能再调用工具。请基于以上执行结果，直接总结已完成的工作、未完成的部分和下一步建议，使用 Markdown 输出。'
 
-async function finishAtStepLimit(provider, messages, options, onChunk, state, shouldStop) {
+const TIMEOUT_FINAL_PROMPT =
+  '【系统】本轮执行已超过时长上限，不能再调用工具。请基于以上执行结果，直接总结已完成的工作、未完成的部分和下一步建议，使用 Markdown 输出。'
+
+function timeoutMessage(state) {
+  return `已超过单次任务时长上限（${Math.round(state.timeout / 1000)} 秒），已停止执行`
+}
+
+async function finishAtStepLimit(
+  provider,
+  messages,
+  options,
+  onChunk,
+  state,
+  shouldStop,
+  prompt = STEP_LIMIT_FINAL_PROMPT
+) {
   const model = options.model || provider.getDefaultModel()
   const chain =
     orderChainFrom(options.modelChain, provider) || buildModelChain(provider, options.providerType || '', model)
-  const finalMessages = [...messages, { role: 'user', content: STEP_LIMIT_FINAL_PROMPT }]
+  const finalMessages = [...messages, { role: 'user', content: prompt }]
   const finalContextWindow =
     provider.getModelInfo?.(model)?.contextWindow || getContextWindow(options.providerType || '')
   trimToolMessagesForBudget(finalMessages, { contextWindow: finalContextWindow })
-  const outcome = await runAgentModelRequest(chain, finalMessages, [], options, onChunk, state, shouldStop)
+  // 收尾请求只受用户停止约束，避免刚触发截止时间就被立即取消
+  const finalOptions = { ...options, shouldStop }
+  const outcome = await runAgentModelRequest(chain, finalMessages, [], finalOptions, onChunk, state, shouldStop)
   const result = outcome?.result
   if (!result?.success) {
-    return { success: false, content: '', error: result?.error || t('已达到最大执行轮次，且未能生成收尾总结') }
+    const fallbackError =
+      state.termination === 'timeout' ? t('执行超时，且未能生成收尾总结') : t('已达到最大执行轮次，且未能生成收尾总结')
+    return { success: false, content: '', error: result?.error || fallbackError }
   }
   recordUsage(
     state,
@@ -1130,20 +1293,34 @@ async function finishAtStepLimit(provider, messages, options, onChunk, state, sh
   return { ...result, content: result.content || '' }
 }
 
-async function chatStreamInternal(provider, messages, tools, options, onChunk, state, iteration = 0) {
+async function chatStreamInternal(provider, messages, toolContext, options, onChunk, state, iteration = 0) {
   const model = options.model || provider.getDefaultModel()
   const shouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
+  const userShouldStop = typeof options.userShouldStop === 'function' ? options.userShouldStop : shouldStop
 
-  if (shouldStop()) {
-    state.termination = 'cancelled'
-    return { success: false, cancelled: true, content: '', error: t('已停止') }
+  const emitDeadline = () => {
+    if (!onChunk) return
+    onChunk({
+      kind: 'deadline',
+      elapsedMs: Math.max(0, Date.now() - state.startedAt),
+      timeoutMs: Math.max(0, state.deadline - state.startedAt)
+    })
   }
 
-  if (Date.now() >= state.deadline) {
-    const error = `已超过单次任务时长上限（${Math.round(state.timeout / 1000)} 秒），已停止执行`
-    state.termination = 'timeout'
-    if (onChunk) onChunk({ kind: 'status', text: error })
-    return { success: false, error }
+  const stopResult = (content = '') => {
+    if (state.termination === 'timeout') {
+      return { success: false, content, error: timeoutMessage(state) }
+    }
+    state.termination = 'cancelled'
+    return { success: false, cancelled: true, content, error: t('已停止') }
+  }
+
+  if (shouldStop()) {
+    // 截止时间触发时仍给模型一次无工具的收尾机会，超时只中断执行不丢弃进度
+    if (state.termination === 'timeout') {
+      return await finishAtStepLimit(provider, messages, options, onChunk, state, userShouldStop, TIMEOUT_FINAL_PROMPT)
+    }
+    return stopResult()
   }
 
   if (iteration >= state.maxIterations) {
@@ -1151,9 +1328,13 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
     if (onChunk) {
       const remaining = collectRemainingSteps(state.plan).length
       const suffix = remaining ? `，还有 ${remaining} 步未完成` : ''
-      onChunk({ kind: 'status', text: `已达到本轮执行预算（${state.maxIterations} 轮）${suffix}，正在总结当前进度` })
+      onChunk({
+        kind: 'status',
+        text: `已达到本轮执行预算（${state.maxIterations} 轮）${suffix}，正在总结当前进度`,
+        source: 'system'
+      })
     }
-    return await finishAtStepLimit(provider, messages, options, onChunk, state, shouldStop)
+    return await finishAtStepLimit(provider, messages, options, onChunk, state, userShouldStop)
   }
 
   state.iterations = iteration + 1
@@ -1176,6 +1357,8 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
   const contextWindow =
     windowProvider.getModelInfo?.(windowModel)?.contextWindow ||
     getContextWindow(chain[0]?.type || options.providerType)
+  // 每轮按当前激活集重新计算工具，tool-search 或未知工具晋升后下一轮即可见
+  const tools = resolveIterationTools(toolContext, contextWindow)
   const trim = trimToolMessagesForBudget(messages, {
     contextWindow,
     toolsTokens: estimateToolsTokens(tools)
@@ -1185,7 +1368,8 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
       kind: 'status',
       text: t('上下文接近窗口上限，已省略 {p0} 条较早的工具结果（可用 result-read 重新读取）', {
         p0: trim.trimmed
-      })
+      }),
+      source: 'system'
     })
   }
   const outcome = await runAgentModelRequest(chain, messages, tools, options, onChunk, state, shouldStop)
@@ -1202,7 +1386,13 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
   )
   if (onChunk) onChunk({ kind: 'usage', usage: usageSnapshot(state.usage) })
 
-  if (!result.success) return result
+  if (!result.success) {
+    if (state.termination === 'timeout') {
+      return await finishAtStepLimit(provider, messages, options, onChunk, state, userShouldStop, TIMEOUT_FINAL_PROMPT)
+    }
+    if (result.cancelled) state.termination = 'cancelled'
+    return result
+  }
 
   if (result.tool_calls && result.tool_calls.length > 0) {
     log.debug(`[chatStream] tool_calls=${result.tool_calls.length}`)
@@ -1218,10 +1408,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
 
     const planned = []
     for (const call of result.tool_calls) {
-      if (shouldStop()) {
-        state.termination = 'cancelled'
-        return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
-      }
+      if (shouldStop()) return stopResult(result.content || '')
 
       const toolName = call.function.name
       log.debug(`执行工具: ${toolName}`)
@@ -1236,19 +1423,22 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
         isToolAllowed: options.isToolAllowed,
         requestApproval: options.requestApproval,
         toolCallId: call.id,
-        runChat: chat
+        runChat: chat,
+        ...toolRuntimeOptions(toolContext, onChunk)
       }
 
       const approvalStartedAt = Date.now()
       const approval = await requestToolApproval(toolName, call.function.arguments, runtime)
       const approvalMs = Date.now() - approvalStartedAt
+      // 审批等待属于用户交互时间，不计入任务截止时间
+      if (approvalMs > 0) {
+        state.deadline += approvalMs
+        emitDeadline()
+      }
       planned.push({ call, toolName, runtime, approval, approvalMs })
     }
 
-    if (shouldStop()) {
-      state.termination = 'cancelled'
-      return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
-    }
+    if (shouldStop()) return stopResult(result.content || '')
 
     const approved = planned.filter((entry) => entry.approval.approved)
     const planStepIndex = advancePlanStep(state)
@@ -1317,10 +1507,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
       }
     })
 
-    if (shouldStop()) {
-      state.termination = 'cancelled'
-      return { success: false, cancelled: true, content: result.content || '', error: t('已停止') }
-    }
+    if (shouldStop()) return stopResult(result.content || '')
 
     for (const entry of planned) {
       const { call, toolName, approval, approvalMs } = entry
@@ -1435,7 +1622,7 @@ async function chatStreamInternal(provider, messages, tools, options, onChunk, s
     return await chatStreamInternal(
       active.provider,
       messages,
-      tools,
+      toolContext,
       { ...options, model: active.model, providerType: active.type },
       onChunk,
       state,

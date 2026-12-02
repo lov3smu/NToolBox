@@ -124,7 +124,9 @@
             @send="openMessageSendMenu"
             @rollback="requestRollback"
             @continue="handleContinue"
+            @retry="handleRetryRun"
             @retry-step="handleRetryStep"
+            @open-run-settings="openRunSettings"
           />
           <aside v-if="currentMessages.length" ref="questionRail" class="question-rail">
             <div ref="questionList" class="question-list">
@@ -349,7 +351,13 @@
                 >
                   <AppIcon name="arrow-up" :size="16" />
                 </button>
-                <button v-else class="send-circle stop" :title="t('停止')" @click="stopResponse">
+                <button
+                  v-else
+                  class="send-circle stop"
+                  :title="t('停止（Esc）')"
+                  :aria-label="t('停止（Esc）')"
+                  @click="stopResponse"
+                >
                   <AppIcon name="stop" :size="14" />
                 </button>
               </div>
@@ -394,6 +402,16 @@
                   <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
                 </span>
               </WorkspaceHoverCard>
+            </div>
+            <div v-if="loading" class="run-clock" :class="{ 'is-near': runNearLimit }">
+              <AppIcon name="clock" :size="13" />
+              <span>{{ t('已运行 {time}', { time: formatRunClock(runElapsedMs) }) }}</span>
+              <template v-if="runDeadline?.timeoutMs">
+                <span class="run-clock-limit"
+                  >/ {{ t('上限 {time}', { time: formatRunClock(runDeadline.timeoutMs) }) }}</span
+                >
+              </template>
+              <span v-if="runNearLimit" class="run-clock-hint">{{ t('即将到达时限') }}</span>
             </div>
             <div v-if="showUsage && currentMessages.length" class="chat-stats">
               <button
@@ -1086,6 +1104,7 @@ import {
 import {
   previewImage,
   SPLIT_SECONDARY_KEY,
+  syncChatAttention,
   useChatSessions,
   useChatStream,
   useChatUsage,
@@ -1450,7 +1469,7 @@ const workspaceGroups = computed(() => {
     if (!groups.has(key)) {
       groups.set(key, { key, path: workspace, sessions: [] })
     }
-    groups.get(key).sessions.push(session)
+    groups.get(key).sessions.push({ ...session, active: isSessionActive(session) })
   }
   const keyword = sessionSearch.value.trim().toLowerCase()
   if (!keyword) {
@@ -1675,6 +1694,26 @@ const {
   formatTokens
 } = useChatUsage({ currentSession, selectedModelInfo })
 
+const chatVisible = ref(true)
+const chatRunning = computed(() => sessions.value.some((session) => isSessionActive(session)))
+const chatUnreadCount = computed(() => sessions.value.filter((session) => session.unread === true).length)
+watch(
+  () => [chatRunning.value, pendingApprovals.value.length, chatUnreadCount.value],
+  ([running, approvals, unread]) => syncChatAttention({ running, approvals, unread }),
+  { immediate: true }
+)
+const runNearLimit = computed(() => {
+  const timeoutMs = Number(runDeadline.value?.timeoutMs) || 0
+  return timeoutMs > 0 && runElapsedMs.value >= timeoutMs * 0.8
+})
+
+function formatRunClock(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
 const {
   loading,
   chatTab,
@@ -1684,6 +1723,8 @@ const {
   rollbackBusy,
   compressBusy,
   currentRequestId,
+  runDeadline,
+  runElapsedMs,
   respondApproval,
   requestRollback,
   switchChatTab,
@@ -1725,7 +1766,8 @@ const {
   resizeInput,
   showSuccess,
   showError,
-  toggleContextPanel
+  toggleContextPanel,
+  chatVisible
 })
 
 function onComposerKeydown(e) {
@@ -2267,6 +2309,28 @@ function handleContinue(message) {
   void continueRun(steps)
 }
 
+function handleRetryRun(message) {
+  if (loading.value) return
+  const list = currentMessages.value
+  const index = list.indexOf(message)
+  if (index < 0) return
+  let userMessage = null
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (list[i]?.role === 'user') {
+      userMessage = list[i]
+      break
+    }
+  }
+  if (!userMessage) return
+  inputText.value = userMessage.content || ''
+  attachments.value = (userMessage.attachments || []).map((att) => ({ ...att, id: generateId() }))
+  void sendMessage()
+}
+
+function openRunSettings() {
+  router.push('/settings?tab=assistant')
+}
+
 function handleRetryStep(payload) {
   const step = payload?.step
   const name = String(step?.name || '').trim()
@@ -2632,6 +2696,10 @@ function handleGlobalKeydown(event) {
     !workspaceMenu.value &&
     !usageDetail.value
   ) {
+    if (loading.value && currentRequestId.value && !event.isComposing) {
+      event.preventDefault()
+      stopResponse()
+    }
     return
   }
   handleOutsideClick()
@@ -2694,6 +2762,11 @@ if (!splitSecondary) {
   )
 }
 
+let chatActive = true
+function syncChatVisible() {
+  chatVisible.value = chatActive && document.visibilityState === 'visible'
+}
+
 onMounted(async () => {
   loadViewState()
   await loadSessions()
@@ -2710,6 +2783,8 @@ onMounted(async () => {
   loadProviders()
   document.addEventListener('click', handleOutsideClick)
   document.addEventListener('keydown', handleGlobalKeydown)
+  document.addEventListener('visibilitychange', syncChatVisible)
+  syncChatVisible()
   await nextTick()
   restoreScroll()
   suppressAutoScroll.value = false
@@ -2767,11 +2842,15 @@ watch(
 )
 
 onActivated(() => {
+  chatActive = true
+  syncChatVisible()
   refreshWorkspaceInfo()
   refreshRunStats()
 })
 
 onDeactivated(() => {
+  chatActive = false
+  syncChatVisible()
   handleOutsideClick()
 })
 
@@ -2781,6 +2860,7 @@ onUnmounted(() => {
   if (currentRequestId.value) saveSessions(currentSessionId.value)
   document.removeEventListener('click', handleOutsideClick)
   document.removeEventListener('keydown', handleGlobalKeydown)
+  document.removeEventListener('visibilitychange', syncChatVisible)
   window.removeEventListener('keydown', onWorkspaceDialogKey)
 })
 

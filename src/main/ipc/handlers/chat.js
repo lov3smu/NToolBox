@@ -1,4 +1,4 @@
-import { dialog } from 'electron'
+import { BrowserWindow, dialog } from 'electron'
 import { log } from '../../utils'
 import { t } from '../../services/i18n.js'
 import { getConfig, patchConfig } from '../../services/config.js'
@@ -41,7 +41,10 @@ import {
   normalizeMcpToolGrants
 } from '../../../shared/aiBehavior.js'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
+import { notify } from '../../services/notifications.js'
 import { getDialogParentWindow } from './common'
+
+const APPROVAL_TIMEOUT_MS = 120000
 
 export function registerChatHandlers(handle) {
   const activeChatStreams = new Map()
@@ -79,6 +82,14 @@ export function registerChatHandlers(handle) {
     const allowedTools = new Set(Array.isArray(options.allowedTools) ? options.allowedTools.filter(Boolean) : [])
     const persistentGrants = new Set(normalizeMcpToolGrants(getConfig().ai.agent.mcp_tool_grants))
     const approvalsForRequest = new Set()
+    let approvalNotified = false
+
+    controller.settleApprovals = () => {
+      for (const approvalId of [...approvalsForRequest]) {
+        const settle = pendingApprovals.get(approvalId)
+        if (settle) settle({ approved: false, reason: 'cancelled' })
+      }
+    }
 
     const requestApproval = (request) => {
       if (event.sender.isDestroyed()) {
@@ -102,16 +113,29 @@ export function registerChatHandlers(handle) {
               })
             }
           }
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC_EVENTS.chatApprovalResolved, {
+              requestId,
+              approvalId,
+              reason: decision?.approved ? 'allowed' : decision?.reason || 'denied'
+            })
+          }
           resolve(decision)
         }
 
         const timer = setTimeout(() => {
           settle({ approved: false, reason: 'timeout' })
-        }, 120000)
+        }, APPROVAL_TIMEOUT_MS)
         if (typeof timer.unref === 'function') timer.unref()
 
         pendingApprovals.set(approvalId, settle)
         approvalsForRequest.add(approvalId)
+
+        // 取消可能发生在审批卡片弹出前的准备阶段，登记后立即复核
+        if (controller.cancelled) {
+          settle({ approved: false, reason: 'cancelled' })
+          return
+        }
 
         try {
           event.sender.send(IPC_EVENTS.chatApprovalRequest, {
@@ -123,10 +147,27 @@ export function registerChatHandlers(handle) {
             summary: request?.summary,
             arguments: request?.arguments,
             preview: request?.preview ?? null,
-            allowRemember: request?.allowRemember !== false
+            allowRemember: request?.allowRemember !== false,
+            expiresAt: Date.now() + APPROVAL_TIMEOUT_MS,
+            timeoutMs: APPROVAL_TIMEOUT_MS
           })
         } catch {
           settle({ approved: false, reason: 'cancelled' })
+          return
+        }
+
+        // 同一次运行只提醒一次；窗口在前台时卡片可见，无需额外打扰
+        if (!approvalNotified) {
+          const win = BrowserWindow.fromWebContents(event.sender)
+          if (!win || !win.isFocused()) {
+            approvalNotified = true
+            void notify('approval_needed', {
+              title: t('AI 等待你的授权'),
+              body: t('{tool} 操作需要确认后才能继续', { tool: request?.tool || t('工具') }),
+              level: 'warning',
+              target: options.conversationId ? `/chat?session=${encodeURIComponent(options.conversationId)}` : '/chat'
+            })
+          }
         }
       })
     }
@@ -172,20 +213,21 @@ export function registerChatHandlers(handle) {
 
   handle(IPC_CHANNELS.respondChatApproval, async (_event, approvalId, decision) => {
     const settle = pendingApprovals.get(approvalId)
-    if (!settle) return false
+    if (!settle) return { ok: false, reason: 'settled' }
     const action = decision?.decision || (decision?.approved ? 'allow_once' : 'deny')
     if (action === 'deny') {
       settle({ approved: false, reason: decision?.reason || 'denied' })
-      return true
+      return { ok: true, reason: 'denied' }
     }
     settle({ approved: true, always: action === 'allow_always' })
-    return true
+    return { ok: true, reason: 'allowed' }
   })
 
   handle(IPC_CHANNELS.cancelChatStream, async (_event, requestId) => {
     const controller = activeChatStreams.get(requestId)
     if (!controller) return false
     controller.cancelled = true
+    if (typeof controller.settleApprovals === 'function') controller.settleApprovals()
     return true
   })
 

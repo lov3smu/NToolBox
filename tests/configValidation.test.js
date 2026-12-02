@@ -347,6 +347,11 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withAi({ agent: { tool_policy: 'chat' } })))).toBe(
       'ai.agent.tool_policy 值不合法'
     )
+    expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'core' } })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'all' } })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'eager' } })))).toBe(
+      'ai.agent.tool_loading 值不合法'
+    )
     expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: ['file-ops', 'memory'] } })))).toBeNull()
     expect(validateConfig(createConfig(withAi({ agent: { tool_allowlist: 'file-ops' } })))).toBe(
       'ai.agent.tool_allowlist 必须是数组'

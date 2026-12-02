@@ -44,6 +44,10 @@ import {
   AI_TOOL_ALLOWLIST_MAX,
   normalizeToolAllowlist,
   isToolAllowedByList,
+  TOOL_LOADING_MODE_OPTIONS,
+  TOOL_LOADING_MODES,
+  CORE_TOOL_NAMES,
+  normalizeToolLoading,
   normalizeMcpToolGrants,
   normalizeAiRetryConfig,
   normalizeAiUsageConfig,
@@ -289,6 +293,21 @@ describe('tool allowlist and MCP grants', () => {
     expect(
       normalizeMcpToolGrants(['mcp:github:create_issue', 'file-ops:write', 'mcp:github:create_issue', 'mcp:'])
     ).toEqual(['mcp:github:create_issue'])
+  })
+})
+
+describe('tool loading mode', () => {
+  it('offers core and all modes with core as default', () => {
+    expect(TOOL_LOADING_MODES).toEqual(['core', 'all'])
+    expect(TOOL_LOADING_MODE_OPTIONS).toHaveLength(2)
+    expect(normalizeToolLoading(undefined)).toBe('core')
+    expect(normalizeToolLoading('all')).toBe('all')
+    expect(normalizeToolLoading('eager')).toBe('core')
+    expect(normalizeToolLoading(' all ')).toBe('all')
+  })
+
+  it('pins the tool-search meta tool as core', () => {
+    expect(CORE_TOOL_NAMES).toContain('tool-search')
   })
 })
 

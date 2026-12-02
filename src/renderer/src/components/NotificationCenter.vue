@@ -26,7 +26,12 @@
             v-for="item in items"
             :key="item.id"
             class="notify-item"
-            :class="[`level-${item.level}`, { unread: !item.read }]"
+            :class="[`level-${item.level}`, { unread: !item.read, clickable: Boolean(item.target) }]"
+            :role="item.target ? 'button' : undefined"
+            :tabindex="item.target ? 0 : undefined"
+            @click="openItem(item)"
+            @keydown.enter="openItem(item)"
+            @keydown.space.prevent="openItem(item)"
           >
             <div class="notify-item-head">
               <span class="notify-item-title">{{ item.title }}</span>
@@ -43,12 +48,14 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { notificationsClear, notificationsList, notificationsMarkRead, onNotificationCreated } from '@/api'
 import { t } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatRelativeTime } from '@/utils/format'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
+const router = useRouter()
 
 const props = defineProps({
   size: { type: String, default: 'md' }
@@ -91,8 +98,12 @@ async function toggle() {
   await load()
 }
 
-async function clearAllItems() {
+function clearAllItems() {
   if (!items.value.length) return
+  void clearAll()
+}
+
+async function clearAll() {
   try {
     await notificationsClear()
     items.value = []
@@ -100,6 +111,12 @@ async function clearAllItems() {
   } catch {
     // 清理失败保留现有列表
   }
+}
+
+function openItem(item) {
+  if (!item?.target) return
+  open.value = false
+  router.push(item.target)
 }
 
 function onDocumentPointerDown(event) {
@@ -303,6 +320,20 @@ onBeforeUnmount(() => {
 
 .notify-item.unread {
   background: var(--inset-bg);
+}
+
+.notify-item.clickable {
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--motion-ease);
+}
+
+.notify-item.clickable:hover {
+  background: var(--inset-bg);
+}
+
+.notify-item.clickable:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
 }
 
 .notify-item-head {

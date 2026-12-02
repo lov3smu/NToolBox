@@ -316,6 +316,7 @@ export const {
   onChatStreamChunk,
   onChatStreamEnd,
   onChatApprovalRequest,
+  onChatApprovalResolved,
   onNavigateTo,
   onSettingsTab,
   onShowAbout,

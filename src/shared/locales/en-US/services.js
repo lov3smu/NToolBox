@@ -37,6 +37,9 @@ export default {
     'Execution stopped after exceeding the time limit; the plan may not be fully completed',
   '执行达到最大轮次被终止，计划可能未全部完成':
     'Execution stopped after reaching the maximum steps; the plan may not be fully completed',
+  '执行达到最大轮次被终止，还有 {p0} 步未完成':
+    'Execution stopped after reaching the maximum steps; {p0} step(s) remain unfinished',
+  '执行超时，且未能生成收尾总结': 'Execution timed out and no wrap-up summary could be generated',
   '用户手动停止，结果可能不完整': 'Stopped manually by the user; results may be incomplete',
   '执行过程发生错误，回答可能不完整': 'An error occurred during execution; the answer may be incomplete',
   '未调用工具，结论基于模型已有知识': 'No tools were used; the conclusion is based on the model’s existing knowledge',
@@ -350,6 +353,7 @@ export default {
   'ai.agent.scenario_models.{p0} 格式应为 provider:model':
     'ai.agent.scenario_models.{p0} must be in provider:model format',
   'ai.agent.tool_policy 值不合法': 'ai.agent.tool_policy has an invalid value',
+  'ai.agent.tool_loading 值不合法': 'ai.agent.tool_loading has an invalid value',
   'ai.agent.tool_allowlist 必须是数组': 'ai.agent.tool_allowlist must be an array',
   'ai.agent.tool_allowlist 中的每项必须是非空字符串': 'Each ai.agent.tool_allowlist item must be a non-empty string',
   'ai.agent.tool_allowlist 中存在重复或无效的工具名':
@@ -838,6 +842,7 @@ export default {
   '审批超时，已拒绝执行': 'Approval timed out; execution was rejected',
   用户拒绝执行该操作: 'The user rejected this operation',
   '已达到最大执行轮次，且未能生成收尾总结': 'Reached the maximum rounds and failed to produce a wrap-up summary',
+  '已加载工具：{p0}': 'Loaded tools: {p0}',
   记忆目录不可用: 'Memory directory is unavailable',
   记忆内容不能为空: 'Memory content cannot be empty',
   '记忆内容疑似包含密码、密钥或令牌，请勿保存敏感信息':

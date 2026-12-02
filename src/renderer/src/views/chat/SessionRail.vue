@@ -140,7 +140,8 @@
                 ]"
                 @click="$emit('select-session', session.id)"
               >
-                <span class="session-dot" :class="{ 'is-unread': session.unread }" aria-hidden="true" />
+                <span v-if="session.active" class="session-dot is-run" :title="t('运行中')" aria-hidden="true" />
+                <span v-else class="session-dot" :class="{ 'is-unread': session.unread }" aria-hidden="true" />
                 <div class="session-info">
                   <div v-if="editingSessionId !== session.id" class="session-title">
                     <AppIcon v-if="session.pinned" name="pin" class="session-pin" />

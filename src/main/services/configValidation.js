@@ -35,6 +35,7 @@ import {
   AI_RETRY_BASE_DELAY_MIN,
   MCP_GRANT_PATTERN,
   SCENARIO_MODEL_KEYS,
+  TOOL_LOADING_MODES,
   TOOL_POLICIES,
   normalizeMcpToolGrants,
   normalizeToolAllowlist,
@@ -563,6 +564,9 @@ function validateAi(ai) {
   }
   if (ai.agent?.tool_policy !== undefined && !TOOL_POLICIES.includes(ai.agent.tool_policy)) {
     return t('ai.agent.tool_policy 值不合法')
+  }
+  if (ai.agent?.tool_loading !== undefined && !TOOL_LOADING_MODES.includes(ai.agent.tool_loading)) {
+    return t('ai.agent.tool_loading 值不合法')
   }
   if (ai.agent?.tool_allowlist !== undefined) {
     const allowlist = ai.agent.tool_allowlist

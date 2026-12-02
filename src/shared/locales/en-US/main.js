@@ -71,6 +71,11 @@ export default {
   '{name}：{error}': '{name}: {error}',
   备份失败: 'Backup failed',
   计划任务完成: 'Scheduled task completed',
+  等待授权: 'Waiting for approval',
+  'AI 需要确认操作且窗口不在前台时提醒，点击回到对应会话':
+    'Notify when AI needs approval while the window is in the background; click to open the session',
+  'AI 等待你的授权': 'AI is waiting for your approval',
+  '{tool} 操作需要确认后才能继续': 'The {tool} action needs your approval to continue',
   计划任务失败: 'Scheduled task failed',
   '{name}：{summary}': '{name}: {summary}',
   '已写入 {p0} 字符到 {p1}': 'Wrote {p0} characters to {p1}',
