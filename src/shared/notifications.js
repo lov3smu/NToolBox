@@ -23,6 +23,12 @@ export const NOTIFICATION_ITEMS = Object.freeze([
   { key: 'update_found', label: '发现新版本', hint: '后台检查到新版本时提醒，点击查看更新内容', level: 'info' },
   { key: 'agent_done', label: 'AI 长任务完成', hint: 'AI 助手任务执行超过 1 分钟结束时提醒', level: 'success' },
   {
+    key: 'approval_needed',
+    label: '等待授权',
+    hint: 'AI 需要确认操作且窗口不在前台时提醒，点击回到对应会话',
+    level: 'warning'
+  },
+  {
     key: 'budget_alert',
     label: 'AI 预算提醒',
     hint: '本月 AI 用量费用达到预算的 80% 或 100% 时提醒',

@@ -3,6 +3,13 @@
     <div class="approval-head">
       <span class="approval-risk" :class="approval.risk">{{ riskLabel(approval.risk) }}</span>
       <span class="approval-title">{{ approval.tool }}</span>
+      <span
+        v-if="countdownText"
+        class="approval-countdown"
+        :class="{ urgent: remainingSeconds > 0 && remainingSeconds <= 15 }"
+      >
+        {{ countdownText }}
+      </span>
       <button
         v-if="compact && (hasApprovalArgs(approval) || approval.preview)"
         type="button"
@@ -89,7 +96,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 
@@ -117,10 +124,16 @@ const STATUS_LABELS = {
   },
   get expired() {
     return t('已失效')
+  },
+  get expired_timeout() {
+    return t('已超时未确认')
+  },
+  get expired_cancel() {
+    return t('已随任务停止')
   }
 }
 
-defineProps({
+const props = defineProps({
   approval: {
     type: Object,
     required: true
@@ -132,6 +145,40 @@ defineProps({
 })
 
 const detailsOpen = ref(false)
+const now = ref(Date.now())
+let ticker = null
+
+function stopTicker() {
+  if (ticker) clearInterval(ticker)
+  ticker = null
+}
+
+watch(
+  () => props.approval.status === 'pending' && Number(props.approval.expiresAt) > 0,
+  (active) => {
+    stopTicker()
+    if (!active) return
+    now.value = Date.now()
+    ticker = setInterval(() => {
+      now.value = Date.now()
+    }, 1000)
+  },
+  { immediate: true }
+)
+
+onUnmounted(stopTicker)
+
+const remainingSeconds = computed(() => {
+  const expiresAt = Number(props.approval.expiresAt) || 0
+  if (props.approval.status !== 'pending' || !expiresAt) return 0
+  return Math.max(0, Math.ceil((expiresAt - now.value) / 1000))
+})
+
+const countdownText = computed(() => {
+  if (props.approval.status !== 'pending' || !Number(props.approval.expiresAt)) return ''
+  if (remainingSeconds.value <= 0) return t('等待超时')
+  return t('剩余 {count}s', { count: remainingSeconds.value })
+})
 
 const emit = defineEmits(['respond'])
 
@@ -211,6 +258,21 @@ function pretty(value) {
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.approval-countdown {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+  font-size: calc(11px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.approval-countdown.urgent {
+  background: rgba(var(--error-rgb), 0.12);
+  color: var(--error-dark);
 }
 
 .approval-status {

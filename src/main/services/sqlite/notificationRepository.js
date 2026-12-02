@@ -28,6 +28,7 @@ function rowToNotification(row) {
     level: row.level || 'info',
     title: row.title || '',
     body: row.body || '',
+    target: row.target || '',
     read: Number(row.read) === 1,
     createdAt: Number(row.created_at) || 0,
     updatedAt: Number(row.updated_at) || 0
@@ -44,6 +45,7 @@ export async function addNotification(entry) {
     level: String(entry.level || 'info'),
     title: String(entry.title || '').slice(0, 200),
     body: String(entry.body || '').slice(0, 2000),
+    target: String(entry.target || '').slice(0, 500),
     read: entry.read === true ? 1 : 0,
     created_at: Number(entry.createdAt) || now,
     updated_at: now
@@ -51,14 +53,15 @@ export async function addNotification(entry) {
   return enqueue(async () => {
     const db = await getStorage()
     await db.run(
-      `INSERT INTO notifications (id, kind, level, title, body, read, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO notifications (id, kind, level, title, body, target, read, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         record.id,
         record.kind,
         record.level,
         record.title,
         record.body,
+        record.target,
         record.read,
         record.created_at,
         record.updated_at

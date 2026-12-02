@@ -27,6 +27,15 @@
               >
                 <span class="nav-icon" v-html="tool.icon" />
                 <span class="nav-label">{{ t(tool.name) }}</span>
+                <span
+                  v-if="navBadge(tool)"
+                  class="nav-badge"
+                  :class="navBadge(tool).tone"
+                  :title="navBadge(tool).label"
+                  :aria-label="navBadge(tool).label"
+                >
+                  {{ navBadge(tool).count || '' }}
+                </span>
               </button>
               <button
                 v-if="canPin(tool)"
@@ -97,7 +106,7 @@ import {
   tools
 } from '@shared/navTools'
 import { canSendResourceTo, parseSendResource, SEND_TRANSFER_TYPE } from '@shared/sendTo'
-import { draggingKind, sendResourceTo, useConfig, usePaneResize, useSidebar } from '@/composables'
+import { draggingKind, sendResourceTo, useChatAttention, useConfig, usePaneResize, useSidebar } from '@/composables'
 import { t } from '@/i18n'
 import SplitHandle from '@/components/SplitHandle.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -191,6 +200,28 @@ async function togglePin(tool) {
 
 function isActive(tool) {
   return route.path === tool.path
+}
+
+const chatAttention = useChatAttention()
+
+function navBadge(tool) {
+  if (tool.path !== '/chat') return null
+  if (chatAttention.approvals > 0) {
+    return {
+      count: chatAttention.approvals,
+      tone: 'warning',
+      label: t('{count} 个操作待授权', { count: chatAttention.approvals })
+    }
+  }
+  if (chatAttention.running) return { count: 0, tone: 'running', label: t('AI 正在运行') }
+  if (chatAttention.unread > 0) {
+    return {
+      count: chatAttention.unread,
+      tone: 'unread',
+      label: t('{count} 个会话未读', { count: chatAttention.unread })
+    }
+  }
+  return null
 }
 
 const dropTargetPath = ref('')
@@ -456,6 +487,62 @@ function openSettings() {
 
 .app-shell.collapsed .nav-pin {
   display: none;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warning-color);
+  color: var(--shell-active-text);
+  font-size: calc(10px * var(--font-scale));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.nav-badge.running {
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 2px solid rgba(var(--accent-rgb), 0.25);
+  border-top-color: var(--accent-color);
+  background: transparent;
+  animation: nav-badge-spin 0.9s linear infinite;
+}
+
+@keyframes nav-badge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-badge.running {
+    animation-duration: 3s;
+  }
+}
+
+.app-shell.collapsed .nav-row .nav-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  font-size: calc(9px * var(--font-scale));
+}
+
+.app-shell.collapsed .nav-row .nav-badge.running {
+  min-width: 8px;
+  height: 8px;
+  padding: 0;
 }
 
 .nav-icon {

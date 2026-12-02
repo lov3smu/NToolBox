@@ -318,12 +318,16 @@
 ## 11. AI 助手模块约束
 
 - 单 Agent 循环位于 `src/main/services/agent/chat.js`；新流式事件必须同时实现主进程发射端与 `Chat.vue` 的 `handleStreamChunk`
+- 轮次预算在 `services/agent/budget.js`：`computeIterationBudget` 按计划步数计算（每步 1 轮 + 4 轮余量，下限 6，封顶 `ai_agent_max_iterations`）；重规划后取 `Math.max(原预算, 新预算)`，预算不回缩。任务截止时间统一并入 `shouldStop`（模型流、工具批次、规划请求都会中止），审批等待时长不计入截止时间；超时后仍执行一次无工具收尾总结（`TIMEOUT_FINAL_PROMPT`），停止操作会立即结算该请求的全部待审批项
+- 审批生命周期对渲染层完全可见：`chatApprovalRequest` 携带 `expiresAt`/`timeoutMs`（卡片倒计时），主进程无论允许、拒绝、超时还是随停止结算都必须推送 `chatApprovalResolved { approvalId, reason }`，reason 为 `allowed | denied | timeout | cancelled`，卡片据此区分「已超时未确认」与「已随任务停止」；`approval_needed` 通知每次运行最多一次，且仅窗口不在前台时触发，点击直达对应会话
+- 运行感知由渲染层 `composables/chatAttention.js` 的 `{ running, approvals, unread }` 统一驱动：标题栏提醒胶囊与侧栏 `/chat` 角标只读这一份状态；会话运行中显示转圈、非当前会话完成计未读。异常终止（`timeout | max_steps | error`）摘要默认展开并提供「重试」「调整轮次与时长」（跳转 `/settings?tab=assistant`），停止后消息标注「已停止 · 可继续」，无菜单/弹窗时 Esc 直接停止
 - 思考参数是服务商私有的，改动只在对应 `services/ai/providers/*` 的 `applyThinkingOptions` 内进行
 - 用量统计经 `tokens.js` 归一化；上下文压缩由渲染层在窗口用量 70% 时触发，不得进入流式路径
 - 人设、温度、分场景模型（`planner` / `compression`）、审批策略等行为配置以 `src/shared/aiBehavior.js` 为准（含长度上限、旧值兼容与 `normalize*`）；新增枚举/默认值只改这里；就地 AI（`ai/inline.js`）与对话共用同一份行为配置
 - 可调运行参数：`ai.retry { attempts 0–5, base_delay_ms 200–5000 }` 由 `ai/retry.js` 消费（配置层校验），`ai.usage.show` 控制聊天页用量显示；日志级别 `app.log_level` 经 `shared/logLevels.js`（`LOG_LEVEL_VALUES` / `LOG_LEVEL_OPTIONS` / `normalizeLogLevel`）规范化，并由 `utils/logger.js` 的 `applyLogLevel` 在配置加载与保存时应用
 - 工具风险分级与审批在 `services/agent/toolPolicy.js`：新内置工具必须在 `classifyToolRisk` 中登记（未登记工具默认按写入处理并触发审批），按 `needsApprovalForPolicy` 门控；文件写入先出 dry-run 预览
-- 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.js` 的 `notify(key)`，开关配置来自 `shared/notifications.js`
+- 工具加载方式 `ai.agent.tool_loading`（`core | all`，默认 `core`）定义在 `shared/aiBehavior.js`：`core` 模式每轮只携带 `CORE_TOOL_NAMES` 与已激活工具（最多 12 个，预算为上下文窗口的 20%），其余工具与 MCP 连接器由内置 `tool-search` 技能按关键词检索激活，模型直接调用未加载工具时会自动晋升并提示重试；目录检索与裁剪逻辑在 `services/agent/toolCatalog.js`，显式传入 `options.tools`（如子代理）时强制 `all`。需要常驻的内置工具必须登记进 `CORE_TOOL_NAMES`
+- 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.js` 的 `notify(key)`，开关配置来自 `shared/notifications.js`；`agent_done` 按终止原因给出 success / warning / error 级别，并携带 `/chat?session=…` 目标，通知中心与系统通知点击后都跳转到该会话
 
 ## 12. 网络与外部请求
 

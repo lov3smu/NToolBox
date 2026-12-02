@@ -426,7 +426,7 @@ export function buildWorkspaceBlock(workspacePath) {
   return `\n\n**当前工作区**：${root}\n- 文件与目录操作默认以该目录为根，相对路径均相对于它\n- 只操作该工作区内的文件，不要访问或写入工作区外的路径\n- 写入文件后说明相对路径，方便用户在右侧「产出」中查看`
 }
 
-export function buildToolsSection(tools) {
+export function buildToolsSection(tools, hint = '') {
   if (!Array.isArray(tools) || tools.length === 0) return ''
 
   const lines = tools
@@ -437,7 +437,8 @@ export function buildToolsSection(tools) {
     .filter(Boolean)
 
   if (lines.length === 0) return ''
-  return `\n\n可用工具（必须通过 function calling 调用）：\n${lines.join('\n')}`
+  const hintLine = typeof hint === 'string' && hint.trim() ? `\n${hint.trim()}` : ''
+  return `\n\n可用工具（必须通过 function calling 调用）：\n${lines.join('\n')}${hintLine}`
 }
 
 export function buildPersonaBlock(persona) {
@@ -452,9 +453,10 @@ export function buildSystemPrompt(
   workspacePath = '',
   memoryBlock = '',
   persona = '',
-  repoMap = ''
+  repoMap = '',
+  toolsHint = ''
 ) {
   const base = toolsEnabled ? SYSTEM_PROMPT : CHAT_ONLY_SYSTEM_PROMPT
-  const toolsSection = toolsEnabled ? buildToolsSection(tools) : ''
+  const toolsSection = toolsEnabled ? buildToolsSection(tools, toolsHint) : ''
   return `${base}${toolsSection}${buildWorkspaceBlock(workspacePath)}${repoMap}${memoryBlock}${buildPersonaBlock(persona)}${buildContextSummaryBlock(contextSummary)}`
 }

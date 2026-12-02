@@ -1,6 +1,6 @@
 const MIN_PLAN_BUDGET = 6
-const STEPS_PER_ITERATION = 2
-const PLAN_OVERHEAD = 2
+const STEPS_PER_ITERATION = 1
+const PLAN_OVERHEAD = 4
 
 export function computeIterationBudget(plan, configured) {
   const cap = Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : 20

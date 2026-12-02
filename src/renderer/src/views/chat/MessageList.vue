@@ -265,7 +265,15 @@
           <span>{{ msg.contextNote }}</span>
         </div>
         <div v-if="msg.notices && msg.notices.length" class="agent-notices">
-          <div v-for="(note, noteIndex) in msg.notices" :key="noteIndex">{{ note }}</div>
+          <div
+            v-for="(note, noteIndex) in normalizedNotices(msg)"
+            :key="noteIndex"
+            class="agent-notice"
+            :class="note.source ? `is-${note.source}` : ''"
+          >
+            <span v-if="note.source" class="agent-notice-source">{{ noticeSourceLabel(note.source) }}</span>
+            <span class="agent-notice-text">{{ note.text }}</span>
+          </div>
         </div>
         <div v-if="msg.attachments && msg.attachments.length" class="message-attachments">
           <template v-for="att in msg.attachments" :key="att.id || att.name">
@@ -378,6 +386,15 @@
             >
               {{ t('继续 {count} 步', { count: msg.summary.remainingSteps.length }) }}
             </button>
+            <button
+              v-if="isAbnormalTermination(msg.summary.termination)"
+              type="button"
+              class="agent-summary-retry"
+              :disabled="busy"
+              @click="$emit('retry', msg)"
+            >
+              {{ t('重试') }}
+            </button>
             <button type="button" class="agent-summary-trace" @click="$emit('open-trace', msg)">
               {{ t('运行轨迹') }}
             </button>
@@ -414,6 +431,11 @@
                 </li>
               </ol>
             </div>
+            <div v-if="isAbnormalTermination(msg.summary.termination)" class="agent-summary-actions">
+              <button type="button" class="agent-summary-tune" @click="$emit('open-run-settings')">
+                {{ t('调整轮次与时长') }}
+              </button>
+            </div>
           </div>
         </div>
         <div v-if="msg.fileChanges && msg.fileChanges.length" class="run-changes">
@@ -430,7 +452,7 @@
           <span>{{ t('合计 {value} tokens', { value: formatTokens(msg.usage.total_tokens) }) }}</span>
           <span v-if="msg.usage.estimated" class="message-usage-estimated">{{ t('含估算') }}</span>
         </div>
-        <div v-if="msg.stopped" class="message-stopped">{{ t('已停止生成') }}</div>
+        <div v-if="msg.stopped" class="message-stopped">{{ t('已停止 · 可继续') }}</div>
       </div>
     </div>
   </div>
@@ -468,7 +490,9 @@ const emit = defineEmits([
   'send',
   'rollback',
   'continue',
+  'retry',
   'retry-step',
+  'open-run-settings',
   'scroll'
 ])
 
@@ -532,11 +556,34 @@ function toggleApprovals(index) {
   approvalsExpanded.value = { ...approvalsExpanded.value, [index]: !isApprovalsOpen(index) }
 }
 
+function normalizedNotices(message) {
+  return (message?.notices || []).map((note) =>
+    typeof note === 'string' ? { text: note, source: '' } : { text: note?.text || '', source: note?.source || '' }
+  )
+}
+
+const NOTICE_SOURCE_LABELS = {
+  model: '模型',
+  tool: '工具',
+  system: '系统'
+}
+
+function noticeSourceLabel(source) {
+  const label = NOTICE_SOURCE_LABELS[source]
+  return label ? t(label) : ''
+}
+
+function isAbnormalTermination(termination) {
+  return termination === 'timeout' || termination === 'max_steps' || termination === 'error'
+}
+
 function approvalHistorySummary(message) {
   const list = handledApprovals(message)
   const allowed = list.filter((approval) => approval.status === 'allowed' || approval.status === 'always').length
   const denied = list.filter((approval) => approval.status === 'denied').length
-  const expired = list.filter((approval) => approval.status === 'expired').length
+  const expired = list.filter((approval) =>
+    ['expired', 'expired_timeout', 'expired_cancel'].includes(approval.status)
+  ).length
   const parts = [t('{count} 项已处理', { count: list.length })]
   if (allowed) parts.push(t('允许 {count}', { count: allowed }))
   if (denied) parts.push(t('拒绝 {count}', { count: denied }))
@@ -601,7 +648,9 @@ function toggleContent(index) {
 }
 
 function isSummaryOpen(index) {
-  return Boolean(summaryExpanded.value[index])
+  const explicit = summaryExpanded.value[index]
+  if (explicit !== undefined) return explicit
+  return isAbnormalTermination(props.messages[index]?.summary?.termination)
 }
 
 function toggleSummary(index) {

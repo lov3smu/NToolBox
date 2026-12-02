@@ -318,6 +318,34 @@ describe('单 Agent 闭环', () => {
     expect(summary.limitations.join('\n')).toContain('最大轮次')
   })
 
+  it('任务超时后仍执行一次无工具收尾总结', async () => {
+    mocks.chat.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      return planResult(null)
+    })
+    mocks.chatStream.mockResolvedValueOnce({ success: true, content: '超时收尾总结', thinking: '' })
+
+    const events = []
+    const result = await chatStream(
+      userMessage('查询订单库并汇总最近一周的数据变化'),
+      { toolsEnabled: true, agentTimeout: 10 },
+      (event) => events.push(event)
+    )
+
+    expect(result.success).toBe(true)
+    expect(result.termination).toBe('timeout')
+    expect(result.content).toBe('超时收尾总结')
+    expect(events.some((event) => event.kind === 'status' && event.text.includes('时长上限'))).toBe(true)
+
+    const summary = events.find((event) => event.kind === 'summary').summary
+    expect(summary.termination).toBe('timeout')
+    expect(summary.limitations.join('\n')).toContain('时长上限')
+
+    const [finalMessages, finalTools] = mocks.chatStream.mock.calls[0]
+    expect(finalTools).toEqual([])
+    expect(finalMessages.some((message) => String(message.content).includes('本轮执行已超过时长上限'))).toBe(true)
+  })
+
   it('审批模式拒绝写操作时不执行工具并记录限制', async () => {
     mocks.chat.mockResolvedValueOnce(planResult(null))
     mocks.chatStream

@@ -343,6 +343,24 @@
 
   <section class="setting-section">
     <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('工具加载') }}</h3>
+      <span class="setting-section-desc">{{ t('控制每轮请求携带的工具定义数量，减少上下文占用') }}</span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('加载方式') }}</span>
+          <span class="setting-row-desc">{{ t(toolLoadingHint) }}</span>
+        </div>
+        <div class="setting-row-control">
+          <SettingSelect v-model="toolLoadingMode" :options="toolLoadingOptions" :placeholder="t('选择加载方式')" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('工具审批') }}</h3>
       <span class="setting-section-desc">{{ t('AI 调用写操作工具前的确认策略；对话页可临时切换本次会话的策略') }}</span>
     </div>
@@ -471,6 +489,9 @@ const {
   toolPolicy,
   toolPolicyHint,
   toolPolicyOptions,
+  toolLoadingMode,
+  toolLoadingHint,
+  toolLoadingOptions,
   toolResultMaxKb,
   toolResultMaxKbOptions,
   toolResultRetentionDays,

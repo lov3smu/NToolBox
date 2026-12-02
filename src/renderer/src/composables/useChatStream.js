@@ -7,6 +7,7 @@ import {
   compressChatContext,
   isChatStreamActive,
   onChatApprovalRequest,
+  onChatApprovalResolved,
   onChatStreamChunk,
   onChatStreamEnd,
   respondChatApproval,
@@ -46,7 +47,8 @@ export function useChatStream({
   resizeInput,
   showSuccess,
   showError,
-  toggleContextPanel
+  toggleContextPanel,
+  chatVisible
 }) {
   const loading = ref(false)
   const chatTab = ref('chat')
@@ -56,16 +58,35 @@ export function useChatStream({
   const rollbackBusy = ref(false)
   const compressBusy = ref(false)
   const currentRequestId = ref('')
+  const runDeadline = ref(null)
+  const runElapsedMs = ref(0)
   let removeChunkListener = null
   let removeEndListener = null
   let removeApprovalListener = null
+  let removeResolvedListener = null
   let pendingChunks = []
   let chunkTimer = null
+  let runClockTimer = null
+  let runClockBase = 0
 
   function clearPendingChunks() {
     if (chunkTimer) clearTimeout(chunkTimer)
     chunkTimer = null
     pendingChunks = []
+  }
+
+  function startRunClock(startedAt = Date.now()) {
+    stopRunClock()
+    runClockBase = startedAt
+    runElapsedMs.value = Math.max(0, Date.now() - startedAt)
+    runClockTimer = setInterval(() => {
+      runElapsedMs.value = Math.max(0, Date.now() - runClockBase)
+    }, 1000)
+  }
+
+  function stopRunClock() {
+    if (runClockTimer) clearInterval(runClockTimer)
+    runClockTimer = null
   }
 
   function flushPendingChunks() {
@@ -202,7 +223,12 @@ export function useChatStream({
       }
     } else if (event.kind === 'status') {
       if (!message.notices) message.notices = []
-      message.notices.push(event.text)
+      message.notices.push({ text: event.text, source: event.source || 'model' })
+    } else if (event.kind === 'deadline') {
+      runDeadline.value = {
+        elapsedMs: Number(event.elapsedMs) || 0,
+        timeoutMs: Number(event.timeoutMs) || 0
+      }
     }
     if (!sessionId || currentSessionId.value === sessionId) scrollToBottom()
   }
@@ -222,8 +248,8 @@ export function useChatStream({
         saveSessions(session.id)
       }
     }
-    const ok = await respondChatApproval(approval.approvalId, { decision })
-    if (!ok) approval.status = 'expired'
+    const result = await respondChatApproval(approval.approvalId, { decision })
+    if (!(result === true || result?.ok)) approval.status = 'expired'
   }
 
   function requestRollback(message) {
@@ -266,6 +292,7 @@ export function useChatStream({
     if (removeChunkListener) removeChunkListener()
     if (removeEndListener) removeEndListener()
     if (removeApprovalListener) removeApprovalListener()
+    if (removeResolvedListener) removeResolvedListener()
     clearPendingChunks()
 
     // 流式分片按帧间隔批量合并，避免每个 token 触发整棵消息列表重渲染
@@ -287,9 +314,21 @@ export function useChatStream({
         arguments: payload.arguments || {},
         preview: payload.preview || null,
         allowRemember: payload.allowRemember !== false,
+        expiresAt: Number(payload.expiresAt) || 0,
+        timeoutMs: Number(payload.timeoutMs) || 0,
         status: 'pending'
       })
       if (currentSessionId.value === session.id) scrollToBottom()
+    })
+
+    removeResolvedListener = onChatApprovalResolved((payload) => {
+      if (!payload || payload.requestId !== requestId) return
+      const approval = (assistantMessage.approvals || []).find((item) => item.approvalId === payload.approvalId)
+      if (!approval || approval.status !== 'pending') return
+      if (payload.reason === 'timeout') approval.status = 'expired_timeout'
+      else if (payload.reason === 'cancelled') approval.status = 'expired_cancel'
+      else if (payload.reason === 'denied') approval.status = 'denied'
+      else if (payload.reason === 'allowed') approval.status = 'allowed'
     })
 
     removeEndListener = onChatStreamEnd((result) => {
@@ -298,12 +337,19 @@ export function useChatStream({
       currentRequestId.value = ''
       loading.value = false
       assistantMessage.isStreaming = false
-      session.unread = currentSessionId.value !== session.id
+      const visible =
+        currentSessionId.value === session.id && chatVisible?.value !== false && document.visibilityState === 'visible'
+      session.unread = !visible
+      stopRunClock()
       finishMessageTiming(assistantMessage)
       finalizeContent(assistantMessage)
       if (removeApprovalListener) {
         removeApprovalListener()
         removeApprovalListener = null
+      }
+      if (removeResolvedListener) {
+        removeResolvedListener()
+        removeResolvedListener = null
       }
       for (const approval of assistantMessage.approvals || []) {
         if (approval.status === 'pending') approval.status = 'expired'
@@ -332,7 +378,7 @@ export function useChatStream({
       if (result.cancelled) {
         assistantMessage.stopped = true
         if (!assistantMessage.notices) assistantMessage.notices = []
-        assistantMessage.notices.push(t('已停止生成'))
+        assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
       } else if (!result.success) {
         const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
         const hint = result.hint ? `\n\n${result.hint}` : ''
@@ -365,6 +411,8 @@ export function useChatStream({
 
     currentRequestId.value = requestId
     if (currentSessionId.value === session.id) loading.value = true
+    runDeadline.value = null
+    startRunClock(Number(assistantMessage.startedAt) || Date.now())
     attachStreamListeners(session, assistantMessage, requestId)
 
     const active = await isChatStreamActive(requestId)
@@ -372,6 +420,7 @@ export function useChatStream({
 
     currentRequestId.value = ''
     loading.value = false
+    stopRunClock()
     markStreamInterrupted(assistantMessage)
     persistPendingStream(null)
     saveSessions(session.id)
@@ -539,6 +588,8 @@ export function useChatStream({
     const assistantMessage = session.messages[session.messages.length - 1]
     assistantMessage.isStreaming = true
     assistantMessage.startedAt = Date.now()
+    runDeadline.value = null
+    startRunClock(assistantMessage.startedAt)
 
     persistPendingStream({ requestId, sessionId: session.id })
     attachStreamListeners(session, assistantMessage, requestId)
@@ -579,6 +630,7 @@ export function useChatStream({
     } catch (error) {
       currentRequestId.value = ''
       loading.value = false
+      stopRunClock()
       assistantMessage.isStreaming = false
       session.unread = currentSessionId.value !== session.id
       finishMessageTiming(assistantMessage)
@@ -613,9 +665,11 @@ export function useChatStream({
 
   onUnmounted(() => {
     clearPendingChunks()
+    stopRunClock()
     if (removeChunkListener) removeChunkListener()
     if (removeEndListener) removeEndListener()
     if (removeApprovalListener) removeApprovalListener()
+    if (removeResolvedListener) removeResolvedListener()
   })
 
   return {
@@ -627,6 +681,8 @@ export function useChatStream({
     rollbackBusy,
     compressBusy,
     currentRequestId,
+    runDeadline,
+    runElapsedMs,
     respondApproval,
     requestRollback,
     switchChatTab,

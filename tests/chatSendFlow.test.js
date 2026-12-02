@@ -16,7 +16,8 @@ const api = vi.hoisted(() => ({
   rollbackChatRun: vi.fn(),
   onChatStreamChunk: vi.fn(),
   onChatStreamEnd: vi.fn(),
-  onChatApprovalRequest: vi.fn()
+  onChatApprovalRequest: vi.fn(),
+  onChatApprovalResolved: vi.fn()
 }))
 
 vi.mock('@/i18n', () => ({ t: (key) => key }))

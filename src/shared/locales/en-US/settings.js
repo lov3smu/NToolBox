@@ -306,6 +306,17 @@ export default {
   溢出结果保留: 'Spilled result retention',
   '落盘的完整工具结果保留天数，过期自动清理': 'Days to keep spilled tool results before automatic cleanup',
   选择天数: 'Select days',
+  工具加载: 'Tool loading',
+  '控制每轮请求携带的工具定义数量，减少上下文占用':
+    'Control how many tool definitions each request carries to reduce context usage',
+  加载方式: 'Loading mode',
+  选择加载方式: 'Select loading mode',
+  '按需加载（默认）': 'On demand (default)',
+  '只内置核心工具，其余工具与连接器按检索结果逐轮加载，减少上下文占用':
+    'Only core tools stay loaded; other tools and connectors are fetched on demand, saving context',
+  全部加载: 'Load all',
+  '每轮请求都携带全部工具定义，兼容性最好但占用更多上下文':
+    'Every request carries all tool definitions; best compatibility but uses more context',
   工具审批: 'Tool approval',
   'AI 调用写操作工具前的确认策略；对话页可临时切换本次会话的策略':
     'How AI write-tool calls are confirmed; the chat page can switch the policy for the current session',
