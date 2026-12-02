@@ -108,6 +108,8 @@ export async function generateSQLFile(scriptInfo) {
     const safeDevEnName = escapeSql(config.sql_generator.developer.en_name)
     const safeFilename = escapeSql(filename)
     const safeDbIdentifier = escapeIdentifier(scriptInfo.database)
+    const bodySql =
+      typeof scriptInfo.content === 'string' ? scriptInfo.content.replaceAll('\u0000', '').trim().slice(0, 200000) : ''
 
     const content = `-- Please use UTF8 encoding without BOM
 -- Script Usage: ${safeUsageComment}
@@ -120,7 +122,7 @@ BEGIN;
 
 SET @author = '${safeDevEnName}${dateCompact}';
 
--- 请在此处添加SQL语句
+${bodySql || '-- 请在此处添加SQL语句'}
 
 INSERT INTO t_script_history (scriptName, remark, create_by, modify_by, create_time, modify_time)
 VALUES ('${safeFilename}', '${safeUsage}', @author, @author, NOW(), NOW());

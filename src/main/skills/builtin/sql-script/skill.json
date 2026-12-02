@@ -1,27 +1,33 @@
 {
   "name": "sql-script",
-  "version": "1.0.0",
-  "description": "生成符合规范的SQL脚本文件，自动创建目录、编号、添加历史记录",
+  "version": "2.1.0",
+  "description": "SQL 脚本工具。action=script 生成符合规范的脚本文件（自动创建目录、编号、添加历史记录）；action=dictionary 生成字典配置 SQL，自动把中文翻译成英文编码（全大写）；action=function_group 生成功能权限组 SQL，自动翻译成大驼峰编码（最多三级）；action=config 读取脚本生成配置（数据库列表、脚本类型、开发者信息）；action=template 管理团队 SQL 模板（列出模板、按变量填充生成 SQL、从历史脚本学习新模板）。",
   "author": "system",
   "type": "builtin",
   "category": "database",
-  "tags": ["SQL", "脚本", "生成", "规范"],
+  "tags": ["SQL", "脚本", "字典", "权限组", "配置", "生成", "规范", "模板"],
   "icon": "database",
   "parameters": {
     "type": "object",
     "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["script", "dictionary", "function_group", "config", "template"],
+        "description": "script 生成脚本文件（默认）；dictionary 生成字典 SQL；function_group 生成功能权限组 SQL；config 查看脚本生成配置；template 使用团队 SQL 模板"
+      },
       "database": {
         "type": "string",
-        "description": "数据库名称"
+        "description": "数据库名称；dictionary 默认 main_db，function_group 默认 user_db"
       },
       "operate_type": {
         "type": "string",
         "enum": ["FIX", "PUBLISH", "QUERY"],
-        "description": "操作类型：FIX(修复)、PUBLISH(发布)、QUERY(查询)"
+        "default": "PUBLISH",
+        "description": "操作类型：FIX(修复)、PUBLISH(发布)、QUERY(查询，仅 script)"
       },
       "script_type": {
         "type": "string",
-        "description": "脚本类型：DDL、DML、DQL等（QUERY类型不需要此参数）"
+        "description": "脚本类型：DDL、DML、DQL等（仅 script，QUERY 类型不需要）"
       },
       "dir_name": {
         "type": "string",
@@ -30,16 +36,171 @@
       "usage": {
         "type": "string",
         "description": "脚本用途说明"
+      },
+      "dict_list": {
+        "type": "array",
+        "description": "字典列表（dictionary 批量模式），多个字典时自动分析语境决定文件合并策略",
+        "items": {
+          "type": "object",
+          "properties": {
+            "dict_name": { "type": "string", "description": "字典名称（中文）" },
+            "dict_values": {
+              "type": "array",
+              "description": "字典值列表",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "description": "字典值名称（中文）" },
+                  "sort": { "type": "integer", "description": "排序号，可选" },
+                  "status": { "type": "string", "description": "状态，可选，默认EBL" }
+                },
+                "required": ["name"]
+              }
+            }
+          },
+          "required": ["dict_name", "dict_values"]
+        }
+      },
+      "dict_name": {
+        "type": "string",
+        "description": "字典名称（中文，dictionary 单字典模式），如：用户状态、订单类型"
+      },
+      "dict_values": {
+        "type": "array",
+        "description": "字典值列表（dictionary 单字典模式）",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "description": "字典值名称（中文）" },
+            "sort": { "type": "integer", "description": "排序号，可选" },
+            "status": { "type": "string", "description": "状态，可选，默认EBL" }
+          },
+          "required": ["name"]
+        }
+      },
+      "merge_strategy": {
+        "type": "string",
+        "enum": ["auto", "separate", "merge"],
+        "default": "auto",
+        "description": "字典文件合并策略：auto自动分析（默认）、separate分开文件、merge合并到一个文件"
+      },
+      "app_group": {
+        "type": "string",
+        "description": "功能权限组所属应用代码（function_group 必填），如 EBL、ORDER"
+      },
+      "function_groups": {
+        "type": "array",
+        "description": "功能权限组列表（function_group 必填），最多三级",
+        "items": {
+          "type": "object",
+          "properties": {
+            "level": { "type": "integer", "description": "层级：1顶级，2二级，3三级" },
+            "code": { "type": "string", "description": "编码（中文），会自动翻译成大驼峰" },
+            "name": { "type": "string", "description": "名称（中文）" },
+            "parent_code": { "type": "string", "description": "父级编码（仅二级和三级需要）" },
+            "sort": { "type": "integer", "description": "排序，可选" },
+            "functions": {
+              "type": "array",
+              "description": "功能权限列表",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": { "type": "string", "description": "功能编码（中文）" },
+                  "name": { "type": "string", "description": "功能名称（中文）" },
+                  "is_sensitive": { "type": "integer", "description": "是否敏感，默认0" },
+                  "sort": { "type": "integer", "description": "排序，默认0" },
+                  "status": { "type": "integer", "description": "状态，默认101001" }
+                },
+                "required": ["code", "name"]
+              }
+            }
+          },
+          "required": ["level", "code", "name"]
+        }
+      },
+      "template_action": {
+        "type": "string",
+        "enum": ["list", "generate", "learn"],
+        "default": "list",
+        "description": "template 动作（默认 list）：list 列出模板；generate 按变量填充生成 SQL；learn 从历史脚本学习新模板草稿"
+      },
+      "template_id": {
+        "type": "string",
+        "description": "模板 ID（generate 必填）"
+      },
+      "template_values": {
+        "type": "object",
+        "description": "模板变量值（generate 可选）；配合 intent 时可自动推断未提供的变量"
+      },
+      "intent": {
+        "type": "string",
+        "description": "生成意图描述（generate 可选），由模型自动推断变量值，如：给订单表加备注字段"
+      },
+      "allow_draft": {
+        "type": "boolean",
+        "description": "generate 时允许使用草稿模板，默认 false"
+      },
+      "connection": {
+        "type": "string",
+        "description": "数据库连接名（generate + intent 时可选，用于补充表结构上下文）"
+      },
+      "table": {
+        "type": "string",
+        "description": "目标表名（generate + intent 时可选，用于补充表结构上下文）"
+      },
+      "content": {
+        "type": "string",
+        "description": "SQL 正文：script 动作时写入脚本占位处；learn 动作时为待学习的原始 SQL（与 file_path 二选一）"
+      },
+      "file_path": {
+        "type": "string",
+        "description": "历史脚本文件路径（learn 可选），需位于脚本生成目录内"
+      },
+      "status": {
+        "type": "string",
+        "enum": ["draft", "active"],
+        "description": "list 时按状态过滤（可选；draft 草稿，active 已启用）"
+      },
+      "query": {
+        "type": "string",
+        "description": "list 时按关键字搜索（可选）"
       }
     },
-    "required": ["database", "operate_type", "dir_name", "usage"],
     "additionalProperties": false
   },
   "handler": "handler.js",
   "examples": [
     {
-      "input": "database: order_db, operate_type: PUBLISH, script_type: DDL, usage: 添加用户表",
+      "input": "action: script, database: order_db, operate_type: PUBLISH, script_type: DDL, usage: 添加用户表",
       "output": "生成规范编号的SQL脚本文件"
+    },
+    {
+      "input": "action: dictionary, dict_name: 用户状态, dict_values: [正常, 禁用, 已删除]",
+      "output": "生成单个字典SQL文件"
+    },
+    {
+      "input": "action: dictionary, dict_list: [{dict_name: 订单状态, dict_values: [待付款, 已付款]}, {dict_name: 物流状态, dict_values: [待发货, 已发货]}], dir_name: 0424-电商V2.0",
+      "output": "分析语境，同目录相关字典合并为一个文件或分开多个文件"
+    },
+    {
+      "input": "action: function_group, app_group: EBL, function_groups: [{level:1, code:系统管理, functions:[用户列表]}]",
+      "output": "生成功能权限组和功能的INSERT SQL脚本"
+    },
+    {
+      "input": "action: config",
+      "output": "返回数据库列表、脚本类型与开发者信息"
+    },
+    {
+      "input": "action: template, template_action: list",
+      "output": "列出团队 SQL 模板（含草稿/启用状态与变量）"
+    },
+    {
+      "input": "action: template, template_action: generate, template_id: tpl_xxx, intent: 给用户表加上次登录时间字段",
+      "output": "自动推断变量并填充模板，输出可直接执行的 SQL"
+    },
+    {
+      "input": "action: template, template_action: learn, content: 历史 ADD COLUMN 脚本",
+      "output": "抽象为带 {{变量}} 的模板草稿，等待人工启用"
     }
   ]
 }

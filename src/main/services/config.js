@@ -80,7 +80,7 @@ import {
 } from '../../shared/databaseClient.js'
 import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../shared/navTools.js'
 import { getDefaultShortcuts } from '../../shared/shortcutActions.js'
-import { normalizeUpdateCheckInterval } from '../../shared/updater.js'
+import { normalizeUpdateCheckInterval, normalizeUpdateSkipVersion } from '../../shared/updater.js'
 import { applyManagedSettings } from '../../shared/managedProfile.js'
 import { getManagedSettings } from './managedProfile'
 
@@ -283,7 +283,8 @@ function getDefaultConfigContent() {
     },
     update: {
       auto_update: true,
-      check_interval: normalizeUpdateCheckInterval()
+      check_interval: normalizeUpdateCheckInterval(),
+      skip_version: ''
     },
     network: {
       ...normalizeNetworkConfig(),
@@ -634,7 +635,8 @@ export function normalizeConfig(raw) {
     },
     update: {
       auto_update: typeof update.auto_update === 'boolean' ? update.auto_update : defaults.update.auto_update,
-      check_interval: normalizeUpdateCheckInterval(update.check_interval)
+      check_interval: normalizeUpdateCheckInterval(update.check_interval),
+      skip_version: normalizeUpdateSkipVersion(update.skip_version)
     },
     network,
     database: normalizeDatabaseConfig(merged.database, defaults.database),

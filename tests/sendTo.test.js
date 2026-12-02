@@ -93,6 +93,12 @@ describe('sendTo resources', () => {
     const inMemory = getSendTargets('image', '', { kind: 'image', dataUrl: 'data:image/png;base64,iVBORw0KGgo=' })
     expect(inMemory.map((target) => target.path)).toEqual(['/chat', '/markdown-editor', '/image-hosting'])
   })
+
+  it('routes SQL text to the database editor and script generator', () => {
+    const sqlTargets = getSendTargets('text').filter((target) => target.channel === 'sql')
+    expect(sqlTargets.map((target) => target.path)).toEqual(['/database', '/sql-generator'])
+    expect(sqlTargets.every((target) => target.accepts.includes('text'))).toBe(true)
+  })
 })
 
 describe('buildRowsText', () => {

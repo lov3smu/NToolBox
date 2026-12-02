@@ -30,13 +30,8 @@ function resolveInlineRoute(config) {
   return { provider, type: providerType, model: provider?.getDefaultModel() }
 }
 
-export async function runInlineAi(payload) {
-  const normalized = normalizeInlineAiRequest(payload)
-  if (!normalized.ok) {
-    return { success: false, error: t(normalized.error, normalized.errorArgs) }
-  }
-  const { action, text, requestId } = normalized.value
-
+export async function runOneShotAi({ messages, maxTokens = 2048, temperature = 0.3, thinking = false, shouldStop }) {
+  if (!Array.isArray(messages) || !messages.length) return fail(t('缺少 AI 消息'), 'config')
   const config = getConfig()
   const { provider, type: providerType, model } = resolveInlineRoute(config)
   if (!provider) {
@@ -47,20 +42,14 @@ export async function runInlineAi(payload) {
     return fail(`${provider.name} ${validation.error}`, 'config')
   }
 
-  const entry = { cancelled: false }
-  if (requestId) pending.set(requestId, entry)
-
   try {
-    const result = await provider.chat(buildInlineAiMessages(action, text), [], {
+    const result = await provider.chat(messages, [], {
       model,
-      max_tokens: 2048,
-      temperature: 0.3,
-      thinking: false,
-      shouldStop: () => entry.cancelled
+      max_tokens: maxTokens,
+      temperature,
+      thinking,
+      shouldStop: typeof shouldStop === 'function' ? shouldStop : undefined
     })
-    if (entry.cancelled) {
-      return { success: false, cancelled: true, category: 'cancelled', error: t('已取消') }
-    }
     if (!result.success) {
       const category = result.category || classifyAiError({ status: result.status, message: result.error })
       return fail(result.error || t('AI 请求失败'), category)
@@ -96,6 +85,30 @@ export async function runInlineAi(payload) {
   } catch (error) {
     log.error('就地 AI 处理失败:', error)
     return fail(error?.message || t('AI 请求失败'), classifyAiError({ code: error?.code, message: error?.message }))
+  }
+}
+
+export async function runInlineAi(payload) {
+  const normalized = normalizeInlineAiRequest(payload)
+  if (!normalized.ok) {
+    return { success: false, error: t(normalized.error, normalized.errorArgs) }
+  }
+  const { action, text, requestId } = normalized.value
+
+  const entry = { cancelled: false }
+  if (requestId) pending.set(requestId, entry)
+
+  try {
+    const result = await runOneShotAi({
+      messages: buildInlineAiMessages(action, text),
+      maxTokens: 2048,
+      temperature: 0.3,
+      shouldStop: () => entry.cancelled
+    })
+    if (entry.cancelled) {
+      return { success: false, cancelled: true, category: 'cancelled', error: t('已取消') }
+    }
+    return result
   } finally {
     if (requestId) pending.delete(requestId)
   }

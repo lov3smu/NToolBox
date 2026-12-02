@@ -21,6 +21,7 @@ export {
   getObjectDefinition,
   getErData,
   getConnectionInfo,
+  getConnectionEngine,
   getDatabaseInfo,
   getTableDetails,
   getTableInfo

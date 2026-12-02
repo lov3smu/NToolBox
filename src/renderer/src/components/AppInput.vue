@@ -15,7 +15,7 @@
       v-bind="$attrs"
       :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
       :aria-invalid="invalid || undefined"
-      :value="modelValue"
+      :value="displayValue"
       @input="onInput"
       @change="onChange"
       @compositionstart="onCompositionStart"
@@ -45,7 +45,7 @@
     v-bind="$attrs"
     :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
     :aria-invalid="invalid || undefined"
-    :value="modelValue"
+    :value="displayValue"
     @input="onInput"
     @change="onChange"
     @compositionstart="onCompositionStart"
@@ -66,7 +66,9 @@ const ALIGNS = ['left', 'center', 'right']
 const AFFIX_ICON_SIZES = { xl: 20, lg: 20, md: 16, sm: 16, xs: 14 }
 
 const props = defineProps({
-  modelValue: { type: [String, Number], default: '' },
+  modelValue: { type: [String, Number], default: undefined },
+  // 只读展示场景可直接传 value，无需绑定 update:modelValue
+  value: { type: [String, Number], default: undefined },
   modelModifiers: { type: Object, default: () => ({}) },
   size: { type: String, default: 'md' },
   invalid: { type: Boolean, default: false },
@@ -83,6 +85,7 @@ const emit = defineEmits(['update:modelValue', 'clear'])
 
 const slots = useSlots()
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const displayValue = computed(() => props.modelValue ?? props.value ?? '')
 const alignClass = computed(() => (ALIGNS.includes(props.align) && props.align !== 'left' ? `is-${props.align}` : ''))
 const affixIconSize = computed(() => AFFIX_ICON_SIZES[sizeClass.value])
 const showPrefix = computed(() => Boolean(props.prefixIcon) || Boolean(slots.prefix))

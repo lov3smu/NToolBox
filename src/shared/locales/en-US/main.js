@@ -40,6 +40,8 @@ export default {
     'This month’s AI usage cost {cost}, reaching 80% of the monthly budget of {limit}',
   检查更新失败: 'Failed to check for updates',
   获取历史版本失败: 'Failed to load release history',
+  无法识别要跳过的版本: 'Unable to determine the version to skip',
+  保存跳过版本失败: 'Failed to save the skipped version',
   'NToolBox {version} 已发布，点击查看更新内容': 'NToolBox {version} is available. Open to see what changed',
   关闭确认: 'Close confirmation',
   '是否隐藏到系统托盘？': 'Hide to the system tray?',

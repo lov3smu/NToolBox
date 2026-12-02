@@ -231,5 +231,36 @@ export const MIGRATIONS = [
   );
   CREATE INDEX IF NOT EXISTS idx_activity_events_created ON activity_events (created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_activity_events_kind ON activity_events (kind, created_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS sql_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    engine TEXT NOT NULL DEFAULT 'any',
+    operate_type TEXT NOT NULL DEFAULT 'PUBLISH',
+    status TEXT NOT NULL DEFAULT 'draft',
+    version INTEGER NOT NULL DEFAULT 1,
+    hash TEXT NOT NULL DEFAULT '',
+    usage_count INTEGER NOT NULL DEFAULT 0,
+    last_used_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    payload TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE INDEX IF NOT EXISTS idx_sql_templates_updated ON sql_templates (updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_sql_templates_status ON sql_templates (status, updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_sql_templates_hash ON sql_templates (hash);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS email_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    format TEXT NOT NULL DEFAULT 'text',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    payload TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE INDEX IF NOT EXISTS idx_email_templates_updated ON email_templates (updated_at DESC);
   `
 ]

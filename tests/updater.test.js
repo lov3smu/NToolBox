@@ -24,14 +24,18 @@ vi.mock('../src/main/utils/index.js', () => ({
 }))
 
 vi.mock('../src/main/services/config.js', () => ({
-  getConfig: vi.fn(() => ({ network: { market_sources: {} }, update: {} }))
+  getConfig: vi.fn(() => ({ network: { market_sources: {} }, update: {} })),
+  patchConfig: vi.fn(async () => true)
 }))
 
-import { getUpdateReleases } from '../src/main/services/updater.js'
+import { getUpdateReleases, skipUpdateVersion } from '../src/main/services/updater.js'
+import { patchConfig } from '../src/main/services/config.js'
 import {
   UPDATE_CHECK_INTERVALS,
   DEFAULT_UPDATE_CHECK_INTERVAL_HOURS,
-  normalizeUpdateCheckInterval
+  isSkippedUpdateVersion,
+  normalizeUpdateCheckInterval,
+  normalizeUpdateSkipVersion
 } from '../src/shared/updater.js'
 
 function mockFetchResponse(payload, { ok = true, status = 200 } = {}) {
@@ -140,5 +144,52 @@ describe('normalizeUpdateCheckInterval', () => {
     expect(normalizeUpdateCheckInterval('24')).toBe(24)
     expect(normalizeUpdateCheckInterval(12)).toBe(DEFAULT_UPDATE_CHECK_INTERVAL_HOURS)
     expect(normalizeUpdateCheckInterval(undefined)).toBe(DEFAULT_UPDATE_CHECK_INTERVAL_HOURS)
+  })
+})
+
+describe('update skip version', () => {
+  it('normalizes and validates skip versions', () => {
+    expect(normalizeUpdateSkipVersion(' v1.2.3 ')).toBe('1.2.3')
+    expect(normalizeUpdateSkipVersion('')).toBe('')
+    expect(normalizeUpdateSkipVersion(undefined)).toBe('')
+    expect(normalizeUpdateSkipVersion('../1.2.3')).toBe('')
+    expect(normalizeUpdateSkipVersion('a'.repeat(40))).toBe('')
+  })
+
+  it('matches only the exact skipped version', () => {
+    expect(isSkippedUpdateVersion('v1.2.3', '1.2.3')).toBe(true)
+    expect(isSkippedUpdateVersion('1.2.3', 'v1.2.3')).toBe(true)
+    expect(isSkippedUpdateVersion('1.2.4', '1.2.3')).toBe(false)
+    expect(isSkippedUpdateVersion('1.2.3', '')).toBe(false)
+    expect(isSkippedUpdateVersion('', '1.2.3')).toBe(false)
+  })
+})
+
+describe('skipUpdateVersion', () => {
+  afterEach(() => {
+    patchConfig.mockClear()
+    patchConfig.mockResolvedValue(true)
+  })
+
+  it('persists the normalized version and resets the phase', async () => {
+    const result = await skipUpdateVersion('v1.2.3')
+
+    expect(result).toEqual({ success: true, version: '1.2.3' })
+    expect(patchConfig).toHaveBeenCalledWith({ update: { skip_version: '1.2.3' } })
+  })
+
+  it('rejects when no valid version is provided', async () => {
+    const result = await skipUpdateVersion('')
+
+    expect(result.success).toBe(false)
+    expect(patchConfig).not.toHaveBeenCalled()
+  })
+
+  it('reports failure when the config cannot be saved', async () => {
+    patchConfig.mockResolvedValueOnce(false)
+
+    const result = await skipUpdateVersion('2.0.0')
+
+    expect(result.success).toBe(false)
   })
 })

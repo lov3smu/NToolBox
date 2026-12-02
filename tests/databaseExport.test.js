@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { setConfig } from '../src/main/services/config.js'
 import { createConnection, closeConnection } from '../src/main/services/database/index.js'
@@ -17,7 +17,7 @@ setConfig({ database: { export_default_rows: 100000, operation_log_enabled: fals
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-export-'))
   dbFile = path.join(dir, DATABASE)
-  const db = new DatabaseSync(dbFile)
+  const db = new Database(dbFile)
   db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, city TEXT, age INTEGER)')
   db.exec(`INSERT INTO users (id, name, city, age) VALUES
     (1, '张三', '北京', 30),

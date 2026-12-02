@@ -1,11 +1,25 @@
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 import { log } from '../../utils/index.js'
 import { MIGRATIONS } from './schema.js'
-import { SQLITE_WORKER_SOURCE } from './workerSource.js'
+import { createWorkerSource } from './workerSource.js'
 
 const OPEN_TIMEOUT = 20 * 1000
 const REQUEST_TIMEOUT = 30 * 1000
+
+const require = createRequire(import.meta.url)
+const SQLITE_MODULE_URL = pathToFileURL(require.resolve('better-sqlite3')).href
+
+function normalizeParams(params = []) {
+  return params.map((value) => {
+    if (value === undefined) return null
+    if (typeof value === 'boolean') return value ? 1 : 0
+    if (value instanceof Date) return value.toISOString()
+    return value
+  })
+}
 
 function trimDbError(error) {
   return String(error?.message || error || 'SQLite 操作失败')
@@ -16,7 +30,7 @@ function trimDbError(error) {
 
 function executeInline(db, statement) {
   const type = statement.type || 'run'
-  const params = Array.isArray(statement.params) ? statement.params : []
+  const params = normalizeParams(statement.params)
   if (type === 'exec') {
     db.exec(statement.sql)
     return { type }
@@ -64,7 +78,7 @@ export class SqliteClient {
 
   async _openInternal() {
     try {
-      const worker = new Worker(SQLITE_WORKER_SOURCE, { eval: true })
+      const worker = new Worker(createWorkerSource(SQLITE_MODULE_URL), { eval: true })
       this.worker = worker
       worker.on('message', (message) => this._handleMessage(message))
       worker.on('error', (error) => this._handleFatal(error))
@@ -76,7 +90,7 @@ export class SqliteClient {
     } catch (error) {
       log.warn(`SQLite worker 启动失败，回退到主进程内执行：${trimDbError(error)}`)
       this._resetWorker()
-      this.inline = new DatabaseSync(this.filePath)
+      this.inline = new Database(this.filePath)
       applyPragmas(this.inline)
       this.mode = 'inline'
     }
@@ -130,8 +144,9 @@ export class SqliteClient {
 
   async _request(statement, ensureOpen = true) {
     if (ensureOpen) await this.open()
-    if (this.mode === 'inline') return executeInline(this.inline, statement)
-    const response = await this._send({ op: statement.type, sql: statement.sql, params: statement.params })
+    const params = normalizeParams(statement.params)
+    if (this.mode === 'inline') return executeInline(this.inline, { ...statement, params })
+    const response = await this._send({ op: statement.type, sql: statement.sql, params })
     return response?.result || { type: statement.type }
   }
 
@@ -169,7 +184,13 @@ export class SqliteClient {
         throw error
       }
     }
-    const response = await this._send({ op: 'transaction', statements }, REQUEST_TIMEOUT)
+    const response = await this._send(
+      {
+        op: 'transaction',
+        statements: statements.map((statement) => ({ ...statement, params: normalizeParams(statement.params) }))
+      },
+      REQUEST_TIMEOUT
+    )
     return response?.results || []
   }
 

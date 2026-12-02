@@ -173,6 +173,9 @@ function validateUpdate(update) {
   if (update.check_interval !== undefined && !UPDATE_CHECK_INTERVALS.includes(update.check_interval)) {
     return t('update.check_interval 值不合法')
   }
+  if (update.skip_version !== undefined && typeof update.skip_version !== 'string') {
+    return t('update.skip_version 必须是字符串')
+  }
   return null
 }
 

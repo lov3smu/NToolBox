@@ -35,6 +35,31 @@ describe('template center catalog', () => {
     expect(filterTemplates(CENTER_TEMPLATES, '  不存在的关键字  ', 'all')).toHaveLength(0)
   })
 
+  it('falls back to CJK bigram matching when word order differs', () => {
+    const items = [
+      {
+        id: 'sms',
+        name: '短信消息模板',
+        description: '新增消息通知配置',
+        category: 'docs',
+        tags: ['短信'],
+        content: 'INSERT INTO message_config (...)'
+      },
+      {
+        id: 'orders',
+        name: '订单导出',
+        description: '导出订单明细',
+        category: 'data',
+        tags: [],
+        content: 'SELECT * FROM orders'
+      }
+    ]
+    expect(filterTemplates(items, '短消息', 'all').map((item) => item.id)).toEqual(['sms'])
+    expect(filterTemplates(items, '短信模板', 'all').map((item) => item.id)).toEqual(['sms'])
+    expect(filterTemplates(items, '订单导出', 'all').map((item) => item.id)).toEqual(['orders'])
+    expect(filterTemplates(items, '邮件推送', 'all')).toEqual([])
+  })
+
   it('looks up templates and category names', () => {
     expect(getTemplateById(CENTER_TEMPLATES, 'readme')?.name).toBe('README 骨架')
     expect(getTemplateById(CENTER_TEMPLATES, 'missing')).toBeNull()
