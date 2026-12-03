@@ -123,6 +123,7 @@ const open = ref(false)
 const highlighted = ref(-1)
 const panelStyle = ref({})
 const filterText = ref('')
+let anchorRect = null
 
 const selectedOption = computed(() => props.options.find((option) => option.value === props.modelValue))
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
@@ -167,6 +168,7 @@ function measure() {
   const trigger = rootRef.value?.getBoundingClientRect()
   const panel = panelRef.value?.getBoundingClientRect()
   if (!trigger || !panel) return
+  anchorRect = { left: trigger.left, top: trigger.top, width: trigger.width, height: trigger.height }
   const gap = 6
   const margin = 8
   const width = Math.min(Math.max(trigger.width, 200), window.innerWidth - margin * 2)
@@ -231,6 +233,21 @@ function onWindowPointerdown(event) {
 function onWindowScroll(event) {
   const target = event.target
   if (target && target.nodeType && panelRef.value?.contains(target)) return
+  // 聊天消息流式输出会持续滚动消息区，但不会移动触发器；仅在触发器实际移位（页面滚动等）时关闭
+  const rect = rootRef.value?.getBoundingClientRect()
+  if (!rect) {
+    closePanel()
+    return
+  }
+  if (
+    anchorRect &&
+    Math.abs(rect.left - anchorRect.left) < 1 &&
+    Math.abs(rect.top - anchorRect.top) < 1 &&
+    Math.abs(rect.width - anchorRect.width) < 1 &&
+    Math.abs(rect.height - anchorRect.height) < 1
+  ) {
+    return
+  }
   closePanel()
 }
 

@@ -148,6 +148,12 @@
             </template>
             <template v-else>{{ t('未启用，所有设置由本机管理') }}</template>
           </span>
+          <span
+            v-if="managedProfileInfo.active && managedProfileInfo.signature === 'missing'"
+            class="setting-row-desc managed-profile-signature-warning"
+          >
+            {{ t('该配置未签名，已按兼容模式应用；建议团队启用签名后再分发') }}
+          </span>
         </div>
         <div class="setting-row-control">
           <AppButton :disabled="managedProfileBusy" @click="pickManagedProfile">

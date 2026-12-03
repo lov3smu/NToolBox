@@ -238,7 +238,6 @@ import { copyToClipboard } from '@/utils/clipboard'
 import { formatBytes } from '@shared/format'
 import { formatRelativeTime } from '@/utils/format'
 import {
-  getPathForFile,
   imageHostClearHistory,
   imageHostRemoveHistory,
   imageHostSaveSettings,
@@ -600,6 +599,26 @@ function dataUrlToBytes(dataUrl) {
   return { mime, bytes }
 }
 
+// 拖入/粘贴的文件直接读取字节上传，主进程无需按路径读取任意本地文件
+async function uploadImageFiles(files) {
+  if (loading.value || uploading.value) return
+  const images = (Array.isArray(files) ? files : [])
+    .filter((file) => file && (String(file.type || '').startsWith('image/') || imagePathPattern.test(file.name || '')))
+    .slice(0, 20)
+  if (!images.length) {
+    showWarning(t('未找到可上传的图片文件'))
+    return
+  }
+  for (const file of images) {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      await uploadDataImage(file.name || t('图片'), file.type || '', bytes)
+    } catch (error) {
+      showError(error?.message || t('读取图片失败'))
+    }
+  }
+}
+
 async function uploadDataImage(name, mime, bytes) {
   if (loading.value || uploading.value) return
   if (!activeConfigured.value) {
@@ -668,13 +687,12 @@ function onDragLeave() {
 function onDrop(event) {
   dragDepth = 0
   dragging.value = false
-  const paths = [...(event.dataTransfer?.files || [])].map((file) => getPathForFile(file)).filter(Boolean)
-  const imagePaths = paths.filter((filePath) => imagePathPattern.test(filePath))
-  if (!imagePaths.length) {
+  const files = [...(event.dataTransfer?.files || [])]
+  if (!files.length) {
     showWarning(t('未找到可上传的图片文件'))
     return
   }
-  startUpload(imagePaths)
+  void uploadImageFiles(files)
 }
 
 function handlePaste(event) {
@@ -687,12 +705,7 @@ function handlePaste(event) {
   if (!clipboardFiles.length) return
 
   event.preventDefault()
-  const paths = [...new Set(clipboardFiles.map((file) => getPathForFile(file)).filter(Boolean))]
-  if (paths.length) {
-    startUpload(paths)
-  } else {
-    uploadClipboard()
-  }
+  void uploadImageFiles(clipboardFiles)
 }
 
 onMounted(async () => {

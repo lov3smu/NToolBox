@@ -63,6 +63,12 @@ export function convertQuestionMarksToDollar(sql) {
     }
 
     if (char === '?') {
+      // JSONB 运算符 `?|` / `?&` 不是占位符，保持原样
+      if (next === '|' || next === '&') {
+        out += char
+        index += 1
+        continue
+      }
       placeholder += 1
       out += `$${placeholder}`
       index += 1

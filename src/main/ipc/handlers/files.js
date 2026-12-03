@@ -27,6 +27,20 @@ async function collectFiles(dirPath, recursive) {
   return files
 }
 
+// base_path 为空时直接拒绝，避免路径围栏整体失效后暴露任意目录
+function checkSqlBasePath(targetPath, action) {
+  const basePath = getConfig().sql_generator.base_path
+  if (!basePath) {
+    log.warn(`SQL 脚本根目录未配置，拒绝${action}:`, targetPath)
+    return { error: t('尚未配置 SQL 脚本根目录') }
+  }
+  if (!isPathWithinBase(targetPath, basePath)) {
+    log.warn(`拒绝${action} base_path 外的路径:`, targetPath)
+    return { error: '无权访问该目录' }
+  }
+  return null
+}
+
 async function getDirectoryStats(dirPath) {
   let size = 0
   let directoryCount = 0
@@ -63,16 +77,13 @@ async function getDirectoryStats(dirPath) {
 export function registerFileHandlers(handle) {
   handle(IPC_CHANNELS.readDirectory, async (_event, dirPath, options = {}) => {
     try {
-      const config = getConfig()
-      const basePath = config.sql_generator.base_path
-
       if (!dirPath || typeof dirPath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      if (basePath && !isPathWithinBase(dirPath, basePath)) {
-        log.warn('拒绝读取 base_path 外的目录:', dirPath)
-        return { success: false, error: '无权访问该目录' }
+      const denied = checkSqlBasePath(dirPath, '读取')
+      if (denied) {
+        return { success: false, error: denied.error }
       }
 
       const entries = await fs.promises.readdir(dirPath, { withFileTypes: true })
@@ -115,16 +126,13 @@ export function registerFileHandlers(handle) {
 
   handle(IPC_CHANNELS.searchDirectory, async (_event, rootPath, keyword, options = {}) => {
     try {
-      const config = getConfig()
-      const basePath = config.sql_generator.base_path
-
       if (!rootPath || typeof rootPath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      if (basePath && !isPathWithinBase(rootPath, basePath)) {
-        log.warn('拒绝搜索 base_path 外的目录:', rootPath)
-        return { success: false, error: '无权访问该目录' }
+      const denied = checkSqlBasePath(rootPath, '搜索')
+      if (denied) {
+        return { success: false, error: denied.error }
       }
 
       const term = typeof keyword === 'string' ? keyword.trim().toLowerCase() : ''
@@ -196,15 +204,11 @@ export function registerFileHandlers(handle) {
 
   handle(IPC_CHANNELS.copyToClipboard, async (_event, itemPath, recursive = false) => {
     try {
-      const config = getConfig()
-      const basePath = config.sql_generator.base_path
-
       if (!itemPath || typeof itemPath !== 'string') {
         return false
       }
 
-      if (basePath && !isPathWithinBase(itemPath, basePath)) {
-        log.warn('拒绝访问 base_path 外的路径:', itemPath)
+      if (checkSqlBasePath(itemPath, '访问')) {
         return false
       }
 
@@ -242,16 +246,13 @@ export function registerFileHandlers(handle) {
 
   handle(IPC_CHANNELS.getItemInfo, async (_event, itemPath) => {
     try {
-      const config = getConfig()
-      const basePath = config.sql_generator.base_path
-
       if (!itemPath || typeof itemPath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      if (basePath && !isPathWithinBase(itemPath, basePath)) {
-        log.warn('拒绝访问 base_path 外的路径:', itemPath)
-        return { success: false, error: '无权访问' }
+      const denied = checkSqlBasePath(itemPath, '访问')
+      if (denied) {
+        return { success: false, error: denied.error }
       }
 
       const stat = await fs.promises.stat(itemPath)
@@ -286,16 +287,13 @@ export function registerFileHandlers(handle) {
 
   handle(IPC_CHANNELS.readTextDocument, async (_event, filePath) => {
     try {
-      const config = getConfig()
-      const basePath = config.sql_generator.base_path
-
       if (!filePath || typeof filePath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      if (basePath && !isPathWithinBase(filePath, basePath)) {
-        log.warn('拒绝读取 base_path 外的文件:', filePath)
-        return { success: false, error: '无权访问' }
+      const denied = checkSqlBasePath(filePath, '读取')
+      if (denied) {
+        return { success: false, error: denied.error }
       }
 
       const stat = await fs.promises.stat(filePath)

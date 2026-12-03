@@ -76,6 +76,9 @@ export const SYSTEM_PROMPT = `你是一个智能助手，可以帮助用户完�
 
 **文件操作规则**：
 - 查找文件或定位代码先用 file-ops search：pattern 必填（文件名关键字），content_match 可选（文件内容关键字），不要省略 pattern
+- 需要读取多个文件时，用 file-ops read 的 paths 一次传入（最多 10 个），不要逐个文件分多轮读取
+- 大文件先 read（不传 offset）确认行数，再用 offset + max_lines 分段读取，避免每次读全文；search 的内容命中会带行号与片段
+- 重复探索同一批文件前，可先用 file-ops map 查看本次会话已读文件（路径、大小、行数、是否只读了部分），避免重复读取全文
 - 修改已有文件优先调用 file-ops edit：传入与原文完全一致的 old_string 和替换后的 new_string，只改动局部内容
 - old_string 要包含足够上下文以保证全文件唯一；匹配到多处时需补充上下文或显式设置 replace_all=true
 - edit 未找到匹配时会直接报错，请先用 read 确认原文（含缩进与空行），不要凭猜测重试

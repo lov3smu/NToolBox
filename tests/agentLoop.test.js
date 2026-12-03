@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   chat: vi.fn(),
   chatStream: vi.fn(),
   fallbackChatStream: vi.fn(),
-  executeSkill: vi.fn()
+  executeSkill: vi.fn(),
+  skillless: new Set()
 }))
 
 vi.mock('../src/main/utils/index.js', () => ({
@@ -95,7 +96,7 @@ vi.mock('../src/main/services/extensions/skills.js', () => ({
         function: { name: 'file-ops', description: '文件操作' }
       }
     ],
-    getSkill: () => ({ name: 'db-query' }),
+    getSkill: (name) => (mocks.skillless.has(name) ? undefined : { name }),
     executeSkill: mocks.executeSkill
   })
 }))
@@ -128,6 +129,7 @@ function userMessage(text) {
 describe('单 Agent 闭环', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.skillless.clear()
   })
 
   it('生成计划并在工具返回空结果时输出反思与执行摘要', async () => {
@@ -470,6 +472,90 @@ describe('单 Agent 闭环', () => {
     expect(planEvents[0].plan.steps.map((step) => step.state)).toEqual(['pending', 'pending'])
     expect(planEvents.some((event) => event.plan.steps[0].state === 'running')).toBe(true)
     expect(planEvents[planEvents.length - 1].plan.steps.map((step) => step.state)).toEqual(['done', 'done'])
+  })
+
+  it('工具自动晋升后的重试轮不消耗轮次，也不推进计划或触发评估', async () => {
+    mocks.chat.mockResolvedValueOnce(
+      planResult({ complexity: 'complex', goal: '写入报告', steps: ['写入报告文件', '确认写入结果'] })
+    )
+    mocks.chatStream
+      .mockResolvedValueOnce(toolCallResult('file-ops', '{"action":"write","path":"demo.md","content":"x"}'))
+      .mockResolvedValueOnce({ success: true, content: '已写入 demo.md。', thinking: '' })
+    mocks.skillless.add('file-ops')
+
+    const events = []
+    const result = await chatStream(
+      userMessage('把报告内容写到 demo.md 文件里'),
+      { toolsEnabled: true, approvalPolicy: 'auto' },
+      (event) => events.push(event)
+    )
+
+    expect(result.termination).toBe('goal_reached')
+    // 调用两次模型，但晋升重试不占预算
+    expect(mocks.chatStream).toHaveBeenCalledTimes(2)
+    expect(events.filter((event) => event.kind === 'progress').map((event) => event.iteration)).toEqual([1, 1])
+    expect(result.summary.iterations).toBe(1)
+    // 晋升分支不执行工具、不推进计划或触发进度评估；规划只调用一次，另一次是记忆抽取
+    expect(mocks.executeSkill).not.toHaveBeenCalled()
+    expect(mocks.chat).toHaveBeenCalledTimes(2)
+    expect(mocks.chat.mock.calls[0][0][0].content).toContain('任务规划器')
+    expect(mocks.chat.mock.calls[1][0][0].content).toContain('长期记忆整理器')
+    expect(result.plan.steps[0].state).toBe('skipped')
+    expect(events.some((event) => event.kind === 'status' && event.text.includes('已加载工具：file-ops'))).toBe(true)
+    const toolMessage = mocks.chatStream.mock.calls[1][0].find((message) => message.role === 'tool')
+    expect(toolMessage.content).toContain('尚未加载，已自动加载')
+  })
+
+  it('重规划后把轮次预算放开到配置上限', async () => {
+    mocks.chat
+      .mockResolvedValueOnce(
+        planResult({ complexity: 'complex', goal: '核对数据', steps: ['查询数据库', '输出核对结论'] })
+      )
+      .mockResolvedValueOnce({
+        success: true,
+        content: JSON.stringify({ verdict: 'replan', note: '改用其他查询方式', steps: ['重新查询', '输出结论'] }),
+        thinking: ''
+      })
+    mocks.chatStream
+      .mockResolvedValueOnce(toolCallResult('db-query', '{"action":"list_tables"}'))
+      .mockResolvedValueOnce({ success: true, content: '核对完成。', thinking: '' })
+    mocks.executeSkill.mockResolvedValue({ success: false, error: '连接失败' })
+
+    const events = []
+    const result = await chatStream(
+      userMessage('核对数据库中的数据是否正确并输出结论'),
+      { toolsEnabled: true },
+      (event) => events.push(event)
+    )
+
+    expect(result.termination).toBe('goal_reached')
+    const progress = events.filter((event) => event.kind === 'progress')
+    expect(progress.map((event) => event.maxIterations)).toEqual([7, 10])
+    const replanReflection = events.find((event) => event.kind === 'reflection' && event.name === 'plan')
+    expect(replanReflection.text).toContain('已调整执行计划')
+  })
+
+  it('接近轮次上限时向模型注入一次收束提醒', async () => {
+    mocks.chatStream.mockResolvedValue(toolCallResult('db-query', '{"action":"list_databases"}'))
+    mocks.executeSkill.mockResolvedValue({ success: true, databases: ['order_db'] })
+
+    const events = []
+    const result = await chatStream(userMessage('持续查询数据库'), { toolsEnabled: true }, (event) =>
+      events.push(event)
+    )
+
+    expect(result.termination).toBe('max_steps')
+    const warnings = events.filter((event) => event.kind === 'status' && event.text.includes('接近轮次上限'))
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatchObject({ source: 'system' })
+    expect(warnings[0].text).toContain('剩余 3 轮')
+
+    const noticeOf = (callIndex) =>
+      mocks.chatStream.mock.calls[callIndex][0].filter(
+        (message) => message.role === 'user' && typeof message.content === 'string' && message.content.includes('本轮执行接近轮次上限')
+      )
+    expect(noticeOf(7)).toHaveLength(1)
+    expect(noticeOf(8)).toHaveLength(1)
   })
 
   it('计划步骤在某轮工具失败时标记失败，异常终止时剩余步骤标记未执行', async () => {

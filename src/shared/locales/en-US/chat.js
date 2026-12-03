@@ -468,6 +468,8 @@ export default {
   搜索结果: 'Search results',
   '执行结果与计划不符，已调整剩余步骤': 'Execution diverged from the plan; remaining steps were adjusted',
   '已调整执行计划：{p0}': 'Execution plan adjusted: {p0}',
+  '执行接近轮次上限（剩余 {p0} 轮），已提示模型收束':
+    'Approaching the round limit ({p0} rounds left); the model was asked to wrap up',
   产出文件: 'Output files',
   '{count} 行': '{count} rows',
   '耗时 {value}': 'Took {value}',

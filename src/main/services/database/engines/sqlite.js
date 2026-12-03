@@ -147,7 +147,7 @@ export async function runSqliteScript(entry, _database, sql) {
 
 export async function beginSqliteTransaction(entry) {
   entry.db.exec('BEGIN IMMEDIATE')
-  return { kind: 'sqlite', entry }
+  return { kind: 'sqlite', engine: 'sqlite', entry }
 }
 
 export async function commitSqliteTransaction(tx) {

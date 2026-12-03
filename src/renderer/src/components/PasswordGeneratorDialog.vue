@@ -158,7 +158,8 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'apply', 'copied', 'copy-failed'])
 
-const HISTORY_KEY = 'password_history'
+// 历史密码只保存在当前会话内存，旧的 localStorage 记录在加载时清理
+const LEGACY_HISTORY_KEY = 'password_history'
 const HISTORY_LIMIT = 10
 
 const CHAR_SETS = {
@@ -278,28 +279,35 @@ function generate() {
   if (useSymbols.value) requiredChars.push(getRandomChar(CHAR_SETS.special))
 
   const remainingLength = Math.max(0, length.value - requiredChars.length)
-  const array = new Uint32Array(remainingLength)
-  crypto.getRandomValues(array)
-
   let result = ''
   for (let i = 0; i < remainingLength; i++) {
-    result += chars[array[i] % chars.length]
+    result += chars[randomIndex(chars.length)]
   }
 
   password.value = shuffleString(result + requiredChars.join(''))
   addToHistory(password.value)
 }
 
-function getRandomChar(charSet) {
+function randomIndex(max) {
+  if (max <= 1) return 0
+  const limit = Math.floor(0x100000000 / max) * max
   const array = new Uint32Array(1)
-  crypto.getRandomValues(array)
-  return charSet[array[0] % charSet.length]
+  let value
+  do {
+    crypto.getRandomValues(array)
+    value = array[0]
+  } while (value >= limit)
+  return value % max
+}
+
+function getRandomChar(charSet) {
+  return charSet[randomIndex(charSet.length)]
 }
 
 function shuffleString(str) {
   const array = str.split('')
   for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = randomIndex(i + 1)
     ;[array[i], array[j]] = [array[j], array[i]]
   }
   return array.join('')
@@ -317,23 +325,26 @@ async function copyText(value) {
 
 function clearHistory() {
   history.value = []
-  localStorage.removeItem(HISTORY_KEY)
+  try {
+    localStorage.removeItem(LEGACY_HISTORY_KEY)
+  } catch {
+    // ignore
+  }
 }
 
 function addToHistory(value) {
   history.value = history.value.filter((item) => item !== value)
   history.value.unshift(value)
   history.value = history.value.slice(0, HISTORY_LIMIT)
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value))
 }
 
 function loadHistory() {
   try {
-    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
-    return Array.isArray(saved) ? saved.filter((item) => typeof item === 'string') : []
+    localStorage.removeItem(LEGACY_HISTORY_KEY)
   } catch {
-    return []
+    // ignore
   }
+  return []
 }
 
 function maskPassword(value) {

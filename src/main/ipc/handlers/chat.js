@@ -64,7 +64,10 @@ export function registerChatHandlers(handle) {
       event.sender.send(IPC_EVENTS.chatStreamChunk, { requestId, ...eventPayload })
     }
 
-    const snapshots = createSnapshotStore(requestId, { conversationId: options.conversationId })
+    const snapshots = createSnapshotStore(requestId, {
+      conversationId: options.conversationId,
+      workspacePath: options.workspacePath
+    })
     const budgetConfig = getConfig()
     const toolResults = createToolResultStore(requestId, {
       maxResultChars: normalizeAiToolResultMaxKb(budgetConfig.ai.tool_result.max_kb) * 1024,

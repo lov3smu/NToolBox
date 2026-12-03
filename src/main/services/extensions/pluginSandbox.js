@@ -8,6 +8,7 @@ import toolboxHandler from '../../skills/builtin/toolbox/handler.js'
 import { isSandboxHostAllowed, SANDBOX_HTTP_PREVIEW, SANDBOX_STORAGE_MAX_BYTES } from '../../../shared/pluginSandbox.js'
 
 const HTTP_MAX_BYTES = 2 * 1024 * 1024
+const HTTP_MAX_REDIRECTS = 5
 
 function getStorageDirectory() {
   return path.join(getDataDir(), 'plugin-storage')
@@ -39,35 +40,76 @@ async function runToolboxAction(action, text) {
   return result.success ? { success: true, output: result.content } : result
 }
 
+// 手动跟随重定向，每一跳都重新校验主机，避免先请求后校验
+async function requestSandboxUrl(params) {
+  let target = params.url
+  let redirected = false
+
+  for (let hop = 0; ; hop += 1) {
+    let url
+    try {
+      url = new URL(target)
+    } catch {
+      return { error: t('沙箱请求返回了无效地址') }
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return { error: t('沙箱请求返回了无效地址') }
+    }
+    if (!isSandboxHostAllowed(url.hostname, params.hosts)) {
+      return {
+        error: redirected ? t('沙箱请求被重定向到未授权的主机') : t('沙箱动作的主机不在允许范围内')
+      }
+    }
+
+    let response
+    try {
+      response = await netFetch(url.href, {
+        method: params.method,
+        headers: { 'user-agent': 'NToolBox', ...params.headers },
+        body: params.method === 'POST' ? params.body : undefined,
+        redirect: 'manual',
+        signal: globalThis.AbortSignal.timeout(params.timeoutMs)
+      })
+    } catch (error) {
+      const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError'
+      return { error: timedOut ? t('沙箱请求超时') : t('沙箱请求失败：{p0}', { p0: error.message }) }
+    }
+
+    let finalHost
+    try {
+      finalHost = new URL(response.url).hostname
+    } catch {
+      return { error: t('沙箱请求返回了无效地址') }
+    }
+    if (!isSandboxHostAllowed(finalHost, params.hosts)) {
+      return { error: t('沙箱请求被重定向到未授权的主机') }
+    }
+
+    const location = response.headers.get('location')
+    if (response.status >= 300 && response.status < 400 && location) {
+      if (hop >= HTTP_MAX_REDIRECTS) {
+        return { error: t('沙箱请求重定向次数过多') }
+      }
+      try {
+        target = new URL(location, url).href
+      } catch {
+        return { error: t('沙箱请求返回了无效地址') }
+      }
+      redirected = true
+      continue
+    }
+
+    return { response }
+  }
+}
+
 async function runHttpAction(action) {
   const params = action.params
-  if (!isSandboxHostAllowed(new URL(params.url).hostname, params.hosts)) {
-    return { success: false, error: t('沙箱动作的主机不在允许范围内') }
+  const requested = await requestSandboxUrl(params)
+  if (requested.error) {
+    return { success: false, error: requested.error }
   }
-
-  let response
-  try {
-    response = await netFetch(params.url, {
-      method: params.method,
-      headers: { 'user-agent': 'NToolBox', ...params.headers },
-      body: params.method === 'POST' ? params.body : undefined,
-      redirect: 'follow',
-      signal: globalThis.AbortSignal.timeout(params.timeoutMs)
-    })
-  } catch (error) {
-    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError'
-    return { success: false, error: timedOut ? t('沙箱请求超时') : t('沙箱请求失败：{p0}', { p0: error.message }) }
-  }
-
-  let finalHost
-  try {
-    finalHost = new URL(response.url).hostname
-  } catch {
-    return { success: false, error: t('沙箱请求返回了无效地址') }
-  }
-  if (!isSandboxHostAllowed(finalHost, params.hosts)) {
-    return { success: false, error: t('沙箱请求被重定向到未授权的主机') }
-  }
+  const { response } = requested
 
   const declared = Number(response.headers.get('content-length')) || 0
   if (declared > HTTP_MAX_BYTES) {

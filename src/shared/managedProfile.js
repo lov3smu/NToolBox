@@ -18,13 +18,17 @@ export const MANAGED_PROFILE_PATHS = Object.freeze([
   { path: 'extensions.skill_overrides', label: '技能覆盖', group: '扩展' }
 ])
 
+export const MANAGED_PROFILE_SIGNATURE_ALGORITHM = 'ed25519'
+
 export const MANAGED_PROFILE_ERROR_CODES = Object.freeze({
   FORMAT: 'format',
   TYPE: 'type',
   VERSION: 'version',
   SETTINGS: 'settings',
   EMPTY: 'empty',
-  SIZE: 'size'
+  SIZE: 'size',
+  SIGNATURE: 'signature',
+  SIGNATURE_KEY: 'signature-key'
 })
 
 const MAX_NAME_LENGTH = 80
@@ -43,6 +47,47 @@ function normalizeText(value, maxLength) {
 function cloneValue(value) {
   if (value === undefined) return undefined
   return JSON.parse(JSON.stringify(value))
+}
+
+// 签名输入使用稳定序列化：对象键排序、忽略 undefined，忽略签名本身。
+// 托管配置的签名覆盖规范化后的 allowlist 字段，保存到本机后仍可重新校验。
+function canonicalize(value) {
+  if (value === undefined) return 'null'
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalize(item)).join(',')}]`
+  }
+  const keys = Object.keys(value)
+    .filter((key) => value[key] !== undefined)
+    .sort()
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`).join(',')}}`
+}
+
+export function buildManagedProfileSignaturePayload(profile) {
+  return canonicalize({
+    type: MANAGED_PROFILE_TYPE,
+    version: MANAGED_PROFILE_VERSION,
+    name: profile?.name || '',
+    owner: profile?.owner || '',
+    description: profile?.description || '',
+    updated_at: profile?.updatedAt || '',
+    settings: profile?.settings || {}
+  })
+}
+
+export function normalizeManagedSignature(raw) {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw === 'string') {
+    const value = raw.trim().slice(0, 4096)
+    return value ? { algorithm: MANAGED_PROFILE_SIGNATURE_ALGORITHM, keyId: '', value } : { error: true }
+  }
+  if (!isPlainObject(raw)) return { error: true }
+  const algorithm = normalizeText(raw.algorithm, 32).toLowerCase() || MANAGED_PROFILE_SIGNATURE_ALGORITHM
+  if (algorithm !== MANAGED_PROFILE_SIGNATURE_ALGORITHM) return { error: true }
+  const value = normalizeText(raw.value, 4096)
+  if (!value) return { error: true }
+  const keyId = normalizeText(raw.key_id ?? raw.keyId, MAX_NAME_LENGTH)
+  return { algorithm, keyId, value }
 }
 
 export function getValueAtPath(source, dottedPath) {
@@ -139,6 +184,9 @@ export function parseManagedProfile(raw) {
   const { settings, paths } = extractManagedSettings(payload.settings)
   if (paths.length === 0) return { ok: false, code: MANAGED_PROFILE_ERROR_CODES.EMPTY }
 
+  const signature = normalizeManagedSignature(payload.signature)
+  if (signature?.error) return { ok: false, code: MANAGED_PROFILE_ERROR_CODES.SIGNATURE }
+
   return {
     ok: true,
     profile: {
@@ -147,7 +195,8 @@ export function parseManagedProfile(raw) {
       description: normalizeText(payload.description, MAX_DESCRIPTION_LENGTH),
       updatedAt: normalizeText(payload.updated_at, MAX_TIMESTAMP_LENGTH),
       settings,
-      paths
+      paths,
+      signature: signature || null
     }
   }
 }
