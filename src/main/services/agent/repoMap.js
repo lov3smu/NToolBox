@@ -132,8 +132,24 @@ function readGitSummary(root) {
   return new Promise((resolve) => {
     execFile(
       'git',
-      ['status', '--porcelain=v1', '-b'],
-      { cwd: root, timeout: GIT_TIMEOUT_MS, maxBuffer: 256 * 1024, windowsHide: true },
+      [
+        // 只读查询，不触发 fsmonitor/hooks，也不获取可选锁
+        '-c',
+        'core.fsmonitor=false',
+        '-c',
+        'core.hooksPath=',
+        'status',
+        '--porcelain=v1',
+        '-b',
+        '--no-optional-locks'
+      ],
+      {
+        cwd: root,
+        timeout: GIT_TIMEOUT_MS,
+        maxBuffer: 256 * 1024,
+        windowsHide: true,
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' }
+      },
       (error, stdout) => {
         if (error || typeof stdout !== 'string') {
           resolve('')

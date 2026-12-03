@@ -45,6 +45,13 @@ function resolveBuiltinHandler(skill) {
   return skill?.type === 'builtin' ? getBuiltinHandler(skill.path) : null
 }
 
+// handler / promptTemplate 只能指向技能目录内的文件，防止 ../ 逃逸读取任意文件或加载任意脚本
+function resolveSkillFile(skillPath, relative) {
+  if (typeof relative !== 'string' || !relative.trim()) return null
+  const resolved = path.resolve(skillPath, relative)
+  return isPathWithinBase(resolved, skillPath) ? resolved : null
+}
+
 function getUserSkillsPath() {
   return path.join(app.getPath('userData'), 'skills')
 }
@@ -172,15 +179,19 @@ class SkillsManager {
       skillDef.path = skillPath
 
       if (skillDef.handler) {
-        const handlerPath = path.join(skillPath, skillDef.handler)
-        if (fs.existsSync(handlerPath)) {
+        const handlerPath = resolveSkillFile(skillPath, skillDef.handler)
+        if (!handlerPath) {
+          log.warn(`Skill ${skillDef.name} 的 handler 路径超出技能目录，已忽略`)
+        } else if (fs.existsSync(handlerPath)) {
           skillDef.handlerPath = handlerPath
         }
       }
 
       if (skillDef.promptTemplate) {
-        const promptPath = path.join(skillPath, skillDef.promptTemplate)
-        if (fs.existsSync(promptPath)) {
+        const promptPath = resolveSkillFile(skillPath, skillDef.promptTemplate)
+        if (!promptPath) {
+          log.warn(`Skill ${skillDef.name} 的 promptTemplate 路径超出技能目录，已忽略`)
+        } else if (fs.existsSync(promptPath)) {
           skillDef.promptContent = await fs.promises.readFile(promptPath, 'utf8')
         }
       }
@@ -332,6 +343,7 @@ class SkillsManager {
         activateTools: typeof runtime.activateTools === 'function' ? runtime.activateTools : undefined,
         runChat: typeof runtime.runChat === 'function' ? runtime.runChat : undefined,
         dryRun: runtime.dryRun === true,
+        fileMap: runtime.fileMap && runtime.fileMap.files instanceof Map ? runtime.fileMap : null,
         snapshots: runtime.snapshots && typeof runtime.snapshots.record === 'function' ? runtime.snapshots : null,
         generateSQLFile,
         sqlTemplatesList: listSqlTemplates,

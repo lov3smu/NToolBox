@@ -8,6 +8,7 @@ import {
 describe('prompt safety', () => {
   it('marks external tools as untrusted', () => {
     expect(isUntrustedTool('web-fetch')).toBe(true)
+    expect(isUntrustedTool('web-search')).toBe(true)
     expect(isUntrustedTool('knowledge-search')).toBe(true)
     expect(isUntrustedTool('mcp__filesystem__read_file')).toBe(true)
     expect(isUntrustedTool('db-query')).toBe(false)

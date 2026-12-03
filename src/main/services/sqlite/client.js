@@ -113,7 +113,10 @@ export class SqliteClient {
   _handleFatal(error) {
     if (this.closed) return
     log.warn(`SQLite worker 异常：${trimDbError(error)}`)
-    this._resetWorker()
+    // 复位已打开状态，下一次请求会重新启动 worker（或回退到内联模式）
+    this.opened = false
+    this.mode = ''
+    void this._resetWorker()
   }
 
   _handleMessage(message) {

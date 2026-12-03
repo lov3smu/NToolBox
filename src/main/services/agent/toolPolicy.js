@@ -1,3 +1,7 @@
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { isWriteSqlStatement } from '../../../shared/sqlStatements.js'
+
 const FILE_WRITE_ACTIONS = new Set(['write', 'append', 'edit', 'mkdir', 'copy'])
 const FILE_DESTRUCTIVE_ACTIONS = new Set(['delete', 'move'])
 const MEMORY_WRITE_ACTIONS = new Set(['add', 'update', 'remove'])
@@ -13,7 +17,8 @@ const FILE_ACTION_LABELS = {
   list: '列出目录',
   read: '读取文件',
   search: '搜索文件',
-  stat: '读取文件属性'
+  stat: '读取文件属性',
+  map: '查看本次会话已读文件'
 }
 
 const PASSIVE_WRITE_TOOLS = new Set(['sql-script'])
@@ -32,6 +37,13 @@ function describeTarget(args) {
 
 function buildResult(level, key, summary, extra = {}) {
   return { level, key, summary, ...extra }
+}
+
+function fingerprint(value) {
+  return createHash('sha1')
+    .update(String(value ?? ''))
+    .digest('hex')
+    .slice(0, 12)
 }
 
 export function classifyToolRisk(name, args = {}) {
@@ -83,12 +95,17 @@ export function classifyToolRisk(name, args = {}) {
     const commandLine = [args?.command, ...(Array.isArray(args?.args) ? args.args : [])]
       .filter((part) => typeof part === 'string' && part.trim())
       .join(' ')
-    return buildResult('destructive', 'run-command:*', `运行命令 ${commandLine}`.trim(), { action: 'run' })
+    return buildResult('destructive', `run-command:${fingerprint(commandLine)}`, `运行命令 ${commandLine}`.trim(), {
+      action: 'run'
+    })
   }
 
   if (tool === 'db-query') {
     const scope = [action, args?.database, describeTarget(args)].filter(Boolean).join(' ')
-    return buildResult('read', 'db-query:*', `查询数据库 ${scope}`.trim(), { action })
+    const sql = typeof args?.sql === 'string' ? args.sql : ''
+    const write = action === 'execute' && isWriteSqlStatement(sql)
+    const key = action === 'execute' ? `db-query:execute:${fingerprint(sql)}` : `db-query:${action || 'list'}`
+    return buildResult(write ? 'write' : 'read', key, `查询数据库 ${scope}`.trim(), { action })
   }
 
   if (tool === 'sql-script' && action === 'template') {
@@ -114,6 +131,7 @@ export function classifyToolRisk(name, args = {}) {
     tool === 'timestamp' ||
     tool === 'cron' ||
     tool === 'password' ||
+    tool === 'tool-search' ||
     tool === 'toolbox'
 
   if (known) {
@@ -127,12 +145,47 @@ export function needsApproval(level) {
   return level === 'write' || level === 'destructive'
 }
 
+const FILE_SCOPE_ACTIONS = new Set(['write', 'append', 'edit', 'mkdir', 'copy', 'move', 'delete'])
+
+function scopeKey(value) {
+  const normalized = path.normalize(String(value).trim())
+  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+}
+
+export function toolWriteScope(name, args = {}) {
+  const level = classifyToolRisk(name, args).level
+
+  if (name === 'file-ops' && FILE_SCOPE_ACTIONS.has(args?.action)) {
+    const keys = []
+    for (const value of [args?.path, args?.destination]) {
+      if (typeof value === 'string' && value.trim()) keys.push(`file:${scopeKey(value)}`)
+    }
+    if (keys.length > 0) return { level, keys: [...new Set(keys)], wildcard: false }
+  }
+
+  if (level === 'read') {
+    const candidates = Array.isArray(args?.paths) ? args.paths : [args?.path]
+    const keys = candidates
+      .filter((value) => typeof value === 'string' && value.trim())
+      .map((value) => `file:${scopeKey(value)}`)
+    return { level, keys: [...new Set(keys)], wildcard: false }
+  }
+
+  return { level, keys: ['*'], wildcard: true }
+}
+
 export function summarizeToolArgs(name, args = {}) {
   if (!args || typeof args !== 'object') return ''
   if (name === 'run-command') {
     return [args.command, ...(Array.isArray(args.args) ? args.args : [])]
       .filter((part) => typeof part === 'string' && part.trim())
       .join(' ')
+  }
+  if (name === 'file-ops' && Array.isArray(args.paths) && args.paths.length > 0) {
+    const action = typeof args.action === 'string' ? args.action : ''
+    const shown = args.paths.slice(0, 3).join('、')
+    const more = args.paths.length > 3 ? ' 等' : ''
+    return `${action ? `${action} · ` : ''}${args.paths.length} 个文件：${shown}${more}`
   }
   const path = describeTarget(args)
   const action = typeof args.action === 'string' ? args.action : ''

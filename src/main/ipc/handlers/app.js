@@ -12,6 +12,7 @@ import {
 import {
   fetchManagedProfilePreview,
   getManagedProfileInfo,
+  parseVerifiedManagedProfile,
   readManagedProfileFile,
   readManagedProfileFilePreview,
   removeManagedProfileFile,
@@ -34,7 +35,6 @@ import {
   applyManagedSettings,
   deleteValueAtPath,
   getValueAtPath,
-  parseManagedProfile,
   setValueAtPath
 } from '../../../shared/managedProfile.js'
 import { generateSQLFile } from '../../services/templates/sqlScriptFile.js'
@@ -223,7 +223,7 @@ export function registerAppHandlers(handle) {
   }
 
   async function applyManagedProfilePayload(raw, source) {
-    const parsed = parseManagedProfile(raw)
+    const parsed = parseVerifiedManagedProfile(raw)
     if (!parsed.ok) return { success: false, code: parsed.code }
 
     const sourceInfo =
@@ -240,6 +240,7 @@ export function registerAppHandlers(handle) {
       applied_at: new Date().toISOString(),
       source: sourceInfo,
       settings: parsed.profile.settings,
+      signature: parsed.profile.signature,
       restore: transition.restore
     })
     if (!written.success) return written

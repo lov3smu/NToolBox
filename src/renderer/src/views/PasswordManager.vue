@@ -852,6 +852,8 @@ function errorText(code) {
       return t('密码条目不存在')
     case PASSWORD_VAULT_ERRORS.VAULT_LOCKED:
       return t('密码保险库已锁定')
+    case PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE:
+      return t('密码保险库数据无法解密，请检查密钥文件或从备份恢复')
     case PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_REQUIRED:
       return t('请输入管理密码')
     case PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_TOO_SHORT:
@@ -872,7 +874,7 @@ function errorText(code) {
 async function loadState() {
   const result = await passwordVaultState()
   if (!result?.success) {
-    showError(t('加载密码保险库失败'))
+    showError(errorText(result?.error) || t('加载密码保险库失败'))
     return
   }
   if (result.locked) {

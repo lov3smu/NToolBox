@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { computeLineDiff } from '../../../utils/textDiff.js'
 import { formatBytes } from '../../../../shared/format.js'
 import { t } from '../../../services/i18n.js'
+import { describeFileMap } from '../../../services/agent/fileMap.js'
 
 const SEARCH_MAX_DEPTH = 8
 const SEARCH_MAX_SCAN = 5000
@@ -69,6 +70,157 @@ async function readHead(target, maxBytes) {
     return buffer.subarray(0, bytesRead)
   } finally {
     await handle.close()
+  }
+}
+
+const MAX_BATCH_READ_FILES = 10
+const READ_WINDOW_MAX_BYTES = 5 * 1024 * 1024
+
+async function readFileContent(target, relativePath, maxBytes, options = {}) {
+  const stat = await fs.promises.stat(target)
+  if (!stat.isFile()) {
+    return { error: `不是文件：${relativePath}` }
+  }
+
+  const readLimit = Math.max(1, Math.min(Number(maxBytes) || 204800, 1048576))
+  const offset = Math.max(0, Math.floor(Number(options.offset) || 0))
+  const maxLines = Math.max(0, Math.floor(Number(options.maxLines) || 0))
+
+  if (offset > 0 || maxLines > 0) {
+    if (stat.size > READ_WINDOW_MAX_BYTES) {
+      return {
+        error: `文件超过 ${formatSize(READ_WINDOW_MAX_BYTES)}，无法分段读取；请先用 search 定位关键行，或改用更小的文件：${relativePath}`
+      }
+    }
+
+    const buffer = await fs.promises.readFile(target)
+    if (isBinary(buffer)) {
+      return { error: `文件疑似二进制内容，无法按文本读取：${relativePath}` }
+    }
+
+    const allLines = buffer.toString('utf8').split('\n')
+    const totalLines = allLines.length
+    const start = Math.min(offset, totalLines)
+    const end = maxLines > 0 ? Math.min(start + maxLines, totalLines) : totalLines
+    let windowBuffer = Buffer.from(allLines.slice(start, end).join('\n'), 'utf8')
+    const byteTruncated = windowBuffer.length > readLimit
+    if (byteTruncated) {
+      windowBuffer = windowBuffer.subarray(0, readLimit)
+    }
+
+    let content = windowBuffer.toString('utf8')
+    const hasMore = end < totalLines || byteTruncated
+    if (hasMore) {
+      const hint = byteTruncated
+        ? `本次返回第 ${start + 1}–${end} 行已超过 ${formatSize(readLimit)} 字节上限，可减小 max_lines`
+        : `文件共 ${totalLines} 行，本次返回第 ${start + 1}–${end} 行；继续读取请传 offset=${end}`
+      content += `\n\n[内容已截断：${hint}]`
+    }
+
+    return {
+      content,
+      metadata: {
+        path: relativePath,
+        size: stat.size,
+        returnedBytes: windowBuffer.length,
+        truncated: hasMore,
+        lines: byteTruncated ? content.split('\n').length : Math.max(0, end - start),
+        totalLines,
+        offset: start,
+        endLine: end,
+        windowed: true,
+        modified: stat.mtime.toISOString()
+      }
+    }
+  }
+
+  const truncated = stat.size > readLimit
+  const buffer = truncated ? await readHead(target, readLimit) : await fs.promises.readFile(target)
+  if (isBinary(buffer)) {
+    return { error: `文件疑似二进制内容，无法按文本读取：${relativePath}` }
+  }
+
+  let content = buffer.toString('utf8')
+  if (truncated) {
+    content += `\n\n[内容已截断：文件共 ${formatSize(stat.size)}，本次仅返回前 ${formatSize(readLimit)}；可用 offset/max_lines 按行分段读取，或先 search 定位后读取]`
+  }
+
+  return {
+    content,
+    metadata: {
+      path: relativePath,
+      size: stat.size,
+      returnedBytes: buffer.length,
+      truncated,
+      lines: content.split('\n').length,
+      totalLines: content.split('\n').length,
+      offset: 0,
+      endLine: content.split('\n').length,
+      windowed: false,
+      modified: stat.mtime.toISOString()
+    }
+  }
+}
+
+async function readBatch(paths, basePath, isPathWithinBase, maxBytes) {
+  if (paths.length === 0) {
+    return { success: false, error: 'paths 不能为空' }
+  }
+  if (paths.length > MAX_BATCH_READ_FILES) {
+    return { success: false, error: `一次最多读取 ${MAX_BATCH_READ_FILES} 个文件，请分批调用` }
+  }
+
+  const files = []
+  const failed = []
+  const blocks = []
+
+  for (const [index, item] of paths.entries()) {
+    const resolved = resolveTarget(item, basePath, isPathWithinBase, `paths[${index}]`)
+    if (resolved.error) {
+      failed.push({ path: typeof item === 'string' ? item : String(item ?? ''), error: resolved.error })
+      continue
+    }
+
+    const relativePath = displayPath(basePath, resolved.target)
+    let file
+    try {
+      file = await readFileContent(resolved.target, relativePath, maxBytes)
+    } catch (error) {
+      failed.push({ path: relativePath, error: error.message || String(error) })
+      continue
+    }
+    if (file.error) {
+      failed.push({ path: relativePath, error: file.error })
+      continue
+    }
+
+    files.push(file.metadata)
+    blocks.push(`===== ${relativePath}（${formatSize(file.metadata.size)}） =====\n${file.content}`)
+  }
+
+  if (files.length === 0) {
+    return {
+      success: false,
+      error: `批量读取失败：${failed.map((item) => `${item.path}（${item.error}）`).join('；')}`,
+      metadata: { action: 'read', files, failed }
+    }
+  }
+
+  const summary = `批量读取 ${files.length}/${paths.length} 个文件${failed.length ? `（失败 ${failed.length} 个）` : ''}`
+  const failedText = failed.length
+    ? `\n\n[未读取：${failed.map((item) => `${item.path}（${item.error}）`).join('；')}]`
+    : ''
+
+  return {
+    success: true,
+    content: `${summary}\n\n${blocks.join('\n\n')}${failedText}`,
+    metadata: {
+      action: 'read',
+      requested: paths.length,
+      files,
+      failed,
+      truncated: files.some((file) => file.truncated)
+    }
   }
 }
 
@@ -178,6 +330,25 @@ async function listDirectory(target, limit) {
   return { items, total: entries.length, truncated: entries.length > items.length }
 }
 
+function collectContentHits(text, term, maxHits = 3) {
+  const lower = text.toLowerCase()
+  const hits = []
+  let index = 0
+  while (hits.length < maxHits) {
+    index = lower.indexOf(term, index)
+    if (index === -1) break
+    const lineStart = text.lastIndexOf('\n', index) + 1
+    const lineBreak = text.indexOf('\n', index)
+    const lineEnd = lineBreak === -1 ? text.length : lineBreak
+    hits.push({
+      line: text.slice(0, index).split('\n').length,
+      snippet: text.slice(lineStart, lineEnd).trim().slice(0, 160)
+    })
+    index = lineEnd + 1
+  }
+  return hits
+}
+
 async function searchDirectory(target, pattern, contentMatch, limit) {
   const nameTerm = pattern.toLowerCase()
   const contentTerm = contentMatch ? contentMatch.toLowerCase() : ''
@@ -216,6 +387,7 @@ async function searchDirectory(target, pattern, contentMatch, limit) {
 
       const nameMatched = entry.name.toLowerCase().includes(nameTerm)
       let contentMatched = false
+      let contentHits = []
 
       if (!nameMatched && contentTerm) {
         if (contentScanned >= SEARCH_MAX_CONTENT_SCAN) {
@@ -229,11 +401,13 @@ async function searchDirectory(target, pattern, contentMatch, limit) {
             contentScanned += 1
             const buffer = await fs.promises.readFile(fullPath)
             if (!isBinary(buffer)) {
-              contentMatched = buffer.toString('utf8').toLowerCase().includes(contentTerm)
+              contentHits = collectContentHits(buffer.toString('utf8'), contentTerm)
+              contentMatched = contentHits.length > 0
             }
           }
         } catch {
           contentMatched = false
+          contentHits = []
         }
       }
 
@@ -246,7 +420,8 @@ async function searchDirectory(target, pattern, contentMatch, limit) {
         matches.push({
           path: displayPath(target, fullPath),
           name: entry.name,
-          matched: nameMatched ? 'name' : 'content'
+          matched: nameMatched ? 'name' : 'content',
+          hits: contentMatched ? contentHits : []
         })
       }
     }
@@ -314,7 +489,14 @@ async function moveEntry(source, destination, overwrite, createDirs) {
 
 export default async function handler(params, context) {
   const { log } = context
-  const { action, path: inputPath = '.', limit = 100, max_bytes: maxBytes = 204800 } = params
+  const {
+    action,
+    path: inputPath = '.',
+    limit = 100,
+    max_bytes: maxBytes = 204800,
+    offset: lineOffset = 0,
+    max_lines: maxLines = 0
+  } = params
 
   log.debug(`执行 file-ops: action=${action}`)
 
@@ -324,6 +506,10 @@ export default async function handler(params, context) {
 
   const base = resolveBasePath(context)
   if (base.error) return { success: false, error: base.error }
+
+  if (action === 'read' && Array.isArray(params.paths)) {
+    return readBatch(params.paths, base.basePath, context.isPathWithinBase, maxBytes)
+  }
 
   const targetResult = resolveTarget(inputPath, base.basePath, context.isPathWithinBase)
   if (targetResult.error) return { success: false, error: targetResult.error }
@@ -364,35 +550,18 @@ export default async function handler(params, context) {
       }
 
       case 'read': {
-        const stat = await fs.promises.stat(target)
-        if (!stat.isFile()) {
-          return { success: false, error: `不是文件：${relativePath}` }
-        }
-
-        const readLimit = Math.max(1, Math.min(Number(maxBytes) || 204800, 1048576))
-        const truncated = stat.size > readLimit
-        const buffer = truncated ? await readHead(target, readLimit) : await fs.promises.readFile(target)
-        if (isBinary(buffer)) {
-          return { success: false, error: `文件疑似二进制内容，无法按文本读取：${relativePath}` }
-        }
-
-        let content = buffer.toString('utf8')
-        if (truncated) {
-          content += `\n\n[内容已截断：文件共 ${formatSize(stat.size)}，本次仅返回前 ${formatSize(readLimit)}；可提高 max_bytes 或先 search 定位后分段读取]`
+        const file = await readFileContent(target, relativePath, maxBytes, {
+          offset: lineOffset,
+          maxLines
+        })
+        if (file.error) {
+          return { success: false, error: file.error }
         }
 
         return {
           success: true,
-          content,
-          metadata: {
-            action,
-            path: relativePath,
-            size: stat.size,
-            returnedBytes: buffer.length,
-            truncated,
-            lines: content.split('\n').length,
-            modified: stat.mtime.toISOString()
-          }
+          content: file.content,
+          metadata: { action, ...file.metadata }
         }
       }
 
@@ -750,7 +919,13 @@ export default async function handler(params, context) {
 
         let content = `搜索 "${params.pattern}"：命中 ${result.matches.length} 项，扫描 ${result.scanned} 项\n`
         content += result.matches
-          .map((item) => `- ${item.path}（${item.matched === 'name' ? '文件名' : '内容'}）`)
+          .map((item) => {
+            if (item.matched === 'name') return `- ${item.path}（文件名）`
+            const hits = Array.isArray(item.hits) ? item.hits : []
+            const first = hits[0]
+            const extra = hits.length > 1 ? `（另有 ${hits.length - 1} 处）` : ''
+            return first ? `- ${item.path}:${first.line}（内容）${first.snippet}${extra}` : `- ${item.path}（内容）`
+          })
           .join('\n')
         if (result.truncated) content += '\n... 结果已截断，请缩小范围或提高 limit'
         if (result.contentScanTruncated) content += '\n注意：内容匹配达到扫描上限，部分文件未检查内容'
@@ -768,6 +943,37 @@ export default async function handler(params, context) {
             truncated: result.truncated,
             content_scan_truncated: result.contentScanTruncated,
             matches: result.matches
+          }
+        }
+      }
+
+      case 'map': {
+        const view = describeFileMap(context.fileMap)
+        if (view.total === 0) {
+          return {
+            success: true,
+            content: '本次会话尚未读取任何文件。先用 action=read 读取，之后可用 action=map 查看已读文件清单。',
+            metadata: { action, total: 0, returned: 0, truncated: false }
+          }
+        }
+
+        const lines = view.entries.map((entry) => {
+          const size = entry.size === null ? '大小未知' : formatSize(entry.size)
+          const lineText = entry.lines === null ? '行数未知' : `${entry.lines} 行`
+          return `- ${entry.path}（${size}，${lineText}${entry.truncated ? '，仅读了部分' : ''}）`
+        })
+        let content = `本次会话已读文件（${view.total} 个，本次列出 ${lines.length} 个）：\n${lines.join('\n')}`
+        if (view.truncated) content += `\n... 还有 ${view.total - lines.length} 个未列出`
+
+        return {
+          success: true,
+          content,
+          metadata: {
+            action,
+            total: view.total,
+            returned: lines.length,
+            truncated: view.truncated,
+            entries: view.entries
           }
         }
       }

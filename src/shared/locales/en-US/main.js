@@ -178,6 +178,7 @@ export default {
   '沙箱请求失败：{p0}': 'Sandbox request failed: {p0}',
   沙箱请求返回了无效地址: 'The sandbox request returned an invalid URL',
   沙箱请求被重定向到未授权的主机: 'The sandbox request was redirected to an unauthorized host',
+  沙箱请求重定向次数过多: 'The sandbox request redirected too many times',
   沙箱请求的响应超过大小限制: 'The sandbox response exceeds the size limit',
   插件本地数据超过大小限制: 'Plugin-local data exceeds the size limit',
   沙箱动作无效: 'Invalid sandbox action',

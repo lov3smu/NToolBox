@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classifyToolRisk, needsApproval } from '../src/main/services/agent/toolPolicy.js'
+import { classifyToolRisk, needsApproval, summarizeToolArgs } from '../src/main/services/agent/toolPolicy.js'
 
 describe('classifyToolRisk', () => {
   it('classifies file reads as read', () => {
@@ -18,7 +18,8 @@ describe('classifyToolRisk', () => {
   it('always treats run-command as destructive and summarizes the command line', () => {
     const result = classifyToolRisk('run-command', { command: 'npm', args: ['test', '--runInBand'] })
     expect(result.level).toBe('destructive')
-    expect(result.key).toBe('run-command:*')
+    expect(result.key).toMatch(/^run-command:[0-9a-f]{12}$/)
+    expect(result.key).not.toBe('run-command:*')
     expect(result.summary).toContain('npm test --runInBand')
   })
 
@@ -27,10 +28,22 @@ describe('classifyToolRisk', () => {
     expect(classifyToolRisk('file-ops', { action: 'move' }).level).toBe('destructive')
   })
 
-  it('classifies database and web access as read', () => {
-    expect(classifyToolRisk('db-query', { action: 'execute' }).level).toBe('read')
+  it('classifies database reads and web access as read', () => {
+    expect(classifyToolRisk('db-query', { action: 'execute', sql: 'SELECT 1' }).level).toBe('read')
+    expect(classifyToolRisk('db-query', { action: 'list_tables' }).level).toBe('read')
     expect(classifyToolRisk('web-fetch', { url: 'https://example.com' }).level).toBe('read')
     expect(classifyToolRisk('toolbox', { action: 'codec' }).level).toBe('read')
+    expect(classifyToolRisk('tool-search', { query: 'web' }).level).toBe('read')
+  })
+
+  it('classifies database writes and CTE writes as write with SQL-scoped keys', () => {
+    const update = classifyToolRisk('db-query', { action: 'execute', sql: 'UPDATE users SET name = 1' })
+    expect(update.level).toBe('write')
+    expect(update.key).toMatch(/^db-query:execute:[0-9a-f]{12}$/)
+    expect(classifyToolRisk('db-query', { action: 'execute', sql: 'WITH x AS (DELETE FROM users RETURNING id) SELECT 1' }).level).toBe(
+      'write'
+    )
+    expect(classifyToolRisk('db-query', { action: 'execute', sql: 'SELECT 1 /*! ; DROP TABLE users */' }).level).toBe('write')
   })
 
   it('classifies memory mutations as write and clear as destructive', () => {
@@ -65,5 +78,17 @@ describe('classifyToolRisk', () => {
     expect(result.key).toBe('mcp:filesystem:write_file')
     expect(result.summary).toContain('filesystem/write_file')
     expect(needsApproval(result.level)).toBe(true)
+  })
+})
+
+describe('summarizeToolArgs', () => {
+  it('summarizes batched file reads by count and paths', () => {
+    expect(summarizeToolArgs('file-ops', { action: 'read', path: '.', paths: ['a.js', 'b.js', 'c.js', 'd.js'] })).toBe(
+      'read · 4 个文件：a.js、b.js、c.js 等'
+    )
+  })
+
+  it('keeps the single-path summary for regular file actions', () => {
+    expect(summarizeToolArgs('file-ops', { action: 'edit', path: 'src/a.js' })).toBe('edit · src/a.js')
   })
 })

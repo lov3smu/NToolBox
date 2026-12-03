@@ -148,8 +148,8 @@ export async function createDatabaseUser(name, user, host, password) {
     auditWrite(name, '', 'CREATE USER', `CREATE USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
-    log.error('创建用户失败:', error)
     const result = toErrorResult(error, t('创建用户失败'))
+    log.error('创建用户失败:', result.error)
     auditWrite(name, '', 'CREATE USER', '', result, { source: 'user' })
     return result
   } finally {
@@ -174,8 +174,8 @@ export async function dropDatabaseUser(name, user, host) {
     auditWrite(name, '', 'DROP USER', `DROP USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
-    log.error('删除用户失败:', error)
     const result = toErrorResult(error, t('删除用户失败'))
+    log.error('删除用户失败:', result.error)
     auditWrite(name, '', 'DROP USER', '', result, { source: 'user' })
     return result
   } finally {
@@ -197,8 +197,8 @@ export async function setDatabaseUserPassword(name, user, host, password) {
     auditWrite(name, '', 'ALTER USER', `ALTER USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
-    log.error('修改用户密码失败:', error)
     const result = toErrorResult(error, t('修改用户密码失败'))
+    log.error('修改用户密码失败:', result.error)
     auditWrite(name, '', 'ALTER USER', '', result, { source: 'user' })
     return result
   } finally {

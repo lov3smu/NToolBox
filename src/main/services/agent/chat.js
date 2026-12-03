@@ -32,6 +32,8 @@ import { estimateUsageCost, formatCostUSD, resolveModelPrice } from '../../../sh
 import { aiErrorHint, classifyAiError } from '../../../shared/aiErrors.js'
 import { trimToolMessagesForBudget } from './contextTrim.js'
 import { classifyToolRisk, needsApproval, summarizeToolArgs } from './toolPolicy.js'
+import { runToolCalls } from './toolExecution.js'
+import { createFileMap, syncFileMap } from './fileMap.js'
 import {
   AI_AGENT_PLAN_STEPS_DEFAULT,
   TOOL_LOADING_DEFAULT,
@@ -65,6 +67,8 @@ const LONG_TASK_NOTIFY_MS = 60 * 1000
 const MAX_PROGRESS_ASSESSMENTS = 3
 const MAX_PLAN_REVISIONS = 2
 const ASSESSMENT_MAX_INPUT_CHARS = 6000
+// 剩余轮次低于该比例时向模型注入一次收束提醒
+const BUDGET_WARN_RATIO = 0.8
 // 能直接改动运行环境的工具：无论审批策略与历史授权如何，每次调用都必须单独审批
 const ALWAYS_APPROVAL_TOOLS = new Set(['run-command'])
 
@@ -211,7 +215,7 @@ async function executeToolCall(name, args, runtime = {}) {
     // 未随本轮发送、但存在于工具目录里的工具：自动激活并提示模型重试
     const activated = typeof runtime.activateTools === 'function' ? runtime.activateTools([name]) : []
     if (activated.length) {
-      return { success: false, error: `工具 ${name} 尚未加载，已自动加载，请重新调用` }
+      return { success: false, promoted: true, error: `工具 ${name} 尚未加载，已自动加载，请重新调用` }
     }
 
     return { success: false, error: `未知工具: ${name}` }
@@ -482,7 +486,7 @@ function applyPlanRevision(state, rawSteps) {
   const texts = (Array.isArray(rawSteps) ? rawSteps : [])
     .map((step) => sanitizePlanText(typeof step === 'string' ? step : step?.title || step?.text, 120))
     .filter(Boolean)
-    .slice(0, Math.max(0, state.maxPlanSteps - done.length))
+    .slice(0, Math.max(0, state.planMaxSteps - done.length))
   if (texts.length === 0) return false
 
   state.plan.steps = [...done, ...texts.map((text) => ({ text, state: 'pending' }))]
@@ -499,10 +503,8 @@ async function reflectOnProgress({ provider, model, messages, state, entries, on
 
   if (verdict === 'replan' && state.planRevisions < MAX_PLAN_REVISIONS) {
     if (!applyPlanRevision(state, parsed.steps)) return
-    state.maxIterations = Math.max(
-      state.maxIterations,
-      computeIterationBudget(state.plan, state.configuredMaxIterations)
-    )
+    // 重规划说明任务比预想复杂，直接放开到配置上限，而不是继续受原计划步数约束
+    state.maxIterations = Math.max(state.maxIterations, state.configuredMaxIterations)
     const note = sanitizePlanText(parsed.note, 160) || t('执行结果与计划不符，已调整剩余步骤')
     const text = t('已调整执行计划：{p0}', { p0: note })
     state.reflections.push({ name: 'plan', status: 'warning', text })
@@ -533,8 +535,10 @@ function createAgentState(plan, options = {}) {
     plan,
     planCursor: 0,
     planMaxSteps: runtime.maxPlanSteps,
+    fileMap: createFileMap(),
     planRevisions: 0,
     assessments: 0,
+    budgetWarned: false,
     onPlanChange: null,
     timeout,
     configuredMaxIterations: runtime.maxIterations,
@@ -891,12 +895,13 @@ function parseMemoryCandidates(raw) {
 }
 
 async function captureConversationMemory({ provider, model, messages, reply, workspacePath }) {
+  let capturedUsage = null
   try {
-    if (!provider || typeof provider.chat !== 'function') return
-    if (getConfig().memory?.auto_capture === false) return
+    if (!provider || typeof provider.chat !== 'function') return null
+    if (getConfig().memory?.auto_capture === false) return null
     const userText = extractLastUserText(messages).trim()
     const replyText = typeof reply === 'string' ? reply.trim() : ''
-    if (userText.length < 4 || !replyText) return
+    if (userText.length < 4 || !replyText) return null
 
     const overview = await getMemoryOverview(workspacePath).catch(() => null)
     const existing = [...(overview?.global || []), ...(overview?.project || [])]
@@ -922,7 +927,9 @@ async function captureConversationMemory({ provider, model, messages, reply, wor
       [],
       { model }
     )
-    if (!response?.success) return
+    if (!response?.success) return null
+    // 记忆抽取同样消耗 token，返回给调用方计入本轮用量
+    capturedUsage = normalizeUsage(response.usage)
 
     for (const item of parseMemoryCandidates(response.content).slice(0, 3)) {
       const content = typeof item.content === 'string' ? item.content.trim() : ''
@@ -935,6 +942,7 @@ async function captureConversationMemory({ provider, model, messages, reply, wor
   } catch (error) {
     log.warn('自动沉淀记忆失败:', error.message)
   }
+  return capturedUsage
 }
 
 export async function chatStream(messages, options = {}, onChunk) {
@@ -1094,13 +1102,19 @@ export async function chatStream(messages, options = {}, onChunk) {
   const fileChanges = typeof options.snapshots?.entries === 'function' ? options.snapshots.entries() : []
 
   if (toolsEnabled && result?.success && !result?.cancelled) {
-    void captureConversationMemory({
+    const memoryUsage = await captureConversationMemory({
       provider,
       model,
       messages,
       reply: result.content,
       workspacePath: options.workspacePath
     })
+    if (memoryUsage) {
+      // 记忆抽取不参与主对话上下文，保留最后一次主请求的 contextTokens
+      const contextTokens = state.usage.contextTokens
+      recordUsage(state, memoryUsage, [], [], {}, priceFor(providerType, model, provider))
+      state.usage.contextTokens = contextTokens
+    }
   }
 
   let budgetStatus = null
@@ -1224,24 +1238,6 @@ async function runAgentModelRequest(chain, messages, tools, options, onChunk, st
   return last
 }
 
-async function runWithConcurrency(items, limit, worker) {
-  const size = Math.min(Math.max(1, limit), items.length)
-  let cursor = 0
-  const runners = []
-  for (let index = 0; index < size; index += 1) {
-    runners.push(
-      (async () => {
-        while (cursor < items.length) {
-          const current = cursor
-          cursor += 1
-          await worker(items[current], current)
-        }
-      })()
-    )
-  }
-  await Promise.all(runners)
-}
-
 const STEP_LIMIT_FINAL_PROMPT =
   '【系统】本轮已达到最大工具调用轮次，不能再调用工具。请基于以上执行结果，直接总结已完成的工作、未完成的部分和下一步建议，使用 Markdown 输出。'
 
@@ -1347,6 +1343,27 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
     })
   }
 
+  // 接近轮次上限时提醒模型主动收束，只注入一次
+  const remainingRounds = Math.max(0, state.maxIterations - iteration)
+  if (
+    !state.budgetWarned &&
+    state.maxIterations > 0 &&
+    state.iterations >= Math.ceil(state.maxIterations * BUDGET_WARN_RATIO)
+  ) {
+    state.budgetWarned = true
+    messages.push({
+      role: 'user',
+      content: `[系统] 本轮执行接近轮次上限：剩余 ${remainingRounds} 轮（共 ${state.maxIterations} 轮）。请减少非必要工具调用，优先完成关键步骤；如果信息已经足够，请直接给出最终答复。`
+    })
+    if (onChunk) {
+      onChunk({
+        kind: 'status',
+        text: t('执行接近轮次上限（剩余 {p0} 轮），已提示模型收束', { p0: remainingRounds }),
+        source: 'system'
+      })
+    }
+  }
+
   log.debug(`[chatStream] provider=${provider.name} messages=${messages.length} iteration=${iteration}`)
 
   // 备用链在会话开始时构建一次，后续迭代复用，避免每轮重建 Provider
@@ -1424,6 +1441,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
         requestApproval: options.requestApproval,
         toolCallId: call.id,
         runChat: chat,
+        fileMap: state.fileMap,
         ...toolRuntimeOptions(toolContext, onChunk)
       }
 
@@ -1454,7 +1472,9 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
       }
     }
 
-    await runWithConcurrency(approved, state.maxParallelTools, async (entry) => {
+    const toolTasks = approved.map((entry) => ({ name: entry.toolName, args: entry.approval.args, entry }))
+    await runToolCalls(toolTasks, state.maxParallelTools, async (task) => {
+      const entry = task.entry
       const startedAt = Date.now()
       let toolResult
       try {
@@ -1465,6 +1485,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
       }
 
       entry.toolResult = toolResult
+      if (entry.toolName === 'file-ops') syncFileMap(state.fileMap, toolResult)
       entry.duration = Date.now() - startedAt
       entry.reflection = reflectOnToolResult(entry.toolName, toolResult)
       entry.budgeted =
@@ -1605,18 +1626,27 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
       }
     }
 
-    completePlanStep(state, planStepIndex, state.toolFailed === planFailedBefore)
+    // 仅因工具未加载而自动晋升的轮次不消耗预算，也不推进计划或触发进度评估
+    const promotedOnly = approved.length > 0 && approved.every((entry) => entry.toolResult?.promoted)
+    if (promotedOnly) {
+      if (planStepIndex >= 0) {
+        setPlanStepState(state, planStepIndex, 'pending')
+        state.planCursor = planStepIndex
+      }
+    } else {
+      completePlanStep(state, planStepIndex, state.toolFailed === planFailedBefore)
 
-    if (planStepIndex >= 0 && !shouldStop()) {
-      await reflectOnProgress({
-        provider: active.provider,
-        model: active.model,
-        messages,
-        state,
-        entries: planned,
-        onChunk,
-        options: { ...options, price: priceFor(active.type, active.model, active.provider) }
-      })
+      if (planStepIndex >= 0 && !shouldStop()) {
+        await reflectOnProgress({
+          provider: active.provider,
+          model: active.model,
+          messages,
+          state,
+          entries: planned,
+          onChunk,
+          options: { ...options, price: priceFor(active.type, active.model, active.provider) }
+        })
+      }
     }
 
     return await chatStreamInternal(
@@ -1626,7 +1656,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
       { ...options, model: active.model, providerType: active.type },
       onChunk,
       state,
-      iteration + 1
+      promotedOnly ? iteration : iteration + 1
     )
   }
 

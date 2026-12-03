@@ -1,8 +1,8 @@
 import path from 'path'
-import { randomBytes, scryptSync, timingSafeEqual } from 'crypto'
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { app } from 'electron'
 import { log } from '../utils'
-import { encrypt, decrypt } from '../utils/crypto'
+import { decrypt } from '../utils/crypto'
 import { writeFileAtomic, readJsonWithBackup } from '../utils/atomicFile'
 import {
   PASSWORD_MASK,
@@ -18,9 +18,14 @@ import {
 } from '../../shared/passwordVault.js'
 
 const VAULT_FILE = 'password-vault.json'
+const ENVELOPE_VERSION = 2
+const VAULT_CIPHER_PREFIX = 'v2:'
+const KDF_KEY_LENGTH = 64
 
 let writeQueue = Promise.resolve()
 let vaultUnlocked = false
+// 仅在解锁期间保存在内存里的保险库文件密钥；锁定时清零
+let vaultKey = null
 
 function normalizeAuth(raw) {
   if (!raw || typeof raw !== 'object') return null
@@ -29,14 +34,68 @@ function normalizeAuth(raw) {
   return salt && hash ? { salt, hash } : null
 }
 
+function deriveMasterMaterial(password, saltBase64) {
+  const derived = scryptSync(password, Buffer.from(saltBase64, 'base64'), KDF_KEY_LENGTH)
+  return { key: derived.subarray(0, 32), verifier: derived.subarray(32, 64) }
+}
+
 function hashMasterPassword(password, saltBase64) {
   return scryptSync(password, Buffer.from(saltBase64, 'base64'), 32).toString('base64')
 }
 
-function verifyMasterPassword(password, auth) {
+function verifyLegacyMasterPassword(password, auth) {
   const expected = Buffer.from(auth.hash, 'base64')
   const actual = Buffer.from(hashMasterPassword(password, auth.salt), 'base64')
   return expected.length === actual.length && timingSafeEqual(expected, actual)
+}
+
+function verifyVaultMasterPassword(password, auth) {
+  const { verifier } = deriveMasterMaterial(password, auth.salt)
+  const expected = Buffer.from(auth.hash, 'base64')
+  return expected.length === verifier.length && timingSafeEqual(expected, verifier)
+}
+
+function isV2Envelope(data) {
+  return (
+    data?.envelopeVersion === ENVELOPE_VERSION &&
+    data?.kdf?.algorithm === 'scrypt' &&
+    typeof data.kdf.salt === 'string' &&
+    typeof data.cipher === 'string'
+  )
+}
+
+function encryptVaultWithKey(plaintext, key) {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()])
+  return VAULT_CIPHER_PREFIX + Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64')
+}
+
+function decryptVaultWithKey(ciphertext, key) {
+  if (typeof ciphertext !== 'string' || !ciphertext.startsWith(VAULT_CIPHER_PREFIX)) return ''
+  const combined = Buffer.from(ciphertext.slice(VAULT_CIPHER_PREFIX.length), 'base64')
+  if (combined.length < 28) return ''
+  const iv = combined.subarray(0, 12)
+  const authTag = combined.subarray(12, 28)
+  const encrypted = combined.subarray(28)
+  const decipher = createDecipheriv('aes-256-gcm', key, iv)
+  decipher.setAuthTag(authTag)
+  try {
+    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
+  } catch {
+    return ''
+  }
+}
+
+function vaultUnavailableError(cause) {
+  const error = new Error(PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE, { cause })
+  error.code = PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE
+  return error
+}
+
+function clearVaultKey() {
+  if (vaultKey) vaultKey.fill(0)
+  vaultKey = null
 }
 
 function validateNewMasterPassword(password) {
@@ -64,26 +123,60 @@ function emptyVault() {
   return { version: PASSWORD_VAULT_VERSION, groups: [], entries: [] }
 }
 
-async function loadVaultData() {
+async function readVaultEnvelope() {
   try {
     const { data, recovered } = await readJsonWithBackup(getVaultPath())
     if (recovered) log.warn('密码保险库从备份文件恢复')
-    const auth = normalizeAuth(data?.auth)
-    if (data && typeof data.cipher === 'string') {
-      const plaintext = decrypt(data.cipher)
-      if (!plaintext) throw new Error('密码保险库解密失败')
-      return { vault: normalizePasswordVault(JSON.parse(plaintext)), auth }
-    }
-    return { vault: normalizePasswordVault(data), auth }
+    return { data, recovered }
   } catch (error) {
-    if (error.code === 'ENOENT') return { vault: emptyVault(), auth: null }
+    if (error.code === 'ENOENT') return { data: null, recovered: false }
     log.error('读取密码保险库失败:', error)
     throw error
   }
 }
 
+async function loadVaultData() {
+  const { data } = await readVaultEnvelope()
+  const auth = normalizeAuth(data?.auth)
+  if (!data) return { vault: emptyVault(), auth: null, legacy: false }
+
+  if (isV2Envelope(data)) {
+    if (!vaultKey) throw vaultUnavailableError(new Error('密码保险库尚未解锁'))
+    let plaintext
+    try {
+      plaintext = decryptVaultWithKey(data.cipher, vaultKey)
+    } catch (error) {
+      throw vaultUnavailableError(error)
+    }
+    if (!plaintext) throw vaultUnavailableError(new Error('密码保险库解密失败'))
+    try {
+      return { vault: normalizePasswordVault(JSON.parse(plaintext)), auth, legacy: false }
+    } catch (error) {
+      throw vaultUnavailableError(error)
+    }
+  }
+
+  if (typeof data.cipher === 'string') {
+    const plaintext = decrypt(data.cipher)
+    if (!plaintext) throw vaultUnavailableError(new Error('密码保险库解密失败'))
+    try {
+      return { vault: normalizePasswordVault(JSON.parse(plaintext)), auth, legacy: true }
+    } catch (error) {
+      throw vaultUnavailableError(error)
+    }
+  }
+
+  return { vault: normalizePasswordVault(data), auth, legacy: true }
+}
+
 async function persistVault(vault, auth) {
-  const envelope = { ...(auth ? { auth } : {}), cipher: encrypt(JSON.stringify(vault)) }
+  if (!vaultKey) throw vaultUnavailableError(new Error('密码保险库尚未解锁'))
+  const envelope = {
+    envelopeVersion: ENVELOPE_VERSION,
+    kdf: { algorithm: 'scrypt', salt: auth.salt },
+    auth,
+    cipher: encryptVaultWithKey(JSON.stringify(vault), vaultKey)
+  }
   await writeFileAtomic(getVaultPath(), JSON.stringify(envelope, null, 2))
 }
 
@@ -114,9 +207,11 @@ function toPublicState(vault) {
 }
 
 export async function getPasswordVaultState() {
-  const { vault, auth } = await loadVaultData()
+  const { data } = await readVaultEnvelope()
+  const auth = normalizeAuth(data?.auth)
   if (!auth) return lockedState(false)
   if (!vaultUnlocked) return lockedState(true)
+  const { vault } = await loadVaultData()
   return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
 }
 
@@ -124,15 +219,24 @@ export async function setPasswordVaultMasterPassword(password) {
   return withWriteLock(async () => {
     const invalid = validateNewMasterPassword(password)
     if (invalid) return { success: false, error: invalid }
-    const { vault, auth } = await loadVaultData()
-    if (auth) return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_ALREADY_SET }
-
-    const nextAuth = {
-      salt: randomBytes(16).toString('base64'),
-      hash: ''
+    // 先检查文件中的凭据，避免对已初始化但处于锁定状态的保险库触发解密
+    const { data } = await readVaultEnvelope()
+    if (normalizeAuth(data?.auth)) {
+      return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_ALREADY_SET }
     }
-    nextAuth.hash = hashMasterPassword(password, nextAuth.salt)
-    await persistVault(vault, nextAuth)
+    const { vault } = await loadVaultData()
+
+    const salt = randomBytes(16).toString('base64')
+    const { key, verifier } = deriveMasterMaterial(password, salt)
+    const nextAuth = { salt, hash: verifier.toString('base64') }
+    clearVaultKey()
+    vaultKey = Buffer.from(key)
+    try {
+      await persistVault(vault, nextAuth)
+    } catch (error) {
+      clearVaultKey()
+      throw error
+    }
     vaultUnlocked = true
     return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
   })
@@ -142,10 +246,50 @@ export async function unlockPasswordVault(password) {
   if (typeof password !== 'string' || !password) {
     return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_REQUIRED }
   }
-  const { vault, auth } = await loadVaultData()
+  const { data } = await readVaultEnvelope()
+  const auth = normalizeAuth(data?.auth)
   if (!auth) return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_NOT_SET }
-  if (!verifyMasterPassword(password, auth)) {
+
+  if (isV2Envelope(data)) {
+    if (!verifyVaultMasterPassword(password, auth)) {
+      return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_INCORRECT }
+    }
+    clearVaultKey()
+    vaultKey = Buffer.from(deriveMasterMaterial(password, auth.salt).key)
+    let vault
+    try {
+      vault = (await loadVaultData()).vault
+    } catch (error) {
+      clearVaultKey()
+      throw error
+    }
+    vaultUnlocked = true
+    return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
+  }
+
+  if (!verifyLegacyMasterPassword(password, auth)) {
     return { success: false, error: PASSWORD_VAULT_ERRORS.MASTER_PASSWORD_INCORRECT }
+  }
+  const plaintext = typeof data.cipher === 'string' ? decrypt(data.cipher) : ''
+  if (typeof data.cipher === 'string' && !plaintext) {
+    throw vaultUnavailableError(new Error('密码保险库解密失败'))
+  }
+  let vault
+  try {
+    vault = normalizePasswordVault(plaintext ? JSON.parse(plaintext) : data)
+  } catch (error) {
+    throw vaultUnavailableError(error)
+  }
+
+  const salt = randomBytes(16).toString('base64')
+  const { key, verifier } = deriveMasterMaterial(password, salt)
+  clearVaultKey()
+  vaultKey = Buffer.from(key)
+  try {
+    await persistVault(vault, { salt, hash: verifier.toString('base64') })
+  } catch (error) {
+    clearVaultKey()
+    throw error
   }
   vaultUnlocked = true
   return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
@@ -153,6 +297,7 @@ export async function unlockPasswordVault(password) {
 
 export function lockPasswordVault() {
   vaultUnlocked = false
+  clearVaultKey()
   return { success: true }
 }
 

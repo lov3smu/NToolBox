@@ -3,7 +3,7 @@ import path from 'path'
 import fs from 'fs'
 import { log } from '../../utils'
 import { t } from '../../services/i18n.js'
-import { isPathWithinBase } from '../../utils/sanitize'
+import { grantImageRoot, isImagePathGranted } from '../../services/imageAccess.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 import { netFetch } from '../../services/network.js'
 import { getDialogParentWindow } from './common'
@@ -71,18 +71,8 @@ function buildImageDownloadName(name, mime) {
 }
 
 export function registerImageViewerHandlers(handle) {
-  // 图片浏览器的目录授权：只允许访问用户通过对话框选择或拖入的目录
-  const imageRoots = new Set()
-
-  const grantImageRoot = (dirPath) => {
-    imageRoots.add(path.resolve(dirPath))
-    while (imageRoots.size > 24) {
-      imageRoots.delete(imageRoots.values().next().value)
-    }
-  }
-
-  const canAccessImagePath = (targetPath) =>
-    typeof targetPath === 'string' && [...imageRoots].some((root) => isPathWithinBase(targetPath, root))
+  // 图片访问目录与图床上传共享授权：只允许用户通过对话框选择或拖入的目录
+  const canAccessImagePath = (targetPath) => isImagePathGranted(targetPath)
 
   const imageDialogFilters = [
     { name: t('图片文件'), extensions: IMAGE_EXTENSIONS },

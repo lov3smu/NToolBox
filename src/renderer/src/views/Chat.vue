@@ -1425,9 +1425,12 @@ const emptyWorkspaceLabel = computed(() => {
 })
 const pendingApprovals = computed(() => {
   const list = []
-  for (const message of currentMessages.value) {
-    for (const approval of message.approvals || []) {
-      if (approval.status === 'pending') list.push(approval)
+  // 汇总所有会话的待审批，后台会话的审批也能在标题栏和审批栏看到
+  for (const session of sessions.value) {
+    for (const message of session.messages || []) {
+      for (const approval of message.approvals || []) {
+        if (approval.status === 'pending') list.push(approval)
+      }
     }
   }
   return list
@@ -2767,6 +2770,26 @@ function syncChatVisible() {
   chatVisible.value = chatActive && document.visibilityState === 'visible'
 }
 
+// KeepAlive 下 onMounted 只执行一次，用幂等的绑定/解绑避免重复注册 document 监听
+let documentListenersBound = false
+function bindDocumentListeners() {
+  if (documentListenersBound) return
+  documentListenersBound = true
+  document.addEventListener('click', handleOutsideClick)
+  document.addEventListener('keydown', handleGlobalKeydown)
+  document.addEventListener('visibilitychange', syncChatVisible)
+  if (workspaceDialogOpen.value) window.addEventListener('keydown', onWorkspaceDialogKey)
+}
+
+function unbindDocumentListeners() {
+  if (!documentListenersBound) return
+  documentListenersBound = false
+  document.removeEventListener('click', handleOutsideClick)
+  document.removeEventListener('keydown', handleGlobalKeydown)
+  document.removeEventListener('visibilitychange', syncChatVisible)
+  window.removeEventListener('keydown', onWorkspaceDialogKey)
+}
+
 onMounted(async () => {
   loadViewState()
   await loadSessions()
@@ -2781,9 +2804,7 @@ onMounted(async () => {
   consumeRoutePrompt()
   suppressAutoScroll.value = true
   loadProviders()
-  document.addEventListener('click', handleOutsideClick)
-  document.addEventListener('keydown', handleGlobalKeydown)
-  document.addEventListener('visibilitychange', syncChatVisible)
+  bindDocumentListeners()
   syncChatVisible()
   await nextTick()
   restoreScroll()
@@ -2843,6 +2864,7 @@ watch(
 
 onActivated(() => {
   chatActive = true
+  bindDocumentListeners()
   syncChatVisible()
   refreshWorkspaceInfo()
   refreshRunStats()
@@ -2852,16 +2874,14 @@ onDeactivated(() => {
   chatActive = false
   syncChatVisible()
   handleOutsideClick()
+  unbindDocumentListeners()
 })
 
 onUnmounted(() => {
   saveDraft()
   saveScroll()
   if (currentRequestId.value) saveSessions(currentSessionId.value)
-  document.removeEventListener('click', handleOutsideClick)
-  document.removeEventListener('keydown', handleGlobalKeydown)
-  document.removeEventListener('visibilitychange', syncChatVisible)
-  window.removeEventListener('keydown', onWorkspaceDialogKey)
+  unbindDocumentListeners()
 })
 
 watch(

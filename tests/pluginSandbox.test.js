@@ -209,6 +209,59 @@ describe('沙箱动作执行', () => {
     })
   })
 
+  it('HTTP 动作手动跟随重定向并逐跳校验主机', async () => {
+    const action = normalizeSandboxAction({
+      id: 'fetch',
+      title: '请求',
+      op: 'http',
+      params: { url: 'https://api.example.com/status', hosts: ['cdn.example.com'] }
+    })
+
+    globalThis.__sandboxNetFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        httpResponse('', {
+          status: 302,
+          url: 'https://api.example.com/status',
+          headers: { location: 'https://cdn.example.com/final' }
+        })
+      )
+      .mockResolvedValueOnce(httpResponse('final body', { url: 'https://cdn.example.com/final' }))
+
+    const result = await executeSandboxAction('demo', action)
+    expect(result.success).toBe(true)
+    expect(result.output).toContain('final body')
+    expect(globalThis.__sandboxNetFetch).toHaveBeenCalledTimes(2)
+    expect(globalThis.__sandboxNetFetch.mock.calls[0][1].redirect).toBe('manual')
+    expect(globalThis.__sandboxNetFetch.mock.calls[1][0]).toBe('https://cdn.example.com/final')
+
+    globalThis.__sandboxNetFetch = vi.fn().mockResolvedValueOnce(
+      httpResponse('', {
+        status: 302,
+        url: 'https://api.example.com/status',
+        headers: { location: 'https://evil.example.net/steal' }
+      })
+    )
+    await expect(executeSandboxAction('demo', action)).resolves.toEqual({
+      success: false,
+      error: '沙箱请求被重定向到未授权的主机'
+    })
+    expect(globalThis.__sandboxNetFetch).toHaveBeenCalledTimes(1)
+
+    globalThis.__sandboxNetFetch = vi.fn().mockResolvedValue(
+      httpResponse('', {
+        status: 302,
+        url: 'https://api.example.com/status',
+        headers: { location: 'https://api.example.com/loop' }
+      })
+    )
+    await expect(executeSandboxAction('demo', action)).resolves.toEqual({
+      success: false,
+      error: '沙箱请求重定向次数过多'
+    })
+    expect(globalThis.__sandboxNetFetch).toHaveBeenCalledTimes(6)
+  })
+
   it('HTTP 动作返回状态与正文预览', async () => {
     const action = normalizeSandboxAction({
       id: 'fetch',

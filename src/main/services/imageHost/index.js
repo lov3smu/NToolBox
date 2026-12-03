@@ -3,6 +3,8 @@ import path from 'path'
 import crypto from 'crypto'
 import { getConfig, saveConfig } from '../config.js'
 import { log } from '../../utils/index.js'
+import { isPathWithinBase } from '../../utils/sanitize'
+import { isImagePathGranted } from '../imageAccess.js'
 import {
   getImageHostMaxFileSize,
   getMissingRequiredFields,
@@ -99,12 +101,20 @@ function resolveUploadContext() {
   }
 }
 
+// 渲染进程只能上传用户选择过（或位于脚本根目录）的图片，避免读取任意绝对路径
+function isUploadPathAllowed(resolvedPath) {
+  if (isImagePathGranted(resolvedPath)) return true
+  const basePath = getConfig()?.sql_generator?.base_path
+  return Boolean(basePath) && isPathWithinBase(resolvedPath, basePath)
+}
+
 async function prepareFile(filePath, maxBytes) {
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error(t('无效的图片路径'))
 
   const resolvedPath = path.resolve(filePath)
   const mime = getImageMime(resolvedPath)
   if (!mime) throw new Error(t('不支持的图片格式'))
+  if (!isUploadPathAllowed(resolvedPath)) throw new Error(t('无权访问该图片'))
 
   const stat = await fs.promises.stat(resolvedPath)
   if (!stat.isFile()) throw new Error(t('不是有效的图片文件'))

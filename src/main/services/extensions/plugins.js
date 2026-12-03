@@ -342,8 +342,11 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       return { success: false, error: t('连接器 {p0} 已存在，请先重命名或删除', { p0: connector.name }) }
     }
     const previous = currentServers.find((server) => server?.name === connector.name)
+    // 新连接器默认停用，避免安装插件时静默启动任意命令；更新时沿用用户已启用的状态
     nextConnectors.push(
-      previous && ownConnectors.has(connector.name) ? { ...connector, enabled: previous.enabled !== false } : connector
+      previous && ownConnectors.has(connector.name)
+        ? { ...connector, enabled: previous.enabled !== false }
+        : { ...connector, enabled: false }
     )
     currentNames.add(connector.name)
   }
