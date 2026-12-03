@@ -36,10 +36,12 @@ function parseJson(text) {
   }
 }
 
-function resolveEndpointUrl(data, base) {
+export function resolveMcpEndpointUrl(data, base) {
   try {
-    const target = new URL(String(data || '').trim(), base).toString()
-    return /^https?:\/\//i.test(target) ? target : ''
+    const origin = new URL(base).origin
+    const target = new URL(String(data || '').trim(), base)
+    if (target.origin !== origin) return ''
+    return target.toString()
   } catch {
     return ''
   }
@@ -323,7 +325,7 @@ export class McpClient {
       response,
       (event) => {
         if (event.event === 'endpoint') {
-          const target = resolveEndpointUrl(event.data, this.server.url)
+          const target = resolveMcpEndpointUrl(event.data, this.server.url)
           if (!target) {
             this._sseEndpointSettle?.(new Error(t('MCP 服务返回的 endpoint 地址无效')))
             return

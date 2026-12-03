@@ -201,18 +201,34 @@ export async function createConnection(name, config) {
   }
 }
 
-async function releaseTransaction(name) {
+async function releaseTransaction(name, { destroy = false } = {}) {
   const tx = transactions.get(name)
   if (!tx) return
   transactions.delete(name)
   try {
     if (tx.kind === 'postgres') {
-      releasePostgresClient(tx)
+      releasePostgresClient(tx, destroy)
     } else if (tx.conn) {
-      await tx.conn.release()
+      if (destroy && typeof tx.conn.destroy === 'function') tx.conn.destroy()
+      else await tx.conn.release()
     }
   } catch (e) {
     log.warn(`释放事务连接失败: ${name}`, e.message)
+  }
+}
+
+async function discardTransaction(tx) {
+  if (!tx) return
+  try {
+    if (tx.kind === 'postgres') {
+      await tx.client.query('ROLLBACK')
+    } else if (tx.kind === 'sqlite') {
+      await rollbackSqliteTransaction(tx)
+    } else if (typeof tx.conn?.rollback === 'function') {
+      await tx.conn.rollback()
+    }
+  } catch (error) {
+    log.warn('丢弃事务时回滚失败:', error.message)
   }
 }
 
@@ -293,8 +309,14 @@ export async function closeAllConnections() {
 async function beginEngineTransaction(entry, database) {
   if (entry.engine === 'postgres') {
     const tx = await acquirePostgresClient(entry, database)
-    await tx.client.query('BEGIN')
+    try {
+      await tx.client.query('BEGIN')
+    } catch (error) {
+      releasePostgresClient(tx, true)
+      throw error
+    }
     tx.kind = 'postgres'
+    tx.engine = 'postgres'
     tx.database = database || entry.config.database || 'postgres'
     return tx
   }
@@ -311,7 +333,7 @@ async function beginEngineTransaction(entry, database) {
     conn.release()
     throw error
   }
-  return { conn, database: database || '', kind: 'mysql' }
+  return { conn, database: database || '', kind: 'mysql', engine: 'mysql' }
 }
 
 export async function beginTransaction(name, database) {
@@ -350,6 +372,9 @@ export async function commitTransaction(name) {
     return { success: true, message: t('事务已提交') }
   } catch (error) {
     log.error('提交事务失败:', error)
+    const tx = transactions.get(name)
+    await discardTransaction(tx)
+    await releaseTransaction(name, { destroy: true })
     return { success: false, error: error.message }
   }
 }
@@ -373,6 +398,7 @@ export async function rollbackTransaction(name) {
     return { success: true, message: t('事务已回滚') }
   } catch (error) {
     log.error('回滚事务失败:', error)
+    await releaseTransaction(name, { destroy: true })
     return { success: false, error: error.message }
   }
 }

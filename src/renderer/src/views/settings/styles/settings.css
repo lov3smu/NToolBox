@@ -345,6 +345,12 @@
     font-size: var(--font-size-xs);
   }
 
+  .managed-profile-signature-warning {
+    display: block;
+    margin-top: 4px;
+    color: var(--warning-dark);
+  }
+
   .name-input-group {
     display: flex;
     flex-wrap: wrap;

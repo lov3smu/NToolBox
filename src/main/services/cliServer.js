@@ -591,7 +591,26 @@ function isProcessAlive(pid) {
 }
 
 function writeServiceFile(file, info) {
-  fs.writeFileSync(file, JSON.stringify(info), { encoding: 'utf8', mode: 0o600 })
+  // O_EXCL 排他创建：即使临时目录里预置了同名符号链接也不会跟随写入
+  let fd
+  try {
+    fd = fs.openSync(file, 'wx', 0o600)
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    if (fs.lstatSync(file).isDirectory()) throw error
+    // 只删除链接本身，不会解引用到目标文件
+    fs.unlinkSync(file)
+    fd = fs.openSync(file, 'wx', 0o600)
+  }
+  try {
+    fs.writeSync(fd, JSON.stringify(info))
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  if (process.platform !== 'win32') {
+    fs.chmodSync(file, 0o600)
+  }
 }
 
 function cleanupStaleServiceFiles(serviceDir) {

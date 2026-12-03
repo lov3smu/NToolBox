@@ -24,6 +24,23 @@ beforeAll(async () => {
     (2, '李四', '上海', 25),
     (3, '王五', '北京', 40),
     (4, '赵六', '深圳', 35)`)
+  db.exec('CREATE TABLE formulas (id INTEGER PRIMARY KEY, value TEXT)')
+  db.exec(`INSERT INTO formulas (id, value) VALUES
+    (1, '=1+1'),
+    (2, '+SUM(A1)'),
+    (3, '-2+3'),
+    (4, '@cmd'),
+    (5, 'plain')`)
+  db.exec('CREATE TABLE special (id INTEGER PRIMARY KEY, note TEXT)')
+  db.prepare('INSERT INTO special (id, note) VALUES (1, ?)').run("O'Reilly\\path")
+  db.exec('CREATE TABLE nopk (name TEXT, city TEXT)')
+  const insertMany = db.transaction((count) => {
+    const insert = db.prepare('INSERT INTO nopk (name, city) VALUES (?, ?)')
+    for (let index = 0; index < count; index += 1) {
+      insert.run(`name-${index}`, index % 10 === 0 ? '北京' : '上海')
+    }
+  })
+  insertMany(2500)
   db.close()
   const created = await createConnection(NAME, { engine: 'sqlite', filePath: dbFile })
   expect(created.success).toBe(true)
@@ -71,5 +88,29 @@ describe('表数据导出', () => {
     expect(result.success).toBe(true)
     expect(result.rowCount).toBe(2)
     expect(result.truncated).toBe(true)
+  })
+
+  it('CSV 对公式前缀做转义，避免 Excel 执行单元格', async () => {
+    const result = await exportTableData(NAME, DATABASE, 'formulas', { format: 'csv' })
+    expect(result.success).toBe(true)
+    const values = result.content
+      .split('\n')
+      .slice(1)
+      .map((line) => line.split(',')[1])
+    expect(values).toEqual([`'=1+1`, `'+SUM(A1)`, `'-2+3`, `'@cmd`, 'plain'])
+  })
+
+  it('SQL 导出按 SQLite 方言转义反斜杠，不做 MySQL 双重转义', async () => {
+    const result = await exportTableData(NAME, DATABASE, 'special', { format: 'sql' })
+    expect(result.success).toBe(true)
+    expect(result.content).toContain(`'O''Reilly\\path'`)
+    expect(result.content).not.toContain(`O''Reilly\\\\path`)
+  })
+
+  it('无主键表跨批次分页仍能完整导出', async () => {
+    const result = await exportTableData(NAME, DATABASE, 'nopk', { maxRows: 3000 })
+    expect(result.success).toBe(true)
+    expect(result.rowCount).toBe(2500)
+    expect(result.truncated).toBe(false)
   })
 })

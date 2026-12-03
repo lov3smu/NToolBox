@@ -193,6 +193,7 @@ export default {
   导出数据库失败: 'Failed to export database',
   当前连接已在事务中: 'The current connection is already in a transaction',
   当前连接没有进行中的事务: 'The current connection has no active transaction',
+  事务连接已丢弃: 'Transaction connection discarded',
   当前数据库引擎暂不支持该功能: 'The current database engine does not support this feature',
   '无法加载 SQLite 驱动': 'Failed to load the SQLite driver',
   '请选择 SQLite 数据库文件': 'Please select a SQLite database file',
@@ -269,6 +270,8 @@ export default {
 
   '请求超时（{p0}s）': 'Request timed out ({p0}s)',
   网络请求失败: 'Network request failed',
+  '当前网络代理无法固定 DNS，请先在设置 → 网络中将代理切换为直连':
+    'The current network proxy cannot pin DNS resolution. Switch the proxy to direct connection in Settings → Network first',
 
   '安装源地址格式无效，请以 http:// 或 https:// 开头':
     'Invalid installation source URL; it must start with http:// or https://',
@@ -826,6 +829,13 @@ export default {
 
   工具结果不存在或已过期: 'Tool result does not exist or has expired',
   没有可撤销的文件变更: 'No file changes to revert',
+  '快照目录无效，已拒绝撤销': 'Invalid snapshot directory; rollback refused',
+  '快照缺少工作区信息，无法安全撤销': 'The snapshot has no workspace information and cannot be reverted safely',
+  '旧版快照缺少签名，已不再支持撤销，请重新执行操作':
+    'Legacy snapshots without a signature are no longer supported; run the operation again',
+  '快照清单签名校验失败，可能已被篡改，已拒绝撤销':
+    'Snapshot manifest signature verification failed; it may have been tampered with and rollback was refused',
+  '跳过工作区外的路径：{p0}': 'Skipped path outside the workspace: {p0}',
   历史版本数据格式异常: 'Unexpected format of historical release data',
   缺少应用代码或功能权限组数据: 'Missing application code or permission group data',
   无权访问该文件夹: 'No permission to access this folder',

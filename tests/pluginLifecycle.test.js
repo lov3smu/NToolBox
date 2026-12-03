@@ -254,6 +254,37 @@ describe('插件回滚', () => {
   })
 })
 
+describe('插件连接器启动策略', () => {
+  it('新安装插件的连接器默认停用，不自动启动', async () => {
+    const root = writePluginFixture('demo-connector', {
+      name: 'demo-connector',
+      version: '1.0.0',
+      connectors: [{ name: 'gh-new', type: 'stdio', command: 'npx', args: ['-y', 'server'] }]
+    })
+    const result = await installPluginBundle(root)
+    expect(result.success).toBe(true)
+    const patch = globalThis.__pluginState.saved.at(-1)
+    expect(patch.extensions.mcp_servers).toEqual([
+      expect.objectContaining({ name: 'gh-new', enabled: false })
+    ])
+    expect(globalThis.__pluginState.mcpReloads).toBe(1)
+  })
+
+  it('更新插件时保留用户已启用的连接器状态', async () => {
+    writeRegistry([demoRecord()])
+    globalThis.__pluginState.config.extensions.mcp_servers = [{ name: 'gh', command: 'npx', enabled: true }]
+    const root = writePluginFixture('demo-update-connector', {
+      name: 'demo',
+      version: '2.0.0',
+      connectors: [{ name: 'gh', type: 'stdio', command: 'npx', args: ['-y', 'server'] }]
+    })
+    const result = await installPluginBundle(root, { overwrite: true })
+    expect(result.success).toBe(true)
+    const patch = globalThis.__pluginState.saved.at(-1)
+    expect(patch.extensions.mcp_servers).toEqual([expect.objectContaining({ name: 'gh', enabled: true })])
+  })
+})
+
 describe('插件安装失败回滚', () => {
   it('更新失败时恢复旧版本并保留原注册表记录', async () => {
     const existingRoot = pluginDir()

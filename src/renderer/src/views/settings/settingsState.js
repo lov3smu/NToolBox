@@ -530,9 +530,11 @@ export function createSettingsState({ route, router }) {
     empty: '托管配置不包含受支持的配置项',
     size: '托管配置过大，无法导入',
     read: '读取托管配置失败',
-    url: '请输入以 http:// 或 https:// 开头的托管配置地址',
+    url: '请输入以 https:// 开头的托管配置地址（本机地址可用 http://）',
     network: '下载托管配置失败，请检查网络或地址',
     source: '当前托管配置不是从 URL 导入的，无法同步',
+    signature: '托管配置签名校验失败，可能已被篡改',
+    'signature-key': '托管配置带有签名，但本机未配置可信公钥，无法校验',
     save: '应用托管配置失败'
   }
 
@@ -1991,6 +1993,11 @@ export function createSettingsState({ route, router }) {
     }
 
     const config = await getConfig()
+    // getConfig 的兜底可能是空对象：显式提示而不是让后续读取抛错导致页面空白
+    if (!config?.sql_generator || !config?.app || !config?.appearance || !config?.database || !config?.update) {
+      showError(t('读取配置失败，请重启应用'))
+      return
+    }
     basePath.value = config.sql_generator.base_path || ''
     developerChName.value = config.sql_generator.developer.ch_name || ''
     developerEnName.value = config.sql_generator.developer.en_name || ''

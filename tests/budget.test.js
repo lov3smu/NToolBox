@@ -12,19 +12,24 @@ describe('computeIterationBudget', () => {
   })
 
   it('计划步骤按每步 1 轮并保留收尾余量', () => {
-    expect(computeIterationBudget({ steps: steps(2) }, 20)).toBe(6)
-    expect(computeIterationBudget({ steps: steps(8) }, 20)).toBe(12)
-    expect(computeIterationBudget({ steps: steps(12) }, 30)).toBe(16)
+    expect(computeIterationBudget({ steps: steps(12) }, 30)).toBe(21)
+  })
+
+  it('复杂任务至少保留配置上限的 70%，步数少也有重试空间', () => {
+    expect(computeIterationBudget({ steps: steps(1) }, 20)).toBe(14)
+    expect(computeIterationBudget({ steps: steps(2) }, 20)).toBe(14)
+    expect(computeIterationBudget({ steps: steps(8) }, 20)).toBe(14)
+    expect(computeIterationBudget({ steps: steps(16) }, 20)).toBe(20)
   })
 
   it('不超过配置上限，也不低于最小预算', () => {
     expect(computeIterationBudget({ steps: steps(12) }, 10)).toBe(10)
-    expect(computeIterationBudget({ steps: steps(1) }, 20)).toBe(6)
+    expect(computeIterationBudget({ steps: steps(1) }, 20)).toBe(14)
     expect(computeIterationBudget({ steps: steps(1) }, 3)).toBe(3)
   })
 
   it('配置值非法时回退到 20', () => {
-    expect(computeIterationBudget({ steps: steps(1) }, undefined)).toBe(6)
+    expect(computeIterationBudget({ steps: steps(1) }, undefined)).toBe(14)
     expect(computeIterationBudget({ steps: steps(12) }, 0)).toBe(16)
     expect(computeIterationBudget({ steps: steps(12) }, Number.NaN)).toBe(16)
   })

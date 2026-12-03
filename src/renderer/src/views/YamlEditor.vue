@@ -327,6 +327,19 @@ const outputChars = computed(() => outputContent.value.length)
 
 const highlightedOutput = computed(() => highlight(outputContent.value, outputType.value === 'json' ? 'json' : 'yaml'))
 
+const HTML_ESCAPES = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}
+
+// YAML 内容完全来自用户文件，拼入 innerHTML 前必须转义，避免存储型 XSS
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])
+}
+
 function renderTree(data, indent = 0) {
   if (data === null) {
     return `<span class="tree-null" style="padding-left:${indent}px">null</span>`
@@ -342,7 +355,7 @@ function renderTree(data, indent = 0) {
             ? 'tree-boolean'
             : 'tree-value'
     const display = typeof data === 'string' ? `"${data}"` : String(data)
-    return `<span class="${typeClass}" style="padding-left:${indent}px">${display}</span>`
+    return `<span class="${typeClass}" style="padding-left:${indent}px">${escapeHtml(display)}</span>`
   }
 
   const isArray = Array.isArray(data)
@@ -352,7 +365,7 @@ function renderTree(data, indent = 0) {
   for (const [key, val] of entries) {
     const keyDisplay = isArray ? `[${key}]` : `${key}:`
     html += `<div class="tree-item" style="padding-left:${indent}px">`
-    html += `<span class="tree-key">${keyDisplay}</span>`
+    html += `<span class="tree-key">${escapeHtml(keyDisplay)}</span>`
     if (val !== null && typeof val === 'object') {
       html += renderTree(val, indent + 16)
     } else {
@@ -374,7 +387,7 @@ function renderValueInline(val) {
           ? 'tree-boolean'
           : 'tree-value'
   const display = typeof val === 'string' ? `"${val}"` : String(val)
-  return `<span class="${typeClass}">${display}</span>`
+  return `<span class="${typeClass}">${escapeHtml(display)}</span>`
 }
 
 // js-yaml 的错误信息为英文，这里映射为中文提示；未覆盖的消息保留原文兜底

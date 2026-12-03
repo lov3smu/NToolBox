@@ -904,6 +904,8 @@ export function createTabs(state, api, options = {}) {
 
   async function executeQueryForTab(tab, sqlOverride) {
     if (!tab.connectionName) return
+    // 同一标签页只允许一个执行流程，避免并发请求互相覆盖结果
+    if (tab.executing) return
 
     const sqlContent = typeof sqlOverride === 'string' && sqlOverride.trim() ? sqlOverride : getExecutionSql(tab)
     if (!sqlContent || sqlContent.trim() === '') return
@@ -937,6 +939,9 @@ export function createTabs(state, api, options = {}) {
 
     tab.executing = true
     tab.canceling = false
+    // 本次执行的唯一标识：旧请求返回后只有在标识仍然匹配时才允许落地
+    const runId = `${tab.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    tab.runId = runId
 
     if (tab.queryResult?.success && Array.isArray(tab.queryResult.rows)) {
       tab.previousResult = {
@@ -970,21 +975,25 @@ export function createTabs(state, api, options = {}) {
         const statementParams = bound.params
         const isSelect = /^\s*(select|with)\b/i.test(sql)
         const hasLimit = /\blimit\b/i.test(sql)
-        const requestId = `${tab.id}_${Date.now()}_${i}`
+        const requestId = `${runId}_${i}`
 
         const startTime = Date.now()
+        // requestId 必须在 await 之前写入，停止按钮才能取消正在执行的查询
+        tab.requestId = requestId
         const result = await dbExecuteQuery(tab.connectionName, sql, statementParams, {
           autoLimit: isSelect && !hasLimit,
           limit: limitValue,
           requestId,
           database: tab.database
         })
-        tab.requestId = requestId
+        // 执行被新流程/关闭接管时丢弃迟到结果
+        if (tab.runId !== runId) break
+        tab.requestId = null
         if (result.reconnected) reconnected = true
         const endTime = Date.now()
 
         let totalRows = result.rowCount || (result.rows ? result.rows.length : 0)
-        if (result.success && isSelect && !hasLimit) {
+        if (result.success && isSelect && !hasLimit && !tab.canceling) {
           try {
             const countResult = await dbExecuteQuery(
               tab.connectionName,
@@ -992,6 +1001,7 @@ export function createTabs(state, api, options = {}) {
               statementParams,
               { autoLimit: false, database: tab.database }
             )
+            if (tab.runId !== runId) break
             if (countResult.success && countResult.rows?.[0]) {
               totalRows = Number(countResult.rows[0].total) || totalRows
             }
@@ -1045,14 +1055,18 @@ export function createTabs(state, api, options = {}) {
         })
 
         if (!entry.success && options.stopOnError?.value) break
+        // 已请求停止：记录当前结果后不再执行后续语句
+        if (tab.canceling) break
       }
 
+      if (tab.runId !== runId) return
       tab.queryResult = tab.queryResults[0]
       if (reconnected) {
         await api.showMessage(t('连接已断开，已自动重连并重新执行'), 'warning')
       }
     } catch (error) {
       logError('执行查询失败:', error)
+      if (tab.runId !== runId) return
       tab.queryResults = [
         {
           index: 0,
@@ -1065,9 +1079,13 @@ export function createTabs(state, api, options = {}) {
       ]
       tab.queryResult = tab.queryResults[0]
     } finally {
-      tab.executing = false
-      tab.canceling = false
-      tab.requestId = null
+      // 只有当前执行流程才能复位状态，避免迟到请求清掉新请求的 executing
+      if (tab.runId === runId) {
+        tab.executing = false
+        tab.canceling = false
+        tab.requestId = null
+        tab.runId = null
+      }
     }
   }
 
@@ -1089,11 +1107,10 @@ export function createTabs(state, api, options = {}) {
   }
 
   async function stopQueryForTab(tab) {
-    if (!tab.requestId) {
-      tab.executing = false
-      return
-    }
+    if (!tab.executing) return
+    // 两条语句之间可能暂时没有 requestId，标记取消后由执行流程自行收尾
     tab.canceling = true
+    if (!tab.requestId) return
     const result = await dbCancelQuery(tab.connectionName, tab.requestId)
     if (!result.success) {
       tab.canceling = false

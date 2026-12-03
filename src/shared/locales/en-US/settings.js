@@ -516,6 +516,7 @@ export default {
   请至少保留一个模型: 'Keep at least one model',
   '模型 ID "{id}" 重复': 'Duplicate model ID "{id}"',
   '保存失败，请检查配置': 'Save failed; check the configuration',
+  '读取配置失败，请重启应用': 'Failed to load the configuration; restart the app and try again',
   '{name} 配置已保存': '{name} settings saved',
   '正在读取图床配置…': 'Loading image host settings...',
   上传设置: 'Upload settings',
@@ -753,8 +754,16 @@ export default {
   '托管配置过大，无法导入': 'Managed profile is too large to import',
   读取托管配置失败: 'Failed to read managed profile',
   '请输入以 http:// 或 https:// 开头的托管配置地址': 'Enter a profile URL starting with http:// or https://',
+  '请输入以 https:// 开头的托管配置地址（本机地址可用 http://）':
+    'Enter a profile URL starting with https:// (localhost may use http://)',
   '下载托管配置失败，请检查网络或地址': 'Failed to download the profile; check the network or URL',
   '当前托管配置不是从 URL 导入的，无法同步': 'The current profile was not imported from a URL and cannot be synced',
+  '托管配置签名校验失败，可能已被篡改':
+    'Managed profile signature verification failed; the profile may have been tampered with',
+  '托管配置带有签名，但本机未配置可信公钥，无法校验':
+    'The managed profile is signed, but no trusted public key is configured on this device',
+  '该配置未签名，已按兼容模式应用；建议团队启用签名后再分发':
+    'This profile is unsigned and was applied in compatibility mode; sign profiles before distributing them',
   应用托管配置失败: 'Failed to apply managed profile',
   跨设备同步: 'Cross-device sync',
   '通过共享文件夹在多台设备间同步非敏感设置；密钥、数据库连接与 MCP 凭据不会写入同步文件':
