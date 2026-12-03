@@ -10,6 +10,7 @@ import {
   uploadImagePaths
 } from '../../services/imageHost/index.js'
 import { buildClipboardFileName } from '../../services/imageHost/utils.js'
+import { grantImagePath } from '../../services/imageAccess.js'
 import { maskImageHostSettings } from '../../../shared/secrets.js'
 import { IMAGE_HOST_EXTENSIONS } from '../../../shared/imageHosts.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
@@ -35,7 +36,9 @@ export function registerImageHostHandlers(handle) {
         { name: t('所有文件'), extensions: ['*'] }
       ]
     })
-    return { canceled: result.canceled, paths: result.canceled ? [] : result.filePaths }
+    const paths = result.canceled ? [] : result.filePaths
+    for (const filePath of paths) grantImagePath(filePath)
+    return { canceled: result.canceled, paths }
   })
 
   handle(IPC_CHANNELS.imageHostUpload, async (_event, paths) => uploadImagePaths(paths))

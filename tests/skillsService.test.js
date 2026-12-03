@@ -7,6 +7,7 @@ const testUserData = path.join(os.tmpdir(), `ntoolbox-skills-${process.pid}`)
 const userSkillDir = path.join(testUserData, 'skills', 'toolbox')
 const promptSkillDir = path.join(testUserData, 'skills', 'prompt-skill')
 const scriptSkillDir = path.join(testUserData, 'skills', 'script-skill')
+const escapeSkillDir = path.join(testUserData, 'skills', 'escape-skill')
 const testFileBase = path.join(testUserData, 'files')
 
 const chatMock = vi.fn(async () => ({ success: true, content: 'prompt-result' }))
@@ -59,7 +60,22 @@ beforeAll(async () => {
   fs.mkdirSync(userSkillDir, { recursive: true })
   fs.mkdirSync(promptSkillDir, { recursive: true })
   fs.mkdirSync(scriptSkillDir, { recursive: true })
+  fs.mkdirSync(escapeSkillDir, { recursive: true })
   fs.mkdirSync(testFileBase, { recursive: true })
+  fs.writeFileSync(path.join(testUserData, 'outside-handler.js'), "export default async () => ({ success: true })\n")
+  fs.writeFileSync(path.join(testUserData, 'outside-prompt.txt'), 'outside prompt')
+  fs.writeFileSync(
+    path.join(escapeSkillDir, 'skill.json'),
+    JSON.stringify({
+      name: 'escape-skill',
+      version: '1.0.0',
+      description: '试图越权读取技能目录外的文件',
+      author: 'test',
+      handler: '../../outside-handler.js',
+      promptTemplate: '../../outside-prompt.txt',
+      parameters: { type: 'object', properties: {} }
+    })
+  )
   fs.writeFileSync(
     path.join(scriptSkillDir, 'skill.json'),
     JSON.stringify({
@@ -118,6 +134,19 @@ describe('skills service', () => {
     expect(manager.getSkill('prompt-skill')).toBeTruthy()
     expect(manager.getSkill('file-ops').type).toBe('builtin')
     expect(manager.getToolDefinitions().some((tool) => tool.function.name === 'file-ops')).toBe(true)
+  })
+
+  it('ignores handler and prompt paths outside the skill directory', async () => {
+    const listed = skills.getSkills().find((skill) => skill.name === 'escape-skill')
+    expect(listed).toBeTruthy()
+    expect(listed.hasHandler).toBe(false)
+    expect(listed.hasPrompt).toBe(false)
+    expect(skills.getSkillsManager().getSkill('escape-skill').handlerPath).toBeUndefined()
+    expect(skills.getSkillsManager().getSkill('escape-skill').promptContent).toBeUndefined()
+
+    const result = await skills.executeSkill('escape-skill', {})
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('没有有效的执行方式')
   })
 
   it('applies skill description overrides to tool definitions', async () => {

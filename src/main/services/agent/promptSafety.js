@@ -1,4 +1,4 @@
-const UNTRUSTED_TOOLS = new Set(['web-fetch', 'knowledge-search', 'subagent'])
+const UNTRUSTED_TOOLS = new Set(['web-fetch', 'web-search', 'knowledge-search', 'subagent'])
 
 const INJECTION_PATTERNS = [
   { label: '忽略先前指令', pattern: /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts)/i },

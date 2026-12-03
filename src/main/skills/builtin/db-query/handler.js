@@ -1,17 +1,11 @@
 import { t } from '../../../services/i18n.js'
+import {
+  containsExecutableComment,
+  isWriteSqlStatement,
+  maskSqlForAnalysis,
+  splitSqlStatementRanges
+} from '../../../../shared/sqlStatements.js'
 const ALLOWED_SQL_KEYWORDS = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'WITH']
-const FORBIDDEN_SQL_KEYWORDS = [
-  'INSERT',
-  'UPDATE',
-  'DELETE',
-  'DROP',
-  'ALTER',
-  'CREATE',
-  'TRUNCATE',
-  'REPLACE',
-  'GRANT',
-  'REVOKE'
-]
 const DANGEROUS_SQL_PATTERNS = [
   { pattern: /\bINTO\s+(OUTFILE|DUMPFILE)\b/, reason: '不允许导出文件' },
   { pattern: /\bLOAD_FILE\s*\(/, reason: '不允许读取服务器文件' },
@@ -27,26 +21,20 @@ const TOOL_CONTEXT_ROWS = 50
 const DISPLAY_ROWS = 20
 const MAX_CELL_WIDTH = 30
 
-function stripSqlNoise(sql) {
-  return sql
-    .replace(/'(?:''|\\.|[^'\\])*'/g, "''")
-    .replace(/"(?:""|\\.|[^"\\])*"/g, '""')
-    .replace(/`(?:``|[^`])*`/g, '``')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/--[^\n]*/g, ' ')
-    .replace(/#[^\n]*/g, ' ')
-}
-
 function validateSQLSafety(sql) {
-  const cleaned = stripSqlNoise(sql).trim()
+  const cleaned = maskSqlForAnalysis(sql).trim()
   const statement = cleaned.replace(/;+\s*$/, '')
 
   if (!statement) {
     return { safe: false, error: t('请提供要执行的SQL语句') }
   }
 
-  if (statement.includes(';')) {
+  if (splitSqlStatementRanges(sql).length > 1) {
     return { safe: false, error: t('安全限制：一次只能执行一条 SQL 语句') }
+  }
+
+  if (containsExecutableComment(sql)) {
+    return { safe: false, error: '安全限制：不允许使用可执行注释' }
   }
 
   for (const { pattern, reason } of DANGEROUS_SQL_PATTERNS) {
@@ -55,12 +43,10 @@ function validateSQLSafety(sql) {
     }
   }
 
-  for (const keyword of FORBIDDEN_SQL_KEYWORDS) {
-    if (new RegExp(`\\b${keyword}\\b`).test(statement)) {
-      return {
-        safe: false,
-        error: `安全限制：禁止执行 ${keyword} 语句。只允许执行查询类语句（SELECT、SHOW、DESCRIBE等）。`
-      }
+  if (isWriteSqlStatement(sql)) {
+    return {
+      safe: false,
+      error: t('安全限制：只允许执行查询类语句（SELECT、SHOW、DESCRIBE、EXPLAIN等）。禁止执行修改、删除、插入等操作。')
     }
   }
 

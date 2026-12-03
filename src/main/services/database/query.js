@@ -1,10 +1,8 @@
-import mysql from 'mysql2/promise'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
 import { splitSqlStatements } from '../../../shared/sqlStatements.js'
 import { getConfig } from '../config.js'
 import { getEntry, transactions, runningQueries } from './state.js'
-import { buildPoolConfig } from './connection.js'
 import { engineOf, openEngineSession, queryEngineSession } from './engines/index.js'
 import { cancelPostgresQuery, explainPostgresQuery } from './engines/postgres.js'
 import { explainSqliteQuery, runSqliteScript } from './engines/sqlite.js'
@@ -263,7 +261,6 @@ async function executeEngineScript(entry, name, sql, options) {
 }
 
 export async function executeScript(name, sql, options = {}) {
-  let conn = null
   const startedAt = Date.now()
 
   try {
@@ -280,59 +277,18 @@ export async function executeScript(name, sql, options = {}) {
       )
     }
 
-    if (engineOf(entry) !== 'mysql') {
-      const outcome = await executeEngineScript(entry, name, sql, options)
-      const duration = Date.now() - startedAt
-      log.info(`执行脚本成功: ${name} (${entry.engine}), 语句: ${outcome.statementCount}, 耗时: ${duration}ms`)
-      const result = {
-        success: true,
-        duration,
-        statementCount: outcome.statementCount,
-        rows: outcome.rows,
-        fields: outcome.fields,
-        rowCount: outcome.rows.length,
-        affectedRows: outcome.affectedRows,
-        isSelect: outcome.rows.length > 0
-      }
-      return auditSqlResult(name, options.database, sql, result, duration, 'script')
-    }
-
-    const config = buildPoolConfig(entry.config)
-    delete config.waitForConnections
-    delete config.connectionLimit
-    delete config.queueLimit
-
-    conn = await mysql.createConnection({ ...config, multipleStatements: true })
-
-    if (options.database) {
-      await conn.query(`USE ${quoteIdentifier(options.database)}`)
-    }
-
-    const [results] = await conn.query(sql)
+    const outcome = await executeEngineScript(entry, name, sql, options)
     const duration = Date.now() - startedAt
-    const list = Array.isArray(results) ? results : [results]
-    let rows = []
-    let affectedRows = 0
-
-    for (const item of list) {
-      if (Array.isArray(item)) {
-        rows = item
-      } else {
-        affectedRows += item?.affectedRows ?? 0
-      }
-    }
-
-    log.info(`执行脚本成功: ${name}, 语句: ${list.length}, 耗时: ${duration}ms`)
-
+    log.info(`执行脚本成功: ${name} (${entry.engine}), 语句: ${outcome.statementCount}, 耗时: ${duration}ms`)
     const result = {
       success: true,
       duration,
-      statementCount: list.length,
-      rows,
-      fields: [],
-      rowCount: rows.length,
-      affectedRows,
-      isSelect: rows.length > 0
+      statementCount: outcome.statementCount,
+      rows: outcome.rows,
+      fields: outcome.fields,
+      rowCount: outcome.rows.length,
+      affectedRows: outcome.affectedRows,
+      isSelect: outcome.rows.length > 0
     }
     return auditSqlResult(name, options.database, sql, result, duration, 'script')
   } catch (error) {
@@ -345,14 +301,6 @@ export async function executeScript(name, sql, options = {}) {
       Date.now() - startedAt,
       'script'
     )
-  } finally {
-    if (conn) {
-      try {
-        await conn.end()
-      } catch {
-        // ignore
-      }
-    }
   }
 }
 

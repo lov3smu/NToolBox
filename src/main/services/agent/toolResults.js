@@ -7,7 +7,6 @@ import { isPathWithinBase } from '../../utils/sanitize'
 import { recordToolResult } from '../sqlite/artifactRepository.js'
 
 const MAX_RESULT_CHARS = 24000
-const MIN_PREVIEW_CHARS = 1200
 const MAX_RUN_CHARS = 160000
 const READ_DEFAULT_CHARS = 4000
 const READ_MAX_CHARS = 8000
@@ -107,7 +106,8 @@ export function createToolResultStore(runId, options = {}) {
       return { content: text, truncated: false, originalChars, resultId: '' }
     }
 
-    const previewChars = Math.max(MIN_PREVIEW_CHARS, Math.min(maxResultChars, remaining))
+    // 预览长度不得超过本次运行剩余预算，避免 MIN_PREVIEW_CHARS 反向突破上限
+    const previewChars = Math.min(maxResultChars, remaining)
     let resultId = ''
     try {
       if (!cleanedUp) await cleanupOldResults(retentionMs)

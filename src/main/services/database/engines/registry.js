@@ -44,7 +44,8 @@ async function openPostgresSession(entry, database) {
 }
 
 async function queryPostgresSession(session, sql, params = [], timeout) {
-  const text = getDialect('postgres').convertPlaceholders(sql)
+  // 无参数时保持原样，避免把 JSONB 的 `?` 运算符误判为占位符
+  const text = params.length ? getDialect('postgres').convertPlaceholders(sql) : sql
   const result = await runPostgresClientQuery(session.client, text, params, timeout)
   return {
     raw: result.isSelect

@@ -94,6 +94,8 @@ describe('工具结果预算', () => {
     const large = await store.budget({ success: true, payload: 'z'.repeat(2000) }, 'call-large')
     expect(large.truncated).toBe(true)
     expect(large.resultId).toMatch(/^run-custom__call-large__\d+$/)
+    // 剩余预算不足一个完整预览时，截断内容也不能反向突破总预算
+    expect(small.content.length + large.content.length).toBeLessThanOrEqual(1500)
   })
 
   it('拒绝非法或缺失的 result_id', async () => {

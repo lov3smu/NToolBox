@@ -28,10 +28,15 @@ function normalizeCsvDelimiter(value) {
   return CSV_DELIMITERS.includes(value) ? value : ','
 }
 
+const CSV_FORMULA_PREFIXES = new Set(['=', '+', '-', '@', '\t', '\r'])
+
 function formatCsvCell(value, delimiter = ',') {
   if (value === null || value === undefined) return ''
   const text = value instanceof Date ? value.toISOString() : String(value)
-  return text.includes(delimiter) || /["\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  // 防止 Excel 把单元格当成公式执行
+  const guarded =
+    typeof value !== 'number' && typeof value !== 'bigint' && CSV_FORMULA_PREFIXES.has(text[0]) ? `'${text}` : text
+  return guarded.includes(delimiter) || /["\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded
 }
 
 function resolveCsvOptions(options = {}) {
@@ -50,17 +55,23 @@ function formatMarkdownCell(value) {
   return String(value).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
 }
 
-function formatSqlValue(value) {
+function formatSqlValue(value, engine) {
   if (value === null || value === undefined) return 'NULL'
   if (typeof value === 'number' || typeof value === 'bigint') return String(value)
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE'
   if (value instanceof Date) return `'${value.toISOString()}'`
-  if (Buffer.isBuffer(value) || value instanceof Uint8Array) return `X'${Buffer.from(value).toString('hex')}'`
-  return `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+    const hex = Buffer.from(value).toString('hex')
+    return engine === 'postgres' ? `decode('${hex}', 'hex')` : `X'${hex}'`
+  }
+  const text = String(value)
+  // MySQL 默认把反斜杠当作转义符，PG/SQLite 使用标准字符串（反斜杠是普通字符）
+  return engine === 'mysql' ? `'${text.replace(/\\/g, '\\\\').replace(/'/g, "''")}'` : `'${text.replace(/'/g, "''")}'`
 }
 
-function buildOrderSql(primaryKeys, dialect) {
-  return primaryKeys.length ? ` ORDER BY ${primaryKeys.map((key) => dialect.quote(key)).join(', ')}` : ''
+function buildOrderSql(primaryKeys, dialect, columns = []) {
+  const names = primaryKeys.length ? primaryKeys : columns.map((column) => column.name)
+  return names.length ? ` ORDER BY ${names.map((key) => dialect.quote(key)).join(', ')}` : ''
 }
 
 async function queryRows(session, sql, params = []) {
@@ -129,7 +140,10 @@ function buildExportSqlParts(columns, options, dialect) {
 async function* iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts = {}) {
   const dialect = getDialect(engineOf(entry))
   const primaryKeys = await loadSessionPrimaryKeys(session, entry, database, tableName)
-  const orderSql = sqlParts.sortSql || buildOrderSql(primaryKeys, dialect)
+  // 无主键且无排序时按全部字段排序，尽量避免 LIMIT/OFFSET 分页跨页重复或漏行
+  const orderColumns =
+    !sqlParts.sortSql && !primaryKeys.length ? await loadSessionColumns(session, entry, database, tableName) : []
+  const orderSql = sqlParts.sortSql || buildOrderSql(primaryKeys, dialect, orderColumns)
   const whereSql = sqlParts.whereSql || ''
   const params = sqlParts.params || []
   const tableRef = tableRefOf(entry, database, tableName)
@@ -170,7 +184,8 @@ export async function exportTableToFile(name, database, tableName, filePath, opt
   try {
     const format = String(options.format || 'csv').toLowerCase()
     const maxRows = resolveMaxRows(options.maxRows)
-    const dialect = getDialect(engineOf(entry))
+    const engine = engineOf(entry)
+    const dialect = getDialect(engine)
     const tableRef = tableRefOf(entry, database, tableName)
     const columns = await loadSessionColumns(session, entry, database, tableName)
     if (!columns.length) {
@@ -227,7 +242,7 @@ export async function exportTableToFile(name, database, tableName, filePath, opt
       } else if (format === 'sql') {
         const prefix = `INSERT INTO ${tableRef} (${columnNames.map((column) => dialect.quote(column)).join(', ')}) VALUES (`
         const values = rows.map(
-          (row) => `${prefix}${columnNames.map((column) => formatSqlValue(row[column])).join(', ')});`
+          (row) => `${prefix}${columnNames.map((column) => formatSqlValue(row[column], engine)).join(', ')});`
         )
         await write(`${values.join('\n')}\n`)
       } else if (format === 'markdown') {
@@ -261,7 +276,8 @@ export async function exportTableData(name, database, tableName, options = {}) {
   try {
     const format = String(options.format || 'csv').toLowerCase()
     const maxRows = resolveMaxRows(options.maxRows)
-    const dialect = getDialect(engineOf(entry))
+    const engine = engineOf(entry)
+    const dialect = getDialect(engine)
     const tableRef = tableRefOf(entry, database, tableName)
 
     const columns = await loadSessionColumns(session, entry, database, tableName)
@@ -299,7 +315,7 @@ export async function exportTableData(name, database, tableName, options = {}) {
         lines.push(
           `INSERT INTO ${tableRef} (${columnNames
             .map((column) => dialect.quote(column))
-            .join(', ')}) VALUES (${columnNames.map((column) => formatSqlValue(row[column])).join(', ')});`
+            .join(', ')}) VALUES (${columnNames.map((column) => formatSqlValue(row[column], engine)).join(', ')});`
         )
       }
       content = lines.join('\n')
@@ -378,7 +394,7 @@ export async function exportDatabaseData(name, database, options = {}) {
           lines.push(
             `INSERT INTO ${tableRef(table)} (${columnNames
               .map((column) => dialect.quote(column))
-              .join(', ')}) VALUES (${columnNames.map((column) => formatSqlValue(row[column])).join(', ')});`
+              .join(', ')}) VALUES (${columnNames.map((column) => formatSqlValue(row[column], engine)).join(', ')});`
           )
         }
         nextRowCount(result)

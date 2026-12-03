@@ -281,3 +281,25 @@ describe('CLI 伴生服务', () => {
     expect(fs.existsSync(serviceFile)).toBe(false)
   })
 })
+
+describe('CLI 服务文件写入安全', () => {
+  it('不会跟随临时目录中预置的同名符号链接', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-cli-safe-'))
+    const target = path.join(dir, 'target.txt')
+    const link = path.join(dir, `ntoolbox-cli-${process.pid}.json`)
+    fs.writeFileSync(target, 'do-not-touch')
+    try {
+      fs.symlinkSync(target, link)
+    } catch {
+      fs.rmSync(dir, { recursive: true, force: true })
+      return
+    }
+
+    await startCliServer({ serviceDir: dir, version: '1.0.0' })
+    expect(fs.readFileSync(target, 'utf8')).toBe('do-not-touch')
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(false)
+    expect(JSON.parse(fs.readFileSync(link, 'utf8')).pid).toBe(process.pid)
+    stopCliServer()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+})

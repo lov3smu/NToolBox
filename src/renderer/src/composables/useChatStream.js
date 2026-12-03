@@ -16,6 +16,9 @@ import {
 import { applyStreamingContent, createMessageId, finalizeContent, toApiMessage } from '@/views/chat/chatContent'
 import { formatTokens } from './useChatUsage'
 
+// 停止请求成功后等待流结束事件的最长时间；超时后本地兜底复位，避免 UI 永远卡在运行中
+const STOP_FALLBACK_MS = 3000
+
 export function useChatStream({
   sessions,
   currentSessionId,
@@ -68,6 +71,12 @@ export function useChatStream({
   let chunkTimer = null
   let runClockTimer = null
   let runClockBase = 0
+  let stopFallbackTimer = null
+
+  function clearStopFallback() {
+    if (stopFallbackTimer) clearTimeout(stopFallbackTimer)
+    stopFallbackTimer = null
+  }
 
   function clearPendingChunks() {
     if (chunkTimer) clearTimeout(chunkTimer)
@@ -293,6 +302,7 @@ export function useChatStream({
     if (removeEndListener) removeEndListener()
     if (removeApprovalListener) removeApprovalListener()
     if (removeResolvedListener) removeResolvedListener()
+    clearStopFallback()
     clearPendingChunks()
 
     // 流式分片按帧间隔批量合并，避免每个 token 触发整棵消息列表重渲染
@@ -333,6 +343,7 @@ export function useChatStream({
 
     removeEndListener = onChatStreamEnd((result) => {
       if (!result || result.requestId !== requestId) return
+      clearStopFallback()
       flushPendingChunks()
       currentRequestId.value = ''
       loading.value = false
@@ -375,11 +386,11 @@ export function useChatStream({
         }
       }
 
-      if (result.cancelled) {
+      if (result.cancelled && !assistantMessage.stopped) {
         assistantMessage.stopped = true
         if (!assistantMessage.notices) assistantMessage.notices = []
         assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
-      } else if (!result.success) {
+      } else if (!result.cancelled && !result.success) {
         const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
         const hint = result.hint ? `\n\n${result.hint}` : ''
         assistantMessage.content = t('{p0}错误: {p1}{p2}', { p0: prefix, p1: result.error, p2: hint })
@@ -653,17 +664,59 @@ export function useChatStream({
     await sendMessage()
   }
 
+  // 流结束事件丢失或取消请求失败时，本地收尾停止状态与待审批项
+  function settleStoppedLocally(requestId) {
+    if (currentRequestId.value !== requestId) return
+    clearStopFallback()
+    flushPendingChunks()
+    currentRequestId.value = ''
+    loading.value = false
+    stopRunClock()
+    const sessionId = pendingStream.value?.sessionId || currentSession.value?.id
+    const session = sessions.value.find((item) => item.id === sessionId) || currentSession.value
+    const messages = session?.messages || []
+    const assistantMessage = [...messages]
+      .reverse()
+      .find((message) => message.role === 'assistant' && message.isStreaming)
+    if (assistantMessage) {
+      assistantMessage.isStreaming = false
+      finishMessageTiming(assistantMessage)
+      finalizeContent(assistantMessage)
+      if (!assistantMessage.stopped) {
+        assistantMessage.stopped = true
+        if (!assistantMessage.notices) assistantMessage.notices = []
+        assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
+      }
+    }
+    for (const message of messages) {
+      for (const approval of message.approvals || []) {
+        if (approval.status === 'pending') approval.status = 'expired'
+      }
+    }
+    persistPendingStream(null)
+    if (session) {
+      session.updatedAt = Date.now()
+      session.unread = currentSessionId.value !== session.id
+      saveSessions(session.id)
+    }
+    if (currentSessionId.value === session?.id) scrollToBottom()
+  }
+
   async function stopResponse() {
     if (!currentRequestId.value) return
-    const stopped = await cancelChatStream(currentRequestId.value)
+    const requestId = currentRequestId.value
+    const stopped = await cancelChatStream(requestId)
     if (!stopped) {
-      loading.value = false
-      currentRequestId.value = ''
-      persistPendingStream(null)
+      settleStoppedLocally(requestId)
+      return
     }
+    // 取消成功但结束事件可能丢失：设置兜底定时器，事件到达时会清除
+    clearStopFallback()
+    stopFallbackTimer = setTimeout(() => settleStoppedLocally(requestId), STOP_FALLBACK_MS)
   }
 
   onUnmounted(() => {
+    clearStopFallback()
     clearPendingChunks()
     stopRunClock()
     if (removeChunkListener) removeChunkListener()

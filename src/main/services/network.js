@@ -1,5 +1,7 @@
 import http from 'node:http'
 import https from 'node:https'
+import net from 'node:net'
+import { Readable } from 'node:stream'
 import { t } from './i18n.js'
 import { normalizeNetworkConfig, isHttpUrl } from '../../shared/network.js'
 
@@ -91,6 +93,131 @@ export async function netFetch(url, options = {}) {
   const ses = await loadNetSession()
   if (ses?.fetch) return ses.fetch(url, options)
   return fetch(url, options)
+}
+
+function normalizePinnedAddresses(addresses) {
+  if (!Array.isArray(addresses) || addresses.length === 0) {
+    throw new Error('缺少已校验的固定解析地址')
+  }
+  return addresses.map((item) => {
+    const address = String(item?.address || '').trim()
+    const detected = net.isIP(address)
+    const family = Number(item?.family) || detected
+    if (!detected || (family !== 4 && family !== 6) || family !== detected) {
+      throw new Error(`固定解析地址无效：${address || '空'}`)
+    }
+    return { address, family }
+  })
+}
+
+// Url 中的主机名继续用于 Host 与 TLS SNI，实际连接只使用这里给出的地址；
+// 这样校验过的解析结果与连接目标保持一致，DNS 在请求前再次变化也无法影响连接。
+export function createPinnedLookup(addresses) {
+  const pinned = normalizePinnedAddresses(addresses)
+  return (hostname, options, callback) => {
+    let lookupOptions = options
+    if (typeof lookupOptions === 'function') {
+      callback = lookupOptions
+      lookupOptions = {}
+    }
+    if (lookupOptions?.all) {
+      callback(
+        null,
+        pinned.map((item) => ({ ...item }))
+      )
+      return
+    }
+    callback(null, pinned[0].address, pinned[0].family)
+  }
+}
+
+async function resolveActiveProxy(url) {
+  const proxy = networkConfig.proxy
+  if (proxy.mode === 'direct') return ''
+  if (proxy.mode === 'manual') return proxy.url || ''
+  if (proxy.mode !== 'system') return ''
+  const ses = await loadNetSession()
+  if (!ses?.resolveProxy) return ''
+  let result
+  try {
+    result = await ses.resolveProxy(url)
+  } catch {
+    return ''
+  }
+  const rule = String(result || '')
+    .split(';')
+    .map((item) => item.trim())
+    .find(Boolean)
+  if (!rule || /^DIRECT$/i.test(rule)) return ''
+  return rule
+}
+
+function buildPinnedResponse(request, response) {
+  const status = response.statusCode || 0
+  const noBody = request.method === 'HEAD' || status === 204 || status === 205 || status === 304
+  const body = noBody ? null : Readable.toWeb(response)
+  const result = new Response(body, {
+    status,
+    statusText: response.statusMessage || '',
+    headers: response.headers
+  })
+  try {
+    Object.defineProperty(result, 'url', { value: request.url, configurable: true })
+  } catch {
+    // Response.url 只读时忽略，调用方仍可持有原始 URL
+  }
+  return result
+}
+
+// 仅供已经完成主机校验的调用方使用。传入 addresses 后，底层 http(s) 栈不会再解析域名，
+// 而是通过自定义 lookup 连接这些地址；代理模式下无法保证固定 IP，因此明确拒绝。
+export async function netFetchPinned(url, options = {}) {
+  const { addresses, ...requestOptions } = options
+  const pinned = normalizePinnedAddresses(addresses)
+  let target
+  try {
+    target = new URL(url)
+  } catch {
+    throw new Error('URL 格式无效')
+  }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    throw new Error('仅支持 http/https 地址')
+  }
+
+  const activeProxy = await resolveActiveProxy(target.href)
+  if (activeProxy) {
+    throw new Error(t('当前网络代理无法固定 DNS，请先在设置 → 网络中将代理切换为直连'))
+  }
+
+  const method = String(requestOptions.method || 'GET').toUpperCase()
+  const headers = { ...(requestOptions.headers || {}) }
+  if (!Object.keys(headers).some((key) => key.toLowerCase() === 'accept-encoding')) {
+    headers['accept-encoding'] = 'identity'
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = (target.protocol === 'http:' ? http : https).request(
+      target,
+      {
+        method,
+        headers,
+        signal: requestOptions.signal,
+        lookup: createPinnedLookup(pinned),
+        // 不复用全局 Agent 的现有连接，否则可能绕过本次 lookup 使用旧连接
+        agent: false
+      },
+      (response) => {
+        try {
+          resolve(buildPinnedResponse({ method, url: target.href }, response))
+        } catch (error) {
+          response.resume()
+          reject(error)
+        }
+      }
+    )
+    request.on('error', reject)
+    request.end()
+  })
 }
 
 function buildRequestUrl(protocol, hostname, port, path) {

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
+import { scryptSync } from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -82,6 +83,10 @@ describe('password vault service', () => {
     expect(file).not.toContain(MASTER_PASSWORD)
     expect(file).not.toContain('secret-token')
     expect(file).not.toContain('GitHub')
+    const envelope = JSON.parse(file)
+    expect(envelope.envelopeVersion).toBe(2)
+    expect(envelope.kdf).toEqual({ algorithm: 'scrypt', salt: expect.any(String) })
+    expect(envelope.cipher.startsWith('v2:')).toBe(true)
 
     const revealed = await revealPasswordEntry(entry.id)
     expect(revealed).toEqual({ success: true, password: 'secret-token' })
@@ -201,6 +206,9 @@ describe('password vault service', () => {
     lockPasswordVault()
     expect(await getPasswordVaultState()).toMatchObject({ initialized: true, locked: true, groups: [] })
 
+    const lockedAgain = await setPasswordVaultMasterPassword(MASTER_PASSWORD)
+    expect(lockedAgain).toEqual({ success: false, error: 'MASTER_PASSWORD_ALREADY_SET' })
+
     const wrong = await unlockPasswordVault('wrong-password')
     expect(wrong).toEqual({ success: false, error: 'MASTER_PASSWORD_INCORRECT' })
 
@@ -219,6 +227,45 @@ describe('password vault service', () => {
 
     expect(await revealPasswordEntry('pwd-any')).toEqual({ success: false, error: 'VAULT_LOCKED' })
     expect(await deletePasswordEntry('pwd-any')).toEqual({ success: false, error: 'VAULT_LOCKED' })
+  })
+
+  it('migrates a legacy master-password verifier to the key-derived envelope on unlock', async () => {
+    const file = path.join(state.userDataDir, 'password-vault.json')
+    const legacyVault = {
+      version: 1,
+      groups: [],
+      entries: [
+        {
+          id: 'pwd-legacy-auth',
+          groupId: null,
+          title: 'Legacy auth',
+          username: 'user',
+          password: 'legacy-auth-secret',
+          url: '',
+          tags: [],
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z'
+        }
+      ]
+    }
+    const salt = Buffer.alloc(16, 7).toString('base64')
+    const hash = scryptSync(MASTER_PASSWORD, Buffer.from(salt, 'base64'), 32).toString('base64')
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        auth: { salt, hash },
+        cipher: `enc:${Buffer.from(JSON.stringify(legacyVault)).toString('base64')}`
+      })
+    )
+    lockPasswordVault()
+
+    const result = await unlockPasswordVault(MASTER_PASSWORD)
+    expect(result).toMatchObject({ success: true, locked: false })
+    const envelope = JSON.parse(fs.readFileSync(file, 'utf8'))
+    expect(envelope.envelopeVersion).toBe(2)
+    expect(envelope.cipher.startsWith('v2:')).toBe(true)
+    expect(await revealPasswordEntry('pwd-legacy-auth')).toEqual({ success: true, password: 'legacy-auth-secret' })
   })
 
   it('keeps existing vault data when a master password is set for a legacy file', async () => {
