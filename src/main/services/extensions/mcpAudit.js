@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { log } from '../../utils'
+import { writeFileAtomic } from '../../utils/atomicFile'
 import { getDataDir } from '../../utils/path'
 
 const MAX_ENTRIES = 500
@@ -8,6 +9,13 @@ const MAX_ARG_KEYS = 20
 const MAX_ERROR_LENGTH = 200
 
 let entries = null
+let writeQueue = Promise.resolve()
+
+function enqueueWrite(task) {
+  const run = writeQueue.then(task, task)
+  writeQueue = run.catch(() => {})
+  return run
+}
 
 function auditFile() {
   return path.join(getDataDir(), 'mcp', 'audit.jsonl')
@@ -65,10 +73,10 @@ function rewriteFile() {
     .reverse()
     .map((item) => JSON.stringify(item))
     .join('\n')
-  fs.promises
-    .mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
-    .then(() => fs.promises.writeFile(file, body ? `${body}\n` : '', { encoding: 'utf8', mode: 0o600 }))
-    .catch((error) => log.warn(`MCP 审计日志写入失败: ${error.message}`))
+  enqueueWrite(async () => {
+    await fs.promises.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+    await writeFileAtomic(file, body ? `${body}\n` : '', 'utf8')
+  }).catch((error) => log.warn(`MCP 审计日志写入失败: ${error.message}`))
 }
 
 export function recordMcpToolCall({ server, tool, status, durationMs, args, error } = {}) {
@@ -86,10 +94,11 @@ export function recordMcpToolCall({ server, tool, status, durationMs, args, erro
   list.unshift(item)
   if (list.length > MAX_ENTRIES) list.length = MAX_ENTRIES
   const file = auditFile()
-  fs.promises
-    .mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
-    .then(() => fs.promises.appendFile(file, `${JSON.stringify(item)}\n`, { encoding: 'utf8', mode: 0o600 }))
-    .catch((err) => log.warn(`MCP 审计日志追加失败: ${err.message}`))
+  const line = `${JSON.stringify(item)}\n`
+  enqueueWrite(async () => {
+    await fs.promises.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+    await fs.promises.appendFile(file, line, { encoding: 'utf8', mode: 0o600 })
+  }).catch((err) => log.warn(`MCP 审计日志追加失败: ${err.message}`))
 }
 
 export function getMcpAuditLog({ limit = 100 } = {}) {
@@ -97,11 +106,14 @@ export function getMcpAuditLog({ limit = 100 } = {}) {
   return loadEntries().slice(0, size)
 }
 
-export function clearMcpAuditLog() {
+export async function clearMcpAuditLog() {
   entries = []
   const file = auditFile()
   try {
-    fs.writeFileSync(file, '', { encoding: 'utf8', mode: 0o600 })
+    await enqueueWrite(async () => {
+      await fs.promises.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+      await writeFileAtomic(file, '', 'utf8')
+    })
   } catch (error) {
     log.warn(`MCP 审计日志清空失败: ${error.message}`)
   }

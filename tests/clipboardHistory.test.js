@@ -20,6 +20,26 @@ function makeEntry(id, overrides = {}) {
   }
 }
 
+function makeImage(id, chars = 100, overrides = {}) {
+  return makeEntry(id, {
+    type: 'image',
+    text: undefined,
+    image: `data:image/png;base64,${'A'.repeat(chars)}`,
+    ...overrides
+  })
+}
+
+function makeFileImage(id, bytes = 100, overrides = {}) {
+  return makeEntry(id, {
+    type: 'image',
+    text: undefined,
+    imagePath: `/data/clipboard-images/${id}.png`,
+    thumbnail: 'data:image/png;base64,AAAA',
+    imageBytes: bytes,
+    ...overrides
+  })
+}
+
 describe('trimHistory', () => {
   it('keeps the newest unpinned entries and never drops pinned ones', () => {
     const entries = [makeEntry('a', { pinned: true }), makeEntry('b'), makeEntry('c'), makeEntry('d'), makeEntry('e')]
@@ -35,6 +55,30 @@ describe('trimHistory', () => {
   it('returns the same list when it fits', () => {
     const entries = [makeEntry('a'), makeEntry('b')]
     expect(trimHistory(entries, MAX_CLIPBOARD_ENTRIES)).toBe(entries)
+  })
+
+  it('drops older images once the total image budget is exceeded', () => {
+    const entries = [makeImage('new', 100), makeImage('mid', 100), makeImage('old', 100)]
+    const trimmed = trimHistory(entries, 10, 200)
+    expect(trimmed.map((entry) => entry.id)).toEqual(['new', 'mid'])
+  })
+
+  it('always keeps pinned images and evicts unpinned ones first', () => {
+    const entries = [makeImage('pinned', 100, { pinned: true }), makeImage('fresh', 100), makeImage('old', 100)]
+    const trimmed = trimHistory(entries, 10, 120)
+    expect(trimmed.map((entry) => entry.id)).toEqual(['pinned'])
+  })
+
+  it('does not apply the image budget to text entries', () => {
+    const entries = [makeEntry('text'), makeImage('image', 100)]
+    const trimmed = trimHistory(entries, 10, 10)
+    expect(trimmed.map((entry) => entry.id)).toEqual(['text'])
+  })
+
+  it('uses stored byte sizes for file-backed images', () => {
+    const entries = [makeFileImage('new', 150), makeFileImage('old', 150)]
+    const trimmed = trimHistory(entries, 10, 200)
+    expect(trimmed.map((entry) => entry.id)).toEqual(['new'])
   })
 })
 
@@ -89,6 +133,21 @@ describe('normalizeStoredHistory', () => {
   it('returns an empty state for invalid input', () => {
     expect(normalizeStoredHistory(null)).toEqual({ entries: [], paused: false })
     expect(normalizeStoredHistory({ entries: 'nope' })).toEqual({ entries: [], paused: false })
+  })
+
+  it('keeps file-backed image metadata and drops the legacy data URL', () => {
+    const stored = normalizeStoredHistory({
+      entries: [makeFileImage('file', 2048, { image: 'data:image/png;base64,AAAA' })]
+    })
+    expect(stored.entries).toHaveLength(1)
+    expect(stored.entries[0]).toEqual(
+      expect.objectContaining({
+        imagePath: '/data/clipboard-images/file.png',
+        thumbnail: 'data:image/png;base64,AAAA',
+        imageBytes: 2048
+      })
+    )
+    expect(stored.entries[0].image).toBeUndefined()
   })
 
   it('honors a custom entry limit', () => {

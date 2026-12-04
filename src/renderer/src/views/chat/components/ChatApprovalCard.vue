@@ -86,6 +86,14 @@
         v-if="approval.allowRemember !== false"
         type="button"
         class="ghost"
+        @click="emit('respond', approval, 'allow_session')"
+      >
+        {{ t('本会话允许') }}
+      </button>
+      <button
+        v-if="approval.allowPersistent"
+        type="button"
+        class="ghost"
         @click="emit('respond', approval, 'allow_always')"
       >
         {{ t('总是允许') }}
@@ -100,7 +108,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 
-import AppIcon from '@/components/AppIcon.vue'
+import { AppIcon } from '@/components'
 const RISK_LABELS = {
   get read() {
     return t('只读')
@@ -118,6 +126,9 @@ const STATUS_LABELS = {
   },
   get always() {
     return t('已允许')
+  },
+  get session() {
+    return t('已允许（本会话）')
   },
   get denied() {
     return t('已拒绝')
@@ -282,7 +293,8 @@ function pretty(value) {
 }
 
 .approval-status.allowed,
-.approval-status.always {
+.approval-status.always,
+.approval-status.session {
   color: var(--success-dark);
 }
 

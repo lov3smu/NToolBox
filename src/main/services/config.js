@@ -7,9 +7,11 @@ import { initCrypto, encrypt, decrypt, isEncrypted, decryptDbPassword, encryptDb
 import { writeFileAtomic, readJsonWithBackup } from '../utils/atomicFile'
 import {
   maskConfigForRenderer,
+  proxyUrlHasCredentials,
   restoreMaskedAiApiKeys,
   restoreMaskedImageHostSettings,
   restoreMaskedMcpServers,
+  restoreMaskedProxyUrl,
   transformImageHostSecrets
 } from '../../shared/secrets.js'
 import { validateConfig, normalizeShortcuts } from './configValidation'
@@ -30,10 +32,13 @@ import { normalizeLocale } from '../../shared/i18n.js'
 import { normalizeImageHostConfig } from '../../shared/imageHosts.js'
 import { normalizeDatabaseEditorConfig } from '../../shared/databaseEditor.js'
 import { normalizeMcpServers } from '../../shared/mcp.js'
+import { normalizeMcpServerConfig } from '../../shared/mcpServer.js'
 import { DEFAULT_SQL_AUDIT_RULES, SQL_AUDIT_RULES } from '../../shared/sqlAudit.js'
 import { normalizeBackupTask } from '../../shared/backupTasks.js'
 import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../shared/skillOverrides.js'
 import { normalizeNetworkConfig, normalizeMarketSources } from '../../shared/network.js'
+import { normalizeRetentionConfig } from '../../shared/retention.js'
+import { normalizeAppBackupConfig } from '../../shared/appBackupSettings.js'
 import { normalizeNotificationConfig } from '../../shared/notifications.js'
 import { normalizeClipboardHistoryConfig } from '../../shared/clipboardSettings.js'
 import { normalizeCustomProviders } from '../../shared/customProviders.js'
@@ -60,6 +65,7 @@ import {
   normalizeMcpToolGrants,
   normalizeScenarioModels,
   normalizeToolAllowlist,
+  normalizeToolGrants,
   normalizeToolLoading,
   normalizeToolPolicy
 } from '../../shared/aiBehavior.js'
@@ -80,6 +86,7 @@ import {
   normalizeDatabaseTransferBatchSize
 } from '../../shared/databaseClient.js'
 import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../shared/navTools.js'
+import { normalizeRecipes } from '../../shared/recipes.js'
 import { getDefaultShortcuts } from '../../shared/shortcutActions.js'
 import { normalizeUpdateCheckInterval, normalizeUpdateSkipVersion } from '../../shared/updater.js'
 import { applyManagedSettings } from '../../shared/managedProfile.js'
@@ -88,9 +95,14 @@ import { getManagedSettings } from './managedProfile'
 export { validateConfig }
 
 let config = {}
+let lastConfigError = ''
 
 export function getConfig() {
   return config
+}
+
+export function getLastConfigError() {
+  return lastConfigError
 }
 
 export function setConfig(newConfig) {
@@ -268,7 +280,9 @@ function getDefaultConfigContent() {
       close_action: 'ask',
       recent_tools_limit: normalizeRecentToolsLimit(),
       pinned_tools: [],
-      shortcuts: getDefaultShortcuts()
+      shortcuts: getDefaultShortcuts(),
+      retention: normalizeRetentionConfig(),
+      backup: normalizeAppBackupConfig()
     },
     appearance: {
       theme: 'system',
@@ -359,6 +373,7 @@ function getDefaultConfigContent() {
         { name: 'DQL', description: 'Data Query Language (SELECT)' }
       ]
     },
+    recipes: [],
     ai: {
       provider: 'bailian',
       keys: {
@@ -409,7 +424,8 @@ function getDefaultConfigContent() {
         tool_policy: normalizeToolPolicy('all'),
         tool_loading: normalizeToolLoading(),
         tool_allowlist: normalizeToolAllowlist(),
-        mcp_tool_grants: normalizeMcpToolGrants()
+        mcp_tool_grants: normalizeMcpToolGrants(),
+        tool_grants: normalizeToolGrants()
       },
       tool_result: {
         max_kb: normalizeAiToolResultMaxKb(),
@@ -423,6 +439,7 @@ function getDefaultConfigContent() {
     image_hosting: normalizeImageHostConfig(),
     extensions: {
       mcp_servers: [],
+      mcp_server: normalizeMcpServerConfig(),
       disabled_skills: [],
       skill_overrides: {}
     },
@@ -444,7 +461,9 @@ function normalizeAppConfig(raw, defaults, rawApp = {}) {
     close_action: VALID_CLOSE_ACTIONS.includes(source.close_action) ? source.close_action : defaults.close_action,
     recent_tools_limit: normalizeRecentToolsLimit(source.recent_tools_limit),
     pinned_tools: normalizePinnedTools(source.pinned_tools),
-    shortcuts: normalizeShortcuts(source.shortcuts, defaults.shortcuts)
+    shortcuts: normalizeShortcuts(source.shortcuts, defaults.shortcuts),
+    retention: normalizeRetentionConfig(source.retention),
+    backup: normalizeAppBackupConfig(source.backup)
   }
   return appConfig
 }
@@ -577,7 +596,8 @@ function normalizeAiConfig(raw, defaults) {
       tool_policy: normalizeToolPolicy(agent.tool_policy),
       tool_loading: normalizeToolLoading(agent.tool_loading),
       tool_allowlist: normalizeToolAllowlist(agent.tool_allowlist),
-      mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants)
+      mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants),
+      tool_grants: normalizeToolGrants(agent.tool_grants)
     },
     tool_result: {
       max_kb: normalizeAiToolResultMaxKb(toolResult.max_kb),
@@ -644,6 +664,7 @@ export function normalizeConfig(raw) {
     network,
     database: normalizeDatabaseConfig(merged.database, defaults.database),
     sql_generator: normalizeSqlGeneratorConfig(merged.sql_generator, defaults.sql_generator),
+    recipes: normalizeRecipes(merged.recipes),
     ai: normalizeAiConfig(merged.ai, defaults.ai),
     memory: {
       auto_capture: typeof memory.auto_capture === 'boolean' ? memory.auto_capture : defaults.memory.auto_capture
@@ -651,6 +672,7 @@ export function normalizeConfig(raw) {
     image_hosting: normalizeImageHostConfig(merged.image_hosting),
     extensions: {
       mcp_servers: normalizeMcpServers(extensions.mcp_servers),
+      mcp_server: normalizeMcpServerConfig(extensions.mcp_server),
       disabled_skills: normalizeDisabledSkills(extensions.disabled_skills),
       skill_overrides: normalizeSkillOverrides(extensions.skill_overrides)
     },
@@ -682,6 +704,10 @@ function decryptSecrets(target) {
   }
   transformImageHostSecrets(target.image_hosting, (value) => (isEncrypted(value) ? decrypt(value) : value))
   transformMcpServerSecrets(target.extensions?.mcp_servers, (value) => (isEncrypted(value) ? decrypt(value) : value))
+  const proxyUrl = target.network?.proxy?.url
+  if (typeof proxyUrl === 'string' && proxyUrl && isEncrypted(proxyUrl)) {
+    target.network.proxy.url = decrypt(proxyUrl)
+  }
 }
 
 async function persistConfig(source) {
@@ -701,6 +727,10 @@ async function persistConfig(source) {
   transformMcpServerSecrets(configToSave.extensions?.mcp_servers, (value) =>
     isEncrypted(value) ? value : encrypt(value)
   )
+  const proxyUrl = configToSave.network?.proxy?.url
+  if (typeof proxyUrl === 'string' && proxyUrl && !isEncrypted(proxyUrl) && proxyUrlHasCredentials(proxyUrl)) {
+    configToSave.network.proxy.url = encrypt(proxyUrl)
+  }
   await writeFileAtomic(configPath, JSON.stringify(configToSave, null, 2), 'utf8')
   try {
     await fs.promises.copyFile(configPath, `${configPath}.bak`)
@@ -741,8 +771,9 @@ export async function loadConfig() {
     if (parsed.recovered) log.warn('配置文件解析失败，已使用 .bak 备份恢复')
 
     const migration = migrateConfig(parsed.data)
+    // 先解密再归一化：代理密码等密文字段必须还原后才能通过 URL 校验
+    decryptSecrets(migration.config)
     config = normalizeConfig(migration.config)
-    decryptSecrets(config)
     applyManagedSettings(config, getManagedSettings())
     applyLogLevel(config.app?.log_level)
 
@@ -778,6 +809,9 @@ async function saveConfigNow(newConfig) {
       keys: restoreMaskedAiApiKeys(mergedConfig.ai?.keys, config.ai?.keys)
     }
     mergedConfig.image_hosting = restoreMaskedImageHostSettings(mergedConfig.image_hosting, config.image_hosting)
+    if (mergedConfig.network?.proxy) {
+      mergedConfig.network.proxy.url = restoreMaskedProxyUrl(mergedConfig.network.proxy.url, config.network?.proxy?.url)
+    }
     if (mergedConfig.extensions && Array.isArray(mergedConfig.extensions.mcp_servers)) {
       mergedConfig.extensions.mcp_servers = restoreMaskedMcpServers(
         mergedConfig.extensions.mcp_servers,
@@ -788,17 +822,20 @@ async function saveConfigNow(newConfig) {
     const error = validateConfig(mergedConfig)
     if (error) {
       log.error('配置校验失败:', error)
+      lastConfigError = error
       return false
     }
 
     const normalized = normalizeConfig(mergedConfig)
     await persistConfig(normalized)
     config = normalized
+    lastConfigError = ''
     applyLogLevel(config.app?.log_level)
     log.info('配置保存成功')
     return true
   } catch (error) {
     log.error('保存配置文件失败:', error)
+    lastConfigError = error.message
     return false
   }
 }

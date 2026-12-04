@@ -41,15 +41,17 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppShell from '@/layouts/AppShell.vue'
-import SearchModal from '@/components/SearchModal.vue'
-import SplitHandle from '@/components/SplitHandle.vue'
-import SplitPane from '@/components/SplitPane.vue'
-import UpdateDialog from '@/components/UpdateDialog.vue'
-import AboutDialog from '@/components/AboutDialog.vue'
-import OnboardingDialog from '@/components/OnboardingDialog.vue'
-import ImagePreviewDialog from '@/components/ImagePreviewDialog.vue'
-import Toast from '@/components/Toast.vue'
+import {
+  AppShell,
+  SearchModal,
+  SplitHandle,
+  SplitPane,
+  UpdateDialog,
+  AboutDialog,
+  OnboardingDialog,
+  ImagePreviewDialog,
+  Toast
+} from '@/components'
 import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/api'
 import { usePaneResize, useSplitView, useToast } from '@/composables'
 import {

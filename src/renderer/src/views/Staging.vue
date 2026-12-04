@@ -128,14 +128,17 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import SendToMenu from '@/components/SendToMenu.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import {
+  PageLayout,
+  SendToMenu,
+  MessageDialog,
+  EmptyState,
+  AppButton,
+  AppIcon,
+  AppInput,
+  AppTextarea
+} from '@/components'
+import { userSnippetsLoad, userSnippetsSave } from '@/api'
 import { takeSendResource, useToast } from '@/composables'
 import { formatRelativeTime } from '@/utils/format'
 import { copyToClipboard } from '@/utils/clipboard'
@@ -153,7 +156,8 @@ import {
 
 const { showSuccess, showError, showInfo, showWarning } = useToast()
 
-const items = ref(loadItems())
+const items = ref([])
+let storageReady = false
 const query = ref('')
 const editorVisible = ref(false)
 const editingId = ref('')
@@ -172,7 +176,7 @@ const visibleItems = computed(() => {
   )
 })
 
-function loadItems() {
+function readLegacyItems() {
   try {
     return normalizeStagingItems(JSON.parse(localStorage.getItem(STAGING_STORAGE_KEY) || '[]'))
   } catch {
@@ -180,12 +184,42 @@ function loadItems() {
   }
 }
 
-function persistItems() {
-  try {
-    localStorage.setItem(STAGING_STORAGE_KEY, JSON.stringify(items.value))
-  } catch {
-    // 存储不可用时仅保留内存中的暂存内容
+async function saveItems(list) {
+  return await userSnippetsSave(
+    'staging',
+    list.map((item) => ({
+      id: item.id,
+      title: item.title,
+      text: item.text,
+      pinned: item.pinned,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt
+    }))
+  )
+}
+
+async function initItems() {
+  const result = await userSnippetsLoad('staging')
+  let list = normalizeStagingItems(result?.items)
+  if (!list.length) {
+    const legacy = readLegacyItems()
+    if (legacy.length) {
+      list = legacy
+      await saveItems(list)
+    }
   }
+  try {
+    localStorage.removeItem(STAGING_STORAGE_KEY)
+  } catch {
+    // 旧存储不可用时忽略
+  }
+  items.value = list
+  storageReady = true
+}
+
+function persistItems() {
+  if (!storageReady) return
+  void saveItems(items.value)
 }
 
 function previewText(text) {
@@ -298,7 +332,8 @@ function clearAll() {
   showSuccess(t('已清空暂存架'))
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await initItems()
   const incoming = takeSendResource('/staging')
   if (incoming?.kind === 'text') addIncoming(incoming)
 })

@@ -29,7 +29,7 @@
 
 ## ✨ 简介
 
-NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
+NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
 
 - **一个窗口** — 数据库、AI、编码、正则、Markdown、图床、剪贴板等日常工具不再开一堆网页
 - **AI 贯穿全局** — 独立的 Agent 助手，同时可对 Markdown / SQL 选中内容就地润色与转换
@@ -287,9 +287,8 @@ NToolBox/
 │   ├── preload/            # 预加载脚本（由 shared/ipc.js 生成桥接）
 │   └── renderer/src/
 │       ├── views/          # 页面组件（database/、settings/ 子目录拆分）
-│       ├── components/     # 公共组件（设计系统、对话框、编辑器）
+│       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
-│       ├── layouts/        # AppShell、标题栏、页面壳层
 │       └── …               # api、styles、utils、router、i18n
 ├── tests/                  # vitest 测试
 ├── AGENTS.md               # 架构速览与实现要点

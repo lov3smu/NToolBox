@@ -8,6 +8,7 @@ import {
 import { getConfig } from '../../services/config.js'
 import { cancelInlineAi, runInlineAi } from '../../services/ai/inline.js'
 import { getBudgetStatus } from '../../services/ai/budget.js'
+import { getCostReport } from '../../services/ai/costReport.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 
 export function registerAiHandlers(handle) {
@@ -35,6 +36,10 @@ export function registerAiHandlers(handle) {
 
   handle(IPC_CHANNELS.getAiBudgetStatus, async () => {
     return getBudgetStatus()
+  })
+
+  handle(IPC_CHANNELS.getAiCostReport, async (_event, options = {}) => {
+    return getCostReport(options && typeof options === 'object' ? options : {})
   })
 
   handle(IPC_CHANNELS.getProviderModels, async (_event, providerType, options) => {

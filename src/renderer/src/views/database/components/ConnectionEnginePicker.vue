@@ -40,10 +40,6 @@
           @keydown.enter.prevent="confirm"
         />
       </label>
-      <AppButton class="conn-picker-jdbc" type="button" disabled :title="t('即将支持通过 JDBC 连接')">
-        <AppIcon name="database" />
-        <span>{{ t('JDBC 连接') }}</span>
-      </AppButton>
     </div>
     <div class="conn-picker-body">
       <nav class="conn-picker-nav">
@@ -92,10 +88,8 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { DATABASE_ENGINES, ENGINE_INFO } from '@shared/databaseEngines'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton, AppInput } from '@/components'
 import EngineLogo from './EngineLogo.vue'
-import AppInput from '@/components/AppInput.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: 'mysql' },
@@ -106,7 +100,8 @@ const emit = defineEmits(['update:modelValue', 'confirm', 'close'])
 
 const CATEGORIES = [
   { id: 'relational', label: '关系型数据库', engines: ['mysql', 'postgres'] },
-  { id: 'lightweight', label: '轻量数据库', engines: ['sqlite'] }
+  { id: 'lightweight', label: '轻量数据库', engines: ['sqlite'] },
+  { id: 'driver', label: '通用驱动', engines: ['jdbc'] }
 ]
 
 const searchRef = ref(null)
@@ -202,18 +197,6 @@ onMounted(() => nextTick(() => searchRef.value?.focus()))
 .conn-picker-search-input {
   width: 100%;
   padding-left: 30px;
-}
-
-.conn-picker-jdbc {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 6px;
-}
-
-.conn-picker-jdbc svg {
-  width: 14px;
-  height: 14px;
 }
 
 .conn-picker-body {
@@ -328,10 +311,6 @@ onMounted(() => nextTick(() => searchRef.value?.focus()))
 @media (max-width: 760px) {
   .conn-picker-toolbar {
     flex-wrap: wrap;
-  }
-
-  .conn-picker-jdbc span {
-    display: none;
   }
 
   .conn-picker-body {

@@ -5,6 +5,7 @@ import { SqliteClient } from './client.js'
 
 let client = null
 let opening = null
+let generation = 0
 
 export function getDatabasePath() {
   const override = String(process.env.NTB_SQLITE_PATH || '').trim()
@@ -27,21 +28,29 @@ function restrictDatabasePermissions(dbPath) {
 export async function getStorage() {
   if (client) return client
   if (!opening) {
+    const current = generation
     opening = (async () => {
       const dbPath = getDatabasePath()
       const instance = new SqliteClient(dbPath)
       await instance.open()
       restrictDatabasePermissions(dbPath)
-      client = instance
+      if (current === generation) client = instance
       return instance
     })().finally(() => {
-      opening = null
+      if (current === generation) opening = null
     })
   }
   return opening
 }
 
 export async function closeStorage() {
+  generation += 1
+  const pending = opening
+  opening = null
+  if (pending) {
+    const late = await pending.catch(() => null)
+    if (late) await late.close()
+  }
   const current = client
   client = null
   if (current) await current.close()

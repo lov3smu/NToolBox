@@ -1,6 +1,7 @@
 import { log } from '../utils'
 import { getConfig } from './config.js'
 import { getStorage } from './sqlite/index.js'
+import { parseJsonObject } from './sqlite/repositoryKit.js'
 import {
   ACTIVITY_EVENT_KINDS,
   ACTIVITY_MAX_LIMIT,
@@ -12,18 +13,10 @@ import {
 const BACKUP_KIND = 'backup_done'
 const BACKUP_DEDUPE_WINDOW_MS = 90 * 1000
 
-function parsePayload(raw) {
-  try {
-    return JSON.parse(raw || '{}') || {}
-  } catch {
-    return {}
-  }
-}
-
 function queryItems(rows, since) {
   return rows
     .map((row) => {
-      const payload = parsePayload(row.payload)
+      const payload = parseJsonObject(row.payload)
       return {
         kind: 'query',
         id: row.id,

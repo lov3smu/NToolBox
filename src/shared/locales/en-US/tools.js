@@ -399,6 +399,7 @@ export default {
   清空: 'Clear',
   复制失败: 'Copy failed',
   已复制到剪贴板: 'Copied to clipboard',
+  '已复制密码，30 秒后自动清除': 'Password copied, clipboard clears in 30 seconds',
   未知错误: 'Unknown error',
 
   // Password manager

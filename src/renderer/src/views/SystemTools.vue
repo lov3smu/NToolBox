@@ -119,18 +119,14 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { PageLayout, AppButton, CopyButton, EmptyState, AppInput } from '@/components'
 import { useToast } from '@/composables'
 import { formatDateTime } from '@/utils/format'
-import AppButton from '@/components/AppButton.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import EmptyState from '@/components/EmptyState.vue'
 import { systemPorts, systemSslCheck } from '@/api'
 import { normalizeSslTarget } from '@shared/systemTools'
 import { t } from '@/i18n'
 import '@/styles/dev-tools.css'
 import '@/styles/system-tools.css'
-import AppInput from '@/components/AppInput.vue'
 
 const { showError } = useToast()
 

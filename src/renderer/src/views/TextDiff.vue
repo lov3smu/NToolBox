@@ -71,11 +71,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import { PageLayout, EmptyState, AppCheckbox, AppButton, AppTextarea } from '@/components'
 import { t } from '@/i18n'
 import { diffLines } from '@shared/textDiff'
 import '@/styles/dev-tools.css'

@@ -7,6 +7,8 @@ import { writeFileAtomic } from '../utils/atomicFile'
 import { getConfigPath } from '../utils/path'
 import { encrypt, decrypt } from '../utils/crypto'
 import { getConfig, saveConfig } from './config'
+import { loadHttpClientState, saveHttpClientState } from './sqlite/httpClientRepository.js'
+import { applyHttpSyncValues, buildHttpSyncValues } from '../../shared/httpCollections.js'
 import { decryptSnapshotText, encryptSnapshotText, isEncryptedSnapshot } from './syncCrypto'
 import {
   SYNC_FILE_NAME,
@@ -322,10 +324,24 @@ function enabledSectionIds(state) {
   return SYNC_SECTION_IDS.filter((id) => !state.disabled_sections.includes(id))
 }
 
+async function loadHttpSyncValues() {
+  try {
+    return buildHttpSyncValues(await loadHttpClientState())
+  } catch (error) {
+    log.warn('读取 HTTP 工作区失败:', error.message)
+    return null
+  }
+}
+
 async function computePlan(state, remote) {
-  const enabled = enabledSectionIds(state)
+  let enabled = enabledSectionIds(state)
   const configMtime = await getConfigMtimeMs()
   const localValues = extractSyncSections(getConfig())
+  if (enabled.includes('http')) {
+    const httpValues = await loadHttpSyncValues()
+    if (httpValues) localValues.http = httpValues
+    else enabled = enabled.filter((id) => id !== 'http')
+  }
   const localSections = {}
 
   for (const id of enabled) {
@@ -419,6 +435,16 @@ async function runSync(options = {}) {
     if (Object.keys(patch).length > 0) {
       const saved = await saveConfig(patch)
       if (!saved) return { success: false, code: 'save-failed' }
+    }
+  }
+
+  if (plan.merged.applied.includes('http') && isPlainObject(plan.merged.sections.http?.values)) {
+    try {
+      const currentState = await loadHttpClientState()
+      await saveHttpClientState(applyHttpSyncValues(currentState, plan.merged.sections.http.values))
+    } catch (error) {
+      log.warn('应用 HTTP 工作区失败:', error.message)
+      return { success: false, code: 'save-failed' }
     }
   }
 

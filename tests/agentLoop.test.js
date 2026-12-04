@@ -320,6 +320,63 @@ describe('单 Agent 闭环', () => {
     expect(summary.limitations.join('\n')).toContain('最大轮次')
   })
 
+  it('暂停在轮次边界生效并保留未完成步骤供续跑', async () => {
+    mocks.chat.mockResolvedValueOnce(
+      planResult({ complexity: 'complex', goal: '导出数据', steps: ['查询数据', '整理结果', '输出报告'] })
+    )
+    mocks.chatStream.mockResolvedValueOnce(toolCallResult('db-query', '{"action":"list_tables"}'))
+    let paused = false
+    mocks.executeSkill.mockImplementation(async () => {
+      paused = true
+      return { success: true, tables: ['users'] }
+    })
+
+    const events = []
+    const result = await chatStream(
+      userMessage('查询数据库并整理成报告'),
+      { toolsEnabled: true, isPaused: () => paused },
+      (event) => events.push(event)
+    )
+
+    expect(result.termination).toBe('paused')
+    expect(result.paused).toBe(true)
+    expect(result.cancelled).toBe(true)
+    expect(result.success).toBe(false)
+    expect(mocks.chatStream).toHaveBeenCalledTimes(1)
+
+    const summary = events.find((event) => event.kind === 'summary').summary
+    expect(summary.termination).toBe('paused')
+    expect(summary.terminationText).toBe('已暂停')
+    expect(summary.canContinue).toBe(true)
+    expect(summary.remainingSteps.length).toBeGreaterThan(0)
+    expect(summary.limitations.join('\n')).toContain('暂停')
+  })
+
+  it('运行中补充指令在下一轮注入模型上下文', async () => {
+    mocks.chat.mockResolvedValueOnce(planResult(null))
+    mocks.chatStream
+      .mockResolvedValueOnce(toolCallResult('db-query', '{"action":"list_databases"}'))
+      .mockResolvedValueOnce({ success: true, content: '已按补充要求输出结论', thinking: '' })
+    mocks.executeSkill.mockResolvedValue({ success: true, databases: ['order_db'] })
+    const queue = [[], ['先输出结论再继续']]
+    const takeInstructions = vi.fn(() => queue.shift() || [])
+
+    const result = await chatStream(
+      userMessage('查看数据库'),
+      { toolsEnabled: true, takeInstructions },
+      () => {}
+    )
+
+    expect(result.success).toBe(true)
+    expect(takeInstructions).toHaveBeenCalledTimes(2)
+    const firstCall = mocks.chatStream.mock.calls[0][0]
+    expect(firstCall.some((message) => String(message.content).includes('[用户补充指令]'))).toBe(false)
+    const injected = mocks.chatStream.mock.calls[1][0].find(
+      (message) => message.role === 'user' && String(message.content).includes('[用户补充指令]')
+    )
+    expect(injected.content).toContain('先输出结论再继续')
+  })
+
   it('任务超时后仍执行一次无工具收尾总结', async () => {
     mocks.chat.mockImplementationOnce(async () => {
       await new Promise((resolve) => setTimeout(resolve, 25))

@@ -400,10 +400,6 @@ export function createState(options = {}) {
 
   const transactionConnections = ref([])
 
-  const tableToolbarState = ref({
-    filterSortActive: false
-  })
-
   const tabs = ref([{ id: 'object', name: t('对象'), type: 'object', closable: false }])
 
   const activeTabId = ref('object')
@@ -614,7 +610,6 @@ export function createState(options = {}) {
     tableMeta,
     tableMetaLoading,
     transactionConnections,
-    tableToolbarState,
     tabs,
     activeTabId,
     lastExecutedSql,

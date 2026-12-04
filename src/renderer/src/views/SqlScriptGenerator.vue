@@ -209,17 +209,19 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAutoDirName, useConfig, useSendReceiver } from '@/composables'
-import PageLayout from '@/layouts/PageLayout.vue'
-import FileExplorer from '@/components/FileExplorer.vue'
-import CopyButton from '@/components/CopyButton.vue'
+import {
+  PageLayout,
+  FileExplorer,
+  CopyButton,
+  AppButton,
+  AppInput,
+  AppSelect,
+  AppSwitch,
+  AppTextarea
+} from '@/components'
 import { joinPath } from '@/utils/path'
 import { generateScript, openFile as apiOpenFile, openFolder as apiOpenFolder } from '@/api'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppSwitch from '@/components/AppSwitch.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
 
 const LAST_DIR_NAME_KEY = 'sqlGeneratorLastDirName'
 

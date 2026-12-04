@@ -10,6 +10,9 @@ import database from './database.js'
 import main from './main.js'
 import services from './services.js'
 import sqlTemplates from './sqlTemplates.js'
+import automation from './automation.js'
+import teamShare from './teamShare.js'
+import cost from './cost.js'
 
 export default {
   ...common,
@@ -23,5 +26,8 @@ export default {
   ...database,
   ...main,
   ...services,
-  ...sqlTemplates
+  ...sqlTemplates,
+  ...automation,
+  ...teamShare,
+  ...cost
 }

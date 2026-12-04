@@ -365,6 +365,8 @@ export default {
   'ai.agent.mcp_tool_grants 每项格式应为 mcp:server:tool':
     'Each ai.agent.mcp_tool_grants item must look like mcp:server:tool',
   'ai.agent.mcp_tool_grants 中存在重复或无效的授权项': 'ai.agent.mcp_tool_grants contains duplicate or invalid grants',
+  'ai.agent.tool_grants 必须是数组': 'ai.agent.tool_grants must be an array',
+  'ai.agent.tool_grants 中存在重复或无效的授权项': 'ai.agent.tool_grants contains duplicate or invalid grants',
   'ai.base_urls 必须是对象': 'ai.base_urls must be an object',
   'ai.base_urls.{p0} 必须是有效的 http(s) 地址': 'ai.base_urls.{p0} must be a valid http(s) URL',
   'ai.connection_timeout 必须是 1 到 600 之间的整数（秒）':
@@ -812,6 +814,9 @@ export default {
   '参数 {p0} 必须是整数': 'Argument {p0} must be an integer',
   '参数 {p0} 超过长度上限（{p1} 字符）': 'Argument {p0} exceeds the {p1}-character limit',
   '未找到可打开的工具或页面：{p0}': 'No tool or page found to open: {p0}',
+  '还没有 Recipe，可在「Recipe 链」页面创建': 'No recipes yet. Create one on the Recipe Chains page.',
+  'Recipe 执行失败（第 {p0} 步 {p1}）：{p2}': 'Recipe failed at step {p0} ({p1}): {p2}',
+  '未找到 Recipe：{p0}': 'Recipe not found: {p0}',
   工具执行失败: 'Tool execution failed',
   主窗口未就绪: 'The main window is not ready',
   '已在 NToolBox 中打开：{p0}': 'Opened in NToolBox: {p0}',
@@ -866,6 +871,8 @@ export default {
   未提取到有效关键词: 'No valid keywords extracted',
   没有可压缩的对话内容: 'No conversation content to compress',
   'Handler 不是有效的函数': 'Handler is not a valid function',
+  'Skill {p0} 无法在受限沙箱中运行（{p1}），已拒绝执行。如需允许内联执行，请在 skill.json 中设置 "sandbox": "inline"。':
+    'Skill {p0} cannot run in the restricted sandbox ({p1}) and was rejected. To allow inline execution, set "sandbox": "inline" in skill.json.',
   'AI 调用失败': 'AI call failed',
   '缺少 skill.json 定义文件': 'Missing skill.json definition file',
   '扩展目录无效，已拒绝覆盖': 'Invalid extension directory; overwrite rejected',
@@ -905,5 +912,17 @@ export default {
     'eslint --fix is not allowed; use the file-ops edit tool to apply fixes',
   '自定义 Cron 表达式必须是 5 段，例如 */5 * * * *': 'Custom Cron expressions must have 5 fields, e.g. */5 * * * *',
   '自定义 Cron 表达式包含非法字符': 'Custom Cron expression contains invalid characters',
-  '该域名解析到本地或内网地址，已拒绝访问': 'The domain resolves to a local or private address; access denied'
+  '该域名解析到本地或内网地址，已拒绝访问': 'The domain resolves to a local or private address; access denied',
+
+  // Local MCP server
+  '无效的 JSON-RPC 请求': 'Invalid JSON-RPC request',
+  '不支持的方法：{p0}': 'Unsupported method: {p0}',
+  '未知的 MCP 工具：{p0}': 'Unknown MCP tool: {p0}',
+  工具参数必须是对象: 'Tool arguments must be an object',
+  '仅支持 POST': 'Only POST is supported',
+  '端口 {p0} 已被占用，无法启动 MCP Server': 'Port {p0} is already in use; failed to start the MCP server',
+  '启动 MCP Server 失败：{p0}': 'Failed to start the MCP server: {p0}',
+  导出诊断信息: 'Export diagnostics',
+  诊断信息: 'Diagnostics',
+  '导出诊断信息失败：{p0}': 'Failed to export diagnostics: {p0}'
 }

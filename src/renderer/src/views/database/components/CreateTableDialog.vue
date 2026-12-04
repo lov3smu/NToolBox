@@ -98,64 +98,35 @@
 
 <script setup>
 import { t } from '@/i18n'
+import {
+  MYSQL_COLUMN_TYPES,
+  TABLE_CHARSETS,
+  applyAutoIncrementRule,
+  applyPrimaryKeyRule,
+  buildCreateTablePayload,
+  createCreateTableColumn,
+  createCreateTableForm,
+  formatTableDesignError,
+  validateCreateTablePayload
+} from '@shared/databaseTableDesign'
 import { inject, ref, watch } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore = inject('database')
 const { closeCreateTableDialog, createTableDialog, submitCreateTable } = databaseStore
 
-const charsets = ['utf8mb4', 'utf8mb3', 'gbk', 'big5', 'latin1', 'ascii']
-const columnTypes = [
-  'INT',
-  'BIGINT',
-  'TINYINT',
-  'SMALLINT',
-  'VARCHAR(255)',
-  'CHAR(32)',
-  'TEXT',
-  'LONGTEXT',
-  'DECIMAL(10,2)',
-  'DATETIME',
-  'TIMESTAMP',
-  'DATE',
-  'TIME',
-  'JSON',
-  'BLOB'
-]
+const charsets = TABLE_CHARSETS
+const columnTypes = MYSQL_COLUMN_TYPES
 
-const form = ref(createInitialForm())
+const form = ref(createCreateTableForm())
 const error = ref('')
 const creating = ref(false)
-
-function createInitialForm() {
-  return {
-    tableName: '',
-    comment: '',
-    charset: 'utf8mb4',
-    columns: [
-      {
-        name: 'id',
-        type: 'BIGINT',
-        primaryKey: true,
-        autoIncrement: true,
-        nullable: false,
-        defaultValue: '',
-        comment: ''
-      }
-    ],
-    indexes: []
-  }
-}
 
 watch(
   () => createTableDialog.value.show,
   (show) => {
     if (show) {
-      form.value = createInitialForm()
+      form.value = createCreateTableForm()
       error.value = ''
       creating.value = false
     }
@@ -163,15 +134,7 @@ watch(
 )
 
 function addColumn() {
-  form.value.columns.push({
-    name: '',
-    type: 'VARCHAR(255)',
-    primaryKey: false,
-    autoIncrement: false,
-    nullable: true,
-    defaultValue: '',
-    comment: ''
-  })
+  form.value.columns.push(createCreateTableColumn())
 }
 
 function removeColumn(index) {
@@ -179,66 +142,24 @@ function removeColumn(index) {
 }
 
 function onPrimaryKeyChange(column) {
-  if (column.primaryKey) column.nullable = false
+  applyPrimaryKeyRule(column)
 }
 
 function onAutoIncrementChange(column) {
-  if (column.autoIncrement) {
-    column.primaryKey = true
-    column.nullable = false
-  }
+  applyAutoIncrementRule(column, 'mysql')
 }
 
 function addIndex() {
   form.value.indexes.push({ name: '', columns: '', unique: false })
 }
 
-function buildPayload() {
-  const columns = form.value.columns.map((column) => ({
-    name: column.name.trim(),
-    type: column.type.trim(),
-    nullable: column.primaryKey ? false : column.nullable,
-    primaryKey: column.primaryKey,
-    autoIncrement: column.autoIncrement,
-    defaultValue: column.defaultValue === '' ? undefined : column.defaultValue,
-    comment: column.comment.trim()
-  }))
-  const indexes = form.value.indexes
-    .map((index) => ({
-      name: index.name.trim(),
-      columns: index.columns
-        .split(',')
-        .map((column) => column.trim())
-        .filter(Boolean),
-      unique: index.unique
-    }))
-    .filter((index) => index.columns.length)
-  return {
-    tableName: form.value.tableName.trim(),
-    comment: form.value.comment.trim(),
-    charset: form.value.charset,
-    columns,
-    indexes
-  }
-}
-
 async function submit() {
   error.value = ''
-  const payload = buildPayload()
-  if (!payload.tableName) {
-    error.value = t('请填写表名')
-    return
-  }
-  if (!payload.columns.length) {
-    error.value = t('至少需要一个字段')
-    return
-  }
-  if (payload.columns.some((column) => !column.name)) {
-    error.value = t('字段名不能为空')
-    return
-  }
-  if (payload.columns.some((column) => !column.type)) {
-    error.value = t('字段类型不能为空')
+  const payload = buildCreateTablePayload(form.value)
+  try {
+    validateCreateTablePayload(payload)
+  } catch (validationError) {
+    error.value = formatTableDesignError(validationError, t)
     return
   }
 

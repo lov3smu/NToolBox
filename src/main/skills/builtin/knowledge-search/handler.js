@@ -9,12 +9,17 @@ export default async function handler(params, context) {
     query: result.query,
     count: result.results.length,
     searchedFiles: result.searchedFiles,
+    index: result.index || null,
+    citations: result.results.map((item) => item.citation).filter(Boolean),
     results: result.results.map((item) => ({
       path: item.path,
       label: item.label,
       sourceId: item.sourceId,
       sourceLabel: item.sourceLabel,
-      score: item.score
+      line: item.line,
+      excerpt: item.excerpt,
+      score: item.score,
+      citationId: item.citation?.id || ''
     }))
   }
 
@@ -31,7 +36,9 @@ export default async function handler(params, context) {
     }：`
   ]
   result.results.forEach((item, index) => {
-    lines.push(`${index + 1}. ${item.path}（来源：${item.sourceLabel}，匹配度 ${item.score}）\n   ${item.excerpt}`)
+    lines.push(
+      `${index + 1}. ${item.path}（第 ${item.line || 1} 行，来源：${item.sourceLabel}，匹配度 ${item.score}）\n   ${item.excerpt}`
+    )
   })
   if (result.truncated) lines.push('提示：知识库文件较多，本次只扫描了前 600 个文件')
 

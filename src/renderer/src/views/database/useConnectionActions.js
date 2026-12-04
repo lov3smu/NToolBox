@@ -34,9 +34,26 @@ export function createConnectionActions(state, api) {
     selectedObject,
     tableInfo,
     tables,
+    tabs,
     testingEditConn,
-    testingNewConn
+    testingNewConn,
+    transactionConnections
   } = state
+
+  function clearTransactionState(connNames) {
+    const names = new Set(connNames || [])
+    if (!names.size) return
+    for (const tab of tabs.value) {
+      if (names.has(tab.connectionName)) tab.inTransaction = false
+    }
+    transactionConnections.value = transactionConnections.value.filter((name) => !names.has(name))
+  }
+
+  function collectConnectionWork(connNames) {
+    const names = new Set(connNames || [])
+    const related = tabs.value.filter((tab) => names.has(tab.connectionName))
+    return api.collectTabWork(related)
+  }
 
   async function duplicateConnection(conn) {
     const newConn = { ...conn, name: conn.name + '_copy' }
@@ -156,14 +173,28 @@ export function createConnectionActions(state, api) {
   async function disconnectFromDatabase() {
     if (!selectedConnection.value) return
 
+    const connName = selectedConnection.value.name
+    const work = collectConnectionWork([connName])
+    if (work.total > 0) {
+      const confirmed = await api.showConfirm(
+        t('连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？', {
+          p0: connName,
+          p1: api.formatTabWork(work)
+        }),
+        t('关闭连接')
+      )
+      if (!confirmed) return
+    }
+
     try {
-      const result = await dbCloseConnection(selectedConnection.value.name)
+      const result = await dbCloseConnection(connName)
 
       if (result.success) {
         selectedConnection.value.active = false
         databases.value = []
         tables.value = []
         selectedDatabase.value = ''
+        clearTransactionState([connName])
       } else {
         await api.showMessage(t('断开连接失败: ') + result.error, 'error')
       }
@@ -174,6 +205,18 @@ export function createConnectionActions(state, api) {
   }
 
   async function closeAllConnections() {
+    const activeNames = connections.value.filter((conn) => conn.active).map((conn) => conn.name)
+    const work = collectConnectionWork(activeNames)
+    if (work.total > 0) {
+      const confirmed = await api.showConfirm(
+        t('当前连接下还有未保存的内容：{p0}。关闭所有连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？', {
+          p0: api.formatTabWork(work)
+        }),
+        t('关闭所有连接')
+      )
+      if (!confirmed) return
+    }
+
     try {
       const result = await dbCloseAllConnections()
       if (result.success) {
@@ -184,6 +227,7 @@ export function createConnectionActions(state, api) {
         databases.value = []
         tables.value = []
         selectedDatabase.value = ''
+        clearTransactionState(activeNames)
       } else {
         await api.showMessage(t('关闭连接失败'), 'error')
       }
@@ -197,6 +241,17 @@ export function createConnectionActions(state, api) {
     if (normalizeDatabaseEngine(source.engine) === 'sqlite') {
       if (!String(source.filePath || '').trim()) {
         await api.showMessage(t('请选择 SQLite 数据库文件'), 'warning')
+        return false
+      }
+      return true
+    }
+    if (normalizeDatabaseEngine(source.engine) === 'jdbc') {
+      if (!String(source.jdbcUrl || '').trim()) {
+        await api.showMessage(t('请输入 JDBC URL'), 'warning')
+        return false
+      }
+      if (!Array.isArray(source.jdbcDriverPaths) || !source.jdbcDriverPaths.length) {
+        await api.showMessage(t('请添加至少一个 JDBC 驱动 JAR 文件'), 'warning')
         return false
       }
       return true
@@ -251,12 +306,22 @@ export function createConnectionActions(state, api) {
   async function deleteConnection() {
     if (!selectedConnection.value) return
 
-    const confirmed = await api.showConfirm(t('确定要删除连接 "{p0}" 吗？', { p0: selectedConnection.value.name }))
+    const connName = selectedConnection.value.name
+    const work = collectConnectionWork([connName])
+    const confirmed = await api.showConfirm(
+      work.total > 0
+        ? t('确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接并丢弃这些内容。', {
+            p0: connName,
+            p1: api.formatTabWork(work)
+          })
+        : t('确定要删除连接 "{p0}" 吗？', { p0: connName })
+    )
     if (!confirmed) return
 
     try {
       if (selectedConnection.value.active) {
         await dbCloseConnection(selectedConnection.value.name)
+        clearTransactionState([connName])
       }
 
       const config = await getConfig()

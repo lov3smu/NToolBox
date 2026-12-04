@@ -68,6 +68,12 @@ export default {
     'A plugin bundle with skills, connectors, commands, templates and sandbox actions.',
   沙箱动作: 'Sandbox actions',
   沙箱权限: 'Sandbox permissions',
+  插件权限: 'Plugin permissions',
+  运行插件技能: 'Run plugin skills',
+  '连接外部 MCP 服务': 'Connect to external MCP servers',
+  注册命令与快捷动作: 'Register commands and quick actions',
+  注入模板: 'Inject templates',
+  执行声明式沙箱动作: 'Run declarative sandbox actions',
   插件沙箱: 'Plugin sandbox',
   首次运行需授权: 'Approval required on first run',
   已授权: 'Approved',
@@ -296,5 +302,25 @@ export default {
     'Connectors connect external tools and data to the AI assistant over MCP. Calls require approval and responses are treated as untrusted data. Add and toggle them in Settings → Extensions.',
 
   内置扩展: 'Built-in extensions',
-  '{p0} 万': '{p0} × 10K'
+  '{p0} 万': '{p0} × 10K',
+
+  // Local MCP server panel
+  'MCP Server（对外提供工具）': 'MCP server (expose tools)',
+  '启用 MCP Server': 'Enable MCP server',
+  '启用后，本机 MCP 客户端可通过 HTTP 调用 NToolBox 的只读工具；服务仅监听 127.0.0.1，请求需携带访问令牌，数据库工具以只读模式打开已保存的连接。':
+    'When enabled, local MCP clients can call NToolBox read-only tools over HTTP. The server only listens on 127.0.0.1, requests require an access token, and database tools open saved connections in read-only mode.',
+  保存并应用: 'Save and apply',
+  '应用中…': 'Applying…',
+  启动失败: 'Failed to start',
+  服务地址: 'Endpoint',
+  访问令牌: 'Access token',
+  客户端配置: 'Client configuration',
+  复制配置: 'Copy configuration',
+  '可调用工具（{count}）': 'Available tools ({count})',
+  '令牌保存在数据目录（仅当前用户可读），不会写入 config.json 或配置导出文件。':
+    'The token is stored in the data directory (readable only by the current user) and is never written to config.json or exported configuration.',
+  '端口需在 {min} 到 {max} 之间': 'The port must be between {min} and {max}',
+  '保存 MCP Server 配置失败': 'Failed to save the MCP server settings',
+  'MCP Server 已停止': 'MCP server stopped',
+  'MCP Server 已启动': 'MCP server started'
 }

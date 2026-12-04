@@ -1,7 +1,10 @@
 export const MARKDOWN_DOCUMENT_LIMITS = Object.freeze({
   recentLimit: 12,
+  folderLimit: 8,
   maxBytes: 10 * 1024 * 1024,
-  maxOutlineEntries: 300
+  maxOutlineEntries: 300,
+  treeMaxEntries: 2000,
+  treeMaxDepth: 8
 })
 
 function basenameOf(filePath) {
@@ -10,6 +13,14 @@ function basenameOf(filePath) {
 }
 
 export function normalizeRecentDocuments(input) {
+  return normalizeRecentPaths(input, MARKDOWN_DOCUMENT_LIMITS.recentLimit)
+}
+
+export function normalizeRecentFolders(input) {
+  return normalizeRecentPaths(input, MARKDOWN_DOCUMENT_LIMITS.folderLimit)
+}
+
+function normalizeRecentPaths(input, limit) {
   const list = Array.isArray(input) ? input : []
   const seen = new Set()
   const result = []
@@ -24,7 +35,7 @@ export function normalizeRecentDocuments(input) {
       name,
       openedAt: Number.isFinite(item.openedAt) ? item.openedAt : 0
     })
-    if (result.length >= MARKDOWN_DOCUMENT_LIMITS.recentLimit) break
+    if (result.length >= limit) break
   }
   return result
 }

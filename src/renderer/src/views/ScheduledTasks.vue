@@ -69,7 +69,15 @@
                 <AppSelect v-model="form.mode" :options="modeOptions" />
               </label>
               <label class="sched-field">
-                <span class="field-label">{{ form.mode === 'interval' ? t('间隔（分钟）') : t('执行时间') }}</span>
+                <span class="field-label">
+                  {{
+                    form.mode === 'interval'
+                      ? t('间隔（分钟）')
+                      : form.mode === 'daily'
+                        ? t('执行时间')
+                        : t('Cron 表达式')
+                  }}
+                </span>
                 <AppInput
                   v-if="form.mode === 'interval'"
                   v-model.number="form.intervalMinutes"
@@ -77,8 +85,22 @@
                   min="5"
                   max="10080"
                 />
-                <AppInput v-else v-model="form.time" type="time" />
+                <AppInput v-else-if="form.mode === 'daily'" v-model="form.time" type="time" />
+                <AppInput
+                  v-else
+                  v-model="form.cronExpression"
+                  placeholder="0 9 * * *"
+                  spellcheck="false"
+                  :maxlength="80"
+                />
               </label>
+            </div>
+
+            <div v-if="form.mode === 'cron'" class="sched-hint" :class="{ 'is-error': cronPreview.error }">
+              {{ cronPreview.text }}
+            </div>
+            <div class="sched-hint">
+              {{ t('计划任务仅在应用运行时执行；应用未运行期间错过的任务会在下次启动后补跑一次。') }}
             </div>
 
             <div v-if="actionHint" class="sched-hint">{{ actionHint }}</div>
@@ -111,6 +133,34 @@
                 />
               </label>
             </div>
+
+            <template v-else-if="form.action === 'ai'">
+              <label class="sched-field">
+                <span class="field-label">{{ t('AI 提示词') }}</span>
+                <AppTextarea
+                  v-model="form.prompt"
+                  class="sched-textarea"
+                  :placeholder="t('例如：将输入内容总结为三条要点，并给出下一步建议')"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="sched-field">
+                <span class="field-label">{{ t('输入文本（可选）') }}</span>
+                <AppTextarea
+                  v-model="form.input"
+                  class="sched-textarea"
+                  :placeholder="t('每次运行都作为上下文提供给 AI，可留空')"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="sched-field">
+                <span class="field-label">{{ t('输出目录') }}</span>
+                <div class="sched-inline">
+                  <AppInput v-model="form.directory" :placeholder="defaultDirectory" spellcheck="false" />
+                  <AppButton type="button" @click="pickDirectory">{{ t('选择目录') }}</AppButton>
+                </div>
+              </label>
+            </template>
 
             <template v-else-if="form.action === 'recipe'">
               <div class="sched-section">
@@ -165,22 +215,26 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import RecipeStepsEditor from '@/components/RecipeStepsEditor.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import {
+  PageLayout,
+  MessageDialog,
+  RecipeStepsEditor,
+  AppButton,
+  AppIcon,
+  AppCheckbox,
+  AppInput,
+  AppSelect,
+  AppTextarea
+} from '@/components'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 import { selectDirectory, scheduledTasksDelete, scheduledTasksList, scheduledTasksRun, scheduledTasksSave } from '@/api'
 import { HTTP_METHODS } from '@shared/httpClient'
 import { createRecipeStep } from '@shared/recipes'
 import {
+  cronNextRun,
   normalizeScheduledTask,
+  parseCronExpression,
   SCHEDULE_ACTIONS,
   SCHEDULE_LIMITS,
   SCHEDULE_MODES,
@@ -212,7 +266,21 @@ const methodOptions = HTTP_METHODS.map((method) => ({ value: method, label: meth
 const actionHint = computed(() => {
   if (form.value.action === 'clipboard-clear') return t('无需额外配置，到点自动清空剪贴板历史。')
   if (form.value.action === 'recipe') return t('到点按步骤处理输入文本，结果写入文件名带时间戳的 txt。')
+  if (form.value.action === 'ai') return t('到点使用当前 AI 模型执行提示词，结果写入文件名带时间戳的 Markdown 文件。')
   return ''
+})
+
+const cronPreview = computed(() => {
+  if (form.value.mode !== 'cron') return { text: '', error: false }
+  const parsed = parseCronExpression(form.value.cronExpression)
+  if (!parsed.ok) {
+    return { text: t('Cron 表达式无效：{p0}', { p0: t(parsed.error, parsed.params) }), error: true }
+  }
+  const next = cronNextRun(parsed, Date.now())
+  return {
+    text: next ? t('表达式有效，下次运行：{p0}', { p0: formatTime(next) }) : t('表达式有效'),
+    error: false
+  }
 })
 
 function blankForm() {
@@ -226,10 +294,12 @@ function blankForm() {
     body: '',
     steps: [createRecipeStep('codec')],
     input: '',
+    prompt: '',
     directory: '',
     mode: 'interval',
     intervalMinutes: 60,
     time: '09:00',
+    cronExpression: '0 9 * * *',
     enabled: true
   }
 }
@@ -497,6 +567,11 @@ onMounted(loadTasks)
   background: var(--surface-muted);
   color: var(--text-tertiary);
   font-size: var(--font-size-xs);
+}
+
+.sched-hint.is-error {
+  background: rgba(var(--error-rgb), 0.08);
+  color: var(--error-color);
 }
 
 .sched-section {

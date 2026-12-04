@@ -1,3 +1,6 @@
+import { normalizePinnedTools, normalizeRecentToolsLimit } from './navTools.js'
+import { normalizeRecipes } from './recipes.js'
+
 export const SYNC_FORMAT = 'ntoolbox-sync'
 export const SYNC_VERSION = 1
 export const SYNC_FILE_NAME = 'ntoolbox-sync.json'
@@ -6,13 +9,16 @@ export const SYNC_MAX_BYTES = 1024 * 1024
 export const SYNC_SECTION_IDS = Object.freeze([
   'appearance',
   'shortcuts',
+  'workspace',
   'notifications',
   'clipboard',
   'network',
   'database',
   'sql_generator',
+  'recipes',
   'ai',
-  'memory'
+  'memory',
+  'http'
 ])
 
 // 每个分区只允许这些键进入同步文件，密钥、连接、凭据与设备路径一律排除
@@ -133,6 +139,17 @@ function extractSectionValues(id, config) {
   switch (id) {
     case 'shortcuts':
       return pickFlat(readPath(config, ['app', 'shortcuts']))
+    case 'workspace': {
+      const app = isPlainObject(config?.app) ? config.app : {}
+      const values = {}
+      if (app.pinned_tools !== undefined) values.pinned_tools = normalizePinnedTools(app.pinned_tools)
+      if (app.recent_tools_limit !== undefined) {
+        values.recent_tools_limit = normalizeRecentToolsLimit(app.recent_tools_limit)
+      }
+      return values
+    }
+    case 'recipes':
+      return { items: normalizeRecipes(config?.recipes) }
     case 'notifications':
       return pickFlat(config?.notifications)
     case 'clipboard':
@@ -171,9 +188,24 @@ export function buildSyncPatch(valuesBySection) {
   for (const id of SYNC_SECTION_IDS) {
     const values = valuesBySection[id]
     if (!isPlainObject(values)) continue
+    // HTTP 工作区存于 SQLite，由 syncService 单独应用，不进入 config 补丁
+    if (id === 'http') continue
     if (id === 'shortcuts') {
       const shortcuts = pickFlat(values)
       if (Object.keys(shortcuts).length > 0) patch.app = { shortcuts }
+      continue
+    }
+    if (id === 'workspace') {
+      const app = {}
+      if (values.pinned_tools !== undefined) app.pinned_tools = normalizePinnedTools(values.pinned_tools)
+      if (values.recent_tools_limit !== undefined) {
+        app.recent_tools_limit = normalizeRecentToolsLimit(values.recent_tools_limit)
+      }
+      if (Object.keys(app).length > 0) patch.app = { ...patch.app, ...app }
+      continue
+    }
+    if (id === 'recipes') {
+      if (Array.isArray(values.items)) patch.recipes = normalizeRecipes(values.items)
       continue
     }
     if (id === 'notifications') {

@@ -1,23 +1,30 @@
 import { getStorage } from './index.js'
+import {
+  clampLimit,
+  countRows,
+  createWriteQueue,
+  escapeLike,
+  getAppStateValue,
+  insertStatement,
+  parseJsonObject,
+  queryPage,
+  resolvePage,
+  setAppStateValue
+} from './repositoryKit.js'
+import { cascadeDeleteStatements, TABLE_COLUMNS } from './tableCatalog.js'
 
 const MESSAGE_PAGE_SIZE = 60
 const SUMMARY_PAGE_SIZE = 60
 const MAX_MESSAGE_PAGE = 200
 const MAX_SUMMARY_PAGE = 200
+const FTS_INDEX_FLAG = 'chat_fts_ready'
+const FTS_BATCH_SIZE = 500
+const SESSION_COLUMNS = TABLE_COLUMNS.chat_sessions
+const MESSAGE_COLUMNS = TABLE_COLUMNS.chat_messages
+const FTS_COLUMNS = TABLE_COLUMNS.chat_messages_fts
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function clampPageSize(value, fallback, max) {
-  const size = Math.floor(Number(value))
-  if (!Number.isFinite(size) || size <= 0) return fallback
-  return Math.min(size, max)
-}
+const enqueue = createWriteQueue()
+let ftsReady = false
 
 function toSessionRow(session) {
   const now = Date.now()
@@ -43,13 +50,7 @@ function toSessionRow(session) {
 }
 
 function fromSessionRow(row) {
-  let meta = {}
-  try {
-    const parsed = JSON.parse(row.meta_json || '{}')
-    if (parsed && typeof parsed === 'object') meta = parsed
-  } catch {
-    meta = {}
-  }
+  const meta = parseJsonObject(row.meta_json)
   const session = {
     id: row.id,
     title: row.title,
@@ -71,61 +72,98 @@ function fromSessionRow(row) {
   return session
 }
 
-function messageStatements(session) {
-  const statements = [{ type: 'run', sql: 'DELETE FROM chat_messages WHERE session_id = ?', params: [session.id] }]
-  const messages = Array.isArray(session.messages) ? session.messages : []
+function extractMessageText(message) {
+  if (!message || typeof message !== 'object') return ''
+  const parts = []
+  const push = (value) => {
+    if (typeof value === 'string' && value.trim()) parts.push(value.trim())
+  }
+  push(message.content)
+  if (Array.isArray(message.content)) {
+    for (const part of message.content) {
+      if (typeof part === 'string') push(part)
+      else if (part && typeof part === 'object') push(part.text || part.content)
+    }
+  }
+  return parts.join('\n').trim()
+}
+
+function messageInsertStatements(session, messages, startIndex) {
+  const statements = []
   const fallbackTime = Number(session.updatedAt) || Date.now()
   messages.forEach((message, index) => {
-    if (!message || typeof message !== 'object') return
-    statements.push({
-      type: 'run',
-      sql: 'INSERT INTO chat_messages (id, session_id, seq, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-      params: [
-        `${session.id}:${index}`,
-        session.id,
-        index,
-        JSON.stringify(message),
-        Number(message.createdAt) || fallbackTime,
-        Number(message.updatedAt) || Number(message.createdAt) || fallbackTime
-      ]
-    })
+    if (index < startIndex || !message || typeof message !== 'object') return
+    const messageId = `${session.id}:${index}`
+    statements.push(
+      insertStatement(
+        'chat_messages',
+        {
+          id: messageId,
+          session_id: session.id,
+          seq: index,
+          payload: JSON.stringify(message),
+          created_at: Number(message.createdAt) || fallbackTime,
+          updated_at: Number(message.updatedAt) || Number(message.createdAt) || fallbackTime
+        },
+        MESSAGE_COLUMNS
+      )
+    )
+    const text = extractMessageText(message)
+    if (text) {
+      statements.push(
+        insertStatement('chat_messages_fts', { content: text, session_id: session.id, msg_id: messageId }, FTS_COLUMNS)
+      )
+    }
   })
   return statements
 }
 
-function upsertSessionStatement(row) {
-  return {
-    type: 'run',
-    sql: `INSERT INTO chat_sessions
-      (id, title, workspace, provider, model, pinned, archived, unread, forked_from, created_at, updated_at, meta_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        title = excluded.title,
-        workspace = excluded.workspace,
-        provider = excluded.provider,
-        model = excluded.model,
-        pinned = excluded.pinned,
-        archived = excluded.archived,
-        unread = excluded.unread,
-        forked_from = excluded.forked_from,
-        created_at = excluded.created_at,
-        updated_at = excluded.updated_at,
-        meta_json = excluded.meta_json`,
-    params: [
-      row.id,
-      row.title,
-      row.workspace,
-      row.provider,
-      row.model,
-      row.pinned,
-      row.archived,
-      row.unread,
-      row.forked_from,
-      row.created_at,
-      row.updated_at,
-      row.meta_json
-    ]
+function messageStatements(session) {
+  const statements = [
+    { type: 'run', sql: 'DELETE FROM chat_messages WHERE session_id = ?', params: [session.id] },
+    { type: 'run', sql: 'DELETE FROM chat_messages_fts WHERE session_id = ?', params: [session.id] }
+  ]
+  const messages = Array.isArray(session.messages) ? session.messages : []
+  statements.push(...messageInsertStatements(session, messages, 0))
+  return statements
+}
+
+function messageDiffStatements(session, existingRows) {
+  const messages = Array.isArray(session.messages) ? session.messages : []
+  const existing = Array.isArray(existingRows) ? existingRows : []
+  const payloads = messages.map((message) =>
+    message && typeof message === 'object' ? JSON.stringify(message) : '\u0000invalid'
+  )
+  const limit = Math.min(existing.length, messages.length)
+  let firstDiff = 0
+  while (firstDiff < limit && existing[firstDiff].payload === payloads[firstDiff]) firstDiff += 1
+  if (firstDiff === existing.length && firstDiff === messages.length) return []
+
+  const statements = []
+  if (firstDiff < existing.length) {
+    statements.push({
+      type: 'run',
+      sql: 'DELETE FROM chat_messages WHERE session_id = ? AND seq >= ?',
+      params: [session.id, firstDiff]
+    })
+    const removed = existing
+      .slice(firstDiff)
+      .map((row) => String(row.id || ''))
+      .filter(Boolean)
+    if (removed.length) {
+      statements.push({
+        type: 'run',
+        sql: `DELETE FROM chat_messages_fts WHERE msg_id IN (${removed.map(() => '?').join(', ')})`,
+        params: removed
+      })
+    }
   }
+  statements.push(...messageInsertStatements(session, messages, firstDiff))
+  return statements
+}
+
+function upsertSessionStatement(row) {
+  return insertStatement('chat_sessions', row, SESSION_COLUMNS, { conflict: 'id' })
 }
 
 export async function loadChatSessions() {
@@ -154,10 +192,15 @@ export async function loadChatSessions() {
   })
 }
 
+export async function loadChatSessionMetaRows() {
+  const db = await getStorage()
+  const rows = await db.all('SELECT * FROM chat_sessions ORDER BY updated_at DESC, created_at DESC')
+  return rows.map((row) => fromSessionRow(row))
+}
+
 export async function loadChatSessionSummaries({ limit, offset, keyword, includeArchived = true } = {}) {
   const db = await getStorage()
-  const size = clampPageSize(limit, SUMMARY_PAGE_SIZE, MAX_SUMMARY_PAGE)
-  const start = Math.max(0, Math.floor(Number(offset)) || 0)
+  const { size, start } = resolvePage(limit, offset, SUMMARY_PAGE_SIZE, MAX_SUMMARY_PAGE)
   const search = String(keyword || '')
     .trim()
     .toLowerCase()
@@ -169,24 +212,19 @@ export async function loadChatSessionSummaries({ limit, offset, keyword, include
     params.push(`%${search}%`, `%${search}%`)
   }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
-  const [countRow, rows] = await Promise.all([
-    db.get(`SELECT COUNT(*) AS total FROM chat_sessions ${where}`, params),
-    db.all(`SELECT * FROM chat_sessions ${where} ORDER BY updated_at DESC, created_at DESC LIMIT ? OFFSET ?`, [
-      ...params,
-      size,
-      start
-    ])
-  ])
-  const total = Number(countRow?.total) || 0
-  return {
-    items: rows.map((row) => {
+  return queryPage(db, {
+    table: 'chat_sessions',
+    where,
+    params,
+    orderBy: 'updated_at DESC, created_at DESC',
+    size,
+    start,
+    mapRow: (row) => {
       const session = fromSessionRow(row)
       delete session.messages
       return session
-    }),
-    total,
-    hasMore: start + rows.length < total
-  }
+    }
+  })
 }
 
 export async function saveChatSession(rawSession) {
@@ -196,7 +234,14 @@ export async function saveChatSession(rawSession) {
   const row = toSessionRow(session)
   return enqueue(async () => {
     const db = await getStorage()
-    await db.transaction([upsertSessionStatement(row), ...messageStatements(session)])
+    if (!Array.isArray(session.messages)) {
+      await db.transaction([upsertSessionStatement(row)])
+      return true
+    }
+    const existing = await db.all('SELECT id, payload FROM chat_messages WHERE session_id = ? ORDER BY seq ASC', [
+      session.id
+    ])
+    await db.transaction([upsertSessionStatement(row), ...messageDiffStatements(session, existing)])
     return true
   })
 }
@@ -224,9 +269,32 @@ export async function deleteChatSession(id) {
   if (!sessionId) return false
   return enqueue(async () => {
     const db = await getStorage()
+    await db.transaction(cascadeDeleteStatements('chat_sessions', sessionId))
+    return true
+  })
+}
+
+export async function pruneChatSessions(cutoff) {
+  const threshold = Number(cutoff)
+  if (!Number.isFinite(threshold)) return 0
+  return enqueue(async () => {
+    const db = await getStorage()
+    const rows = await db.all('SELECT id FROM chat_sessions WHERE pinned = 0 AND updated_at < ?', [threshold])
+    if (!rows.length) return 0
+    await db.transaction(rows.flatMap((row) => cascadeDeleteStatements('chat_sessions', row.id)))
+    return rows.length
+  })
+}
+
+export async function clearChatSessionMessages(id) {
+  const sessionId = String(id || '')
+  if (!sessionId) return false
+  return enqueue(async () => {
+    const db = await getStorage()
     await db.transaction([
       { type: 'run', sql: 'DELETE FROM chat_messages WHERE session_id = ?', params: [sessionId] },
-      { type: 'run', sql: 'DELETE FROM chat_sessions WHERE id = ?', params: [sessionId] }
+      { type: 'run', sql: 'DELETE FROM chat_messages_fts WHERE session_id = ?', params: [sessionId] },
+      { type: 'run', sql: 'UPDATE chat_sessions SET updated_at = ? WHERE id = ?', params: [Date.now(), sessionId] }
     ])
     return true
   })
@@ -236,10 +304,10 @@ export async function loadChatMessagePage({ sessionId, limit, beforeSeq } = {}) 
   const id = String(sessionId || '')
   if (!id) return { items: [], total: 0, hasMore: false, nextBeforeSeq: null }
   const db = await getStorage()
-  const size = clampPageSize(limit, MESSAGE_PAGE_SIZE, MAX_MESSAGE_PAGE)
+  const size = clampLimit(limit, MESSAGE_PAGE_SIZE, MAX_MESSAGE_PAGE)
   const before = Number(beforeSeq)
   const hasCursor = Number.isFinite(before)
-  const countRow = await db.get('SELECT COUNT(*) AS total FROM chat_messages WHERE session_id = ?', [id])
+  const total = await countRows(db, 'chat_messages', 'WHERE session_id = ?', [id])
   const rows = hasCursor
     ? await db.all(
         'SELECT seq, payload FROM chat_messages WHERE session_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?',
@@ -255,7 +323,6 @@ export async function loadChatMessagePage({ sessionId, limit, beforeSeq } = {}) 
       // 跳过损坏的消息行
     }
   }
-  const total = Number(countRow?.total) || 0
   const oldest = rows.length ? rows[rows.length - 1].seq : null
   return {
     items,
@@ -265,8 +332,124 @@ export async function loadChatMessagePage({ sessionId, limit, beforeSeq } = {}) 
   }
 }
 
+export async function ensureChatSearchIndex() {
+  if (ftsReady) return true
+  return enqueue(async () => {
+    if (ftsReady) return true
+    const db = await getStorage()
+    if ((await getAppStateValue(db, FTS_INDEX_FLAG)) === '1') {
+      ftsReady = true
+      return true
+    }
+    await db.run('DELETE FROM chat_messages_fts')
+    const rows = await db.all('SELECT id, session_id, payload FROM chat_messages ORDER BY session_id ASC, seq ASC')
+    let batch = []
+    for (const row of rows) {
+      let message
+      try {
+        message = JSON.parse(row.payload)
+      } catch {
+        continue
+      }
+      const text = extractMessageText(message)
+      if (!text) continue
+      batch.push(
+        insertStatement('chat_messages_fts', { content: text, session_id: row.session_id, msg_id: row.id }, FTS_COLUMNS)
+      )
+      if (batch.length >= FTS_BATCH_SIZE) {
+        await db.transaction(batch)
+        batch = []
+      }
+    }
+    if (batch.length) await db.transaction(batch)
+    await setAppStateValue(db, FTS_INDEX_FLAG, '1')
+    ftsReady = true
+    return true
+  })
+}
+
+function buildSnippet(text, keyword) {
+  const index = text.toLowerCase().indexOf(keyword.toLowerCase())
+  if (index < 0) return text.slice(0, 60)
+  const start = Math.max(0, index - 30)
+  const end = Math.min(text.length, index + keyword.length + 30)
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+}
+
+export async function searchChatMessages({ keyword, limit } = {}) {
+  const search = String(keyword || '').trim()
+  if (!search) return { success: true, items: [], total: 0 }
+  const max = Math.min(50, Math.max(1, Math.floor(Number(limit)) || 20))
+  await ensureChatSearchIndex()
+  const db = await getStorage()
+  const items = []
+  const seen = new Set()
+  const addItem = (item) => {
+    if (items.length >= max || seen.has(item.sessionId)) return
+    seen.add(item.sessionId)
+    items.push(item)
+  }
+
+  if (search.length >= 3) {
+    try {
+      const rows = await db.all(
+        `SELECT f.session_id AS sessionId, s.title, s.workspace, s.updated_at AS updatedAt,
+                snippet(chat_messages_fts, 0, '', '', '…', 16) AS snippet
+         FROM chat_messages_fts f
+         JOIN chat_sessions s ON s.id = f.session_id
+         WHERE f MATCH ?
+         ORDER BY rank
+         LIMIT ?`,
+        [`"${search.replace(/"/g, '""')}"`, max * 4]
+      )
+      for (const row of rows) {
+        addItem({
+          sessionId: row.sessionId,
+          title: row.title || '',
+          workspace: row.workspace || '',
+          updatedAt: Number(row.updatedAt) || 0,
+          snippet: String(row.snippet || '')
+        })
+      }
+    } catch {
+      // FTS 不可用时退回 LIKE 扫描
+    }
+  }
+
+  if (items.length < max) {
+    const rows = await db.all(
+      `SELECT m.session_id AS sessionId, m.payload, s.title, s.workspace, s.updated_at AS updatedAt
+       FROM chat_messages m
+       JOIN chat_sessions s ON s.id = m.session_id
+       WHERE m.payload LIKE ? ESCAPE '\\'
+       ORDER BY s.updated_at DESC, m.seq DESC
+       LIMIT ?`,
+      [`%${escapeLike(search)}%`, max * 6]
+    )
+    const needle = search.toLowerCase()
+    for (const row of rows) {
+      if (seen.has(row.sessionId)) continue
+      let message
+      try {
+        message = JSON.parse(row.payload)
+      } catch {
+        continue
+      }
+      const text = extractMessageText(message)
+      if (!text || !text.toLowerCase().includes(needle)) continue
+      addItem({
+        sessionId: row.sessionId,
+        title: row.title || '',
+        workspace: row.workspace || '',
+        updatedAt: Number(row.updatedAt) || 0,
+        snippet: buildSnippet(text, search)
+      })
+    }
+  }
+  return { success: true, items, total: items.length }
+}
+
 export async function countChatSessions() {
   const db = await getStorage()
-  const row = await db.get('SELECT COUNT(*) AS total FROM chat_sessions')
-  return Number(row?.total) || 0
+  return countRows(db, 'chat_sessions')
 }

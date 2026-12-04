@@ -51,6 +51,16 @@
 - 优先修改现有文件，不因小改动新增模块；同一逻辑出现第三次之前不急于抽象
 - 新增第三方依赖需先说明理由并征得同意（见 §5）
 
+### 2.6 大文件拆分约定
+
+- 目标：`src/` 下代码文件（不含 `src/shared/locales/en-US/` 语言字典与测试）保持在 1000 行以内；模板占比极高的 SFC（如 Chat.vue，模板 1000+ 行）允许例外，但脚本必须抽净、模板逐字节不动
+- 零行为变化：拆分只移动代码不改逻辑；模板与 CSS 拆分前后 sha256 必须一致；迁移后核对模板绑定集合零缺失、导出/返回对象键名与顺序不变
+- Vue SFC：保留模板 + `defineProps/defineEmits` + 解构；逻辑迁入同名目录 `useXxx.js` 组合式与纯函数模块（`views/chat/composables/`、`components/business/sql-editor/`、`views/database/query/`）；scoped 样式外链为 `<style scoped src="./<dir>/styles/x.css">`，无 scoped 块就不要新建
+- CSS 聚合器：聚合文件只含 `@import`；子文件按顶层注释边界切分，`@scope (…)` 在每块内各自重新包裹，顶层 `@keyframes` 与页宽规则留在聚合器
+- 巨型 JS 状态工厂：拆为域工厂 `createXxxState(deps)` 返回绑定对象、根文件解构；后声明的绑定用延迟 thunk 传入（规避 TDZ），跨域可变运行态用 `io` 对象注入（`views/settings/state/`、database `useTabs/`、`useTableOps/`）
+- 主进程超大服务：原文件变 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、`skills/builtin/file-ops/`）；`foo.js` 与 `foo/` 可共存，Node/Vite 文件解析优先于目录，importers 无需改动；依赖方向单向、禁止循环
+- 拆分后必须通过 eslint、prettier、相关 vitest 套件与 `npx electron-vite build`（构建能捕获测试覆盖不到的渲染层导入错误）；收尾跑全量 `npm test`、`lint:check`、`format:check` 与隔离 UI 验证（见 §15）
+
 ## 3. 命名规范
 
 | 对象        | 规则                            | 示例                                           |
@@ -99,7 +109,7 @@
 ### 7.1 设计 token（`src/renderer/src/styles/base.css`）
 
 - 字号（均乘 `--font-scale`）：`--font-size-xl` 24 / `lg` 18 / `md` 16 / `base` 14 / `dense` 13 / `sm` 12 / `xs` 11；等宽字体统一 `--font-mono`
-- 图标：`--icon-size-*`（48/32/24/20/16/14）；通用线性图标用 `components/AppIcon.vue`（`icons/index.js` 命名图标集，默认 `stroke-width: 2`、圆角端点），禁止再复制内联 SVG；工具入口图标仍取 `navTools.icon`
+- 图标：`--icon-size-*`（48/32/24/20/16/14）；通用线性图标用 `components/base/AppIcon.vue`（`icons/index.js` 命名图标集，默认 `stroke-width: 2`、圆角端点），禁止再复制内联 SVG；工具入口图标仍取 `navTools.icon`
 - 控件高度：`--control-height` 32px、`-xl` 40px、`-lg` 36px、`-sm` 28px、`-xs` 24px
 - 圆角：`--radius-xs` 4 / `sm` 6 / `md` 8 / `lg` 12 / `pill` 999；阴影 `--shadow-sm/md/lg/glow`；动效 `--motion-*`；加载 `--spinner-*`
 - 强调色 `--accent-color`（品牌紫）仅用于焦点、选中、主按钮与小面积强调；success / warning / error 仅表达对应语义
@@ -122,7 +132,7 @@
 
 ### 7.3 页面壳层与布局
 
-- 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `layouts/PageLayout.vue`
+- 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `components/layout/PageLayout.vue`
 - `PageLayout`：页头（图标 + 标题 + 副标题，右侧 `header-extra`）+ 可选工具栏（`actions` 插槽）+ 可滚动内容区；≤900px 左右内边距收紧
 - 设置页（`views/Settings.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
 - 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.js`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
@@ -136,10 +146,10 @@
 
 - 开关一律用 `AppSwitch`（基于全局 `.switch` 主题，36×20 轨道 + 滑块）；多选 / 勾选场景使用 `AppCheckbox`（基于 `base.css` 全局复选框主题），禁止自定义外观或退回 `accent-color`
 - 复选框内置未选 / 选中 / 半选（`indeterminate`）/ 聚焦 / 禁用状态，整表或分组全选可用半选表达，不得另造选中图标或伪元素勾选
-- 单选场景一律用 `components/RadioOption.vue`（`v-model` + `value`，变体 `default | block | pill`），主题样式来自 `base.css` 全局 `input[type='radio']`；禁止直接写裸 `input[type='radio']` 或 `accent-color`
+- 单选场景一律用 `components/base/RadioOption.vue`（`v-model` + `value`，变体 `default | block | pill`），主题样式来自 `base.css` 全局 `input[type='radio']`；禁止直接写裸 `input[type='radio']` 或 `accent-color`
 - 按钮一律用 `AppButton`（`variant` 取 `primary/secondary/ghost/warning/danger`，默认 secondary；`size` 五档；`icon` 渲染 `.btn-icon`），同区域高度一致，主操作每屏至多一个；渲染层不得再写 `<button class="btn …">`（见 §7.14）
 - 输入框统一用 `AppInput`（单行）/ `AppTextarea`（多行）：内置 `.input-field` / `.app-textarea` 基础样式与五档尺寸，可选前后缀、清除、等宽、对齐等能力（见 §7.14）；页面不得裸写基础输入样式或在页面覆盖高度 / 边框 / 焦点环，也不得直接写原生 `<input>` / `<textarea>`（唯一例外：数据库单元格编辑器 `TypedCellInput`）；密码类输入配「显示 / 隐藏」按钮
-- 下拉一律用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14），工具条等紧凑场景传 `size="sm"`，整行占满时传 `block`；渲染层不得再写原生 `<select>`（唯一例外：`TypedCellInput`）；设置页下拉按 §7.8 使用 `SettingSelect` / `SettingModelPicker`
+- 下拉一律用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14），工具条等紧凑场景传 `size="sm"`，整行占满时传 `block`；渲染层不得再写原生 `<select>`（唯一例外：`TypedCellInput`）；设置页与业务页共用同一实现，模型选择另用 `SettingModelPicker`
 - 颜色、范围滑块、文件选择分别用 `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，不得在页面直接写对应原生输入
 - 边框规则：卡片外框实线 `1px solid var(--border-color)`，卡片内部分隔线（分组头底部、行与行之间）用 `1px dashed var(--border-color)`
 - 交互元素必须有 `:focus-visible` 焦点样式；纯图标按钮必须带 `title` / `aria-label`
@@ -192,8 +202,8 @@
 ### 7.8 下拉与选择控件
 
 - 设置页禁止使用原生 `<select>`、`datalist`（系统弹层无法主题化，长列表卡顿）
-- 单选下拉用 `components/settings/SettingSelect.vue`（选项支持标题 + 副说明、当前项打勾，支持键盘方向键 / Enter / Esc）
-- 模型选择用 `components/settings/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
+- 单选下拉统一用 `components/base/AppSelect.vue`（选项支持标题 + 副说明、图标与色调，当前项打勾，支持键盘方向键 / Enter / Esc；选项达到 8 项自动开启搜索，也可用 `searchable` 强制开关）
+- 模型选择用 `components/business/settings/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
 - 弹层统一 Teleport 到 `body`、`position: fixed`、z-index 1200，宽度跟随触发器，空间不足自动向上翻转；Esc / 点击外部 / 弹层滚动均关闭；弹层内容超出可用空间时内部滚动，不得超出窗口（见 §7.13）
 
 ### 7.9 主题与字体缩放
@@ -204,10 +214,10 @@
 
 ### 7.10 反馈、空态与弹窗
 
-- Toast 全局唯一实现（`components/Toast.vue`，success/error/warning/info/loading），文案短、单一职责
+- Toast 全局唯一实现（`components/base/Toast.vue`，success/error/warning/info/loading），文案短、单一职责
 - 空态与加载态居中展示；空态应给出下一步入口（按钮或跳转设置）
-- 确认与消息弹窗统一用 `components/MessageDialog.vue`，禁止 `window.confirm / alert / prompt`；关于、更新、插件安装等弹窗沿用设计系统
-- 首次启动引导用 `components/OnboardingDialog.vue`（每台设备一次，Esc / 「跳过引导」即关闭）：卡片直达模型、数据库客户端、扩展管理与全局搜索，任一动作都写入 `app.onboarding_done`，此后不再弹出
+- 确认与消息弹窗统一用 `components/base/MessageDialog.vue`，禁止 `window.confirm / alert / prompt`；关于、更新、插件安装等弹窗沿用设计系统
+- 首次启动引导用 `components/business/OnboardingDialog.vue`（每台设备一次，Esc / 「跳过引导」即关闭）：卡片直达模型、数据库客户端、扩展管理与全局搜索，任一动作都写入 `app.onboarding_done`，此后不再弹出
 - 危险操作使用 `btn-danger` 并在文案中说明后果
 - 含表单输入或编辑项（新建、编辑、配置、参数录入、提示词等）的弹窗，不得因点击遮罩、失焦、滚动而自动关闭；必须由用户显式关闭（关闭 / 取消 / 保存按钮或 Esc）。只读查看、搜索 / 命令面板等无编辑内容的弹窗才允许点外关闭
 - 使用 `v-modal-shell` 的输入型弹窗必须传 `{ onClose, closeOnOutside: false }`（指令默认点外关闭）；非指令弹窗不得在遮罩上绑定 `@click.self` 关闭
@@ -228,7 +238,7 @@
 - 所有浮层（下拉、菜单、右键菜单、气泡卡片、对话框）必须完整留在窗口可视区内，任何情况下不得超出窗口被裁切
 - 默认在浮层根节点加全局指令 `v-clamp-viewport`（实现见 `src/renderer/src/utils/clampViewport.js`，在 `main.js` 注册）：以 8px 为边距，越界时用 `translate` 平移回窗口内，超出可用宽高时收缩 `max-width / max-height` 并允许内部滚动；挂载后延迟 120ms 与窗口 `resize` 时重新校正；可选参数覆盖边距，如 `v-clamp-viewport="12"`
 - 校正类供方向相关样式使用：`is-clamped-x` 表示右缘越界已向左平移（数据库子菜单改为向左展开、箭头翻转），`is-clamped-y` 表示下缘越界已向上平移（子菜单改为向上展开）
-- 自带定位能力的组件（`SettingSelect.vue`、`SettingModelPicker.vue`、`HoverPopover.vue`）已在内部完成视口约束，不得再叠加该指令
+- 自带定位能力的组件（`AppSelect.vue`、`SettingModelPicker.vue`、`HoverPopover.vue`）已在内部完成视口约束，不得再叠加该指令
 - 模态对话框内容超高时在卡片内滚动：`max-height: calc(100vh - 32px); overflow-y: auto`，不得压缩内边距或截断内容
 - 整屏模态层（overlay 铺满窗口的对话框）以卡片 `max-height` 内部滚动等价实现视口约束，不再叠加 `v-clamp-viewport`；该指令只用于菜单、气泡、下拉等非整屏浮层
 - 气泡卡片 `HoverPopover.vue` 的 `placement` 支持 `top|bottom|left|right` 与 `-start|-center|-end` 组合，空间不足时自动翻转到对侧；需要「不得覆盖指定区域」时传 `boundary` 选择器（如 `boundary=".chat-rail"`）：卡片固定在边界外侧 `offset`（默认 8px）处，空间不足时收缩自身宽度，绝不翻转回边界内侧。工作区气泡卡片必须位于会话栏宽度之外，禁止盖住工作区内容
@@ -240,7 +250,7 @@
 
 - 两个及以上页面出现相同或近似的结构、交互或视觉（列表行、卡片、工具条、表单行、选择器、空态、步骤向导、弹窗等），必须抽成通用组件，页面只传数据与事件；禁止复制模板与样式。已有通用组件优先扩展，不为同一效果再写一套
 - **现有组件不满足需求时，必须考虑并优先实现更通用的解决方案**：先评估为该组件补充可选 props / slots / 事件（新增能力必须有默认值，现有调用行为与渲染保持不变），在隔离实例中验证可行后再落地；通用性的判断标准是其他页面无需页面专属参数即可直接复用。禁止为该页面写一次性变体、复制一份组件、在页面覆盖基础样式或加页面专属特判。只有当通用化会破坏既有语义、显著增加维护成本或引入不可控耦合时，才允许新增独立组件，并在提交说明中写明取舍理由
-- 组件放置：跨页面用 `components/`，仅设置页用 `components/settings/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
+- 组件放置：跨页面复用按 §7.16 四层放入 `components/base|layout|business|electron`，设置页面板在 `components/business/settings/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
 - 所有通用组件统一通过 `size` prop 支持五档：`xl` 特大 / `lg` 大 / `md` 中（默认）/ `sm` 小 / `xs` 特小；根节点输出对应 `is-xl` / `is-lg` / `is-md` / `is-sm` / `is-xs` 修饰类，未传 `size` 时保持 `md`，向后兼容
 - 档位只影响高度、字号、内边距与图标大小，不改变结构、配色与交互；尺寸取自 token，禁止组件内硬编码：
 
@@ -259,9 +269,9 @@
 - `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`plain`（不叠加 `.input-field`，由页面提供外壳 chrome）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
 - `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
 - `AppCheckbox` 能力：`modelValue` 支持 Boolean 与 Array（`value` 定位数组项），`indeterminate` 半选；`AppSwitch` 能力：Boolean `modelValue`，`class="switch"` 由组件内置，`disabled` 等属性透传；派生状态开关用 `:model-value` + `@update:model-value`
-- `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description, disabled }`；`description` 渲染为选项副说明；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内；`block` 让控件占满父宽；支持方向键 / Enter / Space / Esc 与空态提示；设置页下拉仍用 `SettingSelect` / `SettingModelPicker`
+- `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description | hint, icon, tone, color, disabled }`；`description` / `hint` 渲染为选项副说明，`icon` 同时显示在触发器与选项前，`tone`（`danger|warning|success|accent|muted`）或 `color` 决定文字颜色；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；`searchable` 支持 `true | false | 'auto'`（默认 `auto`，选项 ≥ 8 时开启搜索），搜索匹配标题、副说明与值；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内，外部滚动仅在触发器实际移位时关闭；`block` 让控件占满父宽；支持方向键 / Enter / Space / Esc 与空态提示；模型选择用 `SettingModelPicker`
 - `AppColorPicker` 能力：`modelValue` 为十六进制颜色，`size` 五档（默认 `md`，触发器尺寸取 `--control-height*`）；点击打开 Teleport 到 `body` 的取色浮层（24 色预设 + HEX 输入 + 取消 / 确定），浮层按触发器位置自动上下翻转并夹在视口内，不使用系统取色弹窗；Esc、点外与滚动关闭，`class` 等属性透传到触发器
-- 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`RadioOption`、`MessageDialog`、`SettingSelect`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
+- 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`RadioOption`、`MessageDialog`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
 - 通用化能力落地时同步更新本节与 `AGENTS.md`，并补 props 默认值、修饰类输出与关键交互（清除、禁用项跳过、键盘选择）的测试；复用与尺寸改动必须在隔离实例中按五档 × 明暗主题截图验收（见 §15）
 
 ### 7.15 间距与高度基线
@@ -276,6 +286,45 @@
 - **状态与提示块**：行内错误 / 提示 `padding: 8px 10px`、`--radius-sm`；带操作的提示卡 `10px 12px` + `--radius-md`。整页错误条与行内错误条同一套 token（error 8% 底、25% 边框），不得一个用 12px 内边距、另一个用 10px
 - **文本域高度**：由内容类型定 min-height（填充型 320–340、常规 200–220、紧凑 70–80），不在页面写死 `height`，也不在页面覆盖通用组件的 padding / 字号
 - 行内小按钮与同排按钮同档：复制按钮、图标按钮与相邻按钮取同一 `size`，不得 28 + 24 混排
+
+### 7.16 组件分层与目录组织（`components/`）
+
+`components/` 按耦合度递进分为四层，目录即边界；只能放在同一层内的组件不得向上混合：
+
+| 层                    | 判定标准                                                                                                     | 允许依赖                                                   | 典型组件                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
+| `components/layout/`  | 应用壳层与页面骨架：标题栏、导航壳层、页面容器、分栏与拖拽把手；可依赖路由与壳层状态，不含业务领域知识       | `base`、`electron`                                         | `AppShell`、`AppTitleBar`、`PageLayout`、`SplitPane`、`SplitHandle`                                                   |
+| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/api`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/settings/SettingModelPicker` |
+| `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/api` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
+
+- **`electron/` 单独隔离的原因**：
+  - 可测试性：系统能力只在这几个组件里绑定 IPC 监听与生命周期，测试可整体 mock `@/api`，不必在业务组件里逐个打桩
+  - 安全审查入口：窗口、通知、更新等特权能力有固定清单，审查 sender 校验、参数校验与降级路径时逐项过一遍即可
+  - Web / 桌面双端降级：桥不存在时由本层统一隐藏或禁用相关入口（`platform === 'web'`），不把 `if (!window.electronAPI)` 散落到业务组件
+- **放置原则**：
+  - 按使用方与依赖决定位置，而不是按外形：同样“长得像按钮”，只有无业务语义、无 IPC 依赖的才进 `base`
+  - `base` 严格控制膨胀：先在单个页面验证，至少两个以上场景复用后再下沉；新增 `base` 组件前先评估扩展已有组件
+  - Electron 能力必须经 `electron/` 层（或 `@/api`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一桥接点是 `src/renderer/src/api/index.js`
+  - 就近放置优先于过早抽象：单页或单功能组件留在 `views/<page>/components` 或层内专用目录，出现第二个使用方后再上移
+  - 页面子树专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`McpSettingsPanel` 仅同层内部使用；`SqlEditor`、`SqlHighlight`、`QueryChart`（数据库页）与 `MarkdownEditor`（CodeMirror 重型编辑器）按路径直引，避免把编辑器内核提升进公共包
+- **统一出口与命名**：
+  - `components/index.js` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
+  - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
+  - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
+  - `tests/componentLayers.test.js` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.js` 导出与文件一致
+- **常见反模式**：
+
+| 反模式                                                                 | 问题                                                                 | 修正                                                               |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 业务组件里直接调用 `window.electronAPI.*` 或监听挂载在桥上的事件        | 绕过统一封装与降级，权限面无法审查，测试需要逐处 mock                | 经 `electron/` 层组件或 `@/api` 调用                               |
+| 把数据库页专用的 `SqlEditor`、页面私有弹窗放进公共层并导出              | 单页依赖污染公共包，CodeMirror 等重依赖被提升到首屏                  | 留在 `views/<page>/components`，必要时按路径直引                   |
+| 只在一个页面用过的组件因为“看起来通用”就放进 `base/`                    | `base` 膨胀，props 里出现页面特判，层间开始反向引用                  | 先页面内验证，两个以上场景复用后再下沉                             |
+| 页面里复制一份 `AppButton` / `AppInput` 并覆盖高度、内边距             | 双实现漂移，焦点态与主题失效                                         | 扩展通用组件的可选能力，用 `size` 五档表达差异                     |
+| 层内组件 `import { AppIcon } from '@/components'`                      | 与公共出口循环依赖，破坏按层拆分与按路由分包                         | 直引 `@/components/base/AppIcon.vue`                               |
+| 在业务组件里写 `if (window.electronAPI)` 做 Web 降级                    | 降级逻辑散落各处，桌面 / Web 行为不一致                              | 由 `electron/` 层集中判断，桥缺失时隐藏或禁用并给出替代入口         |
+
+- **`renderer/src/api/` 与 `main/ipc/` 的边界**（容易混淆）：`api/` 是渲染进程的调用门面——契约来自 `src/shared/ipc.js`，`preload` 生成 `window.electronAPI`，`api/index.js` 统一 try/catch、失败回退与 Web 降级（无桥时返回 fallback，`platform === 'web'`），只做协议转换与错误收敛，不含业务实现；`main/ipc/` 是主进程特权实现——按域注册 handler，`isTrustedSenderFrame` 校验来源，统一返回 `{ __ipc, ok, data | error }`，实际工作委托给 `services/`。**判定标准**：需要 Node.js / 系统级权限（文件系统、子进程、数据库、密钥、窗口、系统通知、自动更新）的能力必须走 IPC（shared 契约 + main handler + `@/api` 包装）；纯浏览器能力（DOM、`localStorage`、路由、`navigator.clipboard`）在渲染层就地实现，不进 `api/`。新增跨进程能力按 §9 三处同步。
 
 ## 8. 多语言（i18n）
 
@@ -297,7 +346,7 @@
 3. `src/preload/`：暴露桥接（自动生成）
 4. `src/renderer/src/api/`：新增 api 包装
 
-通道名必须来自 `IPC_CHANNELS`，渲染层只能经 `@/api` 调用，禁止手写字符串或直接访问 `ipcRenderer`。
+通道名必须来自 `IPC_CHANNELS`，渲染层只能经 `@/api` 调用，禁止手写字符串或直接访问 `ipcRenderer`。`renderer/src/api/`（调用门面、降级与回退）与 `main/ipc/`（特权实现、来源校验）的职责边界及「是否需要 Node.js / 系统级权限」的判定标准见 §7.16 末条。
 
 ## 10. 工具注册流程
 
@@ -344,7 +393,7 @@
 - 扩展管理 UI 按 插件/技能/连接器 分类；用户技能覆盖/禁用走 `shared/skillOverrides.js`
 - 插件生命周期：安装新版本前备份旧技能、连接器与包体；同包更新覆盖并保留原 `enabled` 状态，失败自动回滚到备份；`setPluginEnabled` 同步 `extensions.disabled_skills` 与连接器 `enabled`；`rollbackPlugin` 恢复上一版本后删除备份；`uninstallPlugin` 一并清理技能、连接器、沙箱存储与备份
 - 停用插件不得存在执行旁路：`skillsExecute` 对 `disabled_skills` 中的技能直接拒绝，MCP 重载跳过未启用的连接器
-- 第三方技能脚本以应用权限运行，执行前必须经原生弹窗显式授权（`extensions/skillApproval.js`，按脚本 SHA-256 哈希记录在 `skill-approvals.json`，脚本更新后重新询问）；`skillsApproval` / `skillsApprove` 提供状态查询与授权，内置技能无需授权
+- 第三方技能脚本执行前必须经原生弹窗显式授权（`extensions/skillApproval.js`，按脚本 SHA-256 哈希记录在 `skill-approvals.json`，脚本更新后重新询问）；`skillsApproval` / `skillsApprove` 提供状态查询与授权，内置技能无需授权。授权后默认在 `extensions/skillSandbox.js` 子进程沙箱中运行：Node `--permission` 仅允许读取技能目录、写入工作区与独立沙箱临时目录，禁止子进程；handler 仅支持自包含脚本（含相对导入/`require` 时回退内联并在日志告警），上下文中的 database/snapshots/runChat 等能力在沙箱内不可用；`skill.json` 设 `"sandbox": "inline"` 或环境变量 `NTB_SKILL_SANDBOX=off` 可显式关闭
 - 连接器传输支持 `stdio | http | sse`（`shared/mcp.js` 的 `MCP_TRANSPORTS`，`streamable-http` / `http-sse` 等写法归一化）；HTTP/SSE 请求走 `netFetch`（代理与自定义 header 生效），SSE 先等待 `endpoint` 事件再回传消息，连接中断触发重连提示
 - MCP 工具调用审计写入数据目录 `mcp/audit.jsonl`（`extensions/mcpAudit.js`，最多 500 条，仅记录参数键名不记录取值，文件 0600）；查看与清空经 `mcpAudit` / `mcpAuditClear` IPC
 - 新增插件类型必须同步更新 schema、校验、测试与扩展管理界面
@@ -361,10 +410,12 @@
 - 角色分离：配置目录放 `config.json`（及 `.bak` / `.previous`）、`.dbkey`（及 `.previous`）、`sync-state.json` 与一次性 `.layout-migrated` 标记；数据目录放 SQLite、`memory/`、`skills/`、`plugins/`、`agent/{runs,results,snapshots}/`、`mcp/`、`password-vault.json`；Chromium profile 走缓存目录；日志走日志目录
 - 旧布局（userData 根目录平铺）由 `layoutMigration.js` 一次性迁移，并同步改写 SQLite 内的绝对路径；新 Chromium profile 已有同名条目时，纯缓存（`Cache`、`Code Cache` 等）直接删除旧副本，状态数据重命名为 `<name>.previous` 保留；迁移后清理空的旧根目录与配置目录空壳，配置目录若仍出现已知 Chromium 条目则按体积告警；迁前无 `.layout-migrated` 标记时，开发版仓库根 `config.json` 若比目标文件更新则接管（原文件备份为 `config.json.previous`）；随后 `storageLayout.js` 用配置中的真实密文在候选密钥（配置目录、仓库根、旧 userData 根）中选出能解密的那把替换为 `.dbkey`（被替换的密钥保留为 `.dbkey.previous`），标记写入后不再重复接管；禁止在 userData 根目录新增散落文件，禁止重新引入按 app name 推导的目录
 - 本地 SQLite 表统一约定：每张表必须包含 `id`、`created_at`、`updated_at` 三列，仓储写入时同步维护；schema 变更只能向 `src/main/services/sqlite/schema.js` 追加迁移条目（`PRAGMA user_version`），不得改写既有条目，该约定由 `tests/sqlite.test.js` 校验
+- 仓储通用层在 `src/main/services/sqlite/repositoryKit.js`：串行写队列（`createWriteQueue` / `createStorageWriter`）、分页（`resolvePage` / `queryPage`）、插入与 upsert（`insertStatement`）、保留裁剪（`retentionStatement`）、`app_state` 读写与 JSON 行解析统一复用；仓储文件不得再各自维护 `writeQueue` / `clampLimit` / `parsePayload` 副本，由 `tests/repositoryKit.test.js` 校验
+- 软件表结构与关系集中在 `src/main/services/sqlite/tableCatalog.js`：`TABLE_SPECS` 声明列、主键、索引与逻辑关系（`cascade` / `none`），`TABLE_COLUMNS` 供仓储取列名，`cascadeDeleteStatements` / `truncateTableStatements` 按关系生成删除语句；`tests/tableCatalog.test.js` 校验目录与迁移后的实际 schema 一致，仓储不得再写本地列名数组
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 132 个测试文件 / 1088 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 186 个测试文件 / 1574 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.js` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.js`、注册由 `tests/ipcRegistration.test.js` 兜底
 - 多语言改动必须通过 `tests/i18n.test.js`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
@@ -379,3 +430,54 @@
 - 所有 IPC handler 校验入参；外部内容（网页、MCP 返回、AI 输出）按不可信数据处理，提示注入标记走 `services/agent/promptSafety.js`
 - 文件操作必须走 dry-run / 审批门控：`agent/toolPreview.js` 生成预览、`agent/snapshots.js` 生成可回滚快照、`agent/runTrace.js` 记录运行轨迹
 - 数据库变更写入 `services/database/dbAuditLog.js` 审计日志；不做绕过审计的破坏性快捷实现
+- 凭据轮换：AI Key、图床密码字段、MCP `env` / `headers`、数据库连接密码都在设置页重新保存即完成轮换，旧密文不再保留；不提供自动轮换与历史版本留存（避免多份密文并存扩大攻击面）。审计覆盖 MCP 工具调用（`mcp/audit.jsonl`）、敏感复制（活动时间线，只记事件不记内容）与数据库结构/操作变更（`dbAuditLog`）
+
+## 17. 发布、升级与回滚
+
+### 17.1 发布清单
+
+- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants/index.js`），不得随版本变化
+- 必须全绿：`npm run test`、`npm run lint:check`、`npm run format:check`、`npm run test:e2e`（真实业务流：HTTP 请求、HTTP 工作区、计划任务、暂存架、文件管理器）
+- 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `assets/jdbc` 为最新
+- 发布说明必须覆盖：新功能、修复、安全/权限变化、配置或数据迁移、回滚须知；涉及配置键、SQLite schema、存储布局的改动必须单独列出
+- 安全修复未公开前不在发布说明中给出复现细节
+
+### 17.2 升级兼容保证
+
+- 旧配置键只增不改：由 `services/config.js` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
+- SQLite 只追加迁移（`schema.js`，`PRAGMA user_version`），不得改写既有条目（`tests/sqlite.test.js` 校验）
+- 存储布局迁移（`layoutMigration.js`）只在首次运行执行并写入 `.layout-migrated` 标记；`config.json.previous` / `.dbkey.previous` 是自动接管前的回滚备份，发布说明需提示保留
+- 引导与置顶等用户可见状态按 `first_launch_done` 等推断（§14），升级后不得重复弹引导
+- 升级前建议在设置 → 存储执行一次应用备份（manifest 带 sha256 校验，恢复前自动校验）
+
+### 17.3 回滚演练（每次正式发布前至少一次）
+
+1. 用上一个正式版本启动全新隔离实例，写入测试数据（连接、HTTP 集合、计划任务、暂存架），退出
+2. 用应用备份功能把配置 + `.dbkey` + 数据库快照到临时目录
+3. 安装当前版本启动同一 profile，确认：引导不重复、配置/凭据可用、SQLite 打开无迁移错误、旧数据可见、设置页与诊断导出正常
+4. 模拟回滚：恢复第 2 步备份（或重装上一版本后用其备份恢复），确认上一版本仍能读取数据；若上一版本不识别新 schema，回滚必须依赖升级前的应用备份，而不是直接降级安装
+5. 把演练结论（通过 / 发现的问题与处理）写入当次发布说明
+
+- 降级安装不支持自动 schema 回退：SQLite 迁移不可逆，回滚路径 = 升级前应用备份 + 重新安装旧版本
+- 演练必须使用隔离 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` 目录，不得操作用户日常 profile
+
+### 17.4 发布说明模板
+
+```md
+## vX.Y.Z (YYYY-MM-DD)
+
+### 新功能
+- ...
+
+### 修复
+- ...
+
+### 安全与权限
+- ...
+
+### 配置与数据迁移
+- 配置键 / SQLite schema / 存储布局是否有变化；升级前备份提示
+
+### 回滚须知
+- 是否引入不可逆 schema 迁移；回滚步骤与备份位置
+```

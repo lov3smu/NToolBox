@@ -87,6 +87,7 @@
             <AppIcon v-else-if="item.id === 'assistant'" name="bot" />
             <AppIcon v-else-if="item.id === 'network'" name="globe" />
             <AppIcon v-else-if="item.id === 'extensions'" name="puzzle" />
+            <AppIcon v-else-if="item.id === 'storage'" name="archive" />
             <AppIcon v-else-if="item.id === 'appearance'" name="sun" />
             <AppIcon v-else name="info" />
           </span>
@@ -152,6 +153,10 @@
             <ExtensionsManager />
           </div>
 
+          <div v-show="activeTab === 'storage'" class="settings-tab" data-settings-tab="storage">
+            <StoragePanel />
+          </div>
+
           <div v-show="activeTab === 'about'" class="settings-tab" data-settings-tab="about">
             <AboutPanel />
           </div>
@@ -164,9 +169,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import WindowControls from '@/components/WindowControls.vue'
-import SplitHandle from '@/components/SplitHandle.vue'
-import ExtensionsManager from '@/components/ExtensionsManager.vue'
+import { WindowControls, SplitHandle, ExtensionsManager, AppIcon, AppInput } from '@/components'
 import { t } from '@/i18n'
 import { createSettingsState } from './settings/settingsState'
 import { SETTINGS_CONTEXT } from './settings/settingsContext'
@@ -179,10 +182,8 @@ import SqlGeneratorPanel from './settings/panels/SqlGeneratorPanel.vue'
 import ImageHostingPanel from './settings/panels/ImageHostingPanel.vue'
 import NetworkPanel from './settings/panels/NetworkPanel.vue'
 import ShortcutsPanel from './settings/panels/ShortcutsPanel.vue'
+import StoragePanel from './settings/panels/StoragePanel.vue'
 import AboutPanel from './settings/panels/AboutPanel.vue'
-
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
 
 const route = useRoute()
 const router = useRouter()

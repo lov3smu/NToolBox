@@ -387,16 +387,18 @@ import {
 import { useToast } from '@/composables'
 import { getSkillIcon } from '@/utils/skillIcons'
 import { formatDownloads, getCategoryLabel, SKILL_CATEGORY_LABELS, SKILL_STATUS_LABELS } from '@/utils/skillMeta'
-import PageLayout from '@/layouts/PageLayout.vue'
-import SkillDetailDialog from '@/components/SkillDetailDialog.vue'
-import PluginInstallDialog from '@/components/PluginInstallDialog.vue'
+import {
+  PageLayout,
+  SkillDetailDialog,
+  PluginInstallDialog,
+  AppIcon,
+  AppButton,
+  AppInput,
+  CopyButton,
+  EmptyState
+} from '@/components'
 import { t } from '@/i18n'
 import { iconSvg } from '@/icons'
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import EmptyState from '@/components/EmptyState.vue'
 import '@/styles/extensions.css'
 
 const toast = useToast()

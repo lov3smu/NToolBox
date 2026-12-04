@@ -39,6 +39,7 @@ import {
   TOOL_POLICIES,
   normalizeMcpToolGrants,
   normalizeToolAllowlist,
+  normalizeToolGrants,
   parseScenarioModel
 } from '../../shared/aiBehavior.js'
 import {
@@ -588,6 +589,13 @@ function validateAi(ai) {
     }
     if (normalizeMcpToolGrants(grants).length !== grants.length) {
       return t('ai.agent.mcp_tool_grants 中存在重复或无效的授权项')
+    }
+  }
+  if (ai.agent?.tool_grants !== undefined) {
+    const grants = ai.agent.tool_grants
+    if (!Array.isArray(grants)) return t('ai.agent.tool_grants 必须是数组')
+    if (normalizeToolGrants(grants).length !== grants.length) {
+      return t('ai.agent.tool_grants 中存在重复或无效的授权项')
     }
   }
   return null

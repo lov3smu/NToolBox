@@ -21,6 +21,17 @@ export function buildConnectionConfig(source, options = {}) {
     return config
   }
 
+  if (engine === 'jdbc') {
+    config.jdbcUrl = String(input.jdbcUrl || '').trim()
+    config.jdbcDriverClass = String(input.jdbcDriverClass || '').trim()
+    config.jdbcDriverPaths = Array.isArray(input.jdbcDriverPaths)
+      ? input.jdbcDriverPaths.map((item) => String(item || '').trim()).filter(Boolean)
+      : []
+    if (input.enableConnectTimeout) config.connectTimeout = input.connectTimeout
+    if (input.readOnly || options.forceReadOnly) config.readOnly = true
+    return config
+  }
+
   config.ssh = { ...(input.ssh || {}) }
   config.ssl = { ...(input.ssl || {}) }
 

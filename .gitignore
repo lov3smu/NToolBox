@@ -46,3 +46,6 @@ plugins/
 ntoolbox.db
 ntoolbox.db-shm
 ntoolbox.db-wal
+
+# Test artifacts
+.tmp-mcp-test/

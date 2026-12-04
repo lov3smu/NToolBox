@@ -1,3 +1,5 @@
+import { clipboardWriteSensitive, platform } from '@/api'
+
 export async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text)
@@ -19,4 +21,10 @@ export async function copyToClipboard(text) {
       document.body.removeChild(textarea)
     }
   }
+}
+
+export async function copySensitiveToClipboard(text) {
+  if (!text) return false
+  if (platform !== 'web') return clipboardWriteSensitive(text)
+  return copyToClipboard(text)
 }

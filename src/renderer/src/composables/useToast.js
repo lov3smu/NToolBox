@@ -4,6 +4,9 @@ const toastVisible = ref(false)
 const toastMessage = ref('')
 const toastType = ref('success')
 
+const TOAST_QUEUE_LIMIT = 5
+const toastQueue = []
+
 let toastTimer = null
 
 function clearToastTimer() {
@@ -13,23 +16,52 @@ function clearToastTimer() {
   }
 }
 
+function showNextToast() {
+  clearToastTimer()
+  const next = toastQueue.shift()
+  if (next) {
+    displayToast(next)
+    return
+  }
+  toastVisible.value = false
+}
+
+function displayToast(item) {
+  clearToastTimer()
+  toastMessage.value = item.message
+  toastType.value = item.type
+  toastVisible.value = true
+  if (item.duration > 0) {
+    toastTimer = setTimeout(showNextToast, item.duration)
+  }
+}
+
+function enqueueToast(item) {
+  if (toastVisible.value && toastType.value === 'loading') {
+    displayToast(item)
+    return
+  }
+  if (toastVisible.value && toastMessage.value === item.message && toastType.value === item.type) {
+    displayToast(item)
+    return
+  }
+  if (!toastVisible.value && toastQueue.length === 0) {
+    displayToast(item)
+    return
+  }
+  if (toastQueue.length >= TOAST_QUEUE_LIMIT) toastQueue.shift()
+  toastQueue.push(item)
+}
+
 export function useToast() {
   function showToast(message, type = 'success', duration = 2000) {
-    clearToastTimer()
-    toastMessage.value = message
-    toastType.value = type
-    toastVisible.value = true
-
-    if (duration > 0) {
-      toastTimer = setTimeout(() => {
-        toastVisible.value = false
-        toastTimer = null
-      }, duration)
-    }
+    if (!message) return
+    enqueueToast({ message: String(message), type, duration })
   }
 
   function hideToast() {
     clearToastTimer()
+    toastQueue.length = 0
     toastVisible.value = false
   }
 

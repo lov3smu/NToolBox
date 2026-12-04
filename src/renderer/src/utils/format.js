@@ -38,3 +38,16 @@ export function formatRelativeTime(timestamp) {
   if (diff < day * 7) return Math.floor(diff / day) + t('天前')
   return formatDateTime(timestamp, 'date')
 }
+
+export function formatBytes(bytes) {
+  const value = Math.max(0, Number(bytes) || 0)
+  if (value < 1024) return `${value} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let size = value / 1024
+  let index = 0
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024
+    index += 1
+  }
+  return `${size >= 10 ? Math.round(size) : size.toFixed(1)} ${units[index]}`
+}

@@ -37,8 +37,7 @@
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton } from '@/components'
 const databaseStore = inject('database')
 const { closeManageDialog, connectionGroups, deleteGroup, editGroup, openNewGroupDialog, showManageDialog } =
   databaseStore

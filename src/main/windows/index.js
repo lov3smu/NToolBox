@@ -12,6 +12,9 @@ let settingsWindow = null
 let splashWindow = null
 let splashStartTime = null
 
+const STARTUP_BUDGET_MS = 4000
+const startupStartedAt = Date.now()
+
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const isDev = Boolean(devServerUrl)
 const isMac = process.platform === 'darwin'
@@ -198,15 +201,19 @@ function createMainWindow() {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 
-  mainWindow.once('ready-to-show', () => {
+  let revealScheduled = false
+  const scheduleReveal = (reason) => {
+    if (revealScheduled) return
+    revealScheduled = true
     const elapsed = Date.now() - (splashStartTime || Date.now())
     const minSplashTime = 1500
     const delay = Math.max(0, minSplashTime - elapsed)
 
     setTimeout(async () => {
       closeSplashWindow()
+      const startupElapsed = Date.now() - startupStartedAt
       if (startHidden) {
-        log.info('主窗口已在后台就绪')
+        log.info(`主窗口已在后台就绪（${reason}，启动 ${startupElapsed} ms）`)
         return
       }
       mainWindow.show()
@@ -228,9 +235,16 @@ function createMainWindow() {
 
       if (!mainWindow || mainWindow.isDestroyed()) return
       mainWindow.maximize()
-      log.info('主窗口已显示')
+      log.info(`主窗口已显示（${reason}，启动 ${startupElapsed} ms）`)
+      if (startupElapsed > STARTUP_BUDGET_MS) {
+        log.warn(`启动耗时 ${startupElapsed} ms 超出预算 ${STARTUP_BUDGET_MS} ms（${reason}）`)
+      }
     }, delay)
-  })
+  }
+
+  // 隐藏窗口的首帧在部分环境下不会触发 ready-to-show，加载完成兜底，避免启动页常驻
+  mainWindow.once('ready-to-show', () => scheduleReveal('ready-to-show'))
+  mainWindow.webContents.once('did-finish-load', () => scheduleReveal('did-finish-load'))
 
   const sendFullscreenState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return

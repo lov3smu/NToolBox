@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(root, 'src/renderer/src')
-const componentSource = fs.readFileSync(path.join(SRC, 'components/CopyButton.vue'), 'utf8')
+const componentSource = fs.readFileSync(path.join(SRC, 'components/base/CopyButton.vue'), 'utf8')
 
 const MIGRATED_VIEWS = [
   'views/UnixTimestamp.vue',

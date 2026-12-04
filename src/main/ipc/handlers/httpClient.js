@@ -2,6 +2,13 @@ import { IPC_CHANNELS } from '../../../shared/ipc.js'
 import { sendHttpRequest } from '../../services/httpClient.js'
 import { resolveRequestSecrets } from '../../services/profiles.js'
 import { recordActivityEvent } from '../../services/activityEvents.js'
+import { log } from '../../utils/index.js'
+import {
+  loadHttpClientState,
+  loadHttpHistory,
+  saveHttpClientState,
+  saveHttpHistory
+} from '../../services/sqlite/httpClientRepository.js'
 
 function requestLabel(request) {
   const method = String(request?.method || 'GET').toUpperCase()
@@ -22,6 +29,34 @@ function recordRequest(request, result) {
 }
 
 export function registerHttpClientHandlers(handle) {
+  handle(IPC_CHANNELS.httpStateLoad, async () => {
+    try {
+      const [state, history] = await Promise.all([loadHttpClientState(), loadHttpHistory()])
+      return { success: true, state, history }
+    } catch (error) {
+      log.warn('读取 HTTP 工作区失败:', error.message)
+      return { success: false, state: null, history: [] }
+    }
+  })
+
+  handle(IPC_CHANNELS.httpStateSave, async (_event, state) => {
+    try {
+      return await saveHttpClientState(state)
+    } catch (error) {
+      log.warn('保存 HTTP 工作区失败:', error.message)
+      return false
+    }
+  })
+
+  handle(IPC_CHANNELS.httpHistorySave, async (_event, history) => {
+    try {
+      return await saveHttpHistory(history)
+    } catch (error) {
+      log.warn('保存 HTTP 请求历史失败:', error.message)
+      return false
+    }
+  })
+
   handle(IPC_CHANNELS.httpRequest, async (_event, request) => {
     const resolved = await resolveRequestSecrets(request)
     if (!resolved.ok) {

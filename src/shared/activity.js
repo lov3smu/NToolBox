@@ -6,10 +6,11 @@ export const ACTIVITY_KINDS = Object.freeze([
   'file_change',
   'http',
   'template',
-  'chat'
+  'chat',
+  'clipboard'
 ])
 
-export const ACTIVITY_EVENT_KINDS = Object.freeze(['http', 'template'])
+export const ACTIVITY_EVENT_KINDS = Object.freeze(['http', 'template', 'clipboard'])
 
 export const ACTIVITY_RANGES = Object.freeze([
   { id: '24h', label: '24 小时', hours: 24 },

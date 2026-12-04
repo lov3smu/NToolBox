@@ -7,6 +7,14 @@ import { createSshTunnel } from './sshTunnel.js'
 import { connections, transactions, runningQueries, getEntry } from './state.js'
 import { quoteIdentifier } from './helpers.js'
 import {
+  beginJdbcTransaction,
+  closeJdbcConnection,
+  commitJdbcTransaction,
+  openJdbcConnection,
+  rollbackJdbcTransaction,
+  testJdbcConnection
+} from './engines/jdbc.js'
+import {
   acquirePostgresClient,
   closePostgresConnection,
   openPostgresConnection,
@@ -69,6 +77,7 @@ export async function testConnection(config) {
   const engine = normalizeDatabaseEngine(config?.engine)
   if (engine === 'postgres') return testPostgresConnection(config || {})
   if (engine === 'sqlite') return testSqliteConnection(config || {})
+  if (engine === 'jdbc') return testJdbcConnection(config || {})
 
   let connection = null
   let tunnel = null
@@ -185,7 +194,9 @@ export async function createConnection(name, config) {
         ? await openPostgresConnection(name, config)
         : engine === 'sqlite'
           ? await openSqliteConnection(name, config)
-          : await openMySqlConnection(name, config)
+          : engine === 'jdbc'
+            ? await openJdbcConnection(name, config)
+            : await openMySqlConnection(name, config)
 
     connections.set(name, entry)
 
@@ -224,6 +235,8 @@ async function discardTransaction(tx) {
       await tx.client.query('ROLLBACK')
     } else if (tx.kind === 'sqlite') {
       await rollbackSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await rollbackJdbcTransaction(tx)
     } else if (typeof tx.conn?.rollback === 'function') {
       await tx.conn.rollback()
     }
@@ -233,8 +246,9 @@ async function discardTransaction(tx) {
 }
 
 async function closeEntry(entry) {
-  if (entry.keepAliveTimer && entry.engine === 'mysql') {
+  if (entry.keepAliveTimer) {
     clearInterval(entry.keepAliveTimer)
+    entry.keepAliveTimer = null
   }
   if (entry.engine === 'postgres') {
     await closePostgresConnection(entry)
@@ -242,6 +256,10 @@ async function closeEntry(entry) {
   }
   if (entry.engine === 'sqlite') {
     await closeSqliteConnection(entry)
+    return
+  }
+  if (entry.engine === 'jdbc') {
+    await closeJdbcConnection(entry)
     return
   }
   try {
@@ -323,6 +341,9 @@ async function beginEngineTransaction(entry, database) {
   if (entry.engine === 'sqlite') {
     return beginSqliteTransaction(entry)
   }
+  if (entry.engine === 'jdbc') {
+    return beginJdbcTransaction(entry)
+  }
   const conn = await entry.pool.getConnection()
   try {
     if (database) {
@@ -364,6 +385,8 @@ export async function commitTransaction(name) {
       await tx.client.query('COMMIT')
     } else if (tx.kind === 'sqlite') {
       await commitSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await commitJdbcTransaction(tx)
     } else {
       await tx.conn.commit()
     }
@@ -390,6 +413,8 @@ export async function rollbackTransaction(name) {
       await tx.client.query('ROLLBACK')
     } else if (tx.kind === 'sqlite') {
       await rollbackSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await rollbackJdbcTransaction(tx)
     } else {
       await tx.conn.rollback()
     }

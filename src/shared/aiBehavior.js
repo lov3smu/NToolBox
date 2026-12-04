@@ -127,6 +127,22 @@ export function normalizeMcpToolGrants(value) {
   return result
 }
 
+// run-command 始终逐次确认，不进入长期授权
+export function normalizeToolGrants(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const result = []
+  for (const item of value) {
+    const key = typeof item === 'string' ? item.trim() : ''
+    if (!key || key.length > 200 || key.startsWith('mcp:') || key.startsWith('run-command')) continue
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(key)
+    if (result.length >= AI_TOOL_ALLOWLIST_MAX) break
+  }
+  return result
+}
+
 export function normalizeAiPersona(value) {
   if (typeof value !== 'string') return ''
   return value.trim().slice(0, DEFAULT_AI_PERSONA_MAX_CHARS)

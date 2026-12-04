@@ -102,10 +102,7 @@
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
+import { AppIcon, AppButton, AppInput, AppSelect } from '@/components'
 const databaseStore = inject('database')
 const { operationLogDialog, connections, clearOperationLog, closeOperationLog, loadOperationLog } = databaseStore
 

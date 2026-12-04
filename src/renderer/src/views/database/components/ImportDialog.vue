@@ -111,10 +111,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { DATABASE_IMPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
+import { AppIcon, AppButton, AppSelect, AppCheckbox } from '@/components'
 const databaseStore = inject('database')
 const {
   closeImportDialog,

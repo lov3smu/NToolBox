@@ -183,12 +183,8 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { takeSendResource, useToast } from '@/composables'
-import AppButton from '@/components/AppButton.vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { AppButton, PageLayout, AppSelect, CopyButton, AppInput } from '@/components'
 import { t } from '@/i18n'
-import AppSelect from '@/components/AppSelect.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import AppInput from '@/components/AppInput.vue'
 const { showSuccess, showError, showWarning } = useToast()
 
 const currentTimestamp10 = ref('')

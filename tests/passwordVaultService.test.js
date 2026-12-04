@@ -26,6 +26,7 @@ import {
   deletePasswordEntry,
   deletePasswordGroup,
   getPasswordVaultState,
+  isPasswordVaultUnlocked,
   lockPasswordVault,
   revealPasswordEntry,
   savePasswordEntry,
@@ -312,5 +313,25 @@ describe('password vault service', () => {
 
     const revealed = await revealPasswordEntry('pwd-legacy')
     expect(revealed).toEqual({ success: true, password: 'legacy-secret' })
+  })
+
+  it('locks the vault after 15 minutes without use', async () => {
+    vi.useFakeTimers()
+    try {
+      await unlockPasswordVault(MASTER_PASSWORD)
+      expect(isPasswordVaultUnlocked()).toBe(true)
+
+      vi.advanceTimersByTime(15 * 60 * 1000)
+      expect(isPasswordVaultUnlocked()).toBe(false)
+
+      const state = await getPasswordVaultState()
+      expect(state).toMatchObject({ initialized: true, locked: true, groups: [], entries: [] })
+      expect(await savePasswordEntry({ title: 'Blocked', password: 'x' })).toEqual({
+        success: false,
+        error: 'VAULT_LOCKED'
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

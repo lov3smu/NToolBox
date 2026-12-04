@@ -1,4 +1,6 @@
 import { getStorage } from '../sqlite/index.js'
+import { createWriteQueue, insertStatement, parseJsonObject } from '../sqlite/repositoryKit.js'
+import { TABLE_COLUMNS } from '../sqlite/tableCatalog.js'
 import { t } from '../i18n.js'
 import { log } from '../../utils'
 import {
@@ -12,25 +14,12 @@ import {
 } from '../../../shared/emailTemplates.js'
 import { callMcpTool, findMailDraftTool, findMailSendTool } from '../extensions/mcp.js'
 
-let writeQueue = Promise.resolve()
+const EMAIL_TEMPLATE_COLUMNS = TABLE_COLUMNS.email_templates
 
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function parsePayload(raw) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
+const enqueue = createWriteQueue()
 
 function rowToTemplate(row) {
-  const payload = parsePayload(row.payload)
+  const payload = parseJsonObject(row.payload)
   return {
     ...normalizeEmailTemplate({
       ...payload,
@@ -98,25 +87,21 @@ export async function saveEmailTemplate(input = {}) {
       createdAt: existing?.createdAt || now,
       updatedAt: now
     }
-    await db.run(
-      `INSERT INTO email_templates (id, name, subject, format, created_at, updated_at, payload)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          name = excluded.name,
-          subject = excluded.subject,
-          format = excluded.format,
-          updated_at = excluded.updated_at,
-          payload = excluded.payload`,
-      [
-        template.id,
-        template.name,
-        template.subject,
-        template.format,
-        template.createdAt,
-        template.updatedAt,
-        templatePayload(template)
-      ]
+    const statement = insertStatement(
+      'email_templates',
+      {
+        id: template.id,
+        name: template.name,
+        subject: template.subject,
+        format: template.format,
+        created_at: template.createdAt,
+        updated_at: template.updatedAt,
+        payload: templatePayload(template)
+      },
+      EMAIL_TEMPLATE_COLUMNS,
+      { conflict: 'id', update: ['name', 'subject', 'format', 'updated_at', 'payload'] }
     )
+    await db.run(statement.sql, statement.params)
     log.debug(`邮件模板已保存：${template.id}`)
     return { success: true, template }
   })

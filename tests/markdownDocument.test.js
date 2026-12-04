@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   MARKDOWN_DOCUMENT_LIMITS,
   normalizeRecentDocuments,
+  normalizeRecentFolders,
   splitFrontmatter,
   extractMarkdownOutline
 } from '../src/shared/markdownDocument.js'
@@ -24,6 +25,24 @@ describe('markdown document helpers', () => {
     const many = Array.from({ length: 20 }, (_, index) => ({ path: `/tmp/${index}.md` }))
     expect(normalizeRecentDocuments(many)).toHaveLength(MARKDOWN_DOCUMENT_LIMITS.recentLimit)
     expect(normalizeRecentDocuments('nope')).toEqual([])
+  })
+
+  it('normalizes recent folders with dedupe, fallback names and cap', () => {
+    const result = normalizeRecentFolders([
+      { path: ' /tmp/docs ', name: 'Docs', openedAt: 5 },
+      { path: '/tmp/docs', name: 'dup' },
+      { path: '/tmp/notes' },
+      null,
+      { name: 'no path' }
+    ])
+    expect(result).toEqual([
+      { path: '/tmp/docs', name: 'Docs', openedAt: 5 },
+      { path: '/tmp/notes', name: 'notes', openedAt: 0 }
+    ])
+
+    const many = Array.from({ length: 20 }, (_, index) => ({ path: `/tmp/folder-${index}` }))
+    expect(normalizeRecentFolders(many)).toHaveLength(MARKDOWN_DOCUMENT_LIMITS.folderLimit)
+    expect(normalizeRecentFolders('nope')).toEqual([])
   })
 
   it('splits YAML frontmatter from the body', () => {

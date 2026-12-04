@@ -29,6 +29,14 @@ vi.mock('../src/main/utils/crypto', () => ({
   decrypt: (value) => (value.startsWith('enc:') ? Buffer.from(value.slice(4), 'base64').toString('utf8') : '')
 }))
 
+vi.mock('../src/main/services/sqlite/httpClientRepository.js', () => ({
+  loadHttpClientState: () => Promise.resolve(JSON.parse(JSON.stringify(globalThis.__syncHttpState))),
+  saveHttpClientState: (state) => {
+    globalThis.__syncHttpState = JSON.parse(JSON.stringify(state))
+    return Promise.resolve(true)
+  }
+}))
+
 import {
   clearSync,
   getSyncStatus,
@@ -89,6 +97,27 @@ beforeEach(() => {
   configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-sync-cfg-'))
   syncDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-sync-dir-'))
   globalThis.__syncConfig = createConfig()
+  globalThis.__syncHttpState = {
+    collections: [
+      {
+        id: 'col-local',
+        name: '本地集合',
+        requests: [
+          {
+            id: 'req-local',
+            name: '列表',
+            method: 'GET',
+            url: 'https://api.local/users',
+            headersText: 'Accept: application/json',
+            body: '',
+            timeoutSeconds: 30
+          }
+        ]
+      }
+    ],
+    environments: [{ id: 'env-local', name: '开发', variables: { token: 'http-secret-token' } }],
+    activeEnvironmentId: 'env-local'
+  }
 })
 
 afterEach(() => {
@@ -124,6 +153,7 @@ describe('跨设备同步服务', () => {
     expect(raw).not.toContain('db-secret')
     expect(raw).not.toContain('mcp-secret')
     expect(raw).not.toContain('user:pass')
+    expect(raw).not.toContain('http-secret-token')
     expect(raw).not.toContain('connections')
     expect(raw).not.toContain('scenario_models')
     expect(raw).not.toContain('/home/user/scripts')
@@ -132,6 +162,8 @@ describe('跨设备同步服务', () => {
     expect(parsed.ok).toBe(true)
     expect(parsed.snapshot.sections.appearance.values.theme).toBe('system')
     expect(parsed.snapshot.sections.ai.values.keys).toBeUndefined()
+    expect(parsed.snapshot.sections.http.values.collections[0].name).toBe('本地集合')
+    expect(parsed.snapshot.sections.http.values.environments).toBeUndefined()
     expect((await getSyncStatus()).lastSyncAt).toBeTruthy()
   })
 
@@ -186,6 +218,50 @@ describe('跨设备同步服务', () => {
     expect(result.pushed).toContain('appearance')
     expect(result.applied).toEqual([])
     expect(readSyncFile().sections.appearance.values.theme).toBe('dark')
+  })
+
+  it('同步 HTTP 集合，应用远端时保留本机环境变量并重建 id', async () => {
+    await setSyncDirectory(syncDir)
+    await syncNow()
+
+    globalThis.__syncHttpState.collections.push({ id: 'col-new', name: '新增', requests: [] })
+    const pushed = await syncNow()
+    expect(pushed.success).toBe(true)
+    expect(pushed.pushed).toContain('http')
+    expect(readSyncFile().sections.http.values.collections).toHaveLength(2)
+
+    const snapshot = readSyncFile()
+    snapshot.sections.http = {
+      updated_at: Date.now() + 600000,
+      values: {
+        collections: [
+          {
+            name: '远端集合',
+            requests: [
+              {
+                name: '远端请求',
+                method: 'POST',
+                url: 'https://remote.test/items',
+                headersText: '',
+                body: '{}',
+                timeoutSeconds: 9
+              }
+            ]
+          }
+        ]
+      }
+    }
+    writeSyncFile(snapshot)
+
+    const applied = await syncNow()
+    expect(applied.success).toBe(true)
+    expect(applied.applied).toContain('http')
+    expect(globalThis.__syncHttpState.collections).toHaveLength(1)
+    expect(globalThis.__syncHttpState.collections[0].name).toBe('远端集合')
+    expect(globalThis.__syncHttpState.collections[0].id).not.toBe('col-new')
+    expect(globalThis.__syncHttpState.collections[0].requests[0].id).toBeTruthy()
+    expect(globalThis.__syncHttpState.environments[0].variables.token).toBe('http-secret-token')
+    expect(globalThis.__syncHttpState.activeEnvironmentId).toBe('env-local')
   })
 
   it('两端都修改时按较新修改合并并报告冲突', async () => {

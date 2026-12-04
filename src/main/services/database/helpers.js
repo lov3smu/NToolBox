@@ -1,6 +1,7 @@
 import { t } from '../i18n.js'
 import { recordDbOperation } from './dbAuditLog.js'
 import { isWriteSqlStatement, maskSqlForAnalysis, redactSqlLiterals } from '../../../shared/sqlStatements.js'
+import { capResultRows } from '../../../shared/databaseClient.js'
 import { getDialect } from './engines/dialect.js'
 
 export const DEFAULT_LIMIT = 1000
@@ -118,13 +119,15 @@ export function addLimitToQuery(sql, limit) {
 
 export function normalizeResult(rows, fields, duration) {
   if (Array.isArray(rows)) {
+    const capped = capResultRows(rows)
     return {
       success: true,
-      rows,
+      rows: capped.rows,
       fields: normalizeFields(fields),
       duration,
-      rowCount: rows.length,
-      isSelect: true
+      rowCount: capped.rows.length,
+      isSelect: true,
+      ...(capped.truncated ? { truncated: true, fetchedRows: capped.fetchedRows } : {})
     }
   }
 

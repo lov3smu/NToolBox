@@ -80,6 +80,28 @@ describe('跨设备同步契约', () => {
     expect(sections.memory.auto_capture).toBe(true)
   })
 
+  it('同步工作台布局与 Recipe 链', () => {
+    const config = createConfig()
+    config.app.pinned_tools = ['/database', '/chat', '/settings', 'junk']
+    config.app.recent_tools_limit = 6
+    config.recipes = [
+      { id: 'r1', name: '清洗', steps: [{ type: 'text', operation: 'upper' }], createdAt: 1, updatedAt: 2 }
+    ]
+
+    const sections = extractSyncSections(config)
+    expect(sections.workspace).toEqual({ pinned_tools: ['/database', '/chat'], recent_tools_limit: 6 })
+    expect(sections.recipes.items).toHaveLength(1)
+
+    const patch = buildSyncPatch({
+      workspace: { pinned_tools: ['/chat'], recent_tools_limit: 99 },
+      recipes: { items: config.recipes }
+    })
+    expect(patch.app).toEqual({ pinned_tools: ['/chat'], recent_tools_limit: 8 })
+    expect(patch.recipes[0].id).toBe('r1')
+
+    expect(buildSyncPatch({ recipes: { items: [] } }).recipes).toEqual([])
+  })
+
   it('同步 ai.retry 与 ai.usage 时只保留白名单字段', () => {
     const config = createConfig()
     config.ai.retry = { attempts: 2, base_delay_ms: 800, secret: 'x' }
@@ -113,6 +135,20 @@ describe('跨设备同步契约', () => {
     expect(patch.network).toEqual({ market_sources: { clawhub: 'https://a.example.com' } })
     expect(patch.unknown_section).toBeUndefined()
     expect(patch.connections).toBeUndefined()
+    expect(buildSyncPatch({ http: { collections: [{ name: 'A', requests: [] }] } }).http).toBeUndefined()
+  })
+
+  it('快照中的 HTTP 分区可往返解析', () => {
+    const snapshot = buildSyncSnapshot({
+      sections: {
+        ...section('http', { collections: [{ name: 'A', requests: [] }] }, 30)
+      },
+      device: { id: 'dev-1', name: '办公机' },
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    })
+    const parsed = parseSyncSnapshot(JSON.stringify(snapshot))
+    expect(parsed.ok).toBe(true)
+    expect(parsed.snapshot.sections.http.values.collections[0].name).toBe('A')
   })
 
   it('快照可往返解析，并忽略未知分区', () => {

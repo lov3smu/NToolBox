@@ -240,14 +240,16 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import PageLayout from '@/layouts/PageLayout.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import CopyButton from '@/components/CopyButton.vue'
+import {
+  PageLayout,
+  MessageDialog,
+  AppButton,
+  AppIcon,
+  AppInput,
+  AppSelect,
+  AppTextarea,
+  CopyButton
+} from '@/components'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 import {

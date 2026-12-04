@@ -13,6 +13,17 @@ import { buildColumnDefinition } from './tableData.js'
 import { capabilityError, engineOf } from './engines/index.js'
 import { loadEngineColumns } from './engines/tableData.js'
 import {
+  getJdbcObjectDefinition,
+  getJdbcTableMeta,
+  listJdbcDatabases,
+  listJdbcTables,
+  queryJdbcConnectionInfo,
+  queryJdbcDatabaseInfo,
+  queryJdbcObjects,
+  queryJdbcTableDetails,
+  queryJdbcTableInfoRow
+} from './engines/jdbc.js'
+import {
   getPostgresErData,
   getPostgresObjectDefinition,
   getPostgresTableMeta,
@@ -47,6 +58,9 @@ export async function queryDatabases(name) {
     if (engineOf(entry) === 'sqlite') {
       return { success: true, databases: listSqliteDatabases(entry) }
     }
+    if (engineOf(entry) === 'jdbc') {
+      return { success: true, databases: await listJdbcDatabases(entry) }
+    }
     conn = await entry.pool.getConnection()
     const [rows] = await conn.query('SHOW DATABASES')
     const databases = rows.map((row) => row.Database)
@@ -70,6 +84,10 @@ export async function queryTables(name, database) {
     }
     if (engineOf(entry) === 'sqlite') {
       const result = listSqliteTables(entry)
+      return { success: true, tables: result.tables, details: result.details }
+    }
+    if (engineOf(entry) === 'jdbc') {
+      const result = await listJdbcTables(entry, database)
       return { success: true, tables: result.tables, details: result.details }
     }
     conn = await entry.pool.getConnection()
@@ -135,6 +153,9 @@ export async function getTableMeta(name, database, tableName) {
     }
     if (engineOf(entry) === 'sqlite') {
       return { success: true, ...(await getSqliteTableMeta(entry, database, tableName)) }
+    }
+    if (engineOf(entry) === 'jdbc') {
+      return { success: true, ...(await getJdbcTableMeta(entry, database, tableName)) }
     }
     conn = await entry.pool.getConnection()
 
@@ -499,6 +520,7 @@ export async function queryObjects(name, database, keyword = '') {
     const entry = getEntry(name)
     if (engineOf(entry) === 'postgres') return await queryPostgresObjects(entry, database, keyword)
     if (engineOf(entry) === 'sqlite') return await querySqliteObjects(entry, database, keyword)
+    if (engineOf(entry) === 'jdbc') return await queryJdbcObjects(entry, database, keyword)
     conn = await entry.pool.getConnection()
     const pattern = `%${escapeLikePattern(keyword)}%`
     const hasKeyword = Boolean(keyword)
@@ -612,6 +634,7 @@ export async function getObjectDefinition(name, database, type, objectName) {
     const entry = getEntry(name)
     if (engineOf(entry) === 'postgres') return await getPostgresObjectDefinition(entry, database, type, objectName)
     if (engineOf(entry) === 'sqlite') return await getSqliteObjectDefinition(entry, database, type, objectName)
+    if (engineOf(entry) === 'jdbc') return getJdbcObjectDefinition(type, objectName)
 
     const statement = OBJECT_DDL_STATEMENTS[type]
     if (!statement) {
@@ -645,6 +668,7 @@ export async function getErData(name, database, limit = 200) {
     const entry = getEntry(name)
     if (engineOf(entry) === 'postgres') return await getPostgresErData(entry, database, limit)
     if (engineOf(entry) === 'sqlite') return await getSqliteErData(entry, database, limit)
+    if (engineOf(entry) !== 'mysql') return capabilityError()
     conn = await entry.pool.getConnection()
 
     const tableLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 200, 1), 1000)
@@ -714,6 +738,9 @@ export async function getConnectionInfo(name) {
     if (engine === 'sqlite') {
       return { success: true, info: querySqliteConnectionInfo(entry) }
     }
+    if (engine === 'jdbc') {
+      return { success: true, info: queryJdbcConnectionInfo(entry) }
+    }
     conn = await entry.pool.getConnection()
     const [rows] = await conn.query(
       'SELECT VERSION() AS version, @@character_set_server AS charset, @@collation_server AS collation, @@session.auto_increment_increment AS autoIncrementIncrement'
@@ -738,6 +765,9 @@ export async function getDatabaseInfo(name, database) {
     if (engine === 'sqlite') {
       return { success: true, info: querySqliteDatabaseInfo(entry) }
     }
+    if (engine === 'jdbc') {
+      return { success: true, info: queryJdbcDatabaseInfo(entry, database) }
+    }
     conn = await entry.pool.getConnection()
     const [rows] = await conn.query(
       `SELECT SCHEMA_NAME AS name, DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
@@ -760,6 +790,7 @@ export async function getTableDetails(name, database) {
     const engine = engineOf(entry)
     if (engine === 'postgres') return { success: true, details: await queryPostgresTableDetails(entry, database) }
     if (engine === 'sqlite') return { success: true, details: querySqliteTableDetails(entry) }
+    if (engine === 'jdbc') return { success: true, details: queryJdbcTableDetails(entry) }
     conn = await entry.pool.getConnection()
     const [rows] = await conn.query(
       `SELECT TABLE_NAME AS name, TABLE_ROWS AS rows, DATA_LENGTH + INDEX_LENGTH AS dataSize,
@@ -787,6 +818,7 @@ export async function getTableInfo(name, database, tableName) {
       return { success: true, info: await queryPostgresTableInfoRow(entry, database, tableName) }
     }
     if (engine === 'sqlite') return { success: true, info: querySqliteTableInfoRow(entry, database, tableName) }
+    if (engine === 'jdbc') return { success: true, info: await queryJdbcTableInfoRow(entry, database, tableName) }
     conn = await entry.pool.getConnection()
     const [rows] = await conn.query(
       `SELECT TABLE_NAME, TABLE_ROWS, ENGINE, AUTO_INCREMENT, ROW_FORMAT, TABLE_COLLATION, CREATE_TIME,

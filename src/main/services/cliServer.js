@@ -3,16 +3,23 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { buildConnectionConfig } from '../../shared/databaseConnection.js'
 import { INLINE_AI_ACTIONS, INLINE_AI_MAX_CHARS } from '../../shared/inlineAi.js'
 import { IPC_EVENTS } from '../../shared/ipc.js'
 import { tools as navTools } from '../../shared/navTools.js'
+import {
+  RECIPE_ERROR_LABELS,
+  RECIPE_LIMITS,
+  normalizeRecipeSteps,
+  normalizeRecipes,
+  recipeStepLabel
+} from '../../shared/recipes.js'
 import { log } from '../utils/index.js'
 import { getMainWindow } from '../windows/index.js'
 import { runInlineAi } from './ai/inline.js'
+import { runRecipeWithAi } from './ai/recipeRunner.js'
 import { getConfig } from './config.js'
 import { exportTableData, exportTableToFile } from './database/export.js'
-import { createConnection, isConnectionActive } from './database/index.js'
+import { ensureReadOnlyConnection, prepareConnectionSkillParams } from './database/readOnlyConnection.js'
 import { executeSkill } from './extensions/skills.js'
 import { t } from './i18n.js'
 
@@ -27,6 +34,7 @@ const MAX_TEXT_LENGTH = 200000
 const DB_ACTIONS = ['databases', 'tables', 'query', 'schema', 'export']
 const SCHEMA_ACTIONS = ['describe', 'show_create', 'show_indexes', 'show_columns']
 const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown']
+const RECIPE_ACTIONS = ['list', 'run', 'steps']
 const CONNECTION_SKILLS = new Set(['db-query', 'db-schema'])
 const CURRENT_UID = typeof process.getuid === 'function' ? process.getuid() : null
 
@@ -40,6 +48,7 @@ export const CLI_COMMANDS = Object.freeze([
   'json',
   'db',
   'sql-template',
+  'recipe',
   'ai',
   'open'
 ])
@@ -324,6 +333,23 @@ export function normalizeCliCommand(cmd, args) {
       return invalidValue('action', ['list', 'generate'])
     }
 
+    case 'recipe': {
+      const action = readString(input, 'action', { required: true })
+      if (action.error) return { ok: false, error: action.error }
+      if (!RECIPE_ACTIONS.includes(action.value)) return invalidValue('action', RECIPE_ACTIONS)
+      if (action.value === 'list') return { ok: true, kind: 'recipe-list' }
+      const text = readString(input, 'text', { max: RECIPE_LIMITS.textLength })
+      if (text.error) return { ok: false, error: text.error }
+      if (action.value === 'steps') {
+        const steps = normalizeRecipeSteps(input.steps)
+        if (!steps.length) return { ok: false, error: t('缺少必填参数：{p0}', { p0: 'steps' }) }
+        return { ok: true, kind: 'recipe-steps', steps, text: text.value || '' }
+      }
+      const name = readString(input, 'name', { required: true })
+      if (name.error) return { ok: false, error: name.error }
+      return { ok: true, kind: 'recipe-run', name: name.value, text: text.value || '' }
+    }
+
     case 'ai': {
       const action = readString(input, 'action', { required: true })
       if (action.error) return { ok: false, error: action.error }
@@ -384,29 +410,6 @@ async function openTool(targetPath) {
   return { ok: true, content: t('已在 NToolBox 中打开：{p0}', { p0: targetPath }), metadata: { path: targetPath } }
 }
 
-// CLI 的数据库命令允许按名称直接使用已保存的连接：未激活时建立只读连接，
-// 避免必须在界面上先手动连接；可写连接只来自用户自己在应用中建立的会话。
-const connecting = new Map()
-
-async function ensureReadOnlyConnection(name) {
-  if (typeof name !== 'string' || !name.trim()) {
-    return { ok: false, error: t('缺少必填参数：{p0}', { p0: 'connection' }) }
-  }
-  if (isConnectionActive(name)) return { ok: true, saved: null }
-  const saved = (getConfig().database?.connections || []).find((item) => item?.name === name)
-  if (!saved) return { ok: false, error: t('未找到数据库连接：{p0}', { p0: name }) }
-
-  if (!connecting.has(name)) {
-    const task = createConnection(name, buildConnectionConfig(saved, { forceReadOnly: true }))
-      .catch((error) => ({ success: false, error: error.message }))
-      .finally(() => connecting.delete(name))
-    connecting.set(name, task)
-  }
-  const result = await connecting.get(name)
-  if (!result?.success) return { ok: false, error: result?.error || t('数据库连接失败') }
-  return { ok: true, saved }
-}
-
 function exportDatabaseOf(params, saved) {
   if (params.database) return params.database
   // SQLite 的库名就是文件名，未显式传数据库时按保存的连接推导
@@ -453,18 +456,80 @@ async function executeDbExport(params) {
   }
 }
 
+function recipeSummary(recipe) {
+  return recipe.steps
+    .map((step) => recipeStepLabel(step))
+    .filter(Boolean)
+    .join(' → ')
+}
+
+function listRecipes() {
+  const recipes = normalizeRecipes(getConfig().recipes)
+  if (!recipes.length) {
+    return { ok: true, content: t('还没有 Recipe，可在「Recipe 链」页面创建'), metadata: { recipes: [] } }
+  }
+  const lines = recipes.map((recipe) => {
+    const label = recipe.name || t('未命名 Recipe')
+    return `${label}\t${recipe.id}\t${recipeSummary(recipe)}`
+  })
+  return {
+    ok: true,
+    content: lines.join('\n'),
+    metadata: {
+      recipes: recipes.map((recipe) => ({
+        id: recipe.id,
+        name: recipe.name,
+        steps: recipe.steps,
+        updatedAt: recipe.updatedAt
+      }))
+    }
+  }
+}
+
+async function executeRecipe(recipe, text) {
+  const result = await runRecipeWithAi(recipe.steps, text)
+  if (!result.ok) {
+    const failed = result.steps[result.steps.length - 1]
+    const label = t(RECIPE_ERROR_LABELS[result.error] || result.error)
+    const reason = result.errorText ? `${label}：${result.errorText}` : label
+    return {
+      ok: false,
+      error: t('Recipe 执行失败（第 {p0} 步 {p1}）：{p2}', {
+        p0: result.stepIndex + 1,
+        p1: failed?.label || '',
+        p2: reason
+      })
+    }
+  }
+  return {
+    ok: true,
+    content: result.value,
+    metadata: {
+      recipe: { id: recipe.id, name: recipe.name },
+      steps: result.steps.map((step) => ({ label: step.label, ok: step.ok }))
+    }
+  }
+}
+
 async function executeCommand(command) {
   if (command.kind === 'status') return statusResponse()
   if (command.kind === 'db-export') return executeDbExport(command.params)
+  if (command.kind === 'recipe-list') return listRecipes()
+  if (command.kind === 'recipe-steps') {
+    return executeRecipe({ id: '', name: '', steps: command.steps }, command.text)
+  }
+  if (command.kind === 'recipe-run') {
+    const recipes = normalizeRecipes(getConfig().recipes)
+    const matches = recipes
+      .filter((recipe) => recipe.id === command.name || recipe.name === command.name)
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+    if (!matches.length) return { ok: false, error: t('未找到 Recipe：{p0}', { p0: command.name }) }
+    return executeRecipe(matches[0], command.text)
+  }
   if (command.kind === 'skill') {
     if (CONNECTION_SKILLS.has(command.skill)) {
-      const connection = await ensureReadOnlyConnection(command.params.connection_name)
-      if (!connection.ok) return { ok: false, error: connection.error }
-      // SQLite 的库名就是文件名，未显式传 --database 时按保存的连接推导
-      if (command.skill === 'db-schema' && !command.params.database && connection.saved?.engine === 'sqlite') {
-        const filePath = String(connection.saved.filePath || '').trim()
-        if (filePath) command.params.database = path.basename(filePath)
-      }
+      const prepared = await prepareConnectionSkillParams(command.skill, command.params)
+      if (!prepared.ok) return { ok: false, error: prepared.error }
     }
     return toResponse(await executeSkill(command.skill, command.params))
   }
@@ -681,6 +746,16 @@ export async function startCliServer(options = {}) {
   cleanupStaleServiceFiles(serviceDir)
   log.info(`CLI 伴生服务已启动：127.0.0.1:${port}`)
   return info
+}
+
+export function getCliServerStatus() {
+  let port = 0
+  try {
+    port = server?.address()?.port || 0
+  } catch {
+    // 服务关闭过程中 address() 可能抛错，按未监听处理
+  }
+  return { running: Boolean(server), port }
 }
 
 export function stopCliServer() {

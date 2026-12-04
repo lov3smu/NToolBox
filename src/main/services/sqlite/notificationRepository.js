@@ -1,25 +1,20 @@
 import { getStorage } from './index.js'
+import {
+  clampLimit,
+  countRows,
+  createWriteQueue,
+  insertStatement,
+  makeId,
+  queryPage,
+  retentionStatement
+} from './repositoryKit.js'
+import { TABLE_COLUMNS } from './tableCatalog.js'
 
 const MAX_PAGE_SIZE = 100
 const RETENTION_COUNT = 200
+const NOTIFICATION_COLUMNS = TABLE_COLUMNS.notifications
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function clampLimit(value, fallback = 30) {
-  const size = Math.floor(Number(value))
-  if (!Number.isFinite(size) || size <= 0) return fallback
-  return Math.min(size, MAX_PAGE_SIZE)
-}
-
-function makeId() {
-  return `ntf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
-}
+const enqueue = createWriteQueue()
 
 function rowToNotification(row) {
   return {
@@ -38,9 +33,8 @@ function rowToNotification(row) {
 export async function addNotification(entry) {
   if (!entry || typeof entry !== 'object') return null
   const now = Date.now()
-  const id = String(entry.id || makeId())
   const record = {
-    id,
+    id: String(entry.id || makeId('ntf')),
     kind: String(entry.kind || '').slice(0, 60),
     level: String(entry.level || 'info'),
     title: String(entry.title || '').slice(0, 200),
@@ -52,53 +46,34 @@ export async function addNotification(entry) {
   }
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(
-      `INSERT INTO notifications (id, kind, level, title, body, target, read, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        record.id,
-        record.kind,
-        record.level,
-        record.title,
-        record.body,
-        record.target,
-        record.read,
-        record.created_at,
-        record.updated_at
-      ]
-    )
-    await db.run(
-      `DELETE FROM notifications WHERE id NOT IN (
-        SELECT id FROM notifications ORDER BY created_at DESC, id DESC LIMIT ?
-      )`,
-      [RETENTION_COUNT]
-    )
+    const statement = insertStatement('notifications', record, NOTIFICATION_COLUMNS)
+    await db.run(statement.sql, statement.params)
+    const prune = retentionStatement('notifications', { orderBy: 'created_at DESC, id DESC', limit: RETENTION_COUNT })
+    await db.run(prune.sql, prune.params)
     return rowToNotification(record)
   })
 }
 
 export async function listNotifications({ limit, offset } = {}) {
   const db = await getStorage()
-  const size = clampLimit(limit)
+  const size = clampLimit(limit, 30, MAX_PAGE_SIZE)
   const start = Math.max(0, Math.floor(Number(offset)) || 0)
-  const [countRow, unreadRow, rows] = await Promise.all([
-    db.get('SELECT COUNT(*) AS total FROM notifications', []),
-    db.get('SELECT COUNT(*) AS unread FROM notifications WHERE read = 0', []),
-    db.all('SELECT * FROM notifications ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?', [size, start])
+  const [page, unread] = await Promise.all([
+    queryPage(db, {
+      table: 'notifications',
+      orderBy: 'created_at DESC, id DESC',
+      size,
+      start,
+      mapRow: rowToNotification
+    }),
+    countRows(db, 'notifications', 'WHERE read = 0')
   ])
-  const total = Number(countRow?.total) || 0
-  return {
-    items: rows.map(rowToNotification),
-    total,
-    unread: Number(unreadRow?.unread) || 0,
-    hasMore: start + rows.length < total
-  }
+  return { items: page.items, total: page.total, unread, hasMore: page.hasMore }
 }
 
 export async function unreadNotificationCount() {
   const db = await getStorage()
-  const row = await db.get('SELECT COUNT(*) AS unread FROM notifications WHERE read = 0', [])
-  return Number(row?.unread) || 0
+  return countRows(db, 'notifications', 'WHERE read = 0')
 }
 
 export async function markNotificationsRead(ids) {

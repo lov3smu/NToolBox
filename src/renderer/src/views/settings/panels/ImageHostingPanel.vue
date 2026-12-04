@@ -3,5 +3,5 @@
 </template>
 
 <script setup>
-import ImageHostSettingsPanel from '@/components/settings/ImageHostSettingsPanel.vue'
+import { ImageHostSettingsPanel } from '@/components'
 </script>

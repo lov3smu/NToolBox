@@ -41,6 +41,10 @@ const markup = computed(() => ENGINE_LOGOS[normalizedEngine.value])
   color: var(--db-engine-sqlite);
 }
 
+.engine-logo.is-jdbc {
+  color: var(--db-engine-jdbc);
+}
+
 .engine-logo.is-xl {
   width: 40px;
   height: 40px;
