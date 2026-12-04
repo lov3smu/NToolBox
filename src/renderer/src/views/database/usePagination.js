@@ -65,6 +65,7 @@ export function createPagination(state, api) {
         error: null,
         canceled: false,
         rowCount: cachedPage.rows.length,
+        truncated: false,
         currentPage: page,
         jumpPage: page
       })
@@ -112,6 +113,7 @@ export function createPagination(state, api) {
         canceled: result.canceled,
         duration,
         rowCount: result.rowCount || 0,
+        truncated: Boolean(result.truncated),
         currentPage: page,
         jumpPage: page
       })

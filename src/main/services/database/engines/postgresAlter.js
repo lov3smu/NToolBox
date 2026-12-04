@@ -1,10 +1,10 @@
 import { t } from '../../i18n.js'
+import { isValidFkAction } from '../../../../shared/databaseTableDesign.js'
 import { getDialect } from './dialect.js'
 
 const IDENT = getDialect('postgres')
 
 const PG_TYPE_PATTERN = /^[A-Za-z0-9_.\s(),[\]]+$/
-const PG_FK_ACTIONS = new Set(['CASCADE', 'SET NULL', 'RESTRICT', 'NO ACTION', 'SET DEFAULT'])
 
 function assertPgIdentifier(value, label) {
   const name = String(value || '').trim()
@@ -35,7 +35,7 @@ function assertPgFkAction(value, label) {
     .trim()
     .toUpperCase()
   if (!action) return ''
-  if (!PG_FK_ACTIONS.has(action)) {
+  if (!isValidFkAction(action)) {
     throw new Error(t('{p0}不合法: {p1}', { p0: label, p1: value }))
   }
   return action

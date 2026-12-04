@@ -105,10 +105,7 @@ import { t } from '@/i18n'
 import ConnectionTreeItem from './ConnectionTreeItem.vue'
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import { AppIcon, AppButton, AppInput, EmptyState } from '@/components'
 const databaseStore = inject('database')
 const {
   connectionDatabases,

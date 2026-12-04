@@ -104,23 +104,26 @@ export function useDatabase(appConfig) {
     createAdvanced(state, api, { historyLimit: queryHistoryLimit })
   )
 
-  function saveTabsBeforeUnload() {
+  function saveStateBeforeUnload() {
     api.saveTabs()
+    api.saveSidebarWorkspace()
   }
 
   onMounted(async () => {
     window.addEventListener('keydown', api.handleKeyDown)
     window.addEventListener('click', api.hideMenus)
-    window.addEventListener('beforeunload', saveTabsBeforeUnload)
+    window.addEventListener('beforeunload', saveStateBeforeUnload)
     await api.loadConnections()
+    await api.restoreSidebarWorkspace()
     await api.restoreTabs()
   })
 
   onUnmounted(() => {
     window.removeEventListener('keydown', api.handleKeyDown)
     window.removeEventListener('click', api.hideMenus)
-    window.removeEventListener('beforeunload', saveTabsBeforeUnload)
+    window.removeEventListener('beforeunload', saveStateBeforeUnload)
     api.saveTabs()
+    api.saveSidebarWorkspace()
   })
 
   async function connectSavedConnection(name) {

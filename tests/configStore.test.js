@@ -179,7 +179,29 @@ describe('config secret storage', () => {
     expect(getConfig().extensions.mcp_servers[1].headers.Authorization).toBe('Bearer abc')
   })
 
-  it('keeps the plaintext values in memory after saving', async () => {
+  it('masks proxy credentials for the renderer and encrypts them at rest', async () => {
+    const proxyUrl = 'http://proxy-user:proxy-secret@proxy.example.com:7890'
+    await seedConfig({
+      config_version: 3,
+      network: { proxy: { mode: 'manual', url: proxyUrl, bypass: '<local>' } }
+    })
+    await loadConfig()
+
+    expect(getConfig().network.proxy.url).toBe(proxyUrl)
+    const publicUrl = getPublicConfig().network.proxy.url
+    expect(publicUrl).toContain(SECRET_MASK)
+    expect(publicUrl).not.toContain('proxy-secret')
+
+    await expect(saveConfig({ network: getPublicConfig().network })).resolves.toBe(true)
+
+    const disk = readDisk()
+    expect(disk.network.proxy.url.startsWith('enc:')).toBe(true)
+    expect(decode(disk.network.proxy.url)).toContain('proxy-secret')
+    expect(getConfig().network.proxy.url).toContain('proxy-secret')
+    expect(getPublicConfig().network.proxy.url).toContain(SECRET_MASK)
+  })
+
+  it('keeps plaintext values in memory after saving', async () => {
     await seedConfig()
     await loadConfig()
     await saveConfig({ appearance: { theme: 'dark' } })

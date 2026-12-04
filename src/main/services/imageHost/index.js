@@ -5,6 +5,7 @@ import { getConfig, saveConfig } from '../config.js'
 import { log } from '../../utils/index.js'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { isImagePathGranted } from '../imageAccess.js'
+import { emitAutomationEvent } from '../automation/index.js'
 import {
   getImageHostMaxFileSize,
   getMissingRequiredFields,
@@ -144,6 +145,18 @@ function createHistoryRecord(file, providerId, providerName, url) {
   }
 }
 
+function emitUploadEvents(records) {
+  for (const record of records.slice(0, 20)) {
+    void emitAutomationEvent('upload.done', {
+      text: record.url,
+      url: record.url,
+      name: record.name,
+      provider: record.providerName || record.provider,
+      size: record.size
+    })
+  }
+}
+
 async function uploadPreparedFile(file, context) {
   const { meta, providerSettings, settings } = context
   const { url, key } = await uploadToProvider({
@@ -231,6 +244,7 @@ export async function uploadImagePaths(paths) {
   const history = await commitHistory(records, context.settings.historyLimit)
   const successCount = records.length
   const failedCount = results.length - successCount
+  emitUploadEvents(records)
 
   if (results.length > 0) {
     void notify('upload_done', {
@@ -287,6 +301,7 @@ export async function uploadImageBuffer({ buffer, name, mime }) {
     const file = { filePath: fileName, name: fileName, mime: fileMime, size: data.length, buffer: data }
     const { result, record } = await uploadPreparedFile(file, context)
     const history = await commitHistory([record], context.settings.historyLimit)
+    emitUploadEvents([record])
     void notify('upload_done', { title: t('上传完成'), body: t('图片已上传到图床') })
     return { success: true, results: [result], history, error: '' }
   } catch (error) {

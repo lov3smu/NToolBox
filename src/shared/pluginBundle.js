@@ -11,6 +11,18 @@ export const PLUGIN_COMMAND_ID_PATTERN = PLUGIN_NAME_PATTERN
 
 export const PLUGIN_COMMAND_ACTIONS = Object.freeze(['navigate', 'settings', 'send'])
 
+export const PLUGIN_API_VERSION = 1
+
+export const PLUGIN_PERMISSIONS = Object.freeze([
+  { id: 'skills', label: '运行插件技能', risk: 'medium' },
+  { id: 'connectors', label: '连接外部 MCP 服务', risk: 'high' },
+  { id: 'commands', label: '注册命令与快捷动作', risk: 'low' },
+  { id: 'templates', label: '注入模板', risk: 'low' },
+  { id: 'sandbox', label: '执行声明式沙箱动作', risk: 'medium' }
+])
+
+const PLUGIN_PERMISSION_IDS = new Set(PLUGIN_PERMISSIONS.map((permission) => permission.id))
+
 const MAX_SKILLS = 32
 const MAX_CONNECTORS = 16
 const MAX_COMMANDS = 32
@@ -89,6 +101,24 @@ function normalizeRelativePath(value) {
   return parts.join('/')
 }
 
+function normalizePluginPermissions(raw, used) {
+  if (raw === undefined || raw === null) return { permissions: used }
+  if (!Array.isArray(raw)) return { error: 'plugin.json 的 permissions 字段必须是数组' }
+  const permissions = []
+  for (const item of raw) {
+    const id = cleanText(item, 32).toLowerCase()
+    if (!id) continue
+    if (!PLUGIN_PERMISSION_IDS.has(id)) return { error: `未知的插件权限：${id}` }
+    if (!permissions.includes(id)) permissions.push(id)
+  }
+  const missing = used.find((id) => !permissions.includes(id))
+  if (missing) {
+    const label = PLUGIN_PERMISSIONS.find((permission) => permission.id === missing)?.label || missing
+    return { error: `插件包含需要使用「${label}」的内容，请在 permissions 中声明 ${missing}` }
+  }
+  return { permissions }
+}
+
 export function normalizePluginManifest(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'plugin.json 格式无效' }
@@ -102,6 +132,20 @@ export function normalizePluginManifest(raw) {
   const version = typeof raw.version === 'string' ? raw.version.trim() : ''
   if (version && !/^[0-9a-zA-Z][0-9a-zA-Z._+-]{0,31}$/.test(version)) {
     return { error: 'plugin.json 的 version 字段无效' }
+  }
+
+  let apiVersion = PLUGIN_API_VERSION
+  if (raw.apiVersion !== undefined && raw.apiVersion !== null && raw.apiVersion !== '') {
+    const parsed = Number(raw.apiVersion)
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      return { error: 'plugin.json 的 apiVersion 字段无效' }
+    }
+    if (parsed > PLUGIN_API_VERSION) {
+      return {
+        error: `插件需要插件 API v${parsed}，当前 NToolBox 仅支持 v${PLUGIN_API_VERSION}，请升级应用后再安装`
+      }
+    }
+    apiVersion = parsed
   }
 
   const rawSkills = Array.isArray(raw.skills) ? raw.skills : []
@@ -171,6 +215,17 @@ export function normalizePluginManifest(raw) {
   }
   const sandbox = sandboxResult.sandbox
 
+  const usedPermissions = []
+  if (skills.length) usedPermissions.push('skills')
+  if (connectors.length) usedPermissions.push('connectors')
+  if (commands.length) usedPermissions.push('commands')
+  if (templates.length) usedPermissions.push('templates')
+  if (sandbox.actions.length) usedPermissions.push('sandbox')
+  const permissionResult = normalizePluginPermissions(raw.permissions, usedPermissions)
+  if (permissionResult.error) {
+    return { error: permissionResult.error }
+  }
+
   if (!skills.length && !connectors.length && !commands.length && !templates.length && !sandbox.actions.length) {
     return { error: '插件至少需要包含一个技能、连接器、命令、模板或沙箱动作' }
   }
@@ -178,5 +233,19 @@ export function normalizePluginManifest(raw) {
   const description = typeof raw.description === 'string' ? raw.description.trim().slice(0, 500) : ''
   const author = typeof raw.author === 'string' ? raw.author.trim().slice(0, 100) : ''
 
-  return { manifest: { name, version, description, author, skills, connectors, commands, templates, sandbox } }
+  return {
+    manifest: {
+      name,
+      version,
+      apiVersion,
+      description,
+      author,
+      permissions: permissionResult.permissions,
+      skills,
+      connectors,
+      commands,
+      templates,
+      sandbox
+    }
+  }
 }

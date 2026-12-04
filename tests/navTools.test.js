@@ -7,7 +7,7 @@ describe('pinned tools', () => {
     expect(isPinnableTool(getToolByPath('/'))).toBe(false)
     expect(isPinnableTool(getToolByPath('/settings'))).toBe(false)
     expect(isPinnableTool(getToolByPath('/market'))).toBe(false)
-    expect(isPinnableTool(getToolByPath('/memory'))).toBe(false)
+    expect(isPinnableTool(getToolByPath('/memory'))).toBe(true)
     expect(isPinnableTool(getToolByPath('/nope'))).toBe(false)
   })
 

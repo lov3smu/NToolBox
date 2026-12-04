@@ -118,6 +118,7 @@ export default {
   上一步: 'Back',
   下一步: 'Next',
   图片预览: 'Image preview',
+  '超出存储上限，附件内容未保存': 'Attachment content was omitted to limit storage size',
   关闭预览: 'Close preview',
   点击预览: 'Click to preview',
   双击切换原始大小: 'Double-click to toggle actual size',

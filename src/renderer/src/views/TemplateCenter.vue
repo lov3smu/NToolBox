@@ -632,882 +632,110 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import PageLayout from '@/layouts/PageLayout.vue'
 import {
-  activityRecord,
-  dbToolsState,
-  draftList,
-  draftRemove,
-  draftSave,
-  emailTemplateDraftSupport,
-  emailTemplateRemove,
-  emailTemplateSave,
-  emailTemplateSaveDraft,
-  emailTemplateSend,
-  emailTemplateSendSupport,
-  emailTemplatesList,
-  pluginsList,
-  sqlTemplateExport,
-  sqlTemplateImport,
-  sqlTemplateInfer,
-  sqlTemplateLearn,
-  sqlTemplateRemove,
-  sqlTemplateSetStatus,
-  sqlTemplatesList
-} from '@/api'
-import { sendResourceTo, useToast } from '@/composables'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import EmailBodyEditor from '@/components/EmailBodyEditor.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import ModalLayer from '@/components/ModalLayer.vue'
-import OverflowMenu from '@/components/OverflowMenu.vue'
-import RadioOption from '@/components/RadioOption.vue'
-import { visibleTools } from '@shared/navTools'
-import { fillSqlTemplate, matchSqlTemplateKeyword, SQL_TEMPLATE_ENGINE_NAMES } from '@shared/sqlTemplates'
-import {
-  EMAIL_TEMPLATE_FORMAT_NAMES,
-  EMAIL_TEMPLATE_LIMITS,
-  emailTemplateVariables,
-  fillEmailTemplate,
-  formatEmailRecipients,
-  matchEmailTemplateKeyword,
-  parseEmailRecipients
-} from '@shared/emailTemplates'
-import {
-  BUILTIN_TEMPLATES,
-  TEMPLATE_CATEGORIES,
-  collectPluginTemplates,
-  extractTemplateVariables,
-  fillTemplate,
-  filterTemplates,
-  getTemplateById,
-  getTemplateCategoryName
-} from '@shared/templates'
+  PageLayout,
+  AppButton,
+  AppIcon,
+  AppInput,
+  AppSelect,
+  AppTextarea,
+  CopyButton,
+  EmailBodyEditor,
+  EmptyState,
+  MessageDialog,
+  ModalLayer,
+  OverflowMenu,
+  RadioOption
+} from '@/components'
 import { t } from '@/i18n'
 import { formatDateTime } from '@/utils/format'
-import { renderMarkdown } from '@/utils/markdown'
+import { EMAIL_TEMPLATE_FORMAT_NAMES } from '@shared/emailTemplates'
+import { SQL_TEMPLATE_ENGINE_NAMES } from '@shared/sqlTemplates'
+import { getTemplateCategoryName } from '@shared/templates'
+import { learnSources, operateOptions, sqlStatusFilters, templateModes } from './template-center/templateCenterData'
+import { useTemplateCenter } from './template-center/useTemplateCenter'
 import '@/styles/dev-tools.css'
 import '@/styles/template-center.css'
 
-const { showError, showSuccess, showWarning } = useToast()
-const route = useRoute()
-const router = useRouter()
-
-const MODE_NAMES = {
-  builtin: '内置模板',
-  sql: '团队 SQL 模板',
-  email: '邮件模板'
-}
-const templateModes = [
-  { id: 'builtin', name: '内置模板' },
-  { id: 'sql', name: '团队 SQL 模板' },
-  { id: 'email', name: '邮件模板' }
-]
-const mode = ref('builtin')
-const currentModeName = computed(() => MODE_NAMES[mode.value])
-
-function debouncedRef(source, delay = 250) {
-  const value = ref(source())
-  let timer = null
-  watch(
-    source,
-    (next) => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        value.value = next
-      }, delay)
-    },
-    { immediate: true }
-  )
-  onBeforeUnmount(() => clearTimeout(timer))
-  return value
-}
-
-function applyMode(next) {
-  if (!MODE_NAMES[next] || mode.value === next) return
-  if (mode.value === 'email') flushEmailLocalDraft()
-  mode.value = next
-  if (next === 'sql' && !sqlLoaded.value) loadSqlTemplates()
-  if (next === 'email') ensureEmailReady()
-}
-
-function switchMode(next) {
-  if (!MODE_NAMES[next] || mode.value === next) return
-  applyMode(next)
-  const query = { ...route.query, mode: next }
-  delete query.template
-  router.replace({ path: route.path, query })
-}
-
-const sqlTemplates = ref([])
-const sqlLoaded = ref(false)
-const sqlQuery = ref('')
-const sqlStatus = ref('all')
-const sqlStatusFilters = [
-  { id: 'all', name: '全部' },
-  { id: 'active', name: '已启用' },
-  { id: 'draft', name: '草稿' }
-]
-const sqlActiveId = ref('')
-const sqlVariableValues = reactive({})
-const removeSqlVisible = ref(false)
-const removeSqlTarget = ref(null)
-
-async function loadSqlTemplates() {
-  const list = await sqlTemplatesList()
-  if (Array.isArray(list)) {
-    sqlTemplates.value = list
-    sqlLoaded.value = true
-  }
-}
-
-const filteredSqlTemplates = computed(() => {
-  const keyword = sqlQuery.value.trim()
-  return sqlTemplates.value.filter((item) => {
-    if (sqlStatus.value !== 'all' && item.status !== sqlStatus.value) return false
-    return matchSqlTemplateKeyword(item, keyword)
-  })
-})
-
-const activeSqlTemplate = computed(() => {
-  const current = sqlTemplates.value.find((item) => item.id === sqlActiveId.value)
-  return current || filteredSqlTemplates.value[0] || null
-})
-
-const sqlVariableNames = computed(() => {
-  const template = activeSqlTemplate.value
-  return Array.isArray(template?.variables) ? template.variables : []
-})
-
-const filledSql = computed(() => fillSqlTemplate(activeSqlTemplate.value, sqlVariableValues).sql)
-
-const sqlMenuItems = computed(() => {
-  const template = activeSqlTemplate.value
-  if (!template) return []
-  const items = []
-  if (template.status === 'active') items.push({ key: 'draft', label: t('停用'), icon: 'eye-off' })
-  items.push({ key: 'remove', label: t('删除'), icon: 'trash', danger: true })
-  return items
-})
-
-function onSqlMenuSelect(item) {
-  const template = activeSqlTemplate.value
-  if (!template) return
-  if (item.key === 'draft') toggleSqlStatus(template, 'draft')
-  else if (item.key === 'remove') requestRemoveSqlTemplate(template)
-}
-
-watch(
-  () => activeSqlTemplate.value?.id,
-  () => {
-    for (const name of Object.keys(sqlVariableValues)) delete sqlVariableValues[name]
-    intentText.value = ''
-    historyOpen.value = false
-    historyVersion.value = 0
-  }
-)
-
-async function toggleSqlStatus(template, status) {
-  const result = await sqlTemplateSetStatus(template.id, status)
-  if (!result?.success) {
-    showError(result?.error || t('操作失败'))
-    return
-  }
-  const index = sqlTemplates.value.findIndex((item) => item.id === template.id)
-  if (index !== -1) sqlTemplates.value[index] = { ...sqlTemplates.value[index], ...result.template }
-  showSuccess(status === 'active' ? t('模板已启用') : t('模板已停用'))
-}
-
-function requestRemoveSqlTemplate(template) {
-  removeSqlTarget.value = template
-  removeSqlVisible.value = true
-}
-
-async function removeSqlConfirmed() {
-  const target = removeSqlTarget.value
-  removeSqlVisible.value = false
-  if (!target) return
-  const result = await sqlTemplateRemove(target.id)
-  if (!result?.success) {
-    showError(result?.error || t('删除失败'))
-    return
-  }
-  sqlTemplates.value = sqlTemplates.value.filter((item) => item.id !== target.id)
-  removeSqlTarget.value = null
-  showSuccess(t('模板已删除'))
-}
-
-function sendSqlTemplate(targetPath = '/database') {
-  const template = activeSqlTemplate.value
-  if (!template) return
-  if (template.status !== 'active') {
-    showWarning(t('草稿模板需先启用'))
-    return
-  }
-  const sent = sendResourceTo({ kind: 'text', text: filledSql.value, title: template.name }, targetPath, 'sql')
-  if (!sent) {
-    showError(t('该模板暂不支持发送'))
-    return
-  }
-  activityRecord({
-    kind: 'template',
-    title: template.name,
-    body: t(targetPath === '/database' ? '数据库客户端' : 'SQL 脚本生成器'),
-    refId: template.id,
-    route: `/template-center?mode=sql&template=${encodeURIComponent(template.id)}`
-  })
-}
-
-const intentText = ref('')
-const intentLoading = ref(false)
-const historyOpen = ref(false)
-const historyVersion = ref(0)
-
-const historyPreview = computed(() => {
-  const entry = (activeSqlTemplate.value?.history || []).find((item) => item.version === historyVersion.value)
-  return entry ? entry.body : ''
-})
-
-async function inferValues() {
-  const template = activeSqlTemplate.value
-  if (!template) return
-  if (!intentText.value.trim()) {
-    showWarning(t('请先描述需求'))
-    return
-  }
-  intentLoading.value = true
-  try {
-    const result = await sqlTemplateInfer({ templateId: template.id, intent: intentText.value })
-    if (!result?.success) {
-      showError(result?.error || t('智能填充失败'))
-      return
-    }
-    let filled = 0
-    for (const [key, value] of Object.entries(result.values || {})) {
-      if (!sqlVariableNames.value.includes(key)) continue
-      sqlVariableValues[key] = value
-      filled += 1
-    }
-    if (filled) showSuccess(t('已填充 {p0} 个变量', { p0: filled }))
-    else showWarning(t('没有可填充的变量'))
-  } finally {
-    intentLoading.value = false
-  }
-}
-
-async function exportSqlTemplatesAll() {
-  const result = await sqlTemplateExport()
-  if (result?.canceled) return
-  if (!result?.success) {
-    showError(result?.error || t('导出失败'))
-    return
-  }
-  showSuccess(t('已导出 {p0} 个模板', { p0: result.count }))
-}
-
-async function importSqlTemplatesFromFile() {
-  const result = await sqlTemplateImport()
-  if (result?.canceled) return
-  if (!result?.success && !result?.imported) {
-    showError(result?.error || t('导入失败'))
-    return
-  }
-  await loadSqlTemplates()
-  const skipped = result.skipped ? t('，跳过 {p0} 个重复模板', { p0: result.skipped }) : ''
-  showSuccess(t('已导入 {p0} 个模板{p1}', { p0: result.imported || 0, p1: skipped }))
-}
-
-const learnOpen = ref(false)
-const learnSource = ref('text')
-const learnSources = [
-  { id: 'text', name: '粘贴内容' },
-  { id: 'script', name: '脚本文件' },
-  { id: 'history', name: '查询历史' }
-]
-const learnText = ref('')
-const learnFilePath = ref('')
-const learnName = ref('')
-const learnTags = ref('')
-const learnEngine = ref('any')
-const learnOperateType = ref('PUBLISH')
-const learnHistoryId = ref('')
-const learnLoading = ref(false)
-const learnError = ref('')
-const historyItems = ref([])
-const historyLoaded = ref(false)
-
-const engineOptions = Object.entries(SQL_TEMPLATE_ENGINE_NAMES).map(([value, name]) => ({ value, label: t(name) }))
-const operateOptions = [
-  { value: 'FIX', label: 'FIX' },
-  { value: 'PUBLISH', label: 'PUBLISH' },
-  { value: 'QUERY', label: 'QUERY' }
-]
-
-function openLearnDialog() {
-  learnOpen.value = true
-  if (learnSource.value === 'history' && !historyLoaded.value) loadHistoryItems()
-}
-
-function switchLearnSource(source) {
-  learnSource.value = source
-  learnError.value = ''
-  if (source === 'history' && !historyLoaded.value) loadHistoryItems()
-}
-
-async function loadHistoryItems() {
-  const state = await dbToolsState()
-  const items = state?.history?.items
-  if (Array.isArray(items)) {
-    historyItems.value = items.filter((item) => item && typeof item.sql === 'string' && item.sql.trim())
-    historyLoaded.value = true
-  }
-}
-
-async function submitLearn() {
-  learnError.value = ''
-  const payload = {
-    name: learnName.value.trim(),
-    tags: learnTags.value.trim() || undefined,
-    engine: learnEngine.value,
-    operateType: learnOperateType.value
-  }
-  if (learnSource.value === 'text') {
-    if (!learnText.value.trim()) {
-      learnError.value = t('请粘贴要学习的 SQL')
-      return
-    }
-    payload.text = learnText.value
-  } else if (learnSource.value === 'script') {
-    if (!learnFilePath.value.trim()) {
-      learnError.value = t('请填写脚本文件路径')
-      return
-    }
-    payload.filePath = learnFilePath.value.trim()
-  } else {
-    const entry = historyItems.value.find((item) => item.id === learnHistoryId.value)
-    if (!entry) {
-      learnError.value = t('请选择一条查询历史')
-      return
-    }
-    payload.text = entry.sql
-  }
-  learnLoading.value = true
-  try {
-    const result = await sqlTemplateLearn(payload)
-    if (!result?.success) {
-      learnError.value =
-        result?.code === 'duplicate'
-          ? t('已存在相似模板「{p0}」', { p0: result.duplicate?.name || '' })
-          : result?.error || t('学习失败')
-      return
-    }
-    sqlStatus.value = 'all'
-    sqlQuery.value = ''
-    await loadSqlTemplates()
-    sqlActiveId.value = result.template.id
-    learnOpen.value = false
-    learnText.value = ''
-    learnHistoryId.value = ''
-    learnName.value = ''
-    learnTags.value = ''
-    showSuccess(t('已生成草稿模板，确认后启用'))
-  } finally {
-    learnLoading.value = false
-  }
-}
-
-const categories = [{ id: 'all', name: '全部' }, ...TEMPLATE_CATEGORIES]
-const plugins = ref([])
-const templates = computed(() => [...BUILTIN_TEMPLATES, ...collectPluginTemplates(plugins.value)])
-const query = ref('')
-const category = ref('all')
-const activeId = ref(BUILTIN_TEMPLATES[0]?.id || '')
-
-const searchQuery = computed({
-  get() {
-    if (mode.value === 'sql') return sqlQuery.value
-    if (mode.value === 'email') return emailQuery.value
-    return query.value
-  },
-  set(value) {
-    if (mode.value === 'sql') sqlQuery.value = value
-    else if (mode.value === 'email') emailQuery.value = value
-    else query.value = value
-  }
-})
-
-const searchPlaceholder = computed(() => {
-  if (mode.value === 'sql') return t('搜索模板名称、标签或 SQL')
-  if (mode.value === 'email') return t('搜索模板名称、标题、收件人或正文')
-  return t('搜索模板名称、标签或内容')
-})
-
-const headerHint = computed(() => {
-  if (mode.value === 'sql') {
-    return t('{p0} 个模板 · 变量填充后复制或发送到数据库', { p0: filteredSqlTemplates.value.length })
-  }
-  if (mode.value === 'email') {
-    return t('{p0} 个模板 · 保存后通过邮件 MCP 发送', { p0: filteredEmailTemplates.value.length })
-  }
-  return t('{p0} 个模板 · 选择后复制或发送到对应工具', { p0: filteredTemplates.value.length })
-})
-
-const filteredTemplates = computed(() => filterTemplates(templates.value, query.value, category.value))
-const activeTemplate = computed(() => {
-  const current = getTemplateById(templates.value, activeId.value)
-  return current || filteredTemplates.value[0] || null
-})
-const activeTarget = computed(() => {
-  const path = activeTemplate.value?.targetPath
-  if (!path) return ''
-  return visibleTools.find((tool) => tool.path === path)?.name || ''
-})
-
-const variableValues = reactive({})
-const variableNames = computed(() => extractTemplateVariables(activeTemplate.value?.content || ''))
-const filledContent = computed(() => fillTemplate(activeTemplate.value?.content || '', variableValues))
-const markdownPreview = computed(() => activeTemplate.value?.targetPath === '/markdown-editor')
-const previewBuiltinContent = debouncedRef(() => filledContent.value)
-const builtinPreviewHtml = computed(() => {
-  const body = renderMarkdown(previewBuiltinContent.value || '')
-  return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;background:#fff;word-break:break-word}pre{overflow:auto;padding:8px;background:#f3f4f6;border-radius:6px}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}a{color:#2563eb}</style></head><body>${body}</body></html>`
-})
-
-watch(
-  () => activeTemplate.value?.id,
-  () => {
-    for (const name of Object.keys(variableValues)) delete variableValues[name]
-  }
-)
-
-function sendTemplate() {
-  if (!activeTemplate.value?.targetPath) return
-  const sent = sendResourceTo(
-    { kind: 'text', text: filledContent.value, title: activeTemplate.value.name },
-    activeTemplate.value.targetPath
-  )
-  if (!sent) {
-    showError(t('该模板暂不支持发送'))
-    return
-  }
-  activityRecord({
-    kind: 'template',
-    title: t(activeTemplate.value.name),
-    body: t(activeTarget.value),
-    refId: activeTemplate.value.id,
-    route: `/template-center?mode=builtin&template=${encodeURIComponent(activeTemplate.value.id)}`
-  })
-}
-
-const EMAIL_DRAFT_KIND = 'template-email'
-const emailTemplates = ref([])
-const emailLoaded = ref(false)
-const emailQuery = ref('')
-const emailSending = ref(false)
-const emailDrafting = ref(false)
-const emailDraftSupport = ref({ available: false, tool: '' })
-const emailSendSupport = ref({ available: false, tool: '' })
-const emailDraft = ref(blankEmailDraft())
-const emailVariableValues = reactive({})
-const emailSavedSnapshot = ref(emailSnapshot(emailDraft.value))
-const emailLocalDrafts = reactive({})
-const emailPane = ref('edit')
-const removeEmailVisible = ref(false)
-const sendEmailVisible = ref(false)
-
-function blankEmailDraft() {
-  return { id: '', name: '', subject: '', format: 'text', body: '', to: '', cc: '' }
-}
-
-function emailSnapshot(draft) {
-  return JSON.stringify([draft.name, draft.subject, draft.format, draft.body, draft.to, draft.cc])
-}
-
-const emailDirty = computed(() => emailSnapshot(emailDraft.value) !== emailSavedSnapshot.value)
-
-const filteredEmailTemplates = computed(() => {
-  const keyword = emailQuery.value.trim()
-  return emailTemplates.value.filter((item) => matchEmailTemplateKeyword(item, keyword))
-})
-
-const emailVariableNames = computed(() => emailTemplateVariables(emailDraft.value))
-
-const emailFilled = computed(() => fillEmailTemplate(emailDraft.value, emailVariableValues))
-
-const emailPreviewText = computed(() => emailFilled.value.body || t('（正文为空）'))
-
-const previewEmailBody = debouncedRef(() => emailFilled.value.body)
-
-const emailPreviewHtml = computed(() => {
-  const body = previewEmailBody.value || ''
-  return `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:12px;font-family:system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;background:#fff;word-break:break-word}a{color:#2563eb}img{max-width:100%}</style></head><body>${body}</body></html>`
-})
-
-const sendEmailSummary = computed(() => {
-  const to = parseEmailRecipients(emailDraft.value.to).recipients.length
-  const cc = parseEmailRecipients(emailDraft.value.cc).recipients.length
-  return t('将发送「{p0}」给 {p1} 位收件人、{p2} 位抄送人。', {
-    p0: emailFilled.value.subject || emailDraft.value.subject,
-    p1: to,
-    p2: cc
-  })
-})
-
-function clearEmailVariables() {
-  for (const key of Object.keys(emailVariableValues)) delete emailVariableValues[key]
-}
-
-function emailDraftKey(id) {
-  return id || '__new__'
-}
-
-function serializeEmailLocalDraft() {
-  return JSON.stringify({ draft: { ...emailDraft.value }, vars: { ...emailVariableValues } })
-}
-
-function parseEmailLocalDraft(content) {
-  try {
-    const data = JSON.parse(content)
-    return data && typeof data === 'object' && data.draft && typeof data.draft === 'object' ? data : null
-  } catch {
-    return null
-  }
-}
-
-async function loadEmailLocalDrafts() {
-  const page = await draftList(EMAIL_DRAFT_KIND, { limit: 200 })
-  const items = Array.isArray(page?.items) ? page.items : []
-  for (const item of items) {
-    const data = parseEmailLocalDraft(item.content)
-    if (data) emailLocalDrafts[item.id] = data
-  }
-}
-
-let emailDraftTimer = null
-
-function flushEmailLocalDraft() {
-  clearTimeout(emailDraftTimer)
-  emailDraftTimer = null
-  if (!emailLoaded.value) return
-  const blank = !emailDraft.value.id && emailSnapshot(emailDraft.value) === emailSnapshot(blankEmailDraft())
-  const clean = emailSnapshot(emailDraft.value) === emailSavedSnapshot.value && !Object.keys(emailVariableValues).length
-  if (blank || clean) return
-  const key = emailDraftKey(emailDraft.value.id)
-  emailLocalDrafts[key] = { draft: { ...emailDraft.value }, vars: { ...emailVariableValues } }
-  draftSave(EMAIL_DRAFT_KIND, {
-    id: key,
-    title: emailDraft.value.name || emailDraft.value.subject || '',
-    content: serializeEmailLocalDraft()
-  })
-}
-
-watch(
-  [emailDraft, emailVariableValues],
-  () => {
-    if (!emailLoaded.value) return
-    clearTimeout(emailDraftTimer)
-    emailDraftTimer = setTimeout(flushEmailLocalDraft, 500)
-  },
-  { deep: true }
-)
-
-function applyEmailTemplate(template) {
-  const source = template || blankEmailDraft()
-  emailDraft.value = {
-    id: source.id || '',
-    name: source.name || '',
-    subject: source.subject || '',
-    format: source.format === 'html' ? 'html' : 'text',
-    body: source.body || '',
-    to: formatEmailRecipients(source.to),
-    cc: formatEmailRecipients(source.cc)
-  }
-  emailSavedSnapshot.value = emailSnapshot(emailDraft.value)
-  clearEmailVariables()
-  const local = emailLocalDrafts[emailDraftKey(emailDraft.value.id)]
-  if (!local?.draft) return false
-  const candidate = {
-    ...blankEmailDraft(),
-    ...local.draft,
-    id: emailDraft.value.id,
-    format: local.draft.format === 'html' ? 'html' : 'text'
-  }
-  const vars = local.vars && typeof local.vars === 'object' ? local.vars : {}
-  const sameDraft = emailSnapshot(candidate) === emailSnapshot(emailDraft.value)
-  const sameVars = JSON.stringify(vars) === JSON.stringify({ ...emailVariableValues })
-  if (sameDraft && sameVars) return false
-  emailDraft.value = candidate
-  for (const [key, value] of Object.entries(vars)) {
-    if (typeof value === 'string') emailVariableValues[key] = value
-  }
-  return true
-}
-
-async function refreshEmailSupport() {
-  const [draft, send] = await Promise.all([emailTemplateDraftSupport(), emailTemplateSendSupport()])
-  emailDraftSupport.value = {
-    available: Boolean(draft && draft.available === true),
-    tool: draft && draft.available === true && typeof draft.tool === 'string' ? draft.tool : ''
-  }
-  emailSendSupport.value = {
-    available: Boolean(send && send.available === true),
-    tool: send && send.available === true && typeof send.tool === 'string' ? send.tool : ''
-  }
-}
-
-let emailReadyPromise = null
-
-function ensureEmailReady() {
-  if (!emailReadyPromise) emailReadyPromise = initEmail()
-  return emailReadyPromise
-}
-
-async function initEmail() {
-  await Promise.all([loadEmailLocalDrafts(), refreshEmailSupport()])
-  await reloadEmailTemplates()
-  emailLoaded.value = true
-  applyEmailTemplate(emailTemplates.value[0] || null)
-}
-
-async function reloadEmailTemplates() {
-  const list = await emailTemplatesList()
-  if (Array.isArray(list)) emailTemplates.value = list
-}
-
-function selectEmailTemplate(template) {
-  if (!template || template.id === emailDraft.value.id) return
-  flushEmailLocalDraft()
-  applyEmailTemplate(template)
-  emailPane.value = 'edit'
-}
-
-function startNewEmailTemplate() {
-  if (!emailDraft.value.id && !emailDirty.value) return
-  flushEmailLocalDraft()
-  delete emailLocalDrafts.__new__
-  draftRemove(EMAIL_DRAFT_KIND, '__new__')
-  applyEmailTemplate(null)
-  emailPane.value = 'edit'
-}
-
-function collectEmailRecipients() {
-  const to = parseEmailRecipients(emailDraft.value.to)
-  const cc = parseEmailRecipients(emailDraft.value.cc)
-  const invalid = [...to.invalid, ...cc.invalid]
-  if (invalid.length) {
-    showError(t('存在无效的邮箱地址：{p0}', { p0: invalid.join('、') }))
-    return null
-  }
-  if (to.overflow || cc.overflow) {
-    showWarning(t('收件人与抄送地址合计不能超过 {p0} 个', { p0: EMAIL_TEMPLATE_LIMITS.recipients }))
-    return null
-  }
-  return { to: to.recipients, cc: cc.recipients }
-}
-
-async function saveEmailDraft() {
-  const recipients = collectEmailRecipients()
-  if (!recipients) return
-  const draft = emailDraft.value
-  const result = await emailTemplateSave({
-    id: draft.id || undefined,
-    name: draft.name,
-    subject: draft.subject,
-    format: draft.format,
-    body: draft.body,
-    to: recipients.to,
-    cc: recipients.cc
-  })
-  if (!result?.success) {
-    showError(result?.error || t('保存失败'))
-    return
-  }
-  const saved = result.template
-  emailDraft.value = {
-    ...emailDraft.value,
-    id: saved.id,
-    name: saved.name,
-    to: formatEmailRecipients(saved.to),
-    cc: formatEmailRecipients(saved.cc)
-  }
-  emailSavedSnapshot.value = emailSnapshot(emailDraft.value)
-  await reloadEmailTemplates()
-  showSuccess(t('邮件模板已保存'))
-}
-
-async function removeEmailConfirmed() {
-  removeEmailVisible.value = false
-  const id = emailDraft.value.id
-  if (!id) return
-  const result = await emailTemplateRemove(id)
-  if (!result?.success) {
-    showError(result?.error || t('删除失败'))
-    return
-  }
-  delete emailLocalDrafts[id]
-  draftRemove(EMAIL_DRAFT_KIND, id)
-  await reloadEmailTemplates()
-  applyEmailTemplate(emailTemplates.value[0] || null)
-  showSuccess(t('邮件模板已删除'))
-}
-
-function emailSendCheck({ requireVariables = true } = {}) {
-  const recipients = collectEmailRecipients()
-  if (!recipients) return { ok: false }
-  const draft = emailDraft.value
-  if (!recipients.to.length) return { ok: false, error: t('请至少填写一个收件人') }
-  if (!draft.subject.trim()) return { ok: false, error: t('请填写邮件标题') }
-  if (/[\r\n]/.test(draft.subject)) return { ok: false, error: t('邮件标题不能包含换行') }
-  if (!draft.body.trim()) return { ok: false, error: t('请填写邮件正文') }
-  const missing = emailFilled.value.missing
-  if (requireVariables && missing.length) {
-    return { ok: false, error: t('还有未填写的变量：{p0}', { p0: missing.join('、') }) }
-  }
-  return { ok: true, to: recipients.to, cc: recipients.cc }
-}
-
-function openSendEmail() {
-  if (!emailSendSupport.value.available) {
-    showError(t('未检测到发送工具（如 send_email），「发送」不可用'))
-    return
-  }
-  const check = emailSendCheck()
-  if (!check.ok) {
-    if (check.error) showError(check.error)
-    return
-  }
-  sendEmailVisible.value = true
-}
-
-async function sendEmailConfirmed() {
-  sendEmailVisible.value = false
-  const check = emailSendCheck()
-  if (!check.ok) {
-    if (check.error) showError(check.error)
-    return
-  }
-  emailSending.value = true
-  try {
-    const result = await emailTemplateSend({
-      id: emailDraft.value.id,
-      subject: emailFilled.value.subject,
-      body: emailFilled.value.body,
-      format: emailDraft.value.format,
-      to: check.to,
-      cc: check.cc
-    })
-    if (!result?.success) {
-      showError(result?.error || t('发送失败'))
-      return
-    }
-    showSuccess(t('已通过 {p0} 发送', { p0: result.tool || 'MCP' }))
-    activityRecord({
-      kind: 'template',
-      title: emailDraft.value.name || emailFilled.value.subject,
-      body: t('邮件模板'),
-      refId: emailDraft.value.id,
-      route: emailDraft.value.id
-        ? `/template-center?mode=email&template=${encodeURIComponent(emailDraft.value.id)}`
-        : '/template-center?mode=email'
-    })
-  } finally {
-    emailSending.value = false
-  }
-}
-
-async function saveEmailToDrafts() {
-  if (!emailDraftSupport.value.available) {
-    showWarning(t('当前邮件 MCP 未提供草稿工具（如 save_draft），请在 设置 → 连接器 更换或升级支持草稿的邮件连接器'))
-    return
-  }
-  const check = emailSendCheck({ requireVariables: false })
-  if (!check.ok) {
-    if (check.error) showError(check.error)
-    return
-  }
-  emailDrafting.value = true
-  try {
-    const result = await emailTemplateSaveDraft({
-      id: emailDraft.value.id,
-      subject: emailFilled.value.subject,
-      body: emailFilled.value.body,
-      format: emailDraft.value.format,
-      to: check.to,
-      cc: check.cc
-    })
-    if (!result?.success) {
-      showError(result?.error || t('保存邮件草稿失败'))
-      refreshEmailSupport()
-      return
-    }
-    showSuccess(t('已存入草稿箱（{p0}）', { p0: result.tool || 'MCP' }))
-  } finally {
-    emailDrafting.value = false
-  }
-}
-
-async function applyRouteDeepLink() {
-  const templateId = typeof route.query.template === 'string' ? route.query.template : ''
-  if (!templateId) return
-  if (templates.value.some((item) => item.id === templateId)) {
-    applyMode('builtin')
-    category.value = 'all'
-    query.value = ''
-    activeId.value = templateId
-    return
-  }
-  if (!sqlLoaded.value) await loadSqlTemplates()
-  if (sqlTemplates.value.some((item) => item.id === templateId)) {
-    applyMode('sql')
-    sqlStatus.value = 'all'
-    sqlQuery.value = ''
-    sqlActiveId.value = templateId
-    return
-  }
-  await ensureEmailReady()
-  if (!emailTemplates.value.some((item) => item.id === templateId)) return
-  applyMode('email')
-  if (emailDraft.value.id !== templateId) {
-    selectEmailTemplate(emailTemplates.value.find((item) => item.id === templateId))
-  }
-}
-
-onMounted(async () => {
-  const initialMode = typeof route.query.mode === 'string' && MODE_NAMES[route.query.mode] ? route.query.mode : ''
-  if (initialMode) applyMode(initialMode)
-  await applyRouteDeepLink()
-  const list = await pluginsList()
-  if (Array.isArray(list)) {
-    plugins.value = list
-    // 插件模板在挂载后才可见，需在列表就绪后再匹配一次深链
-    await applyRouteDeepLink()
-  }
-})
-
-watch(
-  () => route.query.template,
-  () => {
-    applyRouteDeepLink()
-  }
-)
-
-watch(
-  () => route.query.mode,
-  (value) => {
-    const next = typeof value === 'string' && MODE_NAMES[value] ? value : ''
-    if (next) applyMode(next)
-  }
-)
-
-onBeforeUnmount(() => {
-  flushEmailLocalDraft()
-})
+const {
+  mode,
+  currentModeName,
+  switchMode,
+  searchQuery,
+  searchPlaceholder,
+  headerHint,
+  categories,
+  category,
+  activeId,
+  filteredTemplates,
+  activeTemplate,
+  activeTarget,
+  variableValues,
+  variableNames,
+  filledContent,
+  markdownPreview,
+  builtinPreviewHtml,
+  sendTemplate,
+  sqlStatus,
+  sqlActiveId,
+  sqlVariableValues,
+  filteredSqlTemplates,
+  activeSqlTemplate,
+  sqlVariableNames,
+  filledSql,
+  sqlMenuItems,
+  onSqlMenuSelect,
+  toggleSqlStatus,
+  sendSqlTemplate,
+  intentText,
+  intentLoading,
+  historyOpen,
+  historyVersion,
+  historyPreview,
+  inferValues,
+  exportSqlTemplatesAll,
+  importSqlTemplatesFromFile,
+  removeSqlVisible,
+  removeSqlTarget,
+  removeSqlConfirmed,
+  learnOpen,
+  learnSource,
+  learnText,
+  learnFilePath,
+  learnName,
+  learnTags,
+  learnEngine,
+  learnOperateType,
+  learnHistoryId,
+  learnLoading,
+  learnError,
+  historyItems,
+  engineOptions,
+  openLearnDialog,
+  switchLearnSource,
+  submitLearn,
+  emailDraft,
+  filteredEmailTemplates,
+  selectEmailTemplate,
+  emailPane,
+  emailDirty,
+  removeEmailVisible,
+  removeEmailConfirmed,
+  saveEmailDraft,
+  emailDraftSupport,
+  emailSending,
+  emailDrafting,
+  saveEmailToDrafts,
+  emailSendSupport,
+  openSendEmail,
+  emailVariableNames,
+  emailVariableValues,
+  emailFilled,
+  emailPreviewHtml,
+  emailPreviewText,
+  sendEmailVisible,
+  sendEmailSummary,
+  sendEmailConfirmed,
+  startNewEmailTemplate
+} = useTemplateCenter()
 </script>

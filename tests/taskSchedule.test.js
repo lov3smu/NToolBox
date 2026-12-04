@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cronNextRun,
+  cronPreviousRun,
   normalizeScheduledTask,
   normalizeScheduledTasks,
+  parseCronExpression,
   scheduledTaskDue,
   scheduledTaskNextRun,
   scheduledTaskReady,
@@ -86,6 +89,20 @@ describe('taskSchedule', () => {
     expect(scheduledTaskNextRun(disabled, now)).toBe(0)
   })
 
+  it('requires a prompt for AI tasks and clamps it', () => {
+    const empty = normalizeScheduledTask({ id: 'a1', action: 'ai', prompt: '   ' })
+    expect(empty.action).toBe('ai')
+    expect(empty.prompt).toBe('   ')
+    expect(scheduledTaskReady(empty)).toBe(false)
+
+    const ready = normalizeScheduledTask({ id: 'a1', action: 'ai', prompt: '总结今天的待办', input: '' })
+    expect(scheduledTaskReady(ready)).toBe(true)
+    expect(scheduleActionLabel(ready)).toBe('定时 AI 任务')
+
+    const long = normalizeScheduledTask({ id: 'a1', action: 'ai', prompt: 'p'.repeat(10000) })
+    expect(long.prompt.length).toBe(SCHEDULE_LIMITS.promptLength)
+  })
+
   it('daily tasks wait for the next matching time', () => {
     const now = new Date(2026, 10, 26, 10, 0, 0).getTime()
     const task = normalizeScheduledTask({
@@ -106,5 +123,76 @@ describe('taskSchedule', () => {
     const next = scheduledTaskNextRun(createdLater, now)
     expect(new Date(next).getHours()).toBe(9)
     expect(next).toBeGreaterThan(now)
+  })
+
+  it('parses standard and quartz cron expressions', () => {
+    const standard = parseCronExpression('0 9 * * *')
+    expect(standard.ok).toBe(true)
+    expect(standard.minutes.has(0)).toBe(true)
+    expect(standard.hours.has(9)).toBe(true)
+
+    const quartz = parseCronExpression('0 0 9 ? * MON-FRI')
+    expect(quartz.ok).toBe(true)
+    expect(quartz.daysOfWeek.has(1)).toBe(true)
+    expect(quartz.daysOfWeek.has(6)).toBe(false)
+
+    const yearly = parseCronExpression('0 0 9 1 1 ? 2027')
+    expect(yearly.ok).toBe(true)
+    expect(yearly.years.has(2027)).toBe(true)
+
+    expect(parseCronExpression('0 9 * *').ok).toBe(false)
+    expect(parseCronExpression('30 0 9 * * *').error).toContain('秒')
+    expect(parseCronExpression('70 9 * * *').ok).toBe(false)
+    expect(parseCronExpression('? 9 * * *').error).toContain('?')
+    expect(parseCronExpression('0 9 ? * *').ok).toBe(true)
+    expect(parseCronExpression('0 9 L * *').ok).toBe(false)
+    expect(parseCronExpression('*/5 * * * *').ok).toBe(true)
+    expect(parseCronExpression('0 9 * * 7').daysOfWeek.has(0)).toBe(true)
+  })
+
+  it('computes previous and next cron occurrences', () => {
+    const now = new Date(2026, 10, 26, 10, 7, 30).getTime()
+    expect(cronNextRun(parseCronExpression('0 9 * * *'), now)).toBe(
+      new Date(2026, 10, 27, 9, 0, 0).getTime()
+    )
+    expect(cronNextRun(parseCronExpression('*/15 * * * *'), now)).toBe(
+      new Date(2026, 10, 26, 10, 15, 0).getTime()
+    )
+    expect(cronPreviousRun(parseCronExpression('0 9 * * *'), now)).toBe(
+      new Date(2026, 10, 26, 9, 0, 0).getTime()
+    )
+    const friday = new Date(2026, 10, 27, 10, 0, 0).getTime()
+    expect(cronNextRun(parseCronExpression('0 9 * * MON-FRI'), friday)).toBe(
+      new Date(2026, 10, 30, 9, 0, 0).getTime()
+    )
+  })
+
+  it('cron tasks catch up once and wait after a run', () => {
+    const nextDay = new Date(2026, 10, 26, 10, 0, 0).getTime()
+    const task = normalizeScheduledTask({
+      id: 'c1',
+      action: 'clipboard-clear',
+      mode: 'cron',
+      cronExpression: '0 9 * * *',
+      createdAt: new Date(2026, 10, 25, 8, 0, 0).getTime()
+    })
+    expect(task.mode).toBe('cron')
+    expect(scheduledTaskReady(task)).toBe(true)
+    // 应用关闭错过了 09:00 → 启动后补跑一次
+    expect(scheduledTaskDue(task, nextDay)).toBe(true)
+    expect(scheduledTaskDue({ ...task, lastRunAt: new Date(2026, 10, 26, 9, 0, 30).getTime() }, nextDay)).toBe(false)
+    // 创建于计划点之后 → 等到下一次
+    const createdLater = normalizeScheduledTask({ ...task, createdAt: new Date(2026, 10, 26, 9, 30, 0).getTime() })
+    expect(scheduledTaskDue(createdLater, nextDay)).toBe(false)
+    expect(scheduledTaskNextRun({ ...createdLater, enabled: true }, nextDay)).toBe(
+      new Date(2026, 10, 27, 9, 0, 0).getTime()
+    )
+    // 无效表达式不视为可执行
+    const invalid = normalizeScheduledTask({ ...task, cronExpression: 'oops' })
+    expect(scheduledTaskReady(invalid)).toBe(false)
+    expect(scheduleModeLabel(task)).toBe('Cron 0 9 * * *')
+    expect(normalizeScheduledTask({ mode: 'cron', cronExpression: 'x'.repeat(200) }).cronExpression.length).toBe(
+      SCHEDULE_LIMITS.cronLength
+    )
   })
 })

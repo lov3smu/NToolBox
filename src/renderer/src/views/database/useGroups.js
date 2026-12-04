@@ -167,18 +167,35 @@ export function createGroups(state, api) {
     await api.openDatabaseFromSidebar(target.connection, target.database)
   }
 
-  function closeDatabase(target) {
-    const key = `${target.connection.name}_${target.database}`
+  async function closeDatabase(target) {
+    if (!target.connection || !target.database) return
+    const connName = target.connection.name
+    const dbName = target.database
+    const key = `${connName}_${dbName}`
+
+    const tabsToClose = tabs.value.filter(
+      (t) => t.type === 'query' && t.connectionName === connName && t.database === dbName
+    )
+
+    const work = api.collectTabWork(tabsToClose)
+    if (work.total > 0) {
+      const confirmed = await api.showConfirm(
+        t('数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关查询标签并丢弃以上内容，是否继续？', {
+          p0: dbName,
+          p1: api.formatTabWork(work)
+        }),
+        t('关闭数据库')
+      )
+      if (!confirmed) return
+    }
+
+    await api.releaseTabTransactions(tabsToClose)
 
     openedDatabases.value = openedDatabases.value.filter((k) => k !== key)
 
     expandedDatabases.value = expandedDatabases.value.filter((k) => k !== key)
 
     expandedObjectCategories.value = expandedObjectCategories.value.filter((k) => !k.startsWith(`${key}_`))
-
-    const tabsToClose = tabs.value.filter(
-      (t) => t.type === 'query' && t.connectionName === target.connection.name && t.database === target.database
-    )
 
     tabsToClose.forEach((t) => {
       const index = tabs.value.findIndex((tab) => tab.id === t.id)

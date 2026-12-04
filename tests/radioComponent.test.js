@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCAN_DIR = 'src/renderer/src'
 const TEXT_FILE = /\.(js|vue)$/
-const COMPONENT_FILE = path.join(root, SCAN_DIR, 'components/RadioOption.vue')
+const COMPONENT_FILE = path.join(root, SCAN_DIR, 'components/base/RadioOption.vue')
 const RAW_RADIO = /type=["']radio["']/
 
 function collectFiles(dir, out = []) {

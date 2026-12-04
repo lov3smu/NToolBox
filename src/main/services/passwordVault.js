@@ -21,11 +21,14 @@ const VAULT_FILE = 'password-vault.json'
 const ENVELOPE_VERSION = 2
 const VAULT_CIPHER_PREFIX = 'v2:'
 const KDF_KEY_LENGTH = 64
+const VAULT_IDLE_TIMEOUT_MS = 15 * 60 * 1000
 
 let writeQueue = Promise.resolve()
 let vaultUnlocked = false
 // 仅在解锁期间保存在内存里的保险库文件密钥；锁定时清零
 let vaultKey = null
+let vaultLastAccessAt = 0
+let vaultIdleTimer = null
 
 function normalizeAuth(raw) {
   if (!raw || typeof raw !== 'object') return null
@@ -96,6 +99,48 @@ function vaultUnavailableError(cause) {
 function clearVaultKey() {
   if (vaultKey) vaultKey.fill(0)
   vaultKey = null
+}
+
+function clearVaultIdleTimer() {
+  clearTimeout(vaultIdleTimer)
+  vaultIdleTimer = null
+}
+
+function lockVaultSession() {
+  vaultUnlocked = false
+  vaultLastAccessAt = 0
+  clearVaultIdleTimer()
+  clearVaultKey()
+}
+
+function scheduleVaultIdleLock() {
+  clearVaultIdleTimer()
+  vaultIdleTimer = setTimeout(() => {
+    vaultIdleTimer = null
+    lockVaultSession()
+  }, VAULT_IDLE_TIMEOUT_MS)
+  vaultIdleTimer.unref?.()
+}
+
+function startVaultSession() {
+  vaultUnlocked = true
+  vaultLastAccessAt = Date.now()
+  scheduleVaultIdleLock()
+}
+
+function touchVaultSession() {
+  if (!vaultUnlocked) return
+  vaultLastAccessAt = Date.now()
+  scheduleVaultIdleLock()
+}
+
+function isVaultSessionActive() {
+  if (!vaultUnlocked) return false
+  if (Date.now() - vaultLastAccessAt > VAULT_IDLE_TIMEOUT_MS) {
+    lockVaultSession()
+    return false
+  }
+  return true
 }
 
 function validateNewMasterPassword(password) {
@@ -210,8 +255,9 @@ export async function getPasswordVaultState() {
   const { data } = await readVaultEnvelope()
   const auth = normalizeAuth(data?.auth)
   if (!auth) return lockedState(false)
-  if (!vaultUnlocked) return lockedState(true)
+  if (!isVaultSessionActive()) return lockedState(true)
   const { vault } = await loadVaultData()
+  touchVaultSession()
   return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
 }
 
@@ -237,7 +283,7 @@ export async function setPasswordVaultMasterPassword(password) {
       clearVaultKey()
       throw error
     }
-    vaultUnlocked = true
+    startVaultSession()
     return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
   })
 }
@@ -263,7 +309,7 @@ export async function unlockPasswordVault(password) {
       clearVaultKey()
       throw error
     }
-    vaultUnlocked = true
+    startVaultSession()
     return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
   }
 
@@ -291,36 +337,37 @@ export async function unlockPasswordVault(password) {
     clearVaultKey()
     throw error
   }
-  vaultUnlocked = true
+  startVaultSession()
   return { success: true, initialized: true, locked: false, ...toPublicState(vault) }
 }
 
 export function lockPasswordVault() {
-  vaultUnlocked = false
-  clearVaultKey()
+  lockVaultSession()
   return { success: true }
 }
 
 export function isPasswordVaultUnlocked() {
-  return vaultUnlocked
+  return isVaultSessionActive()
 }
 
 export async function getPasswordVaultEntryIndex() {
-  if (!vaultUnlocked) return []
+  if (!isVaultSessionActive()) return []
   const { vault } = await loadVaultData()
+  touchVaultSession()
   return vault.entries.map((entry) => ({ id: entry.id, title: entry.title, groupId: entry.groupId }))
 }
 
 export async function getPasswordVaultEntrySecret(id) {
-  if (!vaultUnlocked) return null
+  if (!isVaultSessionActive()) return null
   const { vault } = await loadVaultData()
+  touchVaultSession()
   const entry = vault.entries.find((item) => item.id === id)
   return entry ? entry.password : null
 }
 
 export async function savePasswordGroup(input = {}) {
   return withWriteLock(async () => {
-    if (!vaultUnlocked) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
+    if (!isVaultSessionActive()) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
     const { vault, auth } = await loadVaultData()
     const name = String(input?.name ?? '')
       .trim()
@@ -369,13 +416,14 @@ export async function savePasswordGroup(input = {}) {
     }
 
     await persistVault(vault, auth)
+    touchVaultSession()
     return { success: true, id: groupId, ...toPublicState(vault) }
   })
 }
 
 export async function deletePasswordGroup(id) {
   return withWriteLock(async () => {
-    if (!vaultUnlocked) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
+    if (!isVaultSessionActive()) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
     const { vault, auth } = await loadVaultData()
     const index = vault.groups.findIndex((group) => group.id === id)
     if (index === -1) return { success: false, error: PASSWORD_VAULT_ERRORS.GROUP_NOT_FOUND }
@@ -395,13 +443,14 @@ export async function deletePasswordGroup(id) {
     }
 
     await persistVault(vault, auth)
+    touchVaultSession()
     return { success: true, ...toPublicState(vault) }
   })
 }
 
 export async function savePasswordEntry(input = {}) {
   return withWriteLock(async () => {
-    if (!vaultUnlocked) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
+    if (!isVaultSessionActive()) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
     const { vault, auth } = await loadVaultData()
     const title = String(input?.title ?? '').trim()
     if (!title) return { success: false, error: PASSWORD_VAULT_ERRORS.ENTRY_TITLE_REQUIRED }
@@ -435,26 +484,29 @@ export async function savePasswordEntry(input = {}) {
     }
 
     await persistVault(vault, auth)
+    touchVaultSession()
     return { success: true, id, ...toPublicState(vault) }
   })
 }
 
 export async function deletePasswordEntry(id) {
   return withWriteLock(async () => {
-    if (!vaultUnlocked) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
+    if (!isVaultSessionActive()) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
     const { vault, auth } = await loadVaultData()
     const index = vault.entries.findIndex((entry) => entry.id === id)
     if (index === -1) return { success: false, error: PASSWORD_VAULT_ERRORS.ENTRY_NOT_FOUND }
 
     vault.entries.splice(index, 1)
     await persistVault(vault, auth)
+    touchVaultSession()
     return { success: true, ...toPublicState(vault) }
   })
 }
 
 export async function revealPasswordEntry(id) {
-  if (!vaultUnlocked) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
+  if (!isVaultSessionActive()) return { success: false, error: PASSWORD_VAULT_ERRORS.VAULT_LOCKED }
   const { vault } = await loadVaultData()
+  touchVaultSession()
   const entry = vault.entries.find((item) => item.id === id)
   if (!entry) return { success: false, error: PASSWORD_VAULT_ERRORS.ENTRY_NOT_FOUND }
   return { success: true, password: entry.password }

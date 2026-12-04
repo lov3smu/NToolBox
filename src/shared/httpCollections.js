@@ -189,3 +189,38 @@ export function findHttpEnvironment(state, id) {
   if (!state || !Array.isArray(state.environments)) return null
   return state.environments.find((item) => item.id === id) || null
 }
+
+// 跨设备同步只携带集合与请求定义；环境变量（可能存放令牌）和本机 id 一律排除
+export function buildHttpSyncValues(rawState) {
+  const state = normalizeHttpClientState(rawState)
+  return {
+    collections: state.collections.map((collection) => ({
+      name: collection.name,
+      requests: collection.requests.map((request) => ({
+        name: request.name,
+        method: request.method,
+        url: request.url,
+        headersText: request.headersText,
+        body: request.body,
+        timeoutSeconds: request.timeoutSeconds
+      }))
+    }))
+  }
+}
+
+export function applyHttpSyncValues(currentState, values) {
+  const state = normalizeHttpClientState(currentState)
+  const collections = []
+  for (const raw of Array.isArray(values?.collections) ? values.collections : []) {
+    if (collections.length >= HTTP_COLLECTION_LIMITS.collections) break
+    const collection = normalizeHttpCollection({ name: raw?.name, requests: raw?.requests })
+    if (!collection) continue
+    collections.push({
+      ...collection,
+      id: createHttpItemId('col'),
+      requests: collection.requests.map((request) => ({ ...request, id: createHttpItemId('req') }))
+    })
+  }
+  state.collections = collections
+  return state
+}

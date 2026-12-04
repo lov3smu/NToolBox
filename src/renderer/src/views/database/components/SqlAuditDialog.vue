@@ -46,8 +46,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton } from '@/components'
 const databaseStore = inject('database')
 const { closeSqlAuditDialog, sqlAuditDialog } = databaseStore
 

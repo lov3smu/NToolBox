@@ -71,7 +71,7 @@ export const tools = [
       <path d="M9 9h.01M15 9h.01M9.5 13h.01M14.5 13h.01"/>
     </svg>`,
     menuGroup: 'primary',
-    hidden: true
+    trayGroup: 'tools'
   },
   {
     name: '密码管理',
@@ -250,6 +250,17 @@ export const tools = [
     icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <circle cx="12" cy="12" r="10"/>
       <path d="M12 6v6l4 2"/>
+    </svg>`,
+    menuGroup: 'system',
+    trayGroup: 'tools'
+  },
+  {
+    name: '本地自动化',
+    description: '按事件触发 Recipe、AI 与 HTTP 动作',
+    path: '/automation',
+    keywords: '自动化 automation 触发 trigger 事件 event 规则 rule 响应式 reactive',
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M13 2 4 14h6l-1 8 9-12h-6z"/>
     </svg>`,
     menuGroup: 'system',
     trayGroup: 'tools'

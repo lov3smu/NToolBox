@@ -1,6 +1,9 @@
 name: NToolBox Build
 
 on:
+  push:
+    branches: [master, develop]
+  pull_request:
   workflow_dispatch:
   release:
     types: [published]
@@ -21,8 +24,11 @@ jobs:
       - run: npm ci
       - run: npm run lint:check
       - run: npm test
+      - name: E2E smoke
+        run: xvfb-run -a npm run test:e2e
 
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
     needs: verify
     runs-on: ${{ matrix.os }}
     strategy:

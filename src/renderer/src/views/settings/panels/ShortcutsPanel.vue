@@ -102,9 +102,7 @@
 <script setup>
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import ShortcutRecorderDialog from '@/components/ShortcutRecorderDialog.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
+import { ShortcutRecorderDialog, AppButton, AppIcon } from '@/components'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {

@@ -82,7 +82,7 @@ export function createToolResultStore(runId, options = {}) {
     counter += 1
     const resultId = `${runKey}__${normalizeId(callId, 'call')}__${counter}`
     const file = resultFilePath(resultId)
-    await fs.promises.writeFile(file, text, 'utf8')
+    await fs.promises.writeFile(file, text, { encoding: 'utf8', mode: 0o600 })
     void recordToolResult({
       id: resultId,
       requestId: runKey,

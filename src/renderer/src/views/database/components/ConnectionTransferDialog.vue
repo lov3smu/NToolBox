@@ -68,9 +68,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
+import { AppIcon, AppButton, AppCheckbox } from '@/components'
 const databaseStore = inject('database')
 const {
   closeConnectionTransferDialog,

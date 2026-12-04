@@ -298,9 +298,25 @@ describe('memory service', () => {
     expect(search.results.length).toBeGreaterThan(0)
     expect(search.results[0].path).toBe(path.join(docs, 'deploy.md'))
     expect(search.results[0].excerpt).toContain('Docker')
+    expect(search.results[0].line).toBe(1)
+    expect(search.results[0].citation).toMatchObject({
+      path: path.join(docs, 'deploy.md'),
+      line: 1,
+      sourceLabel: 'docs'
+    })
+    expect(search.index.indexedFiles).toBe(2)
+
+    const shortQuery = await searchKnowledge({ query: '部署' })
+    expect(shortQuery.results[0].path).toBe(path.join(docs, 'deploy.md'))
+    expect(shortQuery.results[0].citation.line).toBe(1)
 
     const configSearch = await searchKnowledge({ query: 'mysql57' })
     expect(configSearch.results[0].path).toBe(path.join(docs, 'config.json'))
+
+    fs.writeFileSync(path.join(docs, 'deploy.md'), '# 集群升级\n\n使用 Kubernetes 滚动升级。\n', 'utf8')
+    const refreshed = await searchKnowledge({ query: 'Kubernetes' })
+    expect(refreshed.results[0]).toMatchObject({ path: path.join(docs, 'deploy.md'), line: 3 })
+    expect((await searchKnowledge({ query: 'Docker' })).results).toHaveLength(0)
 
     const overview = await getMemoryOverview(workspace)
     expect(overview.knowledge).toHaveLength(1)

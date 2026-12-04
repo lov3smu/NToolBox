@@ -175,11 +175,7 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 import { BACKUP_FORMATS, BACKUP_SCHEDULE_MODES } from '@shared/backupTasks'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore = inject('database')
 const {
   backupDialog,

@@ -44,7 +44,7 @@ describe('activity timeline contract', () => {
   })
 
   it('normalizes recorded http/template events', () => {
-    expect(ACTIVITY_EVENT_KINDS).toEqual(['http', 'template'])
+    expect(ACTIVITY_EVENT_KINDS).toEqual(['http', 'template', 'clipboard'])
     expect(normalizeActivityEvent(null)).toBeNull()
     expect(normalizeActivityEvent({ kind: 'query', title: 'x' })).toBeNull()
     expect(normalizeActivityEvent({ kind: 'http', title: '   ' })).toBeNull()

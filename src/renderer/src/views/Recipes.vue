@@ -68,9 +68,13 @@
               <pre v-else class="recipe-result" :class="{ 'is-empty': !output }">{{
                 output || t('结果会显示在这里')
               }}</pre>
+              <p v-if="pendingRun" class="recipe-meta">{{ t('包含 AI 步骤，点击「运行 Recipe」生成结果') }}</p>
               <div class="recipe-actions">
                 <span class="recipe-meta">{{ t('{p0} 字符', { p0: output.length }) }}</span>
                 <span class="recipe-spacer" />
+                <AppButton v-if="hasAiSteps" variant="primary" size="sm" :disabled="remoteRunning" @click="runAiRecipe">
+                  {{ remoteRunning ? t('运行中…') : t('运行 Recipe') }}
+                </AppButton>
                 <CopyButton :text="output" :label="t('复制结果')" variant="secondary" size="sm" />
                 <AppButton size="sm" :disabled="!output" @click="openSendMenu">
                   <AppIcon name="shuffle" />
@@ -125,18 +129,22 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import SendToMenu from '@/components/SendToMenu.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import RecipeStepsEditor from '@/components/RecipeStepsEditor.vue'
+import { useRoute } from 'vue-router'
+import {
+  PageLayout,
+  SendToMenu,
+  MessageDialog,
+  CopyButton,
+  AppIcon,
+  AppButton,
+  AppInput,
+  AppSelect,
+  AppTextarea,
+  RecipeStepsEditor
+} from '@/components'
 import { takeSendResource, useToast } from '@/composables'
 import { t } from '@/i18n'
+import { getConfig, patchConfig, recipeRun } from '@/api'
 import { CODEC_DIRECTIONS, CODEC_MODES } from '@shared/codec'
 import { TEXT_OPERATIONS } from '@shared/textTools'
 import {
@@ -146,16 +154,20 @@ import {
   normalizeRecipes,
   RECIPE_ERROR_LABELS,
   RECIPE_LIMITS,
+  recipeStepLabel,
   runRecipeSteps,
   sortRecipes
 } from '@shared/recipes'
 
 const RECIPES_KEY = 'ntb_recipes'
 const SESSION_KEY = 'ntb_recipe_session'
+const DRAFT_KEY = 'ntb_recipe_draft'
+
+const route = useRoute()
 
 const { showSuccess, showInfo, showWarning } = useToast()
 
-const recipes = ref(loadRecipes())
+const recipes = ref([])
 const selectedId = ref('')
 const recipeName = ref('')
 const steps = ref([createRecipeStep('codec')])
@@ -163,6 +175,8 @@ const input = ref('')
 const deleteVisible = ref(false)
 const sendMenu = ref({ show: false, x: 0, y: 0 })
 const sendResource = ref(null)
+const remoteRun = ref(null)
+const remoteRunning = ref(false)
 
 const recipeOptions = computed(() => [
   { value: '', label: t('新 Recipe') },
@@ -174,11 +188,19 @@ const activeName = computed(() => {
   return recipe?.name || recipeName.value.trim() || t('未命名 Recipe')
 })
 
-const runResult = computed(() => runRecipeSteps(steps.value, input.value))
+const hasAiSteps = computed(() => steps.value.some((step) => step.type === 'ai'))
+const runResult = computed(() => {
+  if (hasAiSteps.value) return remoteRun.value || { ok: false, pending: true, steps: [], value: '' }
+  return runRecipeSteps(steps.value, input.value)
+})
+const pendingRun = computed(() => Boolean(runResult.value.pending))
 const output = computed(() => (runResult.value.ok ? runResult.value.value : ''))
 const errorText = computed(() => {
   const result = runResult.value
-  if (result.ok) return ''
+  if (result.ok || result.pending) return ''
+  if (result.error === 'ai-failed' && result.errorText) {
+    return t('AI 步骤执行失败：{p0}', { p0: result.errorText })
+  }
   const reason = RECIPE_ERROR_LABELS[result.error] || '执行失败'
   return t('第 {p0} 步「{p1}」失败：{p2}', {
     p0: (result.stepIndex ?? 0) + 1,
@@ -189,6 +211,7 @@ const errorText = computed(() => {
 
 function stepLabel(step) {
   if (!step) return ''
+  if (step.type === 'ai') return recipeStepLabel(step)
   if (step.type === 'text') {
     const operation = TEXT_OPERATIONS.find((item) => item.id === step.operation)
     return t(operation?.label || '')
@@ -198,7 +221,35 @@ function stepLabel(step) {
   return `${t(mode?.label || '')} ${t(direction?.label || '')}`.trim()
 }
 
-function loadRecipes() {
+async function runAiRecipe() {
+  if (remoteRunning.value) return
+  const normalized = normalizeRecipeSteps(steps.value)
+  if (!normalized.length) {
+    showWarning(t('请至少保留一个步骤'))
+    return
+  }
+  if (!normalized.some((step) => step.type === 'ai')) return
+  if (normalized.some((step) => step.type === 'ai' && !step.prompt)) {
+    showWarning(t('请填写 AI 步骤的提示词'))
+    return
+  }
+  if (!input.value.trim()) {
+    showWarning(t('请先填写待处理内容'))
+    return
+  }
+  remoteRunning.value = true
+  try {
+    const result = await recipeRun({ steps: normalized, input: input.value })
+    remoteRun.value =
+      result && typeof result === 'object' ? result : { ok: false, error: 'ai-failed', errorText: '', steps: [] }
+  } catch (error) {
+    remoteRun.value = { ok: false, error: 'ai-failed', errorText: error?.message || '', steps: [] }
+  } finally {
+    remoteRunning.value = false
+  }
+}
+
+function readLegacyRecipes() {
   try {
     return sortRecipes(normalizeRecipes(JSON.parse(localStorage.getItem(RECIPES_KEY) || '[]')))
   } catch {
@@ -206,12 +257,23 @@ function loadRecipes() {
   }
 }
 
-function persistRecipes() {
-  try {
-    localStorage.setItem(RECIPES_KEY, JSON.stringify(recipes.value))
-  } catch {
-    // 存储不可用时仅保留内存中的 Recipe
+async function loadStoredRecipes() {
+  const config = await getConfig()
+  let stored = sortRecipes(normalizeRecipes(config?.recipes))
+  if (!stored.length) {
+    const legacy = readLegacyRecipes()
+    if (legacy.length) {
+      stored = legacy
+      if (await patchConfig({ recipes: stored })) {
+        try {
+          localStorage.removeItem(RECIPES_KEY)
+        } catch {
+          // 迁移完成后清理失败不影响配置中的 Recipe
+        }
+      }
+    }
   }
+  recipes.value = stored
 }
 
 function persistSession() {
@@ -250,7 +312,11 @@ function resetDraft() {
   applyRecipe('')
 }
 
-function saveRecipe() {
+async function saveRecipe() {
+  if (steps.value.some((step) => step.type === 'ai' && !String(step.prompt || '').trim())) {
+    showWarning(t('请填写 AI 步骤的提示词'))
+    return
+  }
   const normalizedSteps = normalizeRecipeSteps(steps.value)
   if (!normalizedSteps.length) {
     showWarning(t('请至少保留一个步骤'))
@@ -258,35 +324,46 @@ function saveRecipe() {
   }
   const name = (recipeName.value.trim() || t('未命名 Recipe')).slice(0, RECIPE_LIMITS.nameLength)
   const now = Date.now()
-  const existing = recipes.value.find((item) => item.id === selectedId.value)
+  const previous = recipes.value
+  const existing = previous.find((item) => item.id === selectedId.value)
+  let next
   if (existing) {
-    existing.name = name
-    existing.steps = normalizedSteps
-    existing.updatedAt = now
+    next = previous.map((item) =>
+      item.id === existing.id ? { ...item, name, steps: normalizedSteps, updatedAt: now } : item
+    )
   } else {
-    if (recipes.value.length >= RECIPE_LIMITS.max) {
+    if (previous.length >= RECIPE_LIMITS.max) {
       showWarning(t('最多保存 {p0} 个 Recipe', { p0: RECIPE_LIMITS.max }))
       return
     }
     const recipe = { id: createRecipeId(), name, steps: normalizedSteps, createdAt: now, updatedAt: now }
-    recipes.value.push(recipe)
+    next = [...previous, recipe]
     selectedId.value = recipe.id
   }
   recipeName.value = name
-  recipes.value = sortRecipes(recipes.value)
-  persistRecipes()
+  recipes.value = sortRecipes(next)
+  if (!(await patchConfig({ recipes: recipes.value }))) {
+    recipes.value = previous
+    showWarning(t('Recipe 保存失败，请检查配置'))
+    return
+  }
   persistSession()
   showSuccess(t('Recipe 已保存'))
 }
 
-function deleteRecipe() {
+async function deleteRecipe() {
   deleteVisible.value = false
   const recipe = recipes.value.find((item) => item.id === selectedId.value)
   if (!recipe) return
-  recipes.value = recipes.value.filter((item) => item.id !== recipe.id)
+  const previous = recipes.value
+  recipes.value = previous.filter((item) => item.id !== recipe.id)
   selectedId.value = ''
   applyRecipe('')
-  persistRecipes()
+  if (!(await patchConfig({ recipes: recipes.value }))) {
+    recipes.value = previous
+    showWarning(t('Recipe 删除失败，请检查配置'))
+    return
+  }
   persistSession()
   showInfo(t('已删除 Recipe「{p0}」', { p0: recipe.name || t('未命名 Recipe') }))
 }
@@ -318,16 +395,66 @@ watch(selectedId, (id) => {
 
 watch([input, recipeName], persistSession)
 
-onMounted(() => {
+watch(
+  [steps, input],
+  () => {
+    remoteRun.value = null
+  },
+  { deep: true }
+)
+
+function takeRecipeDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    if (!raw) return null
+    sessionStorage.removeItem(DRAFT_KEY)
+    const draft = JSON.parse(raw)
+    return draft && typeof draft === 'object' ? draft : null
+  } catch {
+    return null
+  }
+}
+
+function applyRecipeDraft(draft) {
+  const draftSteps = normalizeRecipeSteps(draft.steps)
+  selectedId.value = ''
+  recipeName.value = String(draft.name || '')
+    .trim()
+    .slice(0, RECIPE_LIMITS.nameLength)
+  steps.value = draftSteps.length ? draftSteps : [createRecipeStep('ai')]
+  input.value = typeof draft.input === 'string' ? draft.input.slice(0, RECIPE_LIMITS.textLength) : ''
+}
+
+function applyRequestedRecipe(id) {
+  if (typeof id !== 'string' || !recipes.value.some((item) => item.id === id)) return false
+  selectedId.value = id
+  applyRecipe(id)
+  persistSession()
+  return true
+}
+
+watch(
+  () => route.query.recipe,
+  (id) => applyRequestedRecipe(id)
+)
+
+onMounted(async () => {
+  await loadStoredRecipes()
+  const draft = takeRecipeDraft()
   const session = loadSession()
   if (session?.input) input.value = String(session.input)
   const storedId = typeof session?.selectedId === 'string' ? session.selectedId : ''
-  if (storedId && recipes.value.some((item) => item.id === storedId)) {
-    selectedId.value = storedId
-    applyRecipe(storedId)
-  } else if (recipes.value.length) {
-    selectedId.value = recipes.value[0].id
-    applyRecipe(recipes.value[0].id)
+  if (!applyRequestedRecipe(route.query.recipe)) {
+    if (draft) {
+      applyRecipeDraft(draft)
+      showInfo(t('已生成 Recipe 草稿，确认后保存'))
+    } else if (storedId && recipes.value.some((item) => item.id === storedId)) {
+      selectedId.value = storedId
+      applyRecipe(storedId)
+    } else if (recipes.value.length) {
+      selectedId.value = recipes.value[0].id
+      applyRecipe(recipes.value[0].id)
+    }
   }
   const incoming = takeSendResource('/recipes')
   if (incoming?.kind === 'text') {

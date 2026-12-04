@@ -373,6 +373,19 @@ export function registerDatabaseHandlers(handle) {
     return { canceled: false, filePath: result.filePaths[0] }
   })
 
+  handle(IPC_CHANNELS.dbSelectJdbcDriverFiles, async () => {
+    const result = await dialog.showOpenDialog(getDialogParentWindow(), {
+      title: t('选择 JDBC 驱动 JAR 文件'),
+      filters: [{ name: t('JDBC 驱动'), extensions: ['jar'] }],
+      properties: ['openFile', 'multiSelections']
+    })
+
+    if (result.canceled || !result.filePaths.length) {
+      return { canceled: true, filePaths: [] }
+    }
+    return { canceled: false, filePaths: result.filePaths }
+  })
+
   handle(IPC_CHANNELS.dbSaveExportFile, async (_event, defaultName, content, format, options) => {
     const picked = await pickExportPath(defaultName, format)
     if (picked.canceled) return { canceled: true }

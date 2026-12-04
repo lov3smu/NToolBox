@@ -170,8 +170,7 @@ function isLoopbackRpcUrl(value) {
   try {
     const url = new URL(value)
     return (
-      url.protocol === 'http:' &&
-      (url.hostname === '127.0.0.1' || url.hostname === '::1' || url.hostname === '[::1]')
+      url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === '::1' || url.hostname === '[::1]')
     )
   } catch {
     return false
@@ -261,7 +260,10 @@ function appLaunchCandidates() {
   }
   if (process.platform === 'win32') {
     if (process.env.LOCALAPPDATA) {
-      candidates.push({ command: path.join(process.env.LOCALAPPDATA, 'Programs', 'NToolBox', 'NToolBox.exe'), args: [] })
+      candidates.push({
+        command: path.join(process.env.LOCALAPPDATA, 'Programs', 'NToolBox', 'NToolBox.exe'),
+        args: []
+      })
     }
     if (process.env.ProgramFiles) {
       candidates.push({ command: path.join(process.env.ProgramFiles, 'NToolBox', 'NToolBox.exe'), args: [] })
@@ -344,8 +346,7 @@ async function dispatch(command, positional, flags) {
       return finish(await callRpc('status', {}, flags, 5000), flags)
 
     case 'codec': {
-      const usage =
-        '用法：ntb codec <base64|url|html|unicode|hex|json> [--decode] [文本|-]，文本省略时从标准输入读取'
+      const usage = '用法：ntb codec <base64|url|html|unicode|hex|json> [--decode] [文本|-]，文本省略时从标准输入读取'
       const mode = requireValue(args.shift(), usage)
       const text = await collectText(args)
       if (!text) throw new UsageError(usage)
@@ -423,9 +424,7 @@ async function dispatch(command, positional, flags) {
         '  ntb db tables <连接> [库名] [--limit 100]',
         '  ntb db query <连接> "<只读 SQL>" [--database 库名] [--limit 50]',
         '  ntb db schema <连接> <表名> [--database 库名] [--action ' + SCHEMA_ACTIONS.join('|') + ']',
-        '  ntb db export <连接> <表名> --out 文件|- [--database 库名] [--format ' +
-          EXPORT_FORMATS.join('|') +
-          ']',
+        '  ntb db export <连接> <表名> --out 文件|- [--database 库名] [--format ' + EXPORT_FORMATS.join('|') + ']',
         '                  [--delimiter ,|;|\\t|\\|] [--encoding utf8|utf8bom] [--no-header] [--max-rows 10000] [--force]'
       ].join('\n')
       const action = requireValue(args.shift(), usage)
@@ -455,8 +454,7 @@ async function dispatch(command, positional, flags) {
         payload.out = requireValue(flags.out, usage)
         if (typeof flags.database === 'string') payload.database = flags.database
         if (typeof flags.format === 'string') payload.format = flags.format
-        if (typeof flags.delimiter === 'string')
-          payload.delimiter = flags.delimiter === '\\t' ? '\t' : flags.delimiter
+        if (typeof flags.delimiter === 'string') payload.delimiter = flags.delimiter === '\\t' ? '\t' : flags.delimiter
         if (typeof flags.encoding === 'string') payload.encoding = flags.encoding
         const maxRows = toNumber(flags['max-rows'])
         if (maxRows !== undefined) payload.max_rows = maxRows
@@ -501,6 +499,39 @@ async function dispatch(command, positional, flags) {
       throw new UsageError(usage)
     }
 
+    case 'recipe': {
+      const usage = [
+        '用法：',
+        '  ntb recipe list',
+        '  ntb recipe run <名称|ID> [文本|-]',
+        '  ntb recipe steps --steps \'[{"type":"text","operation":"upper"}]\' [文本|-]'
+      ].join('\n')
+      const action = requireValue(args.shift(), usage)
+      if (action === 'list') {
+        return finish(await callRpc('recipe', { action }, flags), flags)
+      }
+      if (action === 'run') {
+        const name = requireValue(args.shift(), usage)
+        const text = await collectText(args)
+        return finish(await callRpc('recipe', { action, name, text }, flags), flags)
+      }
+      if (action === 'steps') {
+        const raw = requireValue(flags.steps, usage)
+        let steps
+        try {
+          steps = JSON.parse(raw)
+        } catch {
+          throw new UsageError('--steps 需要步骤数组，例如 --steps \'[{"type":"text","operation":"upper"}]\'')
+        }
+        if (!Array.isArray(steps) || steps.length === 0) {
+          throw new UsageError('--steps 需要非空的步骤数组')
+        }
+        const text = await collectText(args)
+        return finish(await callRpc('recipe', { action, steps, text }, flags), flags)
+      }
+      throw new UsageError(usage)
+    }
+
     case 'ai': {
       const usage = `用法：ntb ai <${AI_ACTIONS.join('|')}> [文本|-]，文本省略时从标准输入读取`
       const action = requireValue(args.shift(), usage)
@@ -540,6 +571,9 @@ function helpText() {
   db export <连接> <表名> --out 文件|-  导出表数据（--format ${EXPORT_FORMATS.join('|')} --delimiter , --encoding utf8 --no-header --max-rows --force）
   sql-template list               列出团队 SQL 模板（--status draft|active --query 关键词）
   sql-template generate <ID>      按模板生成 SQL（--intent "意图" --values '{"变量":"值"}' --draft）
+  recipe list                     列出应用中的 Recipe 链
+  recipe run <名称|ID> [文本]     运行 Recipe 链（文本省略时从标准输入读取）
+  recipe steps --steps '<JSON>'   直接运行步骤数组，如 '[{"type":"text","operation":"upper"}]'
   ai <操作> [文本]                就地 AI：${AI_ACTIONS.join('|')}
   open <工具名或路径>             在应用中打开工具，如 open 数据库客户端 / open /chat
 

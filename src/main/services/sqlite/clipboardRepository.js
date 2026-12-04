@@ -1,60 +1,66 @@
 import { getStorage } from './index.js'
+import {
+  createWriteQueue,
+  getAppStateValue,
+  insertStatement,
+  parseJsonObject,
+  queryPage,
+  resolvePage,
+  retentionStatement,
+  setAppStateValue
+} from './repositoryKit.js'
+import { TABLE_COLUMNS } from './tableCatalog.js'
 
 const MAX_PAGE_SIZE = 300
 const PAUSED_KEY = 'clipboard.paused'
+const ENTRY_COLUMNS = TABLE_COLUMNS.clipboard_history
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function clampLimit(value, fallback = MAX_PAGE_SIZE) {
-  const size = Math.floor(Number(value))
-  if (!Number.isFinite(size) || size <= 0) return fallback
-  return Math.min(size, MAX_PAGE_SIZE)
-}
+const enqueue = createWriteQueue()
 
 function entryRow(entry) {
   const type = entry.type === 'image' ? 'image' : 'text'
-  const content = type === 'image' ? String(entry.image || '') : String(entry.text || '')
+  const content = type === 'image' ? '' : String(entry.text || '')
   const createdAt = Number(entry.createdAt) || 0
   const updatedAt = Number(entry.updatedAt) || createdAt || Date.now()
+  const imageBytes = Number(entry.imageBytes) || 0
   return {
     id: String(entry.id),
     payload: JSON.stringify({
       type,
       fingerprint: String(entry.fingerprint || ''),
-      ...(type === 'image' ? { image: content } : { text: content }),
+      ...(type === 'image'
+        ? {
+            imagePath: String(entry.imagePath || ''),
+            thumbnail: String(entry.thumbnail || ''),
+            imageBytes,
+            ...(!entry.imagePath && entry.image ? { image: String(entry.image) } : {})
+          }
+        : { text: content }),
       createdAt,
       updatedAt
     }),
     preview: type === 'text' ? content.replace(/\s+/g, ' ').trim().slice(0, 200) : '',
     pinned: entry.pinned === true ? 1 : 0,
-    size: content.length,
+    size: type === 'image' ? imageBytes || (typeof entry.image === 'string' ? entry.image.length : 0) : content.length,
     created_at: createdAt || updatedAt,
     updated_at: updatedAt
   }
 }
 
-function parsePayload(raw) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
 function rowToEntry(row) {
-  const payload = parsePayload(row.payload)
+  const payload = parseJsonObject(row.payload)
   const type = payload.type === 'image' ? 'image' : 'text'
   return {
     id: row.id,
     type,
-    ...(type === 'image' ? { image: String(payload.image || '') } : { text: String(payload.text || '') }),
+    ...(type === 'image'
+      ? {
+          imagePath: String(payload.imagePath || ''),
+          thumbnail: String(payload.thumbnail || ''),
+          imageBytes: Number(payload.imageBytes) || 0,
+          ...(!payload.imagePath && payload.image ? { image: String(payload.image) } : {})
+        }
+      : { text: String(payload.text || '') }),
     fingerprint: String(payload.fingerprint || ''),
     pinned: Number(row.pinned) === 1,
     createdAt: Number(payload.createdAt) || 0,
@@ -62,36 +68,37 @@ function rowToEntry(row) {
   }
 }
 
+function pruneStatement(keep) {
+  return retentionStatement('clipboard_history', {
+    orderBy: 'updated_at DESC, id DESC',
+    filter: 'pinned = 0',
+    limit: keep
+  })
+}
+
 export async function listClipboardEntries({ limit, offset } = {}) {
   const db = await getStorage()
-  const size = clampLimit(limit)
-  const start = Math.max(0, Math.floor(Number(offset)) || 0)
-  const [countRow, rows] = await Promise.all([
-    db.get('SELECT COUNT(*) AS total FROM clipboard_history'),
-    db.all('SELECT * FROM clipboard_history ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?', [size, start])
-  ])
-  const total = Number(countRow?.total) || 0
-  return { items: rows.map(rowToEntry), total, hasMore: start + rows.length < total }
+  const { size, start } = resolvePage(limit, offset, MAX_PAGE_SIZE, MAX_PAGE_SIZE)
+  return queryPage(db, {
+    table: 'clipboard_history',
+    orderBy: 'updated_at DESC, id DESC',
+    size,
+    start,
+    mapRow: rowToEntry
+  })
 }
 
 export async function loadClipboardEntries(limit) {
-  const page = await listClipboardEntries({ limit: clampLimit(limit) })
+  const page = await listClipboardEntries({ limit })
   return page.items
 }
 
 export async function saveClipboardEntry(entry) {
   if (!entry || !entry.id) return false
-  const row = entryRow(entry)
+  const statement = insertStatement('clipboard_history', entryRow(entry), ENTRY_COLUMNS, { conflict: 'id' })
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(
-      `INSERT INTO clipboard_history (id, payload, preview, pinned, size, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, preview = excluded.preview,
-          pinned = excluded.pinned, size = excluded.size, created_at = excluded.created_at,
-          updated_at = excluded.updated_at`,
-      [row.id, row.payload, row.preview, row.pinned, row.size, row.created_at, row.updated_at]
-    )
+    await db.run(statement.sql, statement.params)
     return true
   })
 }
@@ -121,14 +128,19 @@ export async function pruneClipboardEntries(retentionLimit) {
     const db = await getStorage()
     const pinnedRow = await db.get('SELECT COUNT(*) AS total FROM clipboard_history WHERE pinned = 1')
     const pinned = Number(pinnedRow?.total) || 0
-    const keep = Math.max(0, limit - pinned)
-    await db.run(
-      `DELETE FROM clipboard_history WHERE pinned = 0 AND id NOT IN (
-        SELECT id FROM clipboard_history WHERE pinned = 0 ORDER BY updated_at DESC, id DESC LIMIT ?
-      )`,
-      [keep]
-    )
+    const statement = pruneStatement(Math.max(0, limit - pinned))
+    await db.run(statement.sql, statement.params)
     return true
+  })
+}
+
+export async function pruneClipboardEntriesBefore(cutoff) {
+  const threshold = Number(cutoff)
+  if (!Number.isFinite(threshold)) return 0
+  return enqueue(async () => {
+    const db = await getStorage()
+    const result = await db.run('DELETE FROM clipboard_history WHERE pinned = 0 AND updated_at < ?', [threshold])
+    return Number(result?.changes) || 0
   })
 }
 
@@ -141,22 +153,8 @@ export async function replaceClipboardEntries(entries, retentionLimit) {
     const db = await getStorage()
     await db.transaction([
       { type: 'run', sql: 'DELETE FROM clipboard_history', params: [] },
-      ...list.map((entry) => {
-        const row = entryRow(entry)
-        return {
-          type: 'run',
-          sql: `INSERT OR REPLACE INTO clipboard_history
-            (id, payload, preview, pinned, size, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          params: [row.id, row.payload, row.preview, row.pinned, row.size, row.created_at, row.updated_at]
-        }
-      }),
-      {
-        type: 'run',
-        sql: `DELETE FROM clipboard_history WHERE pinned = 0 AND id NOT IN (
-          SELECT id FROM clipboard_history WHERE pinned = 0 ORDER BY updated_at DESC, id DESC LIMIT ?
-        )`,
-        params: [keep]
-      }
+      ...list.map((entry) => insertStatement('clipboard_history', entryRow(entry), ENTRY_COLUMNS, { mode: 'replace' })),
+      pruneStatement(keep)
     ])
     return list.length
   })
@@ -164,20 +162,15 @@ export async function replaceClipboardEntries(entries, retentionLimit) {
 
 export async function getClipboardPausedState() {
   const db = await getStorage()
-  const row = await db.get('SELECT value FROM app_state WHERE key = ?', [PAUSED_KEY])
-  return row?.value === '1'
+  const value = await getAppStateValue(db, PAUSED_KEY)
+  return value === '1'
 }
 
 export async function setClipboardPausedState(value) {
   const paused = value === true ? '1' : '0'
   return enqueue(async () => {
     const db = await getStorage()
-    const now = Date.now()
-    await db.run(
-      `INSERT INTO app_state (id, key, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      [PAUSED_KEY, PAUSED_KEY, paused, now, now]
-    )
+    await setAppStateValue(db, PAUSED_KEY, paused)
     return true
   })
 }

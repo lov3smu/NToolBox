@@ -1,0 +1,361 @@
+/* ---------- 表单组件 ---------- */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+.field-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.setting-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  margin-top: 6px;
+  padding-left: 4px;
+}
+
+.path-input-group {
+  display: flex;
+  gap: 10px;
+}
+
+.path-input-group .input-field {
+  flex: 1;
+}
+
+/* ---------- 容器组件 ---------- */
+.card,
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.panel + .panel {
+  margin-top: 12px;
+}
+
+.panel-header,
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--surface-muted);
+}
+
+.panel-title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.panel-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.help-toggle {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-toggle:hover {
+  background: var(--panel);
+}
+
+.help-toggle:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+.help-caret {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-left: auto;
+  color: var(--text-tertiary);
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.help-caret.open {
+  transform: rotate(180deg);
+}
+
+.panel-body {
+  padding: 12px;
+}
+
+.panel-actions,
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* 页面内容区：面板与页头顶部对齐并铺满宽度，仅保留底部留白 */
+.page-body {
+  width: 100%;
+  padding: 0 0 20px;
+}
+
+/* 空状态：图标 + 标题 + 说明，统一各页面的占位样式 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+}
+
+.empty-state-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.empty-state-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.empty-state-hint {
+  margin: 0;
+  max-width: 320px;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  color: var(--text-tertiary);
+}
+
+.empty-state-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 分段控制器 */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.segmented-item:hover {
+  color: var(--text-primary);
+}
+
+.segmented-item.active {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-weight: 600;
+}
+
+.section {
+  margin-bottom: 16px;
+}
+
+.section-label {
+  display: block;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.2px;
+}
+
+/* ---------- 列表组件 ---------- */
+.config-list {
+  margin-bottom: 15px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.error-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+  background: linear-gradient(135deg, var(--danger-bg) 0%, var(--danger-bg-hover) 100%);
+  color: var(--text-inverse);
+  padding: 14px 28px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  box-shadow: 0 4px 20px rgba(var(--error-rgb), 0.4);
+  z-index: 10000;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* ---------- 字体层级系统 ---------- */
+.font-xl {
+  font-size: var(--font-size-xl);
+}
+.font-lg {
+  font-size: var(--font-size-lg);
+}
+.font-md {
+  font-size: var(--font-size-md);
+}
+.font-base {
+  font-size: var(--font-size-base);
+}
+.font-sm {
+  font-size: var(--font-size-sm);
+}
+.font-xs {
+  font-size: var(--font-size-xs);
+}
+
+h1,
+.heading-1 {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h2,
+.heading-2 {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+h3,
+.heading-3 {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+h4,
+.heading-4 {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.text-body {
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+}
+
+.text-small {
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.text-xs {
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+/* ---------- 图标大小系统 ---------- */
+.icon-xl {
+  width: var(--icon-size-xl);
+  height: var(--icon-size-xl);
+}
+
+.icon-lg {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+}
+
+.icon-md {
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+}
+
+.icon-sm {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.icon-xs {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+svg.icon-xl,
+svg.icon-lg,
+svg.icon-md,
+svg.icon-sm,
+svg.icon-xs {
+  flex-shrink: 0;
+}

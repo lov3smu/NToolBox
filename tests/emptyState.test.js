@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(root, 'src/renderer/src')
-const COMPONENT = path.join(SRC, 'components/EmptyState.vue')
+const COMPONENT = path.join(SRC, 'components/base/EmptyState.vue')
 const COMPONENT_SOURCE = fs.readFileSync(COMPONENT, 'utf8')
 const TEXT_FILE = /\.(js|vue)$/
 const RAW_MARKUP = /empty-state-(icon|title|hint|actions)/

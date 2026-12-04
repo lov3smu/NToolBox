@@ -18,13 +18,13 @@ describe('split workbench tool registry', () => {
     expect(paths).toContain('/database')
   })
 
-  it('keeps every other visible tool selectable and hidden tools excluded', () => {
+  it('keeps every other visible tool selectable', () => {
     expect(splitTools.length).toBe(visibleTools.length - 3)
     expect(isSplitTool('/markdown-editor')).toBe(true)
     expect(isSplitTool('/json-parser')).toBe(true)
     expect(isSplitTool('/chat')).toBe(true)
     expect(isSplitTool('/database')).toBe(true)
-    expect(isSplitTool('/memory')).toBe(false)
+    expect(isSplitTool('/memory')).toBe(true)
   })
 
   it('normalizes stored split paths', () => {

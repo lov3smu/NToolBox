@@ -50,7 +50,7 @@
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
+import { AppIcon } from '@/components'
 const databaseStore = inject('database')
 const {
   connections,

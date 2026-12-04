@@ -17,12 +17,21 @@ const fake = vi.hoisted(() => ({
   }
 }))
 
+const fakeImage = {
+  isEmpty: () => false,
+  toDataURL: () => 'data:image/png;base64,AAAA',
+  toPNG: () => Buffer.from('fake-png-output'),
+  getSize: () => ({ width: 100, height: 50 }),
+  resize: () => fakeImage
+}
+
 vi.mock('electron', () => ({
   app: { getPath: () => fake.userDataDir },
   clipboard: fake.clipboard,
   nativeImage: {
-    createFromBuffer: () => ({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,AAAA' }),
-    createFromDataURL: () => ({ isEmpty: () => false })
+    createFromBuffer: () => fakeImage,
+    createFromDataURL: () => fakeImage,
+    createFromPath: () => fakeImage
   },
   BrowserWindow: { getAllWindows: () => [] }
 }))
@@ -64,6 +73,10 @@ describe('clipboard polling', () => {
     const { entries } = service.getClipboardState()
     expect(entries.some((entry) => entry.type === 'text' && entry.text === imagePath)).toBe(true)
     const image = entries.find((entry) => entry.type === 'image')
-    expect(image.image).toBe('data:image/png;base64,AAAA')
+    expect(image.image).toBeUndefined()
+    expect(image.imagePath.startsWith(path.join(tempDir, 'clipboard-images'))).toBe(true)
+    expect(image.thumbnail).toBe('data:image/png;base64,AAAA')
+    expect(image.imageBytes).toBe(Buffer.from('fake-png-output').length)
+    expect(fs.readFileSync(image.imagePath, 'utf8')).toBe('fake-png-output')
   })
 })

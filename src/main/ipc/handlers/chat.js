@@ -1,14 +1,17 @@
+import fs from 'node:fs'
 import { BrowserWindow, dialog } from 'electron'
 import { log } from '../../utils'
 import { t } from '../../services/i18n.js'
 import { getConfig, patchConfig } from '../../services/config.js'
 import { chat, chatStream, compressChatContext } from '../../services/agent/chat.js'
 import {
+  clearChatSessionMessages,
   deleteChatSession,
   importChatSessions,
   loadChatMessagePage,
+  loadChatSessionMetaRows,
   loadChatSessionSummaries,
-  loadChatSessions,
+  searchChatMessages,
   saveChatSession
 } from '../../services/sqlite/chatRepository.js'
 import { getWorkspaceInfo, openWorkspaceItem } from '../../services/agent/workspace.js'
@@ -25,6 +28,7 @@ import {
   setKnowledgeSourceEnabled,
   searchKnowledge
 } from '../../services/agent/memory.js'
+import { sanitizeSessionAttachments } from '../../services/agent/chatAttachments.js'
 import { createSnapshotStore, restoreSnapshot } from '../../services/agent/snapshots.js'
 import { createToolResultStore, readToolResult } from '../../services/agent/toolResults.js'
 import {
@@ -34,17 +38,23 @@ import {
   readRunTrace,
   writeRunTraceFile
 } from '../../services/agent/runTrace.js'
+import { evaluateStoredRunTrace, pickAndEvaluateRunTrace } from '../../services/agent/traceEval.js'
 import {
   normalizeAiToolResultMaxKb,
   normalizeAiToolResultRetentionDays,
   normalizeAiToolResultRunKb,
-  normalizeMcpToolGrants
+  normalizeMcpToolGrants,
+  normalizeToolGrants
 } from '../../../shared/aiBehavior.js'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
 import { notify } from '../../services/notifications.js'
+import { detectLocalModels } from '../../services/ai/localModels.js'
+import { sanitizeFileSegment } from '../../../shared/backupTasks.js'
 import { getDialogParentWindow } from './common'
 
 const APPROVAL_TIMEOUT_MS = 120000
+const STEER_MAX_LENGTH = 4000
+const STEER_QUEUE_LIMIT = 10
 
 export function registerChatHandlers(handle) {
   const activeChatStreams = new Map()
@@ -56,7 +66,7 @@ export function registerChatHandlers(handle) {
 
   handle(IPC_CHANNELS.chatStream, async (event, messages, options = {}) => {
     const requestId = options.requestId || `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const controller = { cancelled: false }
+    const controller = { cancelled: false, paused: false, instructions: [] }
     activeChatStreams.set(requestId, controller)
     const sendChunk = (payload) => {
       if (event.sender.isDestroyed()) return
@@ -83,7 +93,9 @@ export function registerChatHandlers(handle) {
       toolsEnabled: options.toolsEnabled !== false
     })
     const allowedTools = new Set(Array.isArray(options.allowedTools) ? options.allowedTools.filter(Boolean) : [])
-    const persistentGrants = new Set(normalizeMcpToolGrants(getConfig().ai.agent.mcp_tool_grants))
+    const persistentMcpGrants = new Set(normalizeMcpToolGrants(getConfig().ai.agent.mcp_tool_grants))
+    const persistentToolGrants = new Set(normalizeToolGrants(getConfig().ai.agent.tool_grants))
+    const isPersistableGrant = (key) => Boolean(key) && !String(key).startsWith('run-command')
     const approvalsForRequest = new Set()
     let approvalNotified = false
 
@@ -107,12 +119,21 @@ export function registerChatHandlers(handle) {
           pendingApprovals.delete(approvalId)
           approvalsForRequest.delete(approvalId)
           clearTimeout(timer)
-          if (decision?.always && request?.key) {
+          if (decision?.approved && request?.key && (decision.always || decision.session)) {
             allowedTools.add(request.key)
-            if (request.key.startsWith('mcp:') && !persistentGrants.has(request.key)) {
-              persistentGrants.add(request.key)
-              patchConfig({ ai: { agent: { mcp_tool_grants: [...persistentGrants] } } }).catch((error) => {
-                log.warn('保存 MCP 常驻授权失败:', error.message)
+          }
+          if (decision?.always && isPersistableGrant(request?.key)) {
+            if (request.key.startsWith('mcp:')) {
+              if (!persistentMcpGrants.has(request.key)) {
+                persistentMcpGrants.add(request.key)
+                patchConfig({ ai: { agent: { mcp_tool_grants: [...persistentMcpGrants] } } }).catch((error) => {
+                  log.warn('保存 MCP 常驻授权失败:', error.message)
+                })
+              }
+            } else if (!persistentToolGrants.has(request.key)) {
+              persistentToolGrants.add(request.key)
+              patchConfig({ ai: { agent: { tool_grants: [...persistentToolGrants] } } }).catch((error) => {
+                log.warn('保存工具常驻授权失败:', error.message)
               })
             }
           }
@@ -151,6 +172,7 @@ export function registerChatHandlers(handle) {
             arguments: request?.arguments,
             preview: request?.preview ?? null,
             allowRemember: request?.allowRemember !== false,
+            allowPersistent: request?.allowRemember !== false && isPersistableGrant(request?.key),
             expiresAt: Date.now() + APPROVAL_TIMEOUT_MS,
             timeoutMs: APPROVAL_TIMEOUT_MS
           })
@@ -182,11 +204,13 @@ export function registerChatHandlers(handle) {
           ...options,
           requestId,
           shouldStop: () => controller.cancelled,
+          isPaused: () => controller.paused,
+          takeInstructions: () => controller.instructions.splice(0),
           snapshots,
           toolResults,
           trace,
           requestApproval,
-          isToolAllowed: (key) => allowedTools.has(key) || persistentGrants.has(key)
+          isToolAllowed: (key) => allowedTools.has(key) || persistentMcpGrants.has(key) || persistentToolGrants.has(key)
         },
         sendChunk
       )
@@ -222,7 +246,7 @@ export function registerChatHandlers(handle) {
       settle({ approved: false, reason: decision?.reason || 'denied' })
       return { ok: true, reason: 'denied' }
     }
-    settle({ approved: true, always: action === 'allow_always' })
+    settle({ approved: true, session: action === 'allow_session', always: action === 'allow_always' })
     return { ok: true, reason: 'allowed' }
   })
 
@@ -230,7 +254,34 @@ export function registerChatHandlers(handle) {
     const controller = activeChatStreams.get(requestId)
     if (!controller) return false
     controller.cancelled = true
+    controller.paused = false
     if (typeof controller.settleApprovals === 'function') controller.settleApprovals()
+    return true
+  })
+
+  handle(IPC_CHANNELS.chatSteer, async (event, requestId, text) => {
+    const controller = activeChatStreams.get(requestId)
+    if (!controller) return { ok: false, reason: 'not-running' }
+    const value = typeof text === 'string' ? text.trim() : ''
+    if (!value) return { ok: false, reason: 'empty' }
+    if (value.length > STEER_MAX_LENGTH) return { ok: false, reason: 'too-long' }
+    if (controller.instructions.length >= STEER_QUEUE_LIMIT) return { ok: false, reason: 'queue-full' }
+    controller.instructions.push(value)
+    if (!event.sender.isDestroyed()) {
+      event.sender.send(IPC_EVENTS.chatStreamChunk, {
+        requestId,
+        kind: 'status',
+        text: t('已收到补充指令，将在下一步生效'),
+        source: 'system'
+      })
+    }
+    return { ok: true }
+  })
+
+  handle(IPC_CHANNELS.chatPauseStream, async (_event, requestId) => {
+    const controller = activeChatStreams.get(requestId)
+    if (!controller || controller.cancelled) return false
+    controller.paused = true
     return true
   })
 
@@ -290,17 +341,67 @@ export function registerChatHandlers(handle) {
     return { canceled: false, ...written, filePath: result.filePath }
   })
 
+  handle(IPC_CHANNELS.evaluateRunTrace, async (_event, runId) => {
+    if (!runId || typeof runId !== 'string') {
+      return { success: false, error: t('缺少运行标识') }
+    }
+    return await evaluateStoredRunTrace(runId)
+  })
+
+  handle(IPC_CHANNELS.importRunTraceEval, async () => await pickAndEvaluateRunTrace(getDialogParentWindow()))
+
   handle(IPC_CHANNELS.compressChatContext, async (_event, messages, options) => {
     return await compressChatContext(messages, options)
   })
 
-  handle(IPC_CHANNELS.chatLoadSessions, async () => await loadChatSessions())
+  handle(IPC_CHANNELS.chatSessionMetas, async () => await loadChatSessionMetaRows())
+
+  handle(IPC_CHANNELS.aiDetectLocalModels, async () => await detectLocalModels())
 
   handle(IPC_CHANNELS.chatSessionSummaries, async (_event, options) => await loadChatSessionSummaries(options))
 
-  handle(IPC_CHANNELS.chatImportSessions, async (_event, sessions) => await importChatSessions(sessions))
+  handle(IPC_CHANNELS.chatSearchMessages, async (_event, options) => await searchChatMessages(options))
 
-  handle(IPC_CHANNELS.chatSaveSession, async (_event, session) => await saveChatSession(session))
+  handle(IPC_CHANNELS.chatExportMarkdown, async (_event, payload) => {
+    const markdown = typeof payload?.markdown === 'string' ? payload.markdown : ''
+    if (!markdown.trim()) return { canceled: false, success: false, error: t('没有可导出的内容') }
+    const name = sanitizeFileSegment(payload?.fileName || payload?.title || 'chat')
+    const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+      title: t('导出会话为 Markdown'),
+      defaultPath: `${name}.md`,
+      filters: [
+        { name: t('Markdown 文件'), extensions: ['md'] },
+        { name: t('所有文件'), extensions: ['*'] }
+      ]
+    })
+    if (result.canceled || !result.filePath) return { canceled: true }
+    try {
+      await fs.promises.writeFile(result.filePath, markdown, 'utf8')
+      return { canceled: false, success: true, filePath: result.filePath }
+    } catch (error) {
+      return { canceled: false, success: false, error: error?.message || t('导出失败') }
+    }
+  })
+
+  handle(IPC_CHANNELS.chatImportSessions, async (_event, sessions) => {
+    const config = getConfig()
+    const list = (Array.isArray(sessions) ? sessions : []).map((session) => sanitizeSessionAttachments(session, config))
+    return await importChatSessions(list)
+  })
+
+  handle(IPC_CHANNELS.chatSaveSession, async (_event, session) => {
+    return await saveChatSession(sanitizeSessionAttachments(session, getConfig()))
+  })
+
+  handle(IPC_CHANNELS.chatClearMessages, async (_event, id) => {
+    const cleared = await clearChatSessionMessages(id)
+    if (cleared) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send(IPC_EVENTS.chatSessionsCleared, String(id))
+      }
+    }
+    return cleared
+  })
 
   handle(IPC_CHANNELS.chatDeleteSession, async (_event, id) => await deleteChatSession(id))
 

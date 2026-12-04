@@ -39,9 +39,7 @@ import { computed, inject } from 'vue'
 import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue, toByteArray } from '../cellFormat'
 import { dbSaveBinaryFile } from '@/api'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import CopyButton from '@/components/CopyButton.vue'
+import { AppIcon, AppButton, CopyButton } from '@/components'
 const databaseStore = inject('database')
 const { cellViewer, closeCellViewer, showMessage } = databaseStore
 

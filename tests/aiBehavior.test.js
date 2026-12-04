@@ -49,6 +49,7 @@ import {
   CORE_TOOL_NAMES,
   normalizeToolLoading,
   normalizeMcpToolGrants,
+  normalizeToolGrants,
   normalizeAiRetryConfig,
   normalizeAiUsageConfig,
   AI_RETRY_ATTEMPTS_DEFAULT,
@@ -293,6 +294,20 @@ describe('tool allowlist and MCP grants', () => {
     expect(
       normalizeMcpToolGrants(['mcp:github:create_issue', 'file-ops:write', 'mcp:github:create_issue', 'mcp:'])
     ).toEqual(['mcp:github:create_issue'])
+  })
+
+  it('normalizes persistent tool grants but never stores run-command', () => {
+    expect(normalizeToolGrants(null)).toEqual([])
+    expect(
+      normalizeToolGrants([
+        ' file-ops:write ',
+        'file-ops:write',
+        'run-command:abc123',
+        'mcp:github:create_issue',
+        '',
+        'memory:update'
+      ])
+    ).toEqual(['file-ops:write', 'memory:update'])
   })
 })
 

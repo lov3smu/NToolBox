@@ -170,10 +170,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import SplitHandle from '@/components/SplitHandle.vue'
-import ImageThumb from '@/components/ImageThumb.vue'
-import SendToMenu from '@/components/SendToMenu.vue'
+import { PageLayout, SplitHandle, ImageThumb, SendToMenu, AppIcon, AppButton, EmptyState } from '@/components'
 import { takeSendResource, usePaneResize, useToast } from '@/composables'
 import { formatBytes } from '@shared/format'
 import { formatDateTime } from '@/utils/format'
@@ -181,9 +178,6 @@ import { copyToClipboard as copyText } from '@/utils/clipboard'
 import { getPathForFile, imageAcceptDropped, imageListDir, imageOpenDialog, imageOpenFolder, imageRead } from '@/api'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import EmptyState from '@/components/EmptyState.vue'
 const MIN_SCALE = 0.02
 const MAX_SCALE = 32
 const ZOOM_STEP = 1.25

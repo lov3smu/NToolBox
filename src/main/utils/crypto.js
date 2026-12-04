@@ -59,6 +59,10 @@ export async function initCrypto() {
   log.info('加密模块初始化完成')
 }
 
+export function isCryptoReady() {
+  return Boolean(encryptionKey)
+}
+
 export function encrypt(plaintext) {
   if (!encryptionKey) {
     throw new Error('加密模块未初始化')

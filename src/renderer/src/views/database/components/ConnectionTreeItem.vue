@@ -491,7 +491,7 @@ import { t } from '@/i18n'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { computed, inject, ref } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
+import { AppIcon } from '@/components'
 import EngineLogo from './EngineLogo.vue'
 const databaseStore = inject('database')
 const {

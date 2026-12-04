@@ -20,9 +20,9 @@ afterAll(() => {
   fs.rmSync(tempRoot, { recursive: true, force: true })
 })
 
-beforeEach(() => {
+beforeEach(async () => {
   globalThis.__auditDataDir = fs.mkdtempSync(path.join(tempRoot, 'data-'))
-  clearMcpAuditLog()
+  await clearMcpAuditLog()
 })
 
 function auditFile() {
@@ -147,7 +147,7 @@ describe('MCP 审计日志', () => {
   it('清空日志同时重置缓存与文件内容', async () => {
     recordMcpToolCall({ server: 'a', tool: 'one' })
     await waitForFile(auditFile())
-    const result = clearMcpAuditLog()
+    const result = await clearMcpAuditLog()
     expect(result).toEqual({ success: true })
     expect(getMcpAuditLog()).toEqual([])
     expect(fs.readFileSync(auditFile(), 'utf8')).toBe('')

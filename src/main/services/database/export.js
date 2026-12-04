@@ -13,8 +13,9 @@ import {
   buildOrderBy,
   toErrorResult
 } from './helpers.js'
-import { engineOf, getDialect, openEngineSession, queryEngineSession, tableRefOf } from './engines/index.js'
+import { dialectOf, engineOf, openEngineSession, queryEngineSession, tableRefOf } from './engines/index.js'
 import { loadEngineColumns, loadEnginePrimaryKeys } from './engines/tableData.js'
+import { listJdbcTables } from './engines/jdbc.js'
 import { getPostgresTableMeta, listPostgresTables } from './engines/postgres.js'
 import { getSqliteTableMeta, listSqliteTables } from './engines/sqlite.js'
 
@@ -93,6 +94,7 @@ async function loadTableDdl(session, entry, database, tableName) {
   const engine = session.engine
   if (engine === 'postgres') return (await getPostgresTableMeta(entry, database, tableName)).ddl
   if (engine === 'sqlite') return (await getSqliteTableMeta(entry, database, tableName)).ddl
+  if (engine === 'jdbc') return ''
   const rows = await queryRows(session, `SHOW CREATE TABLE ${tableRefOf(entry, database, tableName)}`)
   return rows[0]?.['Create Table'] || ''
 }
@@ -105,6 +107,10 @@ async function loadBaseTables(session, entry, database) {
   }
   if (engine === 'sqlite') {
     const { details } = listSqliteTables(entry)
+    return details.filter((table) => !table.isView).map((table) => table.name)
+  }
+  if (engine === 'jdbc') {
+    const { details } = await listJdbcTables(entry, database)
     return details.filter((table) => !table.isView).map((table) => table.name)
   }
   const rows = await queryRows(
@@ -138,7 +144,7 @@ function buildExportSqlParts(columns, options, dialect) {
 }
 
 async function* iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts = {}) {
-  const dialect = getDialect(engineOf(entry))
+  const dialect = dialectOf(entry)
   const primaryKeys = await loadSessionPrimaryKeys(session, entry, database, tableName)
   // 无主键且无排序时按全部字段排序，尽量避免 LIMIT/OFFSET 分页跨页重复或漏行
   const orderColumns =
@@ -185,7 +191,7 @@ export async function exportTableToFile(name, database, tableName, filePath, opt
     const format = String(options.format || 'csv').toLowerCase()
     const maxRows = resolveMaxRows(options.maxRows)
     const engine = engineOf(entry)
-    const dialect = getDialect(engine)
+    const dialect = dialectOf(entry)
     const tableRef = tableRefOf(entry, database, tableName)
     const columns = await loadSessionColumns(session, entry, database, tableName)
     if (!columns.length) {
@@ -277,7 +283,7 @@ export async function exportTableData(name, database, tableName, options = {}) {
     const format = String(options.format || 'csv').toLowerCase()
     const maxRows = resolveMaxRows(options.maxRows)
     const engine = engineOf(entry)
-    const dialect = getDialect(engine)
+    const dialect = dialectOf(entry)
     const tableRef = tableRefOf(entry, database, tableName)
 
     const columns = await loadSessionColumns(session, entry, database, tableName)
@@ -356,7 +362,7 @@ export async function exportDatabaseData(name, database, options = {}) {
     const format = String(options.format || 'sql').toLowerCase()
     const maxRows = resolveMaxRows(options.maxRows)
     const engine = engineOf(entry)
-    const dialect = getDialect(engine)
+    const dialect = dialectOf(entry)
     const tableRef = (tableName) => tableRefOf(entry, database, tableName)
     const maskPresets = normalizeMaskPresetKeys(options.maskPresets)
     const maskRows = (rows) => (maskPresets.length ? applyDataMasking(rows, maskPresets).rows : rows)

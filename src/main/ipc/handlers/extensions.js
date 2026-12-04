@@ -49,6 +49,7 @@ import {
 import { testNetwork } from '../../services/network.js'
 import { getMcpRegistryBase } from '../../../shared/network.js'
 import { fetchMcpRegistryServers } from '../../services/extensions/mcpRegistry.js'
+import { getMcpServerStatus } from '../../services/mcpServer.js'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 import { restoreMaskedMcpServers } from '../../../shared/secrets.js'
 import { getDialogParentWindow } from './common'
@@ -226,6 +227,8 @@ export function registerExtensionHandlers(handle) {
       base: getMcpRegistryBase(getConfig().network?.market_sources)
     })
   })
+
+  handle(IPC_CHANNELS.mcpServerStatus, async () => getMcpServerStatus())
 
   handle(IPC_CHANNELS.networkTest, async (_event, url) => await testNetwork(url))
 

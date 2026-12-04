@@ -7,7 +7,9 @@ import {
   DATABASE_QUERY_LIMITS,
   DATABASE_QUERY_TIMEOUTS,
   DATABASE_REFRESH_INTERVALS,
+  DATABASE_RESULT_ROW_LIMIT,
   DATABASE_TRANSFER_BATCH_SIZES,
+  capResultRows,
   DEFAULT_DATABASE_AUDIT_MAX_MB,
   DEFAULT_DATABASE_EXPORT_ROWS,
   DEFAULT_DATABASE_HISTORY_LIMIT,
@@ -134,5 +136,21 @@ describe('database client settings', () => {
     expect(DATABASE_IMPORT_ENCODINGS).toEqual(['auto', 'utf8', 'utf16le'])
     expect(normalizeDatabaseImportEncoding('utf16le')).toBe('utf16le')
     expect(normalizeDatabaseImportEncoding('latin1')).toBe('auto')
+  })
+
+  it('caps oversized result sets and flags truncation', () => {
+    const rows = Array.from({ length: 5 }, (_, index) => ({ id: index }))
+
+    expect(capResultRows(rows, 10)).toEqual({ rows, truncated: false, fetchedRows: 5 })
+
+    const capped = capResultRows(rows, 3)
+    expect(capped.truncated).toBe(true)
+    expect(capped.fetchedRows).toBe(5)
+    expect(capped.rows).toHaveLength(3)
+    expect(capped.rows[2]).toEqual({ id: 2 })
+
+    expect(DATABASE_RESULT_ROW_LIMIT).toBeGreaterThan(10000)
+    expect(capResultRows([], DATABASE_RESULT_ROW_LIMIT)).toEqual({ rows: [], truncated: false, fetchedRows: 0 })
+    expect(capResultRows(null).truncated).toBe(false)
   })
 })

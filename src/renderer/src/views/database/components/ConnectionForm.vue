@@ -19,7 +19,7 @@
     </div>
     <div class="dialog-content conn-form-body">
       <template v-if="activeTab === 'info'">
-        <div v-if="!isSqlite" class="conn-row">
+        <div v-if="!isSqlite && !isJdbc" class="conn-row">
           <span class="conn-row-label">{{ t('URL（可选）') }}</span>
           <div class="conn-url-wrap">
             <AppInput
@@ -92,6 +92,90 @@
             </AppButton>
           </div>
         </div>
+        <template v-else-if="isJdbc">
+          <div class="conn-row">
+            <span class="conn-row-label">{{ t('JDBC URL') }}</span>
+            <AppInput
+              v-model="connection.jdbcUrl"
+              type="text"
+              class="input-field-inline conn-mono-input"
+              placeholder="jdbc:mysql://localhost:3306/database"
+            />
+          </div>
+          <div class="conn-row">
+            <span class="conn-row-label">{{ t('驱动类（可选）') }}</span>
+            <AppInput
+              v-model="connection.jdbcDriverClass"
+              type="text"
+              class="input-field-inline conn-mono-input"
+              placeholder="com.mysql.cj.jdbc.Driver"
+            />
+          </div>
+          <div class="conn-row is-start">
+            <span class="conn-row-label">{{ t('驱动 JAR') }}</span>
+            <div class="conn-field-stack">
+              <div v-if="connection.jdbcDriverPaths.length" class="conn-jar-list">
+                <div v-for="(jar, index) in connection.jdbcDriverPaths" :key="`${jar}-${index}`" class="conn-jar-item">
+                  <AppIcon name="file" class="conn-jar-icon" />
+                  <span class="conn-jar-path" :title="jar">{{ jar }}</span>
+                  <AppButton type="button" icon size="xs" :title="t('移除')" @click="removeJdbcDriver(index)">
+                    <AppIcon name="close" />
+                  </AppButton>
+                </div>
+              </div>
+              <p v-else class="conn-field-hint">{{ t('需要 JRE 8+，请添加数据库厂商提供的 JDBC 驱动 JAR') }}</p>
+              <div class="conn-jar-actions">
+                <AppButton type="button" size="sm" @click="browseJdbcDrivers">
+                  <AppIcon name="plus" />
+                  <span>{{ t('添加驱动 JAR') }}</span>
+                </AppButton>
+              </div>
+            </div>
+          </div>
+          <div class="conn-row">
+            <span class="conn-row-label">{{ t('用户名') }}</span>
+            <AppInput v-model="connection.user" type="text" class="input-field-inline" :placeholder="t('可选')" />
+          </div>
+          <div class="conn-row">
+            <span class="conn-row-label">{{ t('密码') }}</span>
+            <div class="conn-password-wrap">
+              <AppInput
+                v-model="connection.password"
+                :type="showPassword ? 'text' : 'password'"
+                class="input-field-inline"
+              />
+              <AppButton
+                type="button"
+                icon
+                size="sm"
+                class="conn-password-toggle"
+                :title="showPassword ? t('隐藏密码') : t('显示密码')"
+                @click="showPassword = !showPassword"
+              >
+                <AppIcon :name="showPassword ? 'eye-off' : 'eye'" />
+              </AppButton>
+            </div>
+          </div>
+          <div class="conn-row">
+            <span />
+            <div class="conn-check-row">
+              <label class="checkbox-label-inline">
+                <AppCheckbox v-model="connection.savePassword" />
+                <span>{{ t('保存密码') }}</span>
+              </label>
+              <span class="conn-info-icon" :title="t('密码将使用本机密钥加密保存')">
+                <AppIcon name="info" />
+              </span>
+            </div>
+          </div>
+          <div class="conn-row">
+            <span class="conn-row-label">{{ t('连接参数') }}</span>
+            <div class="conn-params-row">
+              <span>{{ t('默认') }}</span>
+              <button type="button" class="conn-link" @click="activeTab = 'advanced'">{{ t('配置...') }}</button>
+            </div>
+          </div>
+        </template>
         <template v-else>
           <div class="conn-row">
             <span class="conn-row-label">{{ t('主机') }}</span>
@@ -286,7 +370,7 @@
               />
             </div>
           </div>
-          <div class="conn-row">
+          <div v-if="!isJdbc" class="conn-row">
             <span class="conn-row-label">{{ t('读取超时（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
@@ -301,7 +385,7 @@
               />
             </div>
           </div>
-          <div class="conn-row">
+          <div v-if="!isJdbc" class="conn-row">
             <span class="conn-row-label">{{ t('写入超时（秒）') }}</span>
             <div class="conn-timeout-row">
               <label class="checkbox-label-inline">
@@ -368,18 +452,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { dbSelectSqliteFile } from '@/api'
+import { dbSelectJdbcDriverFiles, dbSelectSqliteFile } from '@/api'
 import { ENGINE_INFO } from '@shared/databaseEngines'
 import { parseConnectionUrl } from '../connectionUrl'
 import { applyEngineDefaults } from '../connectionDefaults'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, AppColorPicker } from '@/components'
 import EngineLogo from './EngineLogo.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import AppColorPicker from '@/components/AppColorPicker.vue'
 
 defineProps({
   title: { type: String, required: true },
@@ -403,6 +482,7 @@ const urlError = ref(false)
 
 const engineInfo = computed(() => ENGINE_INFO[connection.value.engine] || ENGINE_INFO.mysql)
 const isSqlite = computed(() => engineInfo.value.fileBased === true)
+const isJdbc = computed(() => connection.value.engine === 'jdbc')
 const customColor = computed(() => Boolean(connection.value.color) && !COLOR_OPTIONS.includes(connection.value.color))
 const urlPlaceholder = computed(() =>
   isSqlite.value ? '' : `${connection.value.engine}://user:password@host:port/database`
@@ -410,7 +490,7 @@ const urlPlaceholder = computed(() =>
 
 const tabs = computed(() => [
   { id: 'info', label: '连接信息' },
-  ...(isSqlite.value
+  ...(isSqlite.value || isJdbc.value
     ? []
     : [
         { id: 'tls', label: 'TLS/SSL' },
@@ -419,8 +499,8 @@ const tabs = computed(() => [
   { id: 'advanced', label: '高级' }
 ])
 
-watch(isSqlite, (fileBased) => {
-  if (fileBased && (activeTab.value === 'tls' || activeTab.value === 'tunnel')) activeTab.value = 'info'
+watch([isSqlite, isJdbc], ([fileBased, jdbc]) => {
+  if ((fileBased || jdbc) && (activeTab.value === 'tls' || activeTab.value === 'tunnel')) activeTab.value = 'info'
 })
 
 function applyDefaultHost() {
@@ -467,6 +547,18 @@ async function browseSqliteFile() {
     const fileName = result.filePath.split(/[\\/]/).pop() || ''
     connection.value.name = fileName.replace(/\.(sqlite3?|db3?)$/i, '')
   }
+}
+
+async function browseJdbcDrivers() {
+  const result = await dbSelectJdbcDriverFiles()
+  if (result.canceled || !result.filePaths?.length) return
+  const existing = new Set(connection.value.jdbcDriverPaths || [])
+  for (const filePath of result.filePaths) existing.add(filePath)
+  connection.value.jdbcDriverPaths = [...existing]
+}
+
+function removeJdbcDriver(index) {
+  connection.value.jdbcDriverPaths = connection.value.jdbcDriverPaths.filter((_, itemIndex) => itemIndex !== index)
 }
 </script>
 
@@ -678,6 +770,51 @@ async function browseSqliteFile() {
 .conn-file-row .input-field-inline {
   flex: 1;
   min-width: 0;
+}
+
+.conn-mono-input {
+  font-family: var(--font-mono);
+}
+
+.conn-jar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conn-jar-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 6px 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.conn-jar-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--text-tertiary);
+}
+
+.conn-jar-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn-jar-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .conn-password-wrap {

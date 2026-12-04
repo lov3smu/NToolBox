@@ -7,20 +7,25 @@ import {
   createScheduledTaskId,
   normalizeScheduledTask,
   normalizeScheduledTasks,
+  parseCronExpression,
   scheduledTaskDue,
   SCHEDULE_LIMITS
 } from '../../shared/taskSchedule.js'
 import { parseHeaderLines } from '../../shared/httpClient.js'
-import { RECIPE_ERROR_LABELS, runRecipeSteps } from '../../shared/recipes.js'
+import { RECIPE_ERROR_LABELS } from '../../shared/recipes.js'
+import { decrypt, encrypt, isCryptoReady, isEncrypted } from '../utils/crypto.js'
+import { runRecipeWithAi } from './ai/recipeRunner.js'
 import { sanitizeFileSegment } from '../../shared/backupTasks.js'
 import { sendHttpRequest } from './httpClient.js'
 import { resolveRequestSecrets } from './profiles.js'
 import { clearClipboardHistory } from './clipboard.js'
 import { notify } from './notifications.js'
+import { runOneShotAi } from './ai/inline.js'
 import { t } from './i18n.js'
 
 const CHECK_INTERVAL = 60 * 1000
 const FILE_NAME = 'scheduled-tasks.json'
+const SECRET_TASK_FIELDS = ['url', 'headers', 'body']
 const running = new Set()
 
 let tasks = null
@@ -35,13 +40,38 @@ function defaultOutputDirectory() {
   return path.join(getDataDir(), 'scheduled-output')
 }
 
+// 定时任务的请求地址/头/正文经常携带令牌，落盘前用本机密钥加密
+function transformTaskSecrets(task, transform) {
+  const next = { ...task }
+  for (const field of SECRET_TASK_FIELDS) {
+    const value = next[field]
+    if (typeof value === 'string' && value) next[field] = transform(value)
+  }
+  return next
+}
+
+function encodeTaskForStorage(task) {
+  if (!isCryptoReady()) return task
+  return transformTaskSecrets(task, (value) => (isEncrypted(value) ? value : encrypt(value)))
+}
+
+function decodeTaskFromStorage(task) {
+  if (!task || typeof task !== 'object') return task
+  return transformTaskSecrets(task, (value) => {
+    if (!isEncrypted(value)) return value
+    return isCryptoReady() ? decrypt(value) : ''
+  })
+}
+
 async function loadTasks() {
   if (tasks) return tasks
   if (!loading) {
     loading = (async () => {
       try {
         const raw = await fs.promises.readFile(tasksPath(), 'utf8')
-        tasks = normalizeScheduledTasks(JSON.parse(raw)?.tasks)
+        const parsed = JSON.parse(raw)
+        const stored = Array.isArray(parsed?.tasks) ? parsed.tasks : []
+        tasks = normalizeScheduledTasks(stored.map(decodeTaskFromStorage))
       } catch {
         tasks = []
       }
@@ -53,7 +83,8 @@ async function loadTasks() {
 
 async function persistTasks() {
   await fs.promises.mkdir(getDataDir(), { recursive: true })
-  await writeFileAtomic(tasksPath(), JSON.stringify({ tasks }, null, 2), 'utf8')
+  const encoded = (tasks || []).map(encodeTaskForStorage)
+  await writeFileAtomic(tasksPath(), JSON.stringify({ tasks: encoded }, null, 2), 'utf8')
 }
 
 function formatTimestamp(date = new Date()) {
@@ -103,13 +134,36 @@ async function executeHttp(task) {
 }
 
 async function executeRecipe(task) {
-  const result = runRecipeSteps(task.steps, task.input)
-  if (!result.ok) throw new Error(t(RECIPE_ERROR_LABELS[result.error] || '执行失败'))
+  const result = await runRecipeWithAi(task.steps, task.input, { source: 'scheduled' })
+  if (!result.ok) {
+    const label = t(RECIPE_ERROR_LABELS[result.error] || '执行失败')
+    throw new Error(result.errorText ? `${label}：${result.errorText}` : label)
+  }
   const directory = resolveOutputDirectory(task.directory)
   await fs.promises.mkdir(directory, { recursive: true })
   const file = path.join(directory, `${sanitizeFileSegment(task.name || 'recipe')}_${formatTimestamp()}.txt`)
   await fs.promises.writeFile(file, result.value, 'utf8')
   return t('已写入 {p0} 字符到 {p1}', { p0: result.value.length, p1: file })
+}
+
+async function executeAi(task) {
+  const directory = resolveOutputDirectory(task.directory)
+  await fs.promises.mkdir(directory, { recursive: true })
+  const prompt = task.prompt.trim()
+  const content = task.input.trim() ? `${prompt}\n\n---\n\n${task.input}` : prompt
+  const result = await runOneShotAi({
+    messages: [
+      { role: 'system', content: '你是 NToolBox 的定时任务助手，只输出任务结果本身，不要附加客套或解释。' },
+      { role: 'user', content }
+    ],
+    maxTokens: 4096,
+    temperature: 0.3,
+    source: 'scheduled'
+  })
+  if (!result.success) throw new Error(result.error || t('AI 请求失败'))
+  const file = path.join(directory, `${sanitizeFileSegment(task.name || 'ai-task')}_${formatTimestamp()}.md`)
+  await fs.promises.writeFile(file, result.content, 'utf8')
+  return t('已写入 {p0} 字符到 {p1}', { p0: result.content.length, p1: file })
 }
 
 async function executeTask(task, notifyOnFinish = true) {
@@ -119,6 +173,7 @@ async function executeTask(task, notifyOnFinish = true) {
     let summary = ''
     if (task.action === 'http') summary = await executeHttp(task)
     else if (task.action === 'recipe') summary = await executeRecipe(task)
+    else if (task.action === 'ai') summary = await executeAi(task)
     else if (task.action === 'clipboard-clear') {
       await clearClipboardHistory()
       summary = t('已清空剪贴板历史')
@@ -222,6 +277,15 @@ export async function saveScheduledTask(raw) {
   if (task.action === 'recipe') {
     if (!task.steps.length) return { success: false, error: t('请添加至少一个步骤') }
     if (!task.input.trim()) return { success: false, error: t('请填写输入文本') }
+  }
+  if (task.action === 'ai' && !task.prompt.trim()) {
+    return { success: false, error: t('请填写 AI 提示词') }
+  }
+  if (task.mode === 'cron') {
+    const parsed = parseCronExpression(task.cronExpression)
+    if (!parsed.ok) {
+      return { success: false, error: t('Cron 表达式无效：{p0}', { p0: t(parsed.error, parsed.params) }) }
+    }
   }
   if (!current && list.length >= SCHEDULE_LIMITS.max) {
     return { success: false, error: t('最多创建 {p0} 个计划任务', { p0: SCHEDULE_LIMITS.max }) }

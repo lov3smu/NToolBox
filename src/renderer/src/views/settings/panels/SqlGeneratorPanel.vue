@@ -43,7 +43,7 @@
           <span class="setting-row-desc">{{ t('在系统文件管理器中打开脚本时使用') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="textEditApp" :options="textEditorOptions" :placeholder="t('自定义路径')" />
+          <AppSelect v-model="textEditApp" :options="textEditorOptions" :placeholder="t('自定义路径')" />
           <div v-if="!editorPresets.some((e) => e.path === textEditApp)" class="path-input-group">
             <AppInput v-model="textEditApp" type="text" :placeholder="t('编辑器可执行文件路径')" />
             <AppButton @click="selectEditor">{{ t('浏览') }}</AppButton>
@@ -150,11 +150,8 @@
 <script setup>
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
+import { AppButton, AppIcon, AppSelect, AppInput } from '@/components'
 import { SETTINGS_CONTEXT } from '../settingsContext'
-import AppInput from '@/components/AppInput.vue'
 
 const {
   addDatabase,

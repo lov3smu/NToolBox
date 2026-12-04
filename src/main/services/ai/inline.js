@@ -5,7 +5,7 @@ import { buildInlineAiMessages, normalizeInlineAiRequest } from '../../../shared
 import { normalizeScenarioModels, parseScenarioModel } from '../../../shared/aiBehavior.js'
 import { getProvider, resolveProviderRuntimeConfig } from './index.js'
 import { normalizeUsage } from './tokens.js'
-import { recordUsageCost } from './budget.js'
+import { recordAiUsage } from './usage.js'
 import { estimateUsageCost, resolveModelPrice } from '../../../shared/aiCost.js'
 import { aiErrorHint, classifyAiError } from '../../../shared/aiErrors.js'
 
@@ -30,7 +30,14 @@ function resolveInlineRoute(config) {
   return { provider, type: providerType, model: provider?.getDefaultModel() }
 }
 
-export async function runOneShotAi({ messages, maxTokens = 2048, temperature = 0.3, thinking = false, shouldStop }) {
+export async function runOneShotAi({
+  messages,
+  maxTokens = 2048,
+  temperature = 0.3,
+  thinking = false,
+  shouldStop,
+  source = 'inline'
+}) {
   if (!Array.isArray(messages) || !messages.length) return fail(t('缺少 AI 消息'), 'config')
   const config = getConfig()
   const { provider, type: providerType, model } = resolveInlineRoute(config)
@@ -68,12 +75,10 @@ export async function runOneShotAi({ messages, maxTokens = 2048, temperature = 0
       outputPrice: info?.outputPrice
     })
     const costUSD = estimateUsageCost(usage, price)
-    if (costUSD > 0) {
-      try {
-        await recordUsageCost(costUSD)
-      } catch (error) {
-        log.warn('记录 AI 成本失败:', error.message)
-      }
+    try {
+      await recordAiUsage({ source, provider: providerType, model: usedModel, usage, costUSD, calls: 1 })
+    } catch (error) {
+      log.warn('记录 AI 成本失败:', error.message)
     }
     return {
       success: true,

@@ -5,6 +5,10 @@
         <AppIcon :name="paused ? 'play' : 'pause'" />
         {{ paused ? t('恢复记录') : t('暂停记录') }}
       </AppButton>
+      <AppButton v-if="entries.length > 0" size="sm" @click="toggleSelecting">
+        <AppIcon name="check" />
+        {{ selecting ? t('完成选择') : t('选择') }}
+      </AppButton>
       <AppButton variant="danger" size="sm" :disabled="entries.length === 0" @click="clearVisible = true">
         <AppIcon name="trash" />
         {{ t('清空历史') }}
@@ -43,6 +47,29 @@
         </div>
 
         <span class="clipboard-summary">{{ t('共 {count} 条', { count: entries.length }) }}</span>
+      </div>
+
+      <div v-if="selecting" class="clipboard-bulk">
+        <AppCheckbox
+          :model-value="allVisibleSelected"
+          :indeterminate="selectedIds.length > 0 && !allVisibleSelected"
+          @update:model-value="toggleSelectAll"
+        >
+          {{ t('全选') }}
+        </AppCheckbox>
+        <span class="clipboard-bulk-count">{{ t('已选 {count} 项', { count: selectedIds.length }) }}</span>
+        <span class="clipboard-bulk-spacer" />
+        <AppButton size="sm" :disabled="!selectedUnpinnedIds.length" @click="bulkTogglePin(true)">
+          <AppIcon name="pin" />
+          {{ t('批量置顶') }}
+        </AppButton>
+        <AppButton size="sm" :disabled="!selectedPinnedIds.length" @click="bulkTogglePin(false)">
+          {{ t('批量取消置顶') }}
+        </AppButton>
+        <AppButton variant="danger" size="sm" :disabled="!selectedIds.length" @click="bulkDeleteVisible = true">
+          <AppIcon name="trash" />
+          {{ t('批量删除') }}
+        </AppButton>
       </div>
 
       <section class="clipboard-snippets">
@@ -126,21 +153,29 @@
         </p>
       </section>
 
-      <div v-if="visibleEntries.length" class="clipboard-list">
+      <div v-if="loading" class="clipboard-loading">
+        <span class="clipboard-spinner" aria-hidden="true"></span>
+        <span>{{ t('正在读取剪贴板...') }}</span>
+      </div>
+
+      <div v-else-if="visibleEntries.length" class="clipboard-list">
         <article
           v-for="entry in visibleEntries"
           :key="entry.id"
           class="clipboard-item"
-          :class="{ pinned: entry.pinned }"
+          :class="{ pinned: entry.pinned, selected: selecting && selectedIds.includes(entry.id) }"
           role="button"
           tabindex="0"
           :title="entry.type === 'text' ? t('点击复制此内容') : t('点击复制此图片')"
-          @click="copyEntry(entry)"
-          @keydown.enter.prevent="copyEntry(entry)"
+          @click="onEntryActivate(entry)"
+          @keydown.enter.prevent="onEntryActivate(entry)"
         >
+          <div v-if="selecting" class="clipboard-select" @click.stop>
+            <AppCheckbox :model-value="selectedIds" :value="entry.id" @update:model-value="selectedIds = $event" />
+          </div>
           <div class="clipboard-item-body">
             <div v-if="entry.type === 'image'" class="clipboard-thumb">
-              <img :src="entry.image" :alt="t('剪贴板图片')" />
+              <img :src="entry.thumbnail || entry.image" :alt="t('剪贴板图片')" />
             </div>
             <p v-else class="clipboard-text">{{ previewText(entry.text) }}</p>
           </div>
@@ -211,681 +246,99 @@
       @cancel="clearVisible = false"
       @close="clearVisible = false"
     />
+
+    <MessageDialog
+      :visible="bulkDeleteVisible"
+      type="confirm"
+      :title="t('删除所选记录')"
+      :message="t('将删除所选 {count} 条记录，此操作无法撤销。', { count: selectedIds.length })"
+      @confirm="bulkDelete"
+      @cancel="bulkDeleteVisible = false"
+      @close="bulkDeleteVisible = false"
+    />
   </PageLayout>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import SendToMenu from '@/components/SendToMenu.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
-import { useToast } from '@/composables'
-import { formatRelativeTime } from '@/utils/format'
+import {
+  PageLayout,
+  SendToMenu,
+  MessageDialog,
+  AppIcon,
+  AppButton,
+  AppCheckbox,
+  AppInput,
+  AppTextarea,
+  EmptyState
+} from '@/components'
 import { t } from '@/i18n'
-import {
-  clipboardHistory,
-  clipboardCopy,
-  clipboardRemove,
-  clipboardTogglePin,
-  clipboardClear,
-  clipboardSetPaused,
-  onClipboardChanged
-} from '@/api'
+import { useClipboardSnippets } from './clipboard/useClipboardSnippets'
+import { useClipboardHistory } from './clipboard/useClipboardHistory'
+import { useClipboardEntryActions } from './clipboard/useClipboardEntryActions'
+import { useClipboardSettings } from './clipboard/useClipboardSettings'
+import { useClipboardSend } from './clipboard/useClipboardSend'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import { copyToClipboard } from '@/utils/clipboard'
-import {
-  CLIPBOARD_SNIPPET_LIMITS,
-  createClipboardSnippetId,
-  normalizeClipboardSnippets,
-  sortClipboardSnippets
-} from '@shared/clipboardSnippets'
-const { showSuccess, showError, showInfo, showWarning } = useToast()
+const {
+  snippets,
+  SNIPPET_LIMITS,
+  editorVisible,
+  editingId,
+  editorName,
+  editorText,
+  initSnippets,
+  openSnippetEditor,
+  closeSnippetEditor,
+  saveSnippet,
+  removeSnippet,
+  copySnippet
+} = useClipboardSnippets()
 
-const SNIPPETS_KEY = 'ntb_clipboard_snippets'
-const SNIPPET_LIMITS = CLIPBOARD_SNIPPET_LIMITS
+const {
+  entries,
+  paused,
+  loading,
+  query,
+  filter,
+  filters,
+  visibleEntries,
+  visibleSnippets,
+  selecting,
+  selectedIds,
+  selectedPinnedIds,
+  selectedUnpinnedIds,
+  allVisibleSelected,
+  emptyTitle,
+  emptyHint,
+  countFor,
+  previewText,
+  relativeTime,
+  refreshHistory,
+  toggleSelecting,
+  toggleEntrySelection,
+  toggleSelectAll
+} = useClipboardHistory({ snippets, initSnippets })
 
-const entries = ref([])
-const paused = ref(false)
-const query = ref('')
-const filter = ref('all')
-const clearVisible = ref(false)
-const now = ref(Date.now())
-const sendMenu = ref({ show: false, x: 0, y: 0 })
-const sendResource = ref(null)
-const snippets = ref(loadSnippets())
-const editorVisible = ref(false)
-const editingId = ref('')
-const editorName = ref('')
-const editorText = ref('')
-
-const visibleSnippets = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return snippets.value
-  return snippets.value.filter(
-    (snippet) => snippet.name.toLowerCase().includes(keyword) || snippet.text.toLowerCase().includes(keyword)
-  )
+const {
+  clearVisible,
+  bulkDeleteVisible,
+  onEntryActivate,
+  bulkTogglePin,
+  bulkDelete,
+  copyEntry,
+  togglePin,
+  removeEntry,
+  clearAll
+} = useClipboardEntryActions({
+  selecting,
+  selectedIds,
+  selectedPinnedIds,
+  selectedUnpinnedIds,
+  toggleEntrySelection,
+  refreshHistory
 })
 
-function entryResource(entry) {
-  if (!entry) return null
-  if (entry.type === 'image') {
-    if (typeof entry.image !== 'string' || !entry.image.startsWith('data:image/')) return null
-    return { kind: 'image', title: t('剪贴板图片'), dataUrl: entry.image }
-  }
-  if (entry.type !== 'text') return null
-  return { kind: 'text', title: t('剪贴板文本'), text: entry.text }
-}
-
-function snippetResource(snippet) {
-  return { kind: 'text', title: snippet.name, text: snippet.text }
-}
-
-function openSendMenu(event, resource) {
-  if (!resource) return
-  sendResource.value = resource
-  const rect = event.currentTarget.getBoundingClientRect()
-  sendMenu.value = { show: true, x: rect.right - 252, y: rect.bottom + 6 }
-}
-
-function loadSnippets() {
-  try {
-    return sortClipboardSnippets(normalizeClipboardSnippets(JSON.parse(localStorage.getItem(SNIPPETS_KEY) || '[]')))
-  } catch {
-    return []
-  }
-}
-
-function persistSnippets() {
-  try {
-    localStorage.setItem(SNIPPETS_KEY, JSON.stringify(snippets.value))
-  } catch {
-    // 存储不可用时仅保留内存中的片段
-  }
-}
-
-function openSnippetEditor(snippet, entry = null) {
-  editingId.value = snippet?.id || ''
-  editorName.value = snippet?.name || ''
-  editorText.value = snippet?.text || entry?.text || ''
-  editorVisible.value = true
-}
-
-function closeSnippetEditor() {
-  editorVisible.value = false
-  editingId.value = ''
-  editorName.value = ''
-  editorText.value = ''
-}
-
-function saveSnippet() {
-  const text = editorText.value.slice(0, SNIPPET_LIMITS.textLength)
-  if (!text.trim()) {
-    showWarning(t('请填写片段内容'))
-    return
-  }
-  const name =
-    editorName.value.trim().slice(0, SNIPPET_LIMITS.nameLength) ||
-    text.trim().split('\n')[0].slice(0, SNIPPET_LIMITS.nameLength)
-  if (editingId.value) {
-    const target = snippets.value.find((snippet) => snippet.id === editingId.value)
-    if (target) Object.assign(target, { name, text, updatedAt: Date.now() })
-  } else {
-    if (snippets.value.length >= SNIPPET_LIMITS.max) {
-      showWarning(t('最多保存 {p0} 个片段', { p0: SNIPPET_LIMITS.max }))
-      return
-    }
-    snippets.value.push({ id: createClipboardSnippetId(), name, text, updatedAt: Date.now() })
-  }
-  snippets.value = sortClipboardSnippets(snippets.value)
-  persistSnippets()
-  closeSnippetEditor()
-  showSuccess(t('片段已保存'))
-}
-
-function removeSnippet(snippet) {
-  snippets.value = snippets.value.filter((item) => item.id !== snippet.id)
-  persistSnippets()
-  showInfo(t('已删除片段「{p0}」', { p0: snippet.name }))
-}
-
-async function copySnippet(snippet) {
-  const ok = await copyToClipboard(snippet.text)
-  if (ok) showSuccess(t('已复制片段「{p0}」', { p0: snippet.name }))
-  else showError(t('复制失败'))
-}
-
-function onSendDone(target) {
-  showSuccess(t('已发送到 {name}', { name: t(target.name) }))
-}
-
-const filters = [
-  {
-    id: 'all',
-    get label() {
-      return t('全部')
-    }
-  },
-  {
-    id: 'text',
-    get label() {
-      return t('文本')
-    }
-  },
-  {
-    id: 'image',
-    get label() {
-      return t('图片')
-    }
-  },
-  {
-    id: 'pinned',
-    get label() {
-      return t('置顶')
-    }
-  }
-]
-
-const visibleEntries = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  return entries.value
-    .filter((entry) => {
-      if (filter.value === 'text' && entry.type !== 'text') return false
-      if (filter.value === 'image' && entry.type !== 'image') return false
-      if (filter.value === 'pinned' && !entry.pinned) return false
-      if (!keyword) return true
-      return entry.type === 'text' && entry.text.toLowerCase().includes(keyword)
-    })
-    .slice()
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
-})
-
-const emptyTitle = computed(() => {
-  if (!entries.value.length) return paused.value ? t('剪贴板记录已暂停') : t('暂无剪贴板记录')
-  return t('没有匹配的记录')
-})
-
-const emptyHint = computed(() => {
-  if (!entries.value.length) {
-    return paused.value
-      ? t('恢复记录后复制任意文本或图片即可出现在这里。')
-      : t('复制文本或图片后，记录会自动出现在这里。')
-  }
-  return t('试试更换搜索关键词或切换筛选条件。')
-})
-
-function applyState(state) {
-  if (!state || !Array.isArray(state.entries)) return
-  entries.value = state.entries
-  paused.value = state.paused === true
-}
-
-function countFor(id) {
-  if (id === 'text') return entries.value.filter((entry) => entry.type === 'text').length
-  if (id === 'image') return entries.value.filter((entry) => entry.type === 'image').length
-  if (id === 'pinned') return entries.value.filter((entry) => entry.pinned).length
-  return entries.value.length
-}
-
-function previewText(text) {
-  if (!text) return ''
-  return text.length > 600 ? `${text.slice(0, 600)}…` : text
-}
-
-function relativeTime(timestamp) {
-  void now.value
-  return formatRelativeTime(timestamp)
-}
-
-async function copyEntry(entry) {
-  const ok = await clipboardCopy(entry.id)
-  if (ok) showSuccess(t('已复制到剪贴板'))
-  else showError(t('复制失败'))
-}
-
-async function togglePin(entry) {
-  const ok = await clipboardTogglePin(entry.id)
-  if (ok) showInfo(entry.pinned ? t('已取消置顶') : t('已置顶'))
-  else showError(t('操作失败'))
-}
-
-async function removeEntry(entry) {
-  const ok = await clipboardRemove(entry.id)
-  if (ok) showSuccess(t('已删除该记录'))
-  else showError(t('删除失败'))
-}
-
-async function clearAll() {
-  clearVisible.value = false
-  const ok = await clipboardClear()
-  if (ok) showSuccess(t('已清空剪贴板历史'))
-  else showError(t('清空失败'))
-}
-
-async function togglePause() {
-  const next = await clipboardSetPaused(!paused.value)
-  if (typeof next === 'boolean') {
-    paused.value = next
-    showInfo(next ? t('已暂停记录剪贴板') : t('已恢复记录剪贴板'))
-  }
-}
-
-let removeClipboardListener = null
-let clockTimer = null
-
-onMounted(async () => {
-  applyState(await clipboardHistory())
-  removeClipboardListener = onClipboardChanged(applyState)
-  clockTimer = setInterval(() => {
-    now.value = Date.now()
-  }, 30000)
-})
-
-onUnmounted(() => {
-  removeClipboardListener?.()
-  clearInterval(clockTimer)
-})
+const { togglePause } = useClipboardSettings({ paused })
+const { sendMenu, sendResource, entryResource, snippetResource, openSendMenu, onSendDone } = useClipboardSend()
 </script>
 
-<style scoped>
-.clipboard-page {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.clipboard-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid rgba(var(--warning-rgb), 0.35);
-  border-radius: var(--radius-md);
-  background: rgba(var(--warning-rgb), 0.1);
-  color: var(--warning-darker);
-  font-size: var(--font-size-dense);
-}
-
-.clipboard-banner svg {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-  flex-shrink: 0;
-}
-
-.clipboard-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.clipboard-search {
-  width: 320px;
-  max-width: 100%;
-}
-
-.clipboard-filter .segmented-item {
-  height: 24px;
-  padding: 0 10px;
-  font-size: var(--font-size-xs);
-}
-
-.filter-count {
-  margin-left: 4px;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.segmented-item.active .filter-count {
-  color: var(--accent-color);
-}
-
-.clipboard-summary {
-  margin-left: auto;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.clipboard-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-right: 2px;
-}
-
-.clipboard-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
-}
-
-.clipboard-item:hover,
-.clipboard-item:focus-visible {
-  border-color: var(--accent-color);
-  background: var(--surface-hover);
-}
-
-.clipboard-item:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 2px;
-}
-
-.clipboard-item.pinned {
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.04);
-}
-
-.clipboard-item-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.clipboard-text {
-  margin: 0;
-  max-height: 66px;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: var(--font-size-dense);
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-}
-
-.clipboard-thumb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: 100%;
-  padding: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface-muted);
-}
-
-.clipboard-thumb img {
-  display: block;
-  max-width: 220px;
-  max-height: 72px;
-  object-fit: contain;
-}
-
-.clipboard-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.clipboard-badge {
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-  border: 1px solid var(--border-color);
-  color: var(--text-tertiary);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-.clipboard-badge.is-pinned {
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--accent-color);
-}
-
-.clipboard-time {
-  color: var(--text-tertiary);
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-.clipboard-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  opacity: 0.35;
-  transition: opacity 0.15s ease;
-}
-
-.clipboard-item:hover .clipboard-actions,
-.clipboard-item:focus-within .clipboard-actions {
-  opacity: 1;
-}
-
-.clipboard-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.clipboard-actions button svg {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-}
-
-.clipboard-actions button:hover,
-.clipboard-actions button.active {
-  border-color: var(--border-color);
-  background: var(--surface-hover);
-  color: var(--accent-color);
-}
-
-.clipboard-actions button.danger:hover {
-  border-color: rgba(var(--error-rgb), 0.4);
-  background: rgba(var(--error-rgb), 0.1);
-  color: var(--error-dark);
-}
-
-.clipboard-snippets {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-}
-
-.snippet-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.snippet-title {
-  font-size: var(--font-size-dense);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.snippet-count {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.snippet-hint {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.snippet-spacer {
-  flex: 1;
-}
-
-.snippet-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.snippet-editor-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.snippet-editor-name {
-  flex: 1 1 220px;
-}
-
-.snippet-editor-text {
-  min-height: 90px;
-  font-family: var(--font-mono);
-}
-
-.snippet-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 8px;
-  max-height: 210px;
-  overflow-y: auto;
-}
-
-.snippet-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.snippet-card:hover,
-.snippet-card:focus-visible {
-  border-color: var(--accent-color);
-}
-
-.snippet-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.snippet-name {
-  overflow: hidden;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.snippet-text {
-  overflow: hidden;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.snippet-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  opacity: 0.35;
-  transition: opacity 0.15s ease;
-}
-
-.snippet-card:hover .snippet-actions,
-.snippet-card:focus-within .snippet-actions {
-  opacity: 1;
-}
-
-.snippet-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.snippet-actions button svg {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-}
-
-.snippet-actions button:hover {
-  border-color: var(--border-color);
-  background: var(--surface-hover);
-  color: var(--accent-color);
-}
-
-.snippet-actions button.danger:hover {
-  border-color: rgba(var(--error-rgb), 0.4);
-  background: rgba(var(--error-rgb), 0.1);
-  color: var(--error-dark);
-}
-
-.snippet-empty {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.clipboard-empty {
-  flex: 1;
-}
-
-@media (max-width: 720px) {
-  .clipboard-summary {
-    display: none;
-  }
-
-  .clipboard-search {
-    width: 100%;
-  }
-
-  .clipboard-meta {
-    display: none;
-  }
-}
-</style>
+<style scoped src="./clipboard/styles/clipboard.css"></style>

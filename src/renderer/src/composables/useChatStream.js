@@ -3,6 +3,8 @@ import { t } from '@/i18n'
 import { nextTick, onUnmounted, ref } from 'vue'
 import {
   cancelChatStream,
+  chatPauseStream,
+  chatSteer,
   chatStream,
   compressChatContext,
   isChatStreamActive,
@@ -40,6 +42,7 @@ export function useChatStream({
   pendingStream,
   persistPendingStream,
   saveSessions,
+  ensureSessionMessages = async () => true,
   markStreamInterrupted,
   clearDraft,
   createNewChat,
@@ -244,9 +247,12 @@ export function useChatStream({
 
   async function respondApproval(approval, decision) {
     if (!approval || approval.status !== 'pending') return
-    approval.status = decision === 'deny' ? 'denied' : decision === 'allow_always' ? 'always' : 'allowed'
-    // MCP 常驻授权由主进程落盘，这里只记住会话级的内置工具，避免移除授权后被旧会话复活
-    if (decision === 'allow_always' && approval.key && !approval.key.startsWith('mcp:')) {
+    const statusByDecision = { deny: 'denied', allow_always: 'always', allow_session: 'session', allow_once: 'allowed' }
+    approval.status = statusByDecision[decision] || 'allowed'
+    // MCP 的「总是允许」由主进程落盘；本会话允许（含 MCP）与内置工具的总是允许写入会话白名单
+    const remembersInSession =
+      decision === 'allow_session' || (decision === 'allow_always' && !String(approval.key || '').startsWith('mcp:'))
+    if (remembersInSession && approval.key) {
       const session = sessions.value.find((item) =>
         (item.messages || []).some((message) => (message.approvals || []).includes(approval))
       )
@@ -267,7 +273,7 @@ export function useChatStream({
   }
 
   function switchChatTab(tab) {
-    chatTab.value = tab === 'traces' ? 'traces' : tab === 'memory' ? 'memory' : 'chat'
+    chatTab.value = tab === 'traces' || tab === 'memory' || tab === 'cost' ? tab : 'chat'
     if (chatTab.value !== 'chat' && contextPanelOpen.value) toggleContextPanel()
   }
 
@@ -324,6 +330,7 @@ export function useChatStream({
         arguments: payload.arguments || {},
         preview: payload.preview || null,
         allowRemember: payload.allowRemember !== false,
+        allowPersistent: payload.allowPersistent === true,
         expiresAt: Number(payload.expiresAt) || 0,
         timeoutMs: Number(payload.timeoutMs) || 0,
         status: 'pending'
@@ -386,7 +393,12 @@ export function useChatStream({
         }
       }
 
-      if (result.cancelled && !assistantMessage.stopped) {
+      if (result.paused) {
+        assistantMessage.stopped = true
+        assistantMessage.paused = true
+        if (!assistantMessage.notices) assistantMessage.notices = []
+        assistantMessage.notices.push({ text: t('已暂停 · 可继续'), source: 'system' })
+      } else if (result.cancelled && !assistantMessage.stopped) {
         assistantMessage.stopped = true
         if (!assistantMessage.notices) assistantMessage.notices = []
         assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
@@ -409,8 +421,13 @@ export function useChatStream({
     if (!pendingStream.value) return
     const { requestId, sessionId } = pendingStream.value
     const session = sessions.value.find((s) => s.id === sessionId)
-    const assistantMessage = session?.messages?.[session.messages.length - 1]
-    if (!session || assistantMessage?.role !== 'assistant' || !assistantMessage.isStreaming) {
+    if (!session) {
+      persistPendingStream(null)
+      return
+    }
+    await ensureSessionMessages(session)
+    const assistantMessage = session.messages?.[session.messages.length - 1]
+    if (assistantMessage?.role !== 'assistant' || !assistantMessage.isStreaming) {
       persistPendingStream(null)
       return
     }
@@ -498,6 +515,7 @@ export function useChatStream({
   async function compressNow() {
     const session = currentSession.value
     if (!session || loading.value || compressBusy.value) return
+    if (!(await ensureSessionMessages(session))) return
     const history = session.messages.slice()
     const upToIndex = Math.min(Number(session.context?.upToIndex) || 0, history.length)
     if (history.length - upToIndex <= compressKeepRecent.value + 1) {
@@ -550,7 +568,22 @@ export function useChatStream({
     if (e && e.isComposing) return
     const text = inputText.value.trim()
     const files = attachments.value.slice()
-    if ((!text && files.length === 0) || loading.value) return
+    if (!text && files.length === 0) return
+    if (loading.value) {
+      if (!text || files.length > 0) {
+        if (files.length > 0) showError(t('运行中暂不支持添加附件'))
+        return
+      }
+      const queued = await steerMessage(text)
+      if (queued) {
+        inputText.value = ''
+        clearDraft(currentSessionId.value)
+        await nextTick()
+        resizeInput()
+        scrollToBottom()
+      }
+      return
+    }
     if (!hasCurrentApiKey.value) {
       showError(t('请先在设置中配置 {p0} API Key', { p0: currentProvider.value?.name || t('当前服务商') }))
       return
@@ -559,6 +592,10 @@ export function useChatStream({
 
     const session = sessions.value.find((s) => s.id === currentSessionId.value)
     if (!session) return
+    if (!(await ensureSessionMessages(session))) {
+      showError(t('会话消息加载失败，请重新打开会话'))
+      return
+    }
 
     applyEditedMessage(session)
     if (editingMessageIndex) editingMessageIndex.value = null
@@ -702,6 +739,41 @@ export function useChatStream({
     if (currentSessionId.value === session?.id) scrollToBottom()
   }
 
+  async function steerMessage(text) {
+    const requestId = currentRequestId.value
+    const value = typeof text === 'string' ? text.trim() : ''
+    if (!requestId || !value) return false
+    const result = await chatSteer(requestId, value)
+    if (!(result === true || result?.ok)) {
+      showError(t('补充指令发送失败，任务可能已结束'))
+      return false
+    }
+    const sessionId = pendingStream.value?.sessionId || currentSessionId.value
+    const session = sessions.value.find((item) => item.id === sessionId)
+    if (session) {
+      session.messages.push({
+        id: createMessageId(),
+        role: 'user',
+        content: value,
+        steer: true,
+        createdAt: Date.now()
+      })
+      session.updatedAt = Date.now()
+      saveSessions(session.id)
+    }
+    return true
+  }
+
+  async function pauseResponse() {
+    if (!currentRequestId.value) return
+    const paused = await chatPauseStream(currentRequestId.value)
+    if (!paused) {
+      showError(t('暂停失败，任务可能已结束'))
+      return
+    }
+    showSuccess(t('将在当前步骤完成后暂停'))
+  }
+
   async function stopResponse() {
     if (!currentRequestId.value) return
     const requestId = currentRequestId.value
@@ -744,6 +816,8 @@ export function useChatStream({
     resumePendingStream,
     compressNow,
     sendMessage,
+    steerMessage,
+    pauseResponse,
     continueRun,
     stopResponse
   }

@@ -59,15 +59,13 @@ describe('tool registry', () => {
     expect(dashboardTools.some((tool) => tool.path === SETTINGS_PATH)).toBe(true)
   })
 
-  it('keeps hidden entries out of navigation, dashboard and search', () => {
-    const hiddenTools = tools.filter((tool) => tool.hidden)
-    expect(hiddenTools.map((tool) => tool.path)).toEqual(['/memory'])
-    for (const tool of hiddenTools) {
-      expect(dashboardTools.some((item) => item.path === tool.path)).toBe(false)
-      expect(getToolsByMenuGroup(tool.menuGroup).some((item) => item.path === tool.path)).toBe(false)
-      expect(searchTools(tool.name).some((item) => item.path === tool.path)).toBe(false)
-    }
-    expect(getToolByPath('/memory')?.name).toBe('外挂知识库')
+  it('surfaces the knowledge base page in navigation, dashboard and search', () => {
+    expect(tools.filter((tool) => tool.hidden)).toEqual([])
+    const memory = getToolByPath('/memory')
+    expect(memory?.name).toBe('外挂知识库')
+    expect(dashboardTools.some((item) => item.path === '/memory')).toBe(true)
+    expect(getToolsByMenuGroup('primary').some((item) => item.path === '/memory')).toBe(true)
+    expect(searchTools('知识库').some((item) => item.path === '/memory')).toBe(true)
   })
 
   it('derives menu, tray and lookup collections from the registry', () => {
@@ -115,10 +113,8 @@ describe('recent tools', () => {
   })
 
   it('never records hidden pages', () => {
-    addToRecent(getToolByPath('/memory'))
+    addToRecent({ path: '/memory', menuGroup: 'primary', hidden: true })
     expect(store.has(RECENT_TOOLS_KEY)).toBe(false)
-    store.set(RECENT_TOOLS_KEY, JSON.stringify(['/memory', '/chat']))
-    expect(getRecentTools().map((tool) => tool.path)).toEqual(['/chat'])
   })
 
   it('drops legacy dashboard entries', () => {

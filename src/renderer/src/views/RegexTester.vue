@@ -97,12 +97,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import { PageLayout, EmptyState, AppCheckbox, AppButton, AppInput, AppTextarea } from '@/components'
 import { t } from '@/i18n'
 import { REGEX_FLAG_OPTIONS, REGEX_MAX_TEXT_LENGTH, runRegex } from '@shared/regexTester'
 import '@/styles/dev-tools.css'

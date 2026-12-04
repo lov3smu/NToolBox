@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import MessageDialog from '@/components/MessageDialog.vue'
+import { MessageDialog } from '@/components'
 import { inject } from 'vue'
 
 const databaseStore = inject('database')

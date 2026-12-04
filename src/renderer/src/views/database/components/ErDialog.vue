@@ -81,8 +81,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton } from '@/components'
 const { closeErDialog, connections, erDialog, openTable, showMessage } = inject('database')
 
 const tableWidth = 230

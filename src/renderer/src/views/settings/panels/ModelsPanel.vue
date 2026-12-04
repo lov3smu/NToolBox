@@ -13,7 +13,7 @@
           <span class="setting-row-desc">{{ t('仅在已配置密钥的服务商中选择；不可用时回退到其他已配置服务商') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="aiProviderModel" :options="chatModelOptions" :placeholder="t('跟随已配置的服务商')" />
+          <AppSelect v-model="aiProviderModel" :options="chatModelOptions" :placeholder="t('跟随已配置的服务商')" />
         </div>
       </div>
       <div class="setting-row">
@@ -22,7 +22,7 @@
           <span class="setting-row-desc">{{ t('单次对话或工具调用等待响应的最长时间，超时会中断并提示错误') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="aiTimeout" :options="aiTimeoutOptions" :placeholder="t('选择超时时间')" />
+          <AppSelect v-model="aiTimeout" :options="aiTimeoutOptions" :placeholder="t('选择超时时间')" />
         </div>
       </div>
       <div class="setting-row">
@@ -31,7 +31,7 @@
           <span class="setting-row-desc">{{ t('遇到限流、超时或服务端错误时自动重试的次数，0 表示不重试') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="retryAttempts" :options="retryAttemptsOptions" :placeholder="t('选择重试次数')" />
+          <AppSelect v-model="retryAttempts" :options="retryAttemptsOptions" :placeholder="t('选择重试次数')" />
         </div>
       </div>
       <div class="setting-row">
@@ -40,7 +40,7 @@
           <span class="setting-row-desc">{{ t('首次重试前的等待时间，后续重试按指数递增，最多 8 秒') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="retryBaseDelay" :options="retryBaseDelayOptions" :placeholder="t('选择等待时间')" />
+          <AppSelect v-model="retryBaseDelay" :options="retryBaseDelayOptions" :placeholder="t('选择等待时间')" />
         </div>
       </div>
       <div class="setting-row">
@@ -249,7 +249,7 @@
 
               <div class="model-default-row">
                 <label>{{ t('默认模型') }}</label>
-                <SettingSelect
+                <AppSelect
                   v-model="modelConfigs[provider.type].default"
                   :options="modelDefaultOptions(provider.type)"
                   :placeholder="t('跟随列表第一个模型')"
@@ -549,15 +549,9 @@
 import { computed, inject } from 'vue'
 import { t } from '@/i18n'
 import { formatCostUSD } from '@shared/aiCost'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
-import SettingModelPicker from '@/components/settings/SettingModelPicker.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
+import { AppSelect, SettingModelPicker, MessageDialog, AppButton, AppIcon, AppInput, AppSwitch } from '@/components'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSwitch from '@/components/AppSwitch.vue'
 const {
   addCustomProvider,
   addFallbackModel,

@@ -193,9 +193,7 @@ import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 import { computed, inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
+import { AppIcon, AppButton, AppSelect } from '@/components'
 const databaseStore = inject('database')
 const { changeHealthDatabase, closeHealthDialog, healthDialog, loadHealth, optimizeHealthTable } = databaseStore
 

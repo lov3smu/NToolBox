@@ -7,7 +7,8 @@
   "author": "lov3smu <imancoka@gmail.com>",
   "license": "MIT",
   "bin": {
-    "ntb": "bin/ntb-cli.mjs"
+    "ntb": "bin/ntb-cli.mjs",
+    "ntb-plugin": "bin/ntb-plugin-init.mjs"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -18,7 +19,9 @@
     "preview": "electron-vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
     "eval": "vitest run tests/agentEval.test.js --reporter=verbose",
+    "build:jdbc": "node scripts/build-jdbc-bridge.mjs",
     "lint": "eslint src --ext .js,.vue,.ts --fix",
     "lint:check": "eslint src --ext .js,.vue,.ts",
     "format": "prettier --write \"src/**/*.{js,vue,ts,json,css,html}\"",
@@ -47,7 +50,8 @@
     "@eslint/js": "^10.0.1",
     "@lezer/highlight": "^1.2.5",
     "@marimo-team/codemirror-sql": "^0.3.1",
-    "@vitejs/plugin-vue": "^6.0.6",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "codemirror": "^6.0.2",
     "dompurify": "^3.4.17",
     "electron": "^41.2.0",
@@ -57,6 +61,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-vue": "^10.8.0",
     "highlight.js": "^11.12.0",
+    "jsdom": "^31.0.1",
     "marked": "^18.2.0",
     "mathjax-full": "^3.2.2",
     "mermaid": "^11.17.2",

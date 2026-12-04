@@ -1,8 +1,18 @@
 import { t } from '@/i18n'
 
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { chatDeleteSession, chatImportSessions, chatLoadSessions, chatSaveSession } from '@/api'
+import {
+  chatDeleteSession,
+  chatExportMarkdown,
+  chatImportSessions,
+  chatMessagePage,
+  chatSaveSession,
+  chatSessionMetas,
+  onChatSessionsCleared
+} from '@/api'
 import { ensureMessageIds, finalizeContent, normalizeLegacyThinking } from '@/views/chat/chatContent'
+import { buildSessionMarkdown } from '@shared/chatMarkdown'
+import { RECIPE_LIMITS } from '@shared/recipes'
 
 const VIEW_STATE_KEY = 'chat_view_state'
 const PENDING_STREAM_KEY = 'chat_pending_stream'
@@ -54,10 +64,25 @@ export function useChatSessions({
   const editingTitle = ref('')
   const pendingStream = ref(null)
   const suppressAutoScroll = ref(false)
+  const messagesLoading = ref(false)
 
   const viewState = ref(emptyViewState())
   let draftTimer = null
   let scrollTimer = null
+
+  const removeSessionsCleared = onChatSessionsCleared?.((sessionId) => {
+    const id = String(sessionId || '')
+    if (!id) return
+    const session = sessions.value.find((item) => item.id === id)
+    if (!session) return
+    session.messages = []
+    session.messagesLoaded = true
+    delete session.usage
+    delete session.contextUsage
+    delete session.context
+    if (pendingStream.value?.sessionId === id) pendingStream.value = null
+  })
+  onUnmounted(() => removeSessionsCleared?.())
 
   const currentSession = computed(() => sessions.value.find((s) => s.id === currentSessionId.value))
   const menuSession = computed(() => sessions.value.find((s) => s.id === sessionMenu.value?.id) || null)
@@ -176,41 +201,77 @@ export function useChatSessions({
     }
   }
 
+  function loadSessionMessages(session) {
+    if (!session || session.messagesLoaded) return Promise.resolve()
+    if (session.messagesPromise) return session.messagesPromise
+    session.messagesLoading = true
+    if (session.id === currentSessionId.value) messagesLoading.value = true
+    session.messagesPromise = (async () => {
+      try {
+        const messages = []
+        let beforeSeq
+        for (let page = 0; page < 200; page += 1) {
+          const result = await chatMessagePage({ sessionId: session.id, limit: 200, beforeSeq })
+          const items = Array.isArray(result?.items) ? result.items : []
+          const older = items.map((item) => item.message).filter((message) => message && typeof message === 'object')
+          messages.unshift(...older)
+          if (!result?.hasMore || !Number.isFinite(Number(result?.nextBeforeSeq))) break
+          beforeSeq = result.nextBeforeSeq
+        }
+        ensureMessageIds(messages)
+        for (const message of messages) normalizeLegacyThinking(message)
+        session.messages = messages
+        session.messagesLoaded = true
+      } catch {
+        showError(t('会话消息加载失败，请重新打开会话'))
+      } finally {
+        session.messagesLoading = false
+        delete session.messagesPromise
+        if (session.id === currentSessionId.value) messagesLoading.value = false
+      }
+    })()
+    return session.messagesPromise
+  }
+
+  function ensureSessionMessages(session) {
+    if (!session || session.messagesLoaded) return Promise.resolve(true)
+    return loadSessionMessages(session).then(() => session.messagesLoaded === true)
+  }
+
   async function loadSessions() {
-    let legacy = []
     try {
       const saved = localStorage.getItem(SESSIONS_KEY)
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length) {
-          legacy = parsed
-          await chatImportSessions(parsed)
-        }
+        if (Array.isArray(parsed) && parsed.length) await chatImportSessions(parsed)
         localStorage.removeItem(SESSIONS_KEY)
       }
     } catch {
       // 旧版本数据损坏时忽略，避免阻塞启动
     }
-    try {
-      const loaded = await chatLoadSessions()
-      sessions.value = Array.isArray(loaded) ? loaded : []
-    } catch {
-      sessions.value = legacy
-    }
+    const loaded = await chatSessionMetas()
+    sessions.value = (Array.isArray(loaded) ? loaded : []).map((session) => ({
+      ...session,
+      messages: [],
+      messagesLoaded: false,
+      messagesLoading: false
+    }))
     for (const session of sessions.value) {
       if (typeof session.workspace !== 'string') session.workspace = ''
-      ensureMessageIds(session.messages)
-      for (const message of session.messages || []) normalizeLegacyThinking(message)
     }
     const savedId = viewState.value.activeSessionId
     const active = sessions.value.find((session) => session.id === savedId) || sessions.value[0]
     currentSessionId.value = active?.id || ''
     viewState.value.activeSessionId = currentSessionId.value
+    if (active) await loadSessionMessages(active)
   }
 
-  function serializeSession(session) {
+  function serializeSession(session, { metaOnly = false } = {}) {
     try {
-      return JSON.parse(JSON.stringify(session))
+      const payload = JSON.parse(JSON.stringify(session))
+      delete payload.messagesLoading
+      if (metaOnly || session.messagesLoaded !== true) delete payload.messages
+      return payload
     } catch {
       return null
     }
@@ -289,7 +350,7 @@ export function useChatSessions({
     }
     const rect = event.currentTarget.getBoundingClientRect()
     const menuWidth = 190
-    const menuHeight = 300
+    const menuHeight = 340
     const x = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8))
     const y =
       rect.bottom + menuHeight + 8 <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - menuHeight - 4)
@@ -307,7 +368,49 @@ export function useChatSessions({
     else if (action === 'copyId') copySessionId(id)
     else if (action === 'reveal') revealSessionWorkspace(id)
     else if (action === 'archive') toggleArchiveSession(id)
+    else if (action === 'export') exportSessionMarkdown(id)
+    else if (action === 'recipe') sinkSessionToRecipe(id)
     else if (action === 'delete') requestDeleteSession(id)
+  }
+
+  async function sinkSessionToRecipe(id) {
+    const session = sessions.value.find((item) => item.id === id)
+    if (!session) return
+    await ensureSessionMessages(session)
+    const messages = Array.isArray(session.messages) ? session.messages : []
+    const lastUser = [...messages]
+      .reverse()
+      .find((message) => message.role === 'user' && typeof message.content === 'string' && message.content.trim())
+    const prompt = String(lastUser?.content || '')
+      .trim()
+      .slice(0, RECIPE_LIMITS.promptLength)
+    if (!prompt) {
+      showError(t('当前会话没有可沉淀的用户指令'))
+      return
+    }
+    const draft = {
+      name: String(session.title || t('未命名 Recipe')).slice(0, RECIPE_LIMITS.nameLength),
+      steps: [{ type: 'ai', prompt }],
+      input: ''
+    }
+    try {
+      sessionStorage.setItem('ntb_recipe_draft', JSON.stringify(draft))
+    } catch {
+      showError(t('生成 Recipe 草稿失败'))
+      return
+    }
+    window.location.hash = '#/recipes'
+  }
+
+  async function exportSessionMarkdown(id) {
+    const session = sessions.value.find((item) => item.id === id)
+    if (!session) return
+    await ensureSessionMessages(session)
+    const markdown = buildSessionMarkdown(session)
+    const result = await chatExportMarkdown({ markdown, fileName: session.title || 'chat' })
+    if (!result || result.canceled) return
+    if (result.success) showSuccess(t('已导出会话'))
+    else showError(result?.error || t('导出失败'))
   }
 
   function togglePinSession(id) {
@@ -318,17 +421,19 @@ export function useChatSessions({
     showSuccess(t(session.pinned ? '会话已置顶' : '已取消置顶'))
   }
 
-  function forkSession(id) {
+  async function forkSession(id) {
     const session = sessions.value.find((item) => item.id === id)
     if (!session) return
     saveDraft()
     saveScroll()
+    await ensureSessionMessages(session)
     const messages = JSON.parse(JSON.stringify(session.messages || []))
     for (const message of messages) message.isStreaming = false
     const fork = {
       id: generateId(),
       title: t('{p0} · 分叉', { p0: session.title || t('新会话') }),
       messages,
+      messagesLoaded: true,
       workspace: session.workspace || '',
       provider: session.provider || '',
       model: session.model || '',
@@ -426,6 +531,7 @@ export function useChatSessions({
       id: generateId(),
       title: '',
       messages: [],
+      messagesLoaded: true,
       workspace: typeof workspace === 'string' ? workspace : '',
       provider: selectedProvider.value,
       model: selectedModel.value,
@@ -441,8 +547,12 @@ export function useChatSessions({
     saveSessions(newSession.id)
   }
 
-  function selectSession(id) {
-    if (id === currentSessionId.value) return
+  async function selectSession(id) {
+    const existing = sessions.value.find((s) => s.id === id)
+    if (id === currentSessionId.value) {
+      await ensureSessionMessages(existing)
+      return
+    }
     saveDraft()
     saveScroll()
     viewState.value.activeSessionId = id
@@ -450,7 +560,7 @@ export function useChatSessions({
     suppressAutoScroll.value = true
     currentSessionId.value = id
     applyDraft(id)
-    const session = sessions.value.find((s) => s.id === id)
+    const session = existing
     if (session) {
       if (session.unread) {
         session.unread = false
@@ -463,11 +573,11 @@ export function useChatSessions({
       if (selectedProvider.value) {
         applyProviderModels(selectedProvider.value, session.model || '')
       }
+      await ensureSessionMessages(session)
     }
-    nextTick(() => {
-      restoreScroll()
-      suppressAutoScroll.value = false
-    })
+    await nextTick()
+    restoreScroll()
+    suppressAutoScroll.value = false
   }
 
   function requestDeleteSession(id) {
@@ -575,6 +685,8 @@ export function useChatSessions({
     persistViewState,
     loadSessions,
     saveSessions,
+    messagesLoading,
+    ensureSessionMessages,
     loadPendingStream,
     persistPendingStream,
     saveDraft,
@@ -592,6 +704,7 @@ export function useChatSessions({
     openGroupForSession,
     toggleSessionMenu,
     handleSessionAction,
+    exportSessionMarkdown,
     togglePinSession,
     forkSession,
     copySessionId,

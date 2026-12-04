@@ -10,6 +10,7 @@ import { registerChatHandlers } from './handlers/chat'
 import { registerAiHandlers } from './handlers/ai'
 import { registerDatabaseHandlers } from './handlers/database'
 import { registerDraftHandlers } from './handlers/drafts'
+import { registerSnippetHandlers } from './handlers/snippets'
 import { registerMarkdownHandlers } from './handlers/markdown'
 import { registerImageViewerHandlers } from './handlers/imageViewer'
 import { registerAppearanceHandlers } from './handlers/appearance'
@@ -24,6 +25,8 @@ import { registerSystemHandlers } from './handlers/system'
 import { registerScheduledTaskHandlers } from './handlers/scheduledTasks'
 import { registerSqlTemplateHandlers } from './handlers/sqlTemplates'
 import { registerEmailTemplateHandlers } from './handlers/emailTemplates'
+import { registerAutomationHandlers } from './handlers/automation'
+import { registerTeamShareHandlers } from './handlers/teamShare'
 
 const registerHandlers = [
   registerAppHandlers,
@@ -34,6 +37,7 @@ const registerHandlers = [
   registerAiHandlers,
   registerDatabaseHandlers,
   registerDraftHandlers,
+  registerSnippetHandlers,
   registerMarkdownHandlers,
   registerImageViewerHandlers,
   registerAppearanceHandlers,
@@ -47,7 +51,9 @@ const registerHandlers = [
   registerSystemHandlers,
   registerScheduledTaskHandlers,
   registerSqlTemplateHandlers,
-  registerEmailTemplateHandlers
+  registerEmailTemplateHandlers,
+  registerAutomationHandlers,
+  registerTeamShareHandlers
 ]
 
 const TRUSTED_RENDERER_FILE = path.join('renderer', 'index.html')

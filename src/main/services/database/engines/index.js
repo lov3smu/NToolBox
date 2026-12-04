@@ -2,8 +2,9 @@ import { getEngineCapabilities, normalizeDatabaseEngine } from '../../../../shar
 import { t } from '../../i18n.js'
 import { getDialect } from './dialect.js'
 import { getEngineAdapter } from './registry.js'
+import { jdbcTableRef } from './jdbc.js'
 
-export { getDialect, qualifyTable } from './dialect.js'
+export { dialectOf, getDialect, qualifyTable } from './dialect.js'
 
 export function engineOf(entry) {
   return normalizeDatabaseEngine(entry?.engine)
@@ -26,6 +27,7 @@ export function assertCapability(entry, feature) {
 
 export function tableRefOf(entry, database, tableName) {
   const engine = engineOf(entry)
+  if (engine === 'jdbc') return jdbcTableRef(entry, database, tableName)
   const dialect = getDialect(engine)
   if (engine === 'postgres') {
     const schema = String(entry.config?.schema || '').trim() || 'public'

@@ -132,13 +132,9 @@
 <script setup>
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/SqlHighlight.vue'
+import SqlHighlight from '@/components/business/SqlHighlight.vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import { AppIcon, AppButton, AppInput, AppSelect, AppTextarea } from '@/components'
 const databaseStore = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore
 

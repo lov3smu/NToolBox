@@ -3,6 +3,7 @@ import path from 'path'
 import fs from 'fs'
 import { createHash, randomUUID } from 'crypto'
 import { log } from '../utils'
+import { emitAutomationEvent } from './automation/index.js'
 import { IPC_EVENTS } from '../../shared/ipc'
 import { normalizeClipboardHistoryConfig } from '../../shared/clipboardSettings.js'
 import { getConfig } from './config.js'
@@ -22,14 +23,18 @@ import {
 
 const POLL_INTERVAL = 800
 const SAVE_DELAY = 500
+const SENSITIVE_CLEAR_DELAY = 30 * 1000
 const MAX_TEXT_LENGTH = 200000
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024
+const IMAGE_DIR_NAME = 'clipboard-images'
+const THUMBNAIL_WIDTH = 320
 
 let entries = []
 let paused = false
 let initialized = false
 let pollTimer = null
 let saveTimer = null
+let sensitiveClearTimer = null
 let polling = false
 let lastSignature = ''
 let staleHistoryRemoved = false
@@ -38,6 +43,51 @@ let removedIds = new Set()
 
 function getHistoryPath() {
   return path.join(app.getPath('userData'), 'clipboard-history.json')
+}
+
+function getImageDir() {
+  return path.join(app.getPath('userData'), IMAGE_DIR_NAME)
+}
+
+function isManagedImagePath(imagePath) {
+  if (typeof imagePath !== 'string' || !imagePath) return false
+  return path.dirname(imagePath) === getImageDir()
+}
+
+async function writeImageFile(id, buffer) {
+  const dir = getImageDir()
+  await fs.promises.mkdir(dir, { recursive: true })
+  const target = path.join(dir, `${id}.png`)
+  await fs.promises.writeFile(target, buffer)
+  if (process.platform !== 'win32') await fs.promises.chmod(target, 0o600).catch(() => {})
+  return target
+}
+
+async function removeImageFile(imagePath) {
+  if (!isManagedImagePath(imagePath)) return
+  try {
+    await fs.promises.rm(imagePath, { force: true })
+  } catch (error) {
+    log.warn('删除剪贴板图片失败:', error.message)
+  }
+}
+
+async function collectOrphanImages() {
+  try {
+    const dir = getImageDir()
+    const files = await fs.promises.readdir(dir).catch(() => [])
+    const keep = new Set(
+      entries
+        .filter((entry) => entry.type === 'image' && entry.imagePath)
+        .map((entry) => path.basename(entry.imagePath))
+    )
+    for (const file of files) {
+      if (!file.endsWith('.png') || keep.has(file)) continue
+      await fs.promises.rm(path.join(dir, file), { force: true })
+    }
+  } catch (error) {
+    log.warn('清理剪贴板图片失败:', error.message)
+  }
 }
 
 function clipboardSettings() {
@@ -77,7 +127,14 @@ function publicEntry(entry) {
   return {
     id: entry.id,
     type: entry.type,
-    ...(entry.type === 'text' ? { text: entry.text } : { image: entry.image }),
+    ...(entry.type === 'text'
+      ? { text: entry.text }
+      : {
+          ...(entry.imagePath ? { imagePath: entry.imagePath } : {}),
+          ...(entry.thumbnail ? { thumbnail: entry.thumbnail } : {}),
+          ...(entry.image ? { image: entry.image } : {}),
+          imageBytes: Number(entry.imageBytes) || 0
+        }),
     pinned: entry.pinned,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt
@@ -94,6 +151,34 @@ export function readClipboardText() {
   } catch (error) {
     return { success: false, text: '', error: error.message }
   }
+}
+
+export function writeSensitiveClipboardText(text) {
+  if (typeof text !== 'string' || !text) return false
+  try {
+    clipboard.writeText(text)
+  } catch (error) {
+    log.warn('写入敏感剪贴板失败:', error.message)
+    return false
+  }
+
+  const fingerprint = digest('text', text)
+  lastSignature = fingerprint
+  clearTimeout(sensitiveClearTimer)
+  sensitiveClearTimer = setTimeout(() => {
+    sensitiveClearTimer = null
+    try {
+      const current = clipboard.readText()
+      if (current && digest('text', current) === fingerprint) {
+        clipboard.clear()
+        lastSignature = ''
+      }
+    } catch (error) {
+      log.warn('清理敏感剪贴板失败:', error.message)
+    }
+  }, SENSITIVE_CLEAR_DELAY)
+  sensitiveClearTimer.unref?.()
+  return true
 }
 
 function broadcast() {
@@ -158,6 +243,7 @@ async function migrateLegacyHistory(settings) {
     const existing = await listClipboardEntries({ limit: 1 })
     if (existing.total === 0) {
       const stored = normalizeStoredHistory(raw, settings.max_entries)
+      await materializeStoredImages(stored.entries)
       await replaceClipboardEntries(stored.entries, settings.max_entries)
       await setClipboardPausedState(stored.paused)
     }
@@ -175,7 +261,10 @@ function updateEntries(next) {
     if (previous.get(entry.id) !== entry) dirtyIds.add(entry.id)
   }
   for (const entry of entries) {
-    if (!nextIds.has(entry.id)) removedIds.add(entry.id)
+    if (!nextIds.has(entry.id)) {
+      removedIds.add(entry.id)
+      if (entry.type === 'image') void removeImageFile(entry.imagePath)
+    }
   }
   entries = next
   persistSoon()
@@ -218,12 +307,19 @@ async function readImageFile(filePath) {
 }
 
 // PNG 编码开销大，只在指纹变化后才执行，避免每轮轮询阻塞主线程
-function encodeImageSnapshot(snapshot) {
+function prepareImageSnapshot(snapshot) {
   const image = nativeImage.createFromBuffer(snapshot.buffer)
   if (image.isEmpty()) return null
-  const encoded = { ...snapshot, image: image.toDataURL() }
-  delete encoded.buffer
-  return encoded
+  const png = image.toPNG()
+  const size = image.getSize()
+  const thumbnailImage =
+    size.width > THUMBNAIL_WIDTH ? image.resize({ width: THUMBNAIL_WIDTH, quality: 'good' }) : image
+  return {
+    ...snapshot,
+    pngBuffer: png,
+    imageBytes: png.length || snapshot.size,
+    thumbnail: thumbnailImage.isEmpty() ? image.toDataURL() : thumbnailImage.toDataURL()
+  }
 }
 
 async function readCurrentSnapshots() {
@@ -266,8 +362,36 @@ function toHistoryEntry(snapshot, now) {
     updatedAt: now
   }
   return snapshot.type === 'image'
-    ? { ...base, type: 'image', image: snapshot.image }
+    ? {
+        ...base,
+        type: 'image',
+        imagePath: '',
+        thumbnail: snapshot.thumbnail,
+        imageBytes: snapshot.imageBytes
+      }
     : { ...base, type: 'text', text: snapshot.text }
+}
+
+async function materializeStoredImages(list) {
+  let changed = false
+  for (const entry of list) {
+    if (entry.type !== 'image' || entry.imagePath) continue
+    if (typeof entry.image !== 'string' || !entry.image.startsWith('data:image/')) continue
+    const image = nativeImage.createFromDataURL(entry.image)
+    if (image.isEmpty()) continue
+    try {
+      const png = image.toPNG()
+      entry.imagePath = await writeImageFile(entry.id, png)
+      entry.imageBytes = png.length || Number(entry.imageBytes) || 0
+      entry.thumbnail = entry.thumbnail || entry.image
+      delete entry.image
+      dirtyIds.add(entry.id)
+      changed = true
+    } catch (error) {
+      log.warn('迁移剪贴板图片失败:', error.message)
+    }
+  }
+  return changed
 }
 
 async function pollClipboard() {
@@ -295,11 +419,35 @@ async function pollClipboard() {
 
     const now = Date.now()
     for (const snapshot of snapshots) {
-      const resolved = snapshot.type === 'image' ? encodeImageSnapshot(snapshot) : snapshot
+      const resolved = snapshot.type === 'image' ? prepareImageSnapshot(snapshot) : snapshot
       if (!resolved) continue
-      next = mergeHistoryEntry(next, toHistoryEntry(resolved, now), settings.max_entries)
+      if (resolved.type === 'image') {
+        const existing = next.find((entry) => entry.fingerprint === resolved.fingerprint)
+        if (existing) {
+          next = mergeHistoryEntry(next, { ...existing, updatedAt: now }, settings.max_entries)
+          continue
+        }
+      }
+      const entry = toHistoryEntry(resolved, now)
+      if (entry.type === 'image') {
+        try {
+          entry.imagePath = await writeImageFile(entry.id, resolved.pngBuffer)
+        } catch (error) {
+          log.warn('保存剪贴板图片失败:', error.message)
+          continue
+        }
+      }
+      const merged = mergeHistoryEntry(next, entry, settings.max_entries)
+      if (entry.type === 'image' && !merged.includes(entry)) void removeImageFile(entry.imagePath)
+      next = merged
     }
     if (next !== entries) updateEntries(next)
+    const textSnapshot = snapshots.find((snapshot) => snapshot.type === 'text')
+    void emitAutomationEvent('clipboard.changed', {
+      text: textSnapshot?.text || '',
+      kind: textSnapshot ? 'text' : 'image',
+      size: textSnapshot?.size || snapshots[0]?.size || 0
+    })
   } catch (error) {
     log.warn('读取剪贴板失败:', error.message)
   } finally {
@@ -312,18 +460,32 @@ export async function initClipboardHistory() {
   initialized = true
 
   const settings = clipboardSettings()
+  let historyReady = !settings.persist
   if (settings.persist) {
     await migrateLegacyHistory(settings)
     try {
       const stored = await loadClipboardEntries(settings.max_entries)
-      entries = trimHistory(stored, settings.max_entries)
+      const trimmed = trimHistory(stored, settings.max_entries)
+      const keptIds = new Set(trimmed.map((entry) => entry.id))
+      for (const entry of stored) {
+        if (!keptIds.has(entry.id)) {
+          removedIds.add(entry.id)
+          if (entry.type === 'image') void removeImageFile(entry.imagePath)
+        }
+      }
+      await materializeStoredImages(trimmed)
+      entries = trimmed
       paused = await getClipboardPausedState()
+      historyReady = true
+      if (removedIds.size || dirtyIds.size) void flushPersistence()
     } catch (error) {
       log.warn('读取剪贴板历史失败:', error.message)
     }
   } else {
     await syncPersistenceState(settings)
   }
+  // 读取失败时不做孤儿清理，避免误删仍被数据库引用的图片文件
+  if (historyReady) await collectOrphanImages()
 
   pollTimer = setInterval(pollClipboard, POLL_INTERVAL)
   pollTimer.unref?.()
@@ -336,6 +498,8 @@ export function stopClipboardHistory() {
   pollTimer = null
   clearTimeout(saveTimer)
   saveTimer = null
+  clearTimeout(sensitiveClearTimer)
+  sensitiveClearTimer = null
   void flushPersistence()
 }
 
@@ -344,8 +508,10 @@ export function copyClipboardEntry(id) {
   if (!entry) return false
 
   if (entry.type === 'image') {
-    const image = nativeImage.createFromDataURL(entry.image)
-    if (image.isEmpty()) return false
+    const image = entry.imagePath
+      ? nativeImage.createFromPath(entry.imagePath)
+      : nativeImage.createFromDataURL(entry.image)
+    if (!image || image.isEmpty()) return false
     clipboard.writeImage(image)
   } else {
     clipboard.writeText(entry.text)

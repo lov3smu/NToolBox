@@ -1,0 +1,377 @@
+/* ========================================
+   NToolBox - 统一样式基础 (毛玻璃版本)
+   ======================================== */
+
+/* ---------- CSS 变量 ---------- */
+:root {
+  /* 主色调：取自 logo 的炭黑体系 */
+  --primary-color: #1f1f22;
+  --primary-dark: #0f0f11;
+  --primary-rgb: 31, 31, 34;
+  --primary-dark-rgb: 15, 15, 17;
+  --primary-gradient: linear-gradient(135deg, #2b2b30 0%, #121214 100%);
+
+  /* 强调色：品牌紫，仅用于焦点、选中、强调等小面积场景 */
+  --accent-color: #596bd4;
+  --accent-dark: #764ba2;
+  --accent-rgb: 89, 107, 212;
+  --accent-gradient: linear-gradient(135deg, #596bd4 0%, #764ba2 100%);
+
+  /* 辅助色 */
+  --success-color: #22c55e;
+  --success-dark: #15803d;
+  --success-darker: #166534;
+  --success-rgb: 34, 197, 94;
+  --success-gradient: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+  --error-color: #ef4444;
+  --error-dark: #dc2626;
+  --error-darker: #b91c1c;
+  --error-rgb: 239, 68, 68;
+  --warning-color: #f59e0b;
+  --warning-dark: #d97706;
+  --warning-darker: #b45309;
+  --warning-rgb: 245, 158, 11;
+  --warning-gradient: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  --violet-color: #8b5cf6;
+  --violet-dark: #7c3aed;
+  --violet-darker: #6d28d9;
+  --violet-rgb: 139, 92, 246;
+  --danger-bg: #dc2626;
+  --danger-bg-hover: #b91c1c;
+  --btn-primary-bg: #596bd4;
+  --btn-primary-bg-hover: #4a5ac2;
+  --btn-primary-bg-active: #3f4cae;
+  --btn-primary-text: #ffffff;
+  --btn-warning-bg: #f59e0b;
+  --btn-warning-bg-hover: #d97706;
+  --btn-warning-text: #1f2328;
+  --info-color: #409eff;
+  --info-dark: #2563eb;
+  --info-darker: #1565c0;
+  --info-rgb: 64, 158, 255;
+  --info-gradient: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  --db-engine-mysql: #00618a;
+  --db-engine-postgres: #336791;
+  --db-engine-sqlite: #0f7fcc;
+  --db-engine-jdbc: #b07219;
+  --neutral-color: #6b7280;
+  --neutral-dark: #4b5563;
+  --neutral-rgb: 107, 114, 128;
+  --neutral-gradient: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+
+  /* 表面与描边 */
+  --surface: #ffffff;
+  --surface-muted: #f6f7f9;
+  --surface-hover: #f0f1f4;
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-hover: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(20, 20, 24, 0.1);
+  --glass-border-strong: rgba(20, 20, 24, 0.16);
+  --glass-shadow: 0 1px 2px rgba(20, 20, 24, 0.04);
+
+  /* 中性色 */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f5;
+  --bg-tertiary: #f6f7f9;
+  --border-color: rgba(20, 20, 24, 0.12);
+  --border-strong: rgba(20, 20, 24, 0.2);
+  --text-primary: #1f2328;
+  --text-secondary: #4b5563;
+  --text-tertiary: #6b7280;
+  --text-inverse: #ffffff;
+
+  /* 字体层级系统 */
+  --font-scale: 1;
+  --font-size-xl: calc(24px * var(--font-scale));
+  --font-size-lg: calc(18px * var(--font-scale));
+  --font-size-md: calc(16px * var(--font-scale));
+  --font-size-base: calc(14px * var(--font-scale));
+  --font-size-dense: calc(13px * var(--font-scale));
+  --font-size-sm: calc(12px * var(--font-scale));
+  --font-size-xs: calc(11px * var(--font-scale));
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* 图标大小系统 */
+  --icon-size-xl: 48px;
+  --icon-size-lg: 32px;
+  --icon-size-md: 24px;
+  --icon-size-sm: 20px;
+  --icon-size-xs: 16px;
+  --icon-size-2xs: 14px;
+
+  /* 阴影层次 */
+  --shadow-sm: 0 1px 2px rgba(20, 20, 24, 0.05);
+  --shadow-md: 0 4px 12px rgba(20, 20, 24, 0.08);
+  --shadow-lg: 0 12px 32px rgba(20, 20, 24, 0.12);
+  --shadow-glow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
+  --overlay-bg: rgba(15, 17, 21, 0.45);
+  --scrim-bg: rgba(0, 0, 0, 0.24);
+
+  /* 圆角 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* 控件尺寸 */
+  --control-height: 32px;
+  --control-height-xl: 40px;
+  --control-height-lg: 36px;
+  --control-height-sm: 28px;
+  --control-height-xs: 24px;
+
+  /* 应用与面板层级 */
+  --app-bg: #f4f5f7;
+  --panel-subtle: rgba(255, 255, 255, 0.2);
+  --panel-muted: rgba(255, 255, 255, 0.3);
+  --panel-soft: rgba(255, 255, 255, 0.4);
+  --panel: rgba(255, 255, 255, 0.6);
+  --panel-hover: rgba(255, 255, 255, 0.7);
+  --panel-strong: rgba(255, 255, 255, 0.8);
+  --panel-elevated: rgba(255, 255, 255, 0.95);
+  --app-header-bg: rgba(255, 255, 255, 0.82);
+  --app-toolbar-bg: rgba(255, 255, 255, 0.68);
+  --inset-bg: rgba(0, 0, 0, 0.05);
+  --content-bg: rgba(248, 249, 250, 0.5);
+  --muted-bg: rgba(248, 249, 250, 0.8);
+  --muted-bg-soft: rgba(248, 249, 250, 0.5);
+  --expression-bg: linear-gradient(135deg, rgba(248, 249, 255, 0.9) 0%, rgba(240, 244, 255, 0.9) 100%);
+  --expression-border: rgba(224, 232, 255, 0.8);
+
+  /* 外壳（标题栏 / 侧边栏 / 菜单） */
+  --shell-titlebar-bg: linear-gradient(180deg, #ffffff 0%, #f7f8fa 100%);
+  --shell-sidebar-bg: linear-gradient(180deg, #f7f8fa 0%, #eef0f3 100%);
+  --shell-border: rgba(20, 20, 24, 0.1);
+  --shell-divider: rgba(20, 20, 24, 0.08);
+  --shell-text: #4b5563;
+  --shell-text-strong: #15171b;
+  --shell-text-muted: #8b93a1;
+  --shell-hover-bg: rgba(20, 20, 24, 0.05);
+  --shell-active-bg: var(--btn-primary-bg);
+  --shell-active-text: var(--btn-primary-text);
+  --shell-menu-bg: #ffffff;
+  --shell-menu-border: rgba(20, 20, 24, 0.1);
+  --shell-menu-text: #32363d;
+  --shell-menu-hover-bg: rgba(var(--accent-rgb), 0.12);
+  --shell-menu-hover-text: #14161a;
+  --shell-menu-shortcut: #9aa1ad;
+  --shell-menu-shortcut-hover: #5b6472;
+  --shell-scrollbar: rgba(20, 20, 24, 0.16);
+  --shell-shadow: 0 12px 32px rgba(20, 20, 24, 0.14);
+
+  /* 悬浮提示（与主题无关的深色气泡） */
+  --tooltip-bg: #17181c;
+  --tooltip-text: #f5f5f7;
+  --tooltip-border: rgba(255, 255, 255, 0.14);
+  --tooltip-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+
+  /* 深色文本安全的强调色 */
+  --primary-text: var(--primary-color);
+  --slider-fill: var(--primary-color);
+
+  /* 编辑器 */
+  --editor-bg: #ffffff;
+  --editor-gutter-bg: #f8f9fa;
+  --editor-border: #e1e4e8;
+  --editor-caret: #0e639c;
+  --editor-selection: rgba(14, 99, 156, 0.25);
+  --code-bg: #f6f8fa;
+  --code-text: #24292f;
+
+  /* 语法高亮 */
+  --json-key: #c62828;
+  --json-string: #1565c0;
+  --json-number: #2e7d32;
+  --json-boolean: #0d22aa;
+  --json-null: #808080;
+  --json-punct: #333333;
+  --json-muted: #999999;
+  --sql-keyword: #0550ae;
+  --sql-function: #8250df;
+  --sql-string: #0a7d38;
+  --sql-number: #b35900;
+  --sql-identifier: #0969da;
+  --sql-comment: #6e7781;
+
+  /* 过渡 */
+  --transition-fast: all 0.15s ease;
+  --transition-normal: all 0.2s ease;
+  --transition-slow: all 0.3s ease;
+
+  /* 动效 */
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --motion-panel: 180ms;
+  --motion-slow: 220ms;
+  --motion-pulse: 1400ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 加载指示 */
+  --spinner-xs: 10px;
+  --spinner-sm: 14px;
+  --spinner-md: 20px;
+  --spinner-duration: 0.8s;
+  --spinner-on-accent-track: rgba(255, 255, 255, 0.38);
+  --spinner-on-accent-head: #ffffff;
+
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+    --motion-base: 1ms;
+    --motion-panel: 1ms;
+    --motion-slow: 1ms;
+    --motion-pulse: 1ms;
+  }
+}
+
+/* 切换字号时关闭过渡，避免 transition:all 逐帧改变字体大小导致整页抖动 */
+:root[data-font-size-changing] *,
+:root[data-font-size-changing] *::before,
+:root[data-font-size-changing] *::after {
+  transition: none !important;
+}
+
+:root[data-theme='dark'] {
+  --primary-color: #3a3c45;
+  --primary-dark: #2b2d34;
+  --primary-rgb: 58, 60, 69;
+  --primary-dark-rgb: 43, 45, 52;
+  --primary-gradient: linear-gradient(135deg, #41434d 0%, #272930 100%);
+
+  --accent-color: #8494f5;
+  --accent-dark: #a3b0ff;
+  --accent-rgb: 132, 148, 245;
+  --accent-gradient: linear-gradient(135deg, #8494f5 0%, #a780e0 100%);
+
+  --success-color: #22c55e;
+  --success-dark: #4ade80;
+  --success-darker: #86efac;
+  --success-rgb: 34, 197, 94;
+  --error-color: #f87171;
+  --error-dark: #f87171;
+  --error-darker: #fca5a5;
+  --error-rgb: 248, 113, 113;
+  --warning-color: #fbbf24;
+  --warning-dark: #fbbf24;
+  --warning-darker: #fcd34d;
+  --warning-rgb: 251, 191, 36;
+  --violet-color: #a78bfa;
+  --violet-dark: #c4b5fd;
+  --violet-darker: #ddd6fe;
+  --violet-rgb: 139, 92, 246;
+  --info-color: #60a5fa;
+  --info-dark: #93c5fd;
+  --info-darker: #bfdbfe;
+  --info-rgb: 96, 165, 250;
+  --db-engine-mysql: #6fb3d8;
+  --db-engine-postgres: #7fa9cf;
+  --db-engine-sqlite: #6cc0ea;
+  --db-engine-jdbc: #d19a66;
+
+  --btn-primary-bg: #7b8af0;
+  --btn-primary-bg-hover: #94a1ff;
+  --btn-primary-bg-active: #6674d8;
+  --btn-primary-text: #11131a;
+  --btn-warning-bg: #fbbf24;
+  --btn-warning-bg-hover: #f59e0b;
+  --btn-warning-text: #1b1c21;
+
+  --surface: #1f2026;
+  --surface-muted: #26272e;
+  --surface-hover: #2d2f37;
+  --glass-bg: rgba(28, 29, 35, 0.88);
+  --glass-bg-hover: rgba(35, 36, 43, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border-strong: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  --bg-primary: #1b1c21;
+  --bg-secondary: #141519;
+  --bg-tertiary: #22232a;
+  --border-color: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --text-primary: #e7e9ee;
+  --text-secondary: #aab0bc;
+  --text-tertiary: #828997;
+  --text-inverse: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --shadow-glow: 0 0 0 3px rgba(var(--accent-rgb), 0.25);
+  --overlay-bg: rgba(0, 0, 0, 0.55);
+
+  --app-bg: #141519;
+  --panel-subtle: rgba(255, 255, 255, 0.02);
+  --panel-muted: rgba(255, 255, 255, 0.025);
+  --panel-soft: rgba(255, 255, 255, 0.03);
+  --panel: rgba(255, 255, 255, 0.045);
+  --panel-hover: rgba(255, 255, 255, 0.08);
+  --panel-strong: rgba(255, 255, 255, 0.06);
+  --panel-elevated: #262831;
+  --app-header-bg: rgba(24, 25, 30, 0.86);
+  --app-toolbar-bg: rgba(24, 25, 30, 0.7);
+  --inset-bg: rgba(255, 255, 255, 0.06);
+  --content-bg: rgba(18, 19, 23, 0.45);
+  --muted-bg: rgba(255, 255, 255, 0.04);
+  --muted-bg-soft: rgba(255, 255, 255, 0.02);
+  --expression-bg: linear-gradient(135deg, rgba(38, 40, 52, 0.9) 0%, rgba(32, 35, 48, 0.9) 100%);
+  --expression-border: rgba(122, 138, 220, 0.28);
+
+  --shell-titlebar-bg: linear-gradient(180deg, #1e1e23 0%, #1b1b1f 100%);
+  --shell-sidebar-bg: linear-gradient(180deg, #1b1b1f 0%, #131316 100%);
+  --shell-border: rgba(0, 0, 0, 0.4);
+  --shell-divider: rgba(255, 255, 255, 0.08);
+  --shell-text: rgba(255, 255, 255, 0.62);
+  --shell-text-strong: #ffffff;
+  --shell-text-muted: rgba(255, 255, 255, 0.32);
+  --shell-hover-bg: rgba(255, 255, 255, 0.07);
+  --shell-active-bg: var(--btn-primary-bg);
+  --shell-active-text: var(--btn-primary-text);
+  --shell-menu-bg: #232328;
+  --shell-menu-border: rgba(255, 255, 255, 0.08);
+  --shell-menu-text: rgba(255, 255, 255, 0.82);
+  --shell-menu-hover-bg: rgba(var(--accent-rgb), 0.22);
+  --shell-menu-hover-text: #ffffff;
+  --shell-menu-shortcut: rgba(255, 255, 255, 0.38);
+  --shell-menu-shortcut-hover: rgba(255, 255, 255, 0.6);
+  --shell-scrollbar: rgba(255, 255, 255, 0.16);
+  --shell-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+
+  --tooltip-bg: #17181c;
+  --tooltip-text: #f5f5f7;
+  --tooltip-border: rgba(255, 255, 255, 0.14);
+  --tooltip-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+
+  --primary-text: #eef0f4;
+  --slider-fill: var(--accent-color);
+
+  --editor-bg: #1e1f25;
+  --editor-gutter-bg: #191a1f;
+  --editor-border: rgba(255, 255, 255, 0.09);
+  --editor-caret: #9ecbff;
+  --editor-selection: rgba(132, 148, 245, 0.3);
+
+  --code-bg: #1e1e1e;
+  --code-text: #d4d4d4;
+
+  --json-key: #f38ba8;
+  --json-string: #89b4fa;
+  --json-number: #a6e3a1;
+  --json-boolean: #cba6f7;
+  --json-null: #7f849c;
+  --json-punct: #cdd6f4;
+  --json-muted: #6c7086;
+  --sql-keyword: #569cd6;
+  --sql-function: #dcdcaa;
+  --sql-string: #ce9178;
+  --sql-number: #b5cea8;
+  --sql-identifier: #9cdcfe;
+  --sql-comment: #6a9955;
+
+  color-scheme: dark;
+}

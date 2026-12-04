@@ -287,9 +287,8 @@ NToolBox/
 │   ├── preload/            # preload scripts (bridge generated from shared/ipc.js)
 │   └── renderer/src/
 │       ├── views/          # page components (database/, settings/ split into subdirectories)
-│       ├── components/     # shared components (design system, dialogs, editors)
+│       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
-│       ├── layouts/        # AppShell, title bar, page shell
 │       └── …               # api, styles, utils, router, i18n
 ├── tests/                  # vitest tests
 ├── AGENTS.md               # architecture overview and implementation notes

@@ -118,12 +118,8 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { PageLayout, AppButton, CopyButton, AppTextarea, AppSelect } from '@/components'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import AppSelect from '@/components/AppSelect.vue'
 import { CODEC_DIRECTIONS, CODEC_MAX_CHAIN_STEPS, CODEC_MODES, applyCodecChain, transformCodec } from '@shared/codec'
 import '@/styles/dev-tools.css'
 

@@ -36,6 +36,9 @@ export function createDefaultConnection(options = {}) {
     database: '',
     schema: '',
     filePath: '',
+    jdbcUrl: '',
+    jdbcDriverClass: '',
+    jdbcDriverPaths: [],
     savePassword: true,
     charset: '',
     enableKeepAlive: true,
@@ -63,6 +66,11 @@ export function normalizeConnectionRecord(conn = {}) {
     database: conn.database ?? '',
     schema: conn.schema ?? '',
     filePath: conn.filePath ?? '',
+    jdbcUrl: typeof conn.jdbcUrl === 'string' ? conn.jdbcUrl : '',
+    jdbcDriverClass: typeof conn.jdbcDriverClass === 'string' ? conn.jdbcDriverClass : '',
+    jdbcDriverPaths: Array.isArray(conn.jdbcDriverPaths)
+      ? conn.jdbcDriverPaths.map((item) => String(item || '')).filter(Boolean)
+      : [],
     savePassword: conn.savePassword ?? true,
     charset: conn.charset ?? '',
     readOnly: conn.readOnly === true,
@@ -80,6 +88,11 @@ export function applyEngineDefaults(connection, previousEngine) {
     connection.port = 0
     connection.user = ''
     connection.password = ''
+    connection.ssh.enabled = false
+    connection.ssl.enabled = false
+  } else if (connection.engine === 'jdbc') {
+    connection.host = ''
+    connection.port = 0
     connection.ssh.enabled = false
     connection.ssl.enabled = false
   } else {
@@ -102,6 +115,16 @@ function baseConnectionName(conn = {}) {
         .split(/[\\/]/)
         .pop() || ''
     return fileName.replace(/\.(sqlite3?|db3?)$/i, '') || ENGINE_INFO.sqlite.label
+  }
+  if (engine === 'jdbc') {
+    const url = String(conn.jdbcUrl || '')
+      .split(';')[0]
+      .replace(/[?#].*$/, '')
+    const host = (url.match(/\/\/([^/:?#]+)/) || [])[1] || ''
+    const pathPart = url.includes('//') ? url.slice(url.indexOf('//') + 2) : ''
+    const segments = pathPart.split('/').filter(Boolean)
+    const dbName = segments.length > 1 ? segments.slice(1).join('/') : ''
+    return String(conn.database || '').trim() || dbName || host || ENGINE_INFO.jdbc.label
   }
   return String(conn.database || '').trim() || String(conn.host || '').trim() || ENGINE_INFO[engine].label
 }

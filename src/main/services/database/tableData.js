@@ -12,6 +12,7 @@ import {
   insertEngineRows
 } from './engines/tableData.js'
 import { buildPostgresTableDesign, runPostgresStatements } from './engines/postgres.js'
+import { FK_ACTIONS, isSafeTableCharset, isValidColumnType } from '../../../shared/databaseTableDesign.js'
 import {
   TABLE_PAGE_SIZE_LIMIT,
   APPROXIMATE_ROW_THRESHOLD,
@@ -433,7 +434,7 @@ export async function applyTableChanges(name, database, tableName, changes = {})
 
 function assertColumnType(type) {
   const value = String(type || '').trim()
-  if (!/^[A-Za-z0-9_]+(\s*\([0-9,\s]+\))?(\s+unsigned)?(\s+zerofill)?$/i.test(value)) {
+  if (!isValidColumnType(value)) {
     throw new Error(t('字段类型不合法: {p0}', { p0: type }))
   }
   return value
@@ -464,14 +465,12 @@ export function buildColumnDefinition(column = {}) {
   return parts.join(' ')
 }
 
-const FK_ACTIONS = new Set(['CASCADE', 'SET NULL', 'RESTRICT', 'NO ACTION', 'SET DEFAULT'])
-
 function normalizeFkAction(value, label) {
   const action = String(value || '')
     .trim()
     .toUpperCase()
   if (!action) return ''
-  if (!FK_ACTIONS.has(action)) {
+  if (!FK_ACTIONS.includes(action)) {
     throw new Error(t('{p0}不合法: {p1}', { p0: label, p1: value }))
   }
   return action
@@ -592,7 +591,7 @@ function buildAlterClauses(columnNames, primaryKeys, database, tableName, operat
     .trim()
     .toLowerCase()
   if (charset) {
-    if (!SAFE_CHARSETS.has(charset)) {
+    if (!isSafeTableCharset(charset)) {
       throw new Error(t('字符集不合法: {p0}', { p0: operations.charset }))
     }
     clauses.push(`DEFAULT CHARSET=${charset}`)
@@ -701,8 +700,6 @@ export async function previewAlterTable(name, database, tableName, operations = 
   }
 }
 
-const SAFE_CHARSETS = new Set(['utf8mb4', 'utf8', 'utf8mb3', 'gbk', 'gb18030', 'big5', 'latin1', 'ascii'])
-
 export async function createTable(name, database, tableName, options = {}) {
   let conn = null
   try {
@@ -759,9 +756,8 @@ export async function createTable(name, database, tableName, options = {}) {
       )
     }
 
-    const charset = SAFE_CHARSETS.has(String(options.charset || '').toLowerCase())
-      ? String(options.charset).toLowerCase()
-      : 'utf8mb4'
+    const requestedCharset = String(options.charset || '').toLowerCase()
+    const charset = isSafeTableCharset(requestedCharset) ? requestedCharset : 'utf8mb4'
     const tableOptions = ['ENGINE=InnoDB', `DEFAULT CHARSET=${charset}`]
     const comment = String(options.comment || '').trim()
     if (comment) tableOptions.push(`COMMENT=${mysql.escape(comment)}`)

@@ -7,19 +7,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const rendererRoot = path.join(root, 'src/renderer/src')
 
 const CONTROL_COMPONENTS = new Set([
-  'components/AppInput.vue',
-  'components/AppTextarea.vue',
-  'components/AppSelect.vue',
-  'components/AppCheckbox.vue',
-  'components/AppSwitch.vue',
-  'components/AppColorPicker.vue',
-  'components/AppRangeSlider.vue',
-  'components/AppFilePicker.vue',
-  'components/RadioOption.vue',
+  'components/base/AppInput.vue',
+  'components/base/AppTextarea.vue',
+  'components/base/AppSelect.vue',
+  'components/base/AppCheckbox.vue',
+  'components/base/AppSwitch.vue',
+  'components/base/AppColorPicker.vue',
+  'components/base/AppRangeSlider.vue',
+  'components/base/AppFilePicker.vue',
+  'components/base/RadioOption.vue',
   // 单元格编辑器依赖原生焦点/提交行为，控件样式由结果网格接管
   'views/database/components/TypedCellInput.vue',
   // 共享按钮自身
-  'components/AppButton.vue'
+  'components/base/AppButton.vue'
 ])
 
 const BUTTON_TOKENS = new Set([

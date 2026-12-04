@@ -73,7 +73,7 @@
           <span class="setting-row-desc">{{ t('衬线字体更适合长文阅读，无衬线字体界面更清爽') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             :model-value="fontFamily"
             :options="fontFamilyOptions"
             :placeholder="t('选择字体风格')"
@@ -87,7 +87,7 @@
           <span class="setting-row-desc">{{ t('调整界面与内容区文字大小，图标和控件尺寸保持不变') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             :model-value="fontSize"
             :options="fontSizeOptions"
             :placeholder="t('选择字号')"
@@ -101,7 +101,7 @@
           <span class="setting-row-desc">{{ t('标准宽度在超宽窗口中居中收敛，宽模式让内容铺满窗口') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             :model-value="contentWidth"
             :options="contentWidthOptions"
             :placeholder="t('选择内容宽度')"
@@ -130,7 +130,7 @@
           <span class="setting-row-desc">{{ t('控制背景图片的缩放与铺排方式') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             :model-value="backgroundSize"
             :options="backgroundSizeOptions"
             :placeholder="t('选择显示方式')"
@@ -182,7 +182,7 @@
           <span class="setting-row-desc">{{ t('首页「最近使用」区域展示的工具数量') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="recentToolsLimit" :options="recentToolsLimitOptions" :placeholder="t('选择数量')" />
+          <AppSelect v-model="recentToolsLimit" :options="recentToolsLimitOptions" :placeholder="t('选择数量')" />
         </div>
       </div>
     </div>
@@ -192,9 +192,7 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
-import AppRangeSlider from '@/components/AppRangeSlider.vue'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
+import { AppButton, AppRangeSlider, AppSelect } from '@/components'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {

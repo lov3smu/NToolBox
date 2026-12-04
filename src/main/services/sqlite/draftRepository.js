@@ -1,24 +1,16 @@
 import { getStorage } from './index.js'
+import { createWriteQueue, insertStatement, queryPage, resolvePage, retentionStatement } from './repositoryKit.js'
+import { TABLE_COLUMNS } from './tableCatalog.js'
 
 const DRAFT_KINDS = ['markdown', 'wechat', 'wechat-draft', 'json', 'yaml', 'html', 'template-email']
 const MAX_PAGE_SIZE = 200
+const DEFAULT_RETENTION = 200
+const DRAFT_COLUMNS = TABLE_COLUMNS.drafts
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
+const enqueue = createWriteQueue()
 
 export function isDraftKind(kind) {
   return DRAFT_KINDS.includes(kind)
-}
-
-function clampLimit(value, fallback = 50) {
-  const size = Math.floor(Number(value))
-  if (!Number.isFinite(size) || size <= 0) return fallback
-  return Math.min(size, MAX_PAGE_SIZE)
 }
 
 function rowToDraft(row) {
@@ -31,37 +23,54 @@ function rowToDraft(row) {
   }
 }
 
+function draftRow(kind, draft, now = Date.now()) {
+  return {
+    kind,
+    id: String(draft.id),
+    title: String(draft.title || '').slice(0, 120),
+    content: String(draft.content || ''),
+    created_at: Number(draft.createdAt) || now,
+    updated_at: Number(draft.updatedAt) || now
+  }
+}
+
+function pruneStatement(kind, limit) {
+  return retentionStatement('drafts', {
+    orderBy: 'updated_at DESC, id DESC',
+    filter: 'kind = ?',
+    filterParams: [kind],
+    limit
+  })
+}
+
 export async function listDrafts(kind, { limit, offset } = {}) {
   if (!isDraftKind(kind)) return { items: [], total: 0, hasMore: false }
   const db = await getStorage()
-  const size = clampLimit(limit)
-  const start = Math.max(0, Math.floor(Number(offset)) || 0)
-  const [countRow, rows] = await Promise.all([
-    db.get('SELECT COUNT(*) AS total FROM drafts WHERE kind = ?', [kind]),
-    db.all('SELECT * FROM drafts WHERE kind = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?', [
-      kind,
-      size,
-      start
-    ])
-  ])
-  const total = Number(countRow?.total) || 0
-  return { items: rows.map(rowToDraft), total, hasMore: start + rows.length < total }
+  const { size, start } = resolvePage(limit, offset, 50, MAX_PAGE_SIZE)
+  return queryPage(db, {
+    table: 'drafts',
+    where: 'WHERE kind = ?',
+    params: [kind],
+    orderBy: 'updated_at DESC, id DESC',
+    size,
+    start,
+    mapRow: rowToDraft
+  })
 }
 
-export async function saveDraft(kind, draft) {
+export async function saveDraft(kind, draft, retentionLimit = DEFAULT_RETENTION) {
   if (!isDraftKind(kind) || !draft || !draft.id) return false
-  const id = String(draft.id)
-  const now = Date.now()
-  const createdAt = Number(draft.createdAt) || now
-  const updatedAt = Number(draft.updatedAt) || now
+  const limit = Math.min(2000, Math.max(1, Math.floor(Number(retentionLimit)) || DEFAULT_RETENTION))
+  const row = draftRow(kind, draft)
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(
-      `INSERT INTO drafts (kind, id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(kind, id) DO UPDATE SET title = excluded.title, content = excluded.content,
-          updated_at = excluded.updated_at`,
-      [kind, id, String(draft.title || '').slice(0, 120), String(draft.content || ''), createdAt, updatedAt]
-    )
+    await db.transaction([
+      insertStatement('drafts', row, DRAFT_COLUMNS, {
+        conflict: ['kind', 'id'],
+        update: ['title', 'content', 'updated_at']
+      }),
+      pruneStatement(kind, limit)
+    ])
     return true
   })
 }
@@ -84,27 +93,17 @@ export async function importDrafts(kind, drafts, retentionLimit) {
     const statements = list.map((draft) => {
       const now = Date.now()
       const createdAt = Number(draft.createdAt) || now
-      const updatedAt = Number(draft.updatedAt) || createdAt
-      return {
-        type: 'run',
-        sql: 'INSERT OR IGNORE INTO drafts (kind, id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        params: [
-          kind,
-          String(draft.id),
-          String(draft.title || '').slice(0, 120),
-          String(draft.content || ''),
-          createdAt,
-          updatedAt
-        ]
+      const row = {
+        kind,
+        id: String(draft.id),
+        title: String(draft.title || '').slice(0, 120),
+        content: String(draft.content || ''),
+        created_at: createdAt,
+        updated_at: Number(draft.updatedAt) || createdAt
       }
+      return insertStatement('drafts', row, DRAFT_COLUMNS, { mode: 'ignore' })
     })
-    statements.push({
-      type: 'run',
-      sql: `DELETE FROM drafts WHERE kind = ? AND id NOT IN (
-        SELECT id FROM drafts WHERE kind = ? ORDER BY updated_at DESC, id DESC LIMIT ?
-      )`,
-      params: [kind, kind, limit]
-    })
+    statements.push(pruneStatement(kind, limit))
     await db.transaction(statements)
     return list.length
   })
