@@ -14,7 +14,7 @@ const CONTROL_COMPONENTS = new Set([
   'components/base/AppSwitch/AppSwitch.vue',
   'components/base/AppColorPicker/AppColorPicker.vue',
   'components/base/AppRangeSlider/AppRangeSlider.vue',
-  'components/base/AppFilePicker.vue',
+  'components/base/AppFilePicker/AppFilePicker.vue',
   'components/base/RadioOption/RadioOption.vue',
   // 单元格编辑器依赖原生焦点/提交行为，控件样式由结果网格接管
   'views/database/components/TypedCellInput.vue',

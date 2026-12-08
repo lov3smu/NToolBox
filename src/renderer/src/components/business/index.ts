@@ -1,6 +1,6 @@
 export { default as AboutDialog } from './AboutDialog/AboutDialog.vue'
 export { default as FileExplorer } from './FileExplorer/FileExplorer.vue'
-export { default as ImagePreviewDialog } from './ImagePreviewDialog.vue'
+export { default as ImagePreviewDialog } from './ImagePreviewDialog/ImagePreviewDialog.vue'
 export { default as InlineAiDialog } from './InlineAiDialog/InlineAiDialog.vue'
 export { default as MarkdownEditor } from './MarkdownEditor/MarkdownEditor.vue'
 export { default as OnboardingDialog } from './OnboardingDialog/OnboardingDialog.vue'

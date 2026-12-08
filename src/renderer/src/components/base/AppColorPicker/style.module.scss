@@ -50,6 +50,7 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
 }
 
+/* 取色器的黑/白/色相渐变是颜色模型本身，不是主题色 */
 .appColorPanel {
   position: fixed;
   z-index: 1200;

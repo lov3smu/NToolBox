@@ -196,7 +196,7 @@
 }
 
 .navRow:has(.navItem.active) .navPin:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--shell-active-text) 16%, transparent);
   color: var(--shell-active-text);
 }
 

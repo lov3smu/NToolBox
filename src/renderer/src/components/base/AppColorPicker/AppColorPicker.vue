@@ -80,6 +80,7 @@ import AppInput from '@/components/base/AppInput/AppInput.vue'
 defineOptions({ inheritAttrs: false })
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
+// 颜色选择器的预设色板必须使用真实色值，不属于主题 token
 const PRESET_COLORS = [
   '#596bd4',
   '#4f7cff',

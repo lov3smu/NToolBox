@@ -6,9 +6,6 @@ export interface CopyButtonProps {
   variant?: string
   size?: string
   disabled?: boolean
-  notify?: boolean
-  successMessage?: string
-  errorMessage?: string
 }
 
 export interface CopyButtonEmits {

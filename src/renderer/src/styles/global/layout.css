@@ -296,3 +296,12 @@ svg.icon-sm,
 svg.icon-xs {
   flex-shrink: 0;
 }
+
+/* 应用标题栏拖拽区域内的交互控件必须显式声明 no-drag */
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}

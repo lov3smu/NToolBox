@@ -23,7 +23,6 @@ import type { CopyButtonProps, CopyButtonEmits } from './types'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import { useToast } from '@/composables'
 import { copyToClipboard } from '@/utils/clipboard'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
@@ -37,14 +36,10 @@ const props = withDefaults(defineProps<CopyButtonProps>(), {
   icon: 'copy',
   variant: 'icon',
   size: 'md',
-  disabled: false,
-  notify: true,
-  successMessage: '',
-  errorMessage: ''
+  disabled: false
 })
 
 const emit = defineEmits<CopyButtonEmits>()
-const { showSuccess, showError } = useToast()
 
 const state = ref('')
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
@@ -69,10 +64,8 @@ async function handleCopy() {
   flash(ok ? 'copied' : 'failed')
   if (ok) {
     emit('copied')
-    if (props.notify) showSuccess(props.successMessage || t('已复制到剪贴板'))
   } else {
     emit('failed')
-    if (props.notify) showError(props.errorMessage || t('复制失败'))
   }
 }
 

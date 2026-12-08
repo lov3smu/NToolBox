@@ -185,7 +185,7 @@
 import type { EmailBodyEditorProps, EmailBodyEditorEmits } from './types'
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppButton from '@/components/base/AppButton/AppButton.vue'
-import AppFilePicker from '@/components/base/AppFilePicker.vue'
+import AppFilePicker from '@/components/base/AppFilePicker/AppFilePicker.vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 import { imageHostUploadData } from '@/ipc'
