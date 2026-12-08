@@ -2,10 +2,10 @@
   <button
     type="button"
     :class="[
-      $style['copy-button'],
-      $style[`is-${sizeClass}`],
-      $style[`is-${variantClass}`],
-      { [$style['is-copied']]: state === 'copied', [$style['is-failed']]: state === 'failed' }
+      $style.copyButton,
+      $style[styleKey('is', sizeClass)],
+      $style[styleKey('is', variantClass)],
+      { [$style.isCopied]: state === 'copied', [$style.isFailed]: state === 'failed' }
     ]"
     :title="resolvedTitle"
     :aria-label="resolvedTitle"
@@ -18,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { CopyButtonProps, CopyButtonEmits } from './types'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'

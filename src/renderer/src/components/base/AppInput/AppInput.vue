@@ -3,19 +3,14 @@
     v-if="hasAffix"
     ref="wrapperRef"
     :class="[
-      $style['app-input'],
+      $style.appInput,
       'app-input',
-      $style[`is-${sizeClass}`],
+      $style[styleKey('is', sizeClass)],
       fieldClass,
-      { [$style['has-prefix']]: showPrefix, [$style['has-suffix']]: showSuffix }
+      { [$style.hasPrefix]: showPrefix, [$style.hasSuffix]: showSuffix }
     ]"
   >
-    <span
-      v-if="showPrefix"
-      ref="prefixRef"
-      :class="[$style['app-input-affix'], $style['is-prefix']]"
-      aria-hidden="true"
-    >
+    <span v-if="showPrefix" ref="prefixRef" :class="[$style.appInputAffix, $style.isPrefix]" aria-hidden="true">
       <slot name="prefix">
         <AppIcon v-if="prefixIcon" :name="prefixIcon" :size="affixIconSize" />
       </slot>
@@ -25,9 +20,9 @@
       v-bind="$attrs"
       :class="[
         plain ? '' : 'input-field',
-        $style[`is-${sizeClass}`],
+        $style[styleKey('is', sizeClass)],
         $style[alignClass],
-        { 'is-invalid': invalid, [$style['is-mono']]: mono }
+        { 'is-invalid': invalid, [$style.isMono]: mono }
       ]"
       :aria-invalid="invalid || undefined"
       :value="displayValue"
@@ -36,11 +31,11 @@
       @compositionstart="onCompositionStart"
       @compositionend="onCompositionEnd"
     />
-    <span v-if="showSuffix" ref="suffixRef" :class="[$style['app-input-affix'], $style['is-suffix']]">
+    <span v-if="showSuffix" ref="suffixRef" :class="[$style.appInputAffix, $style.isSuffix]">
       <button
         v-if="showClear"
         type="button"
-        :class="$style['app-input-clear']"
+        :class="$style.appInputClear"
         tabindex="-1"
         :title="t('清除')"
         :aria-label="t('清除')"
@@ -60,9 +55,9 @@
     v-bind="$attrs"
     :class="[
       plain ? '' : 'input-field',
-      $style[`is-${sizeClass}`],
+      $style[styleKey('is', sizeClass)],
       $style[alignClass],
-      { 'is-invalid': invalid, [$style['is-mono']]: mono }
+      { 'is-invalid': invalid, [$style.isMono]: mono }
     ]"
     :aria-invalid="invalid || undefined"
     :value="displayValue"
@@ -74,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { AppInputProps, AppInputEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { t } from '@/i18n'

@@ -1,26 +1,26 @@
 <template>
   <ModalLayer :visible="visible" :close-on-outside="!prompt" @close="close">
-    <div :class="$style['message-overlay']">
-      <div role="dialog" :class="[$style['message-dialog'], $style[type], $style[`is-${sizeClass}`]]">
-        <div :class="$style['message-icon']">
+    <div :class="$style.messageOverlay">
+      <div role="dialog" :class="[$style.messageDialog, $style[type], $style[styleKey('is', sizeClass)]]">
+        <div :class="$style.messageIcon">
           <AppIcon v-if="type === 'success'" name="check-circle" />
           <AppIcon v-else-if="type === 'error'" name="x-circle" />
           <AppIcon v-else-if="type === 'warning'" name="alert-circle" />
           <AppIcon v-else-if="type === 'confirm'" name="alert-circle" />
           <AppIcon v-else name="info" />
         </div>
-        <div :class="$style['message-content']">
-          <div v-if="title" data-testid="message-title" :class="$style['message-title']">
+        <div :class="$style.messageContent">
+          <div v-if="title" data-testid="message-title" :class="$style.messageTitle">
             {{ title }}
           </div>
-          <div v-if="message" data-testid="message-text" :class="$style['message-text']">
+          <div v-if="message" data-testid="message-text" :class="$style.messageText">
             {{ message }}
           </div>
           <AppInput
             v-if="prompt"
             ref="inputRef"
             data-testid="message-input"
-            :class="$style['message-input']"
+            :class="$style.messageInput"
             type="text"
             :placeholder="placeholder"
             :value="inputValue"
@@ -28,7 +28,7 @@
             @keydown.enter.prevent="confirm"
           />
         </div>
-        <div data-testid="message-actions" :class="$style['message-actions']">
+        <div data-testid="message-actions" :class="$style.messageActions">
           <AppButton v-if="prompt || type === 'confirm'" @click="cancel">
             {{ t('取消') }}
           </AppButton>
@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { MessageDialogProps, MessageDialogEmits } from './types'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton/AppButton.vue'

@@ -1,12 +1,12 @@
 <template>
-  <div ref="rootRef" :class="$style['overflow-menu']">
+  <div ref="rootRef" :class="$style.overflowMenu">
     <slot name="trigger" :open="open" :toggle="toggle" />
     <Teleport to="body">
       <div
         v-if="open"
         ref="panelRef"
         v-clamp-viewport
-        :class="[$style['overflow-menu-panel'], $style[`is-${sizeClass}`]]"
+        :class="[$style.overflowMenuPanel, $style[styleKey('is', sizeClass)]]"
         role="menu"
         :style="{ left: `${position.left}px`, top: `${position.top}px` }"
         @click.stop
@@ -17,7 +17,7 @@
           :key="item.key"
           type="button"
           role="menuitem"
-          :class="[$style['overflow-menu-item'], { [$style.danger]: item.danger }]"
+          :class="[$style.overflowMenuItem, { [$style.danger]: item.danger }]"
           :disabled="item.disabled"
           @click="select(item)"
         >
@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { OverflowMenuProps, OverflowMenuEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 

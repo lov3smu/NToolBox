@@ -1,7 +1,7 @@
 <template>
-  <div :class="$style['split-pane']">
+  <div :class="$style.splitPane">
     <component :is="viewComponent" v-if="viewComponent" />
-    <div v-else :class="$style['split-pane-empty']">{{ t('该工具不支持分屏') }}</div>
+    <div v-else :class="$style.splitPaneEmpty">{{ t('该工具不支持分屏') }}</div>
   </div>
 </template>
 

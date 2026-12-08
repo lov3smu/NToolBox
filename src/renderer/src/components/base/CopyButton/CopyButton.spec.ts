@@ -23,16 +23,20 @@ describe('copy button', () => {
   it('supports the five shared sizes and defaults to md', () => {
     expect(componentSource).toContain("const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']")
     expect(componentSource).toMatch(/size:\s*'md'/)
-    expect(componentSource).toContain('`is-${sizeClass}`')
-    expect(componentSource).toContain('`is-${variantClass}`')
+    expect(componentSource).toContain("styleKey('is', sizeClass)")
+    expect(componentSource).toContain("styleKey('is', variantClass)")
   })
 
   it('scales height and icon size through design tokens', () => {
     for (const size of ['xl', 'lg', 'sm', 'xs']) {
-      const rule = styleSource.match(new RegExp(`\\.copy-button\\.is-${size} \\{[^}]*\\}`))
+      const rule = styleSource.match(
+        new RegExp(`\\.copyButton\\.is${size[0].toUpperCase()}${size.slice(1)} \\{[^}]*\\}`)
+      )
       expect(rule, size).toBeTruthy()
       expect(rule[0]).toContain('var(--control-height')
-      const widthRule = styleSource.match(new RegExp(`\\.copy-button\\.is-icon\\.is-${size} \\{[^}]*\\}`))
+      const widthRule = styleSource.match(
+        new RegExp(`\\.copyButton\\.isIcon\\.is${size[0].toUpperCase()}${size.slice(1)} \\{[^}]*\\}`)
+      )
       expect(widthRule, `icon ${size}`).toBeTruthy()
       expect(widthRule[0]).toContain('var(--control-height')
     }

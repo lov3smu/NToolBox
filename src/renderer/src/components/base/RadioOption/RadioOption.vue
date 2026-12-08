@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { RadioOptionProps, RadioOptionEmits } from './types'
 import { computed } from 'vue'
 
@@ -26,7 +27,7 @@ function handleChange(event) {
     :class="[
       'radio-option',
       `radio-option-${variant}`,
-      $style[`is-${sizeClass}`],
+      $style[styleKey('is', sizeClass)],
       { 'is-checked': modelValue === value, 'is-disabled': disabled }
     ]"
   >

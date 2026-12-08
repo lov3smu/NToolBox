@@ -1,4 +1,4 @@
-.app-titlebar {
+.appTitlebar {
   position: relative;
   z-index: 20;
   display: flex;
@@ -14,23 +14,23 @@
   user-select: none;
 }
 
-.app-titlebar.platform-darwin {
+.appTitlebar.platformDarwin {
   padding-left: 84px;
   padding-right: 12px;
 }
 
-.no-drag {
+.noDrag {
   -webkit-app-region: no-drag;
 }
 
-.titlebar-nav {
+.titlebarNav {
   display: flex;
   align-items: center;
   gap: 1px;
   flex-shrink: 0;
 }
 
-.titlebar-tool {
+.titlebarTool {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -46,53 +46,53 @@
   transition: var(--transition-fast);
 }
 
-.titlebar-tool:hover:not(:disabled) {
+.titlebarTool:hover:not(:disabled) {
   background: var(--shell-hover-bg);
   color: var(--shell-text-strong);
 }
 
-.titlebar-tool:disabled {
+.titlebarTool:disabled {
   opacity: 0.35;
   cursor: default;
 }
 
-.titlebar-tool:focus-visible {
+.titlebarTool:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: -2px;
 }
 
-.titlebar-tool svg {
+.titlebarTool svg {
   width: 16px;
   height: 16px;
 }
 
-.titlebar-collapse-icon {
+.titlebarCollapseIcon {
   transition: transform 0.22s;
 }
 
-.titlebar-collapse-icon.collapsed {
+.titlebarCollapseIcon.collapsed {
   transform: rotate(180deg);
 }
 
-.titlebar-divider {
+.titlebarDivider {
   width: 1px;
   height: 16px;
   margin: 0 2px;
   background: var(--shell-divider);
 }
 
-.titlebar-menus {
+.titlebarMenus {
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
 }
 
-.menu-entry {
+.menuEntry {
   position: relative;
 }
 
-.menu-trigger {
+.menuTrigger {
   padding: 5px 10px;
   border: none;
   border-radius: var(--radius-sm);
@@ -107,19 +107,19 @@
     color 0.15s;
 }
 
-.menu-trigger:hover,
-.menu-trigger.open {
+.menuTrigger:hover,
+.menuTrigger.open {
   background: var(--shell-hover-bg);
   color: var(--shell-text-strong);
 }
 
-.menu-trigger:focus-visible,
-.menu-option:focus-visible {
+.menuTrigger:focus-visible,
+.menuOption:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: -1px;
 }
 
-.menu-popup {
+.menuPopup {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -152,13 +152,13 @@
   transform: translateY(-4px) scale(0.98);
 }
 
-.menu-separator {
+.menuSeparator {
   height: 1px;
   margin: 5px 8px;
   background: var(--shell-divider);
 }
 
-.menu-option {
+.menuOption {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -179,35 +179,35 @@
     color 0.12s;
 }
 
-.menu-option:hover,
-.menu-option.active {
+.menuOption:hover,
+.menuOption.active {
   background: var(--shell-menu-hover-bg);
   color: var(--shell-menu-hover-text);
 }
 
-.menu-option-label {
+.menuOptionLabel {
   flex: 1;
   min-width: 0;
 }
 
-.menu-option-shortcut {
+.menuOptionShortcut {
   flex-shrink: 0;
   color: var(--shell-menu-shortcut);
   font-size: var(--font-size-xs);
   letter-spacing: 0.2px;
 }
 
-.menu-option:hover .menu-option-shortcut,
-.menu-option.active .menu-option-shortcut {
+.menuOption:hover .menuOptionShortcut,
+.menuOption.active .menuOptionShortcut {
   color: var(--shell-menu-shortcut-hover);
 }
 
-.titlebar-spacer {
+.titlebarSpacer {
   flex: 1;
   min-width: 8px;
 }
 
-.attention-pill {
+.attentionPill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -226,32 +226,32 @@
   transition: var(--transition-fast);
 }
 
-.attention-pill:hover {
+.attentionPill:hover {
   background: var(--shell-menu-hover-bg);
 }
 
-.attention-pill:focus-visible {
+.attentionPill:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
 
-.attention-pill.warning {
+.attentionPill.warning {
   border-color: rgba(var(--warning-rgb), 0.5);
   color: var(--warning-color);
 }
 
-.attention-dot {
+.attentionDot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-.attention-pill.unread .attention-dot {
+.attentionPill.unread .attentionDot {
   background: var(--warning-color);
 }
 
-.attention-pill.running .attention-dot {
+.attentionPill.running .attentionDot {
   width: 8px;
   height: 8px;
   border: 2px solid rgba(var(--accent-rgb), 0.3);
@@ -259,7 +259,7 @@
   background: transparent;
 }
 
-.attention-pill .attention-dot.spin {
+.attentionPill .attentionDot.spin {
   animation: attention-spin 0.9s linear infinite;
 }
 
@@ -270,7 +270,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .attention-pill .attention-dot.spin {
+  .attentionPill .attentionDot.spin {
     animation-duration: 3s;
   }
 }

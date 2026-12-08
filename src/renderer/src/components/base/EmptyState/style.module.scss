@@ -1,84 +1,84 @@
-:global(.empty-state).is-xl {
+:global(.empty-state).isXl {
   gap: 12px;
   padding: 40px 24px;
 }
 
-:global(.empty-state).is-xl :global(.empty-state-icon) {
+:global(.empty-state).isXl :global(.empty-state-icon) {
   width: 60px;
   height: 60px;
 }
 
-:global(.empty-state).is-xl :global(.empty-state-icon) svg {
+:global(.empty-state).isXl :global(.empty-state-icon) svg {
   width: 30px;
   height: 30px;
 }
 
-:global(.empty-state).is-xl :global(.empty-state-title) {
+:global(.empty-state).isXl :global(.empty-state-title) {
   font-size: var(--font-size-lg);
 }
 
-:global(.empty-state).is-xl :global(.empty-state-hint) {
+:global(.empty-state).isXl :global(.empty-state-hint) {
   font-size: var(--font-size-sm);
 }
 
-:global(.empty-state).is-lg {
+:global(.empty-state).isLg {
   gap: 10px;
   padding: 32px 20px;
 }
 
-:global(.empty-state).is-lg :global(.empty-state-icon) {
+:global(.empty-state).isLg :global(.empty-state-icon) {
   width: 52px;
   height: 52px;
 }
 
-:global(.empty-state).is-lg :global(.empty-state-icon) svg {
+:global(.empty-state).isLg :global(.empty-state-icon) svg {
   width: 26px;
   height: 26px;
 }
 
-:global(.empty-state).is-lg :global(.empty-state-hint) {
+:global(.empty-state).isLg :global(.empty-state-hint) {
   font-size: var(--font-size-sm);
 }
 
-:global(.empty-state).is-sm {
+:global(.empty-state).isSm {
   gap: 6px;
   padding: 18px 14px;
 }
 
-:global(.empty-state).is-sm :global(.empty-state-icon) {
+:global(.empty-state).isSm :global(.empty-state-icon) {
   width: 38px;
   height: 38px;
 }
 
-:global(.empty-state).is-sm :global(.empty-state-icon) svg {
+:global(.empty-state).isSm :global(.empty-state-icon) svg {
   width: 19px;
   height: 19px;
 }
 
-:global(.empty-state).is-sm :global(.empty-state-title) {
+:global(.empty-state).isSm :global(.empty-state-title) {
   font-size: var(--font-size-sm);
 }
 
-:global(.empty-state).is-xs {
+:global(.empty-state).isXs {
   gap: 4px;
   padding: 10px 8px;
 }
 
-:global(.empty-state).is-xs :global(.empty-state-icon) {
+:global(.empty-state).isXs :global(.empty-state-icon) {
   width: 30px;
   height: 30px;
 }
 
-:global(.empty-state).is-xs :global(.empty-state-icon) svg {
+:global(.empty-state).isXs :global(.empty-state-icon) svg {
   width: 15px;
   height: 15px;
 }
 
-:global(.empty-state).is-xs :global(.empty-state-title) {
+:global(.empty-state).isXs :global(.empty-state-title) {
   font-size: var(--font-size-sm);
 }
 
-:global(.empty-state).is-bordered {
+:global(.empty-state).isBordered {
   border: 1px dashed var(--border-color);
   border-radius: var(--radius-md);
 }

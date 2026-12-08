@@ -1,32 +1,32 @@
-:global(.app-textarea).is-xl {
+:global(.app-textarea).isXl {
   min-height: 120px;
   padding: 10px 12px;
   font-size: var(--font-size-base);
 }
 
-:global(.app-textarea).is-lg {
+:global(.app-textarea).isLg {
   min-height: 104px;
   padding: 9px 11px;
   font-size: var(--font-size-base);
 }
 
-:global(.app-textarea).is-sm {
+:global(.app-textarea).isSm {
   min-height: 72px;
   padding: 6px 8px;
   font-size: var(--font-size-sm);
 }
 
-:global(.app-textarea).is-xs {
+:global(.app-textarea).isXs {
   min-height: 60px;
   padding: 6px 8px;
   font-size: var(--font-size-xs);
 }
 
-:global(.app-textarea).is-mono {
+:global(.app-textarea).isMono {
   font-family: var(--font-mono);
 }
 
-:global(.app-textarea).is-auto-grow {
+:global(.app-textarea).isAutoGrow {
   field-sizing: content;
   resize: none;
 }

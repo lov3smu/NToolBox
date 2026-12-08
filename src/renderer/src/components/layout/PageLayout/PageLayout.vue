@@ -1,18 +1,18 @@
 <template>
   <div
-    :class="[$style['page-layout'], 'page-layout', pageClass]"
+    :class="[$style.pageLayout, 'page-layout', pageClass]"
     :style="resolvedMaxWidth ? { maxWidth: resolvedMaxWidth } : undefined"
   >
-    <header :class="$style['page-header']">
-      <div :class="$style['page-heading']">
-        <h1 :class="$style['page-title']">
-          <span v-if="tool" :class="$style['header-icon']" v-html="tool.icon" />
-          <span :class="$style['title-text']">{{ resolvedTitle }}</span>
+    <header :class="$style.pageHeader">
+      <div :class="$style.pageHeading">
+        <h1 :class="$style.pageTitle">
+          <span v-if="tool" :class="$style.headerIcon" v-html="tool.icon" />
+          <span :class="$style.titleText">{{ resolvedTitle }}</span>
         </h1>
-        <div v-if="resolvedSubtitle" :class="$style['page-subtitle']">{{ resolvedSubtitle }}</div>
+        <div v-if="resolvedSubtitle" :class="$style.pageSubtitle">{{ resolvedSubtitle }}</div>
       </div>
 
-      <div v-if="canSplit || secondaryPane || $slots['header-extra']" :class="$style['page-extra']">
+      <div v-if="canSplit || secondaryPane || $slots['header-extra']" :class="$style.pageExtra">
         <SplitPicker
           v-if="canSplit"
           :current-path="props.toolPath"
@@ -21,10 +21,10 @@
           @close-split="closeSplit"
         />
         <slot name="header-extra" />
-        <div v-if="secondaryPane" :class="$style['pane-actions']">
+        <div v-if="secondaryPane" :class="$style.paneActions">
           <button
             type="button"
-            :class="$style['pane-action']"
+            :class="$style.paneAction"
             :title="t('左右交换')"
             :aria-label="t('左右交换')"
             @click="secondaryPane.swap()"
@@ -33,7 +33,7 @@
           </button>
           <button
             type="button"
-            :class="$style['pane-action']"
+            :class="$style.paneAction"
             :title="t('关闭分屏')"
             :aria-label="t('关闭分屏')"
             @click="secondaryPane.close()"
@@ -44,11 +44,11 @@
       </div>
     </header>
 
-    <div v-if="$slots.actions && showToolbar" :class="$style['page-toolbar']">
+    <div v-if="$slots.actions && showToolbar" :class="$style.pageToolbar">
       <slot name="actions" />
     </div>
 
-    <div :class="$style['page-content']">
+    <div :class="$style.pageContent">
       <slot />
     </div>
   </div>

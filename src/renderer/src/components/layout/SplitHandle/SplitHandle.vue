@@ -1,10 +1,10 @@
 <template>
   <div
     :class="[
-      $style['split-handle'],
+      $style.splitHandle,
       'split-handle',
-      orientation === 'vertical' ? $style['is-vertical'] : $style['is-horizontal'],
-      { [$style['is-resizing']]: resizing }
+      orientation === 'vertical' ? $style.isVertical : $style.isHorizontal,
+      { [$style.isResizing]: resizing }
     ]"
     role="separator"
     :aria-orientation="orientation"

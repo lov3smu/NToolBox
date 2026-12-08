@@ -1,8 +1,8 @@
 <template>
-  <div ref="rootRef" :class="[$style['split-picker'], $style[`is-${sizeClass}`]]">
+  <div ref="rootRef" :class="[$style.splitPicker, $style[styleKey('is', sizeClass)]]">
     <button
       type="button"
-      :class="[$style['split-trigger'], { [$style['is-active']]: splitActive }]"
+      :class="[$style.splitTrigger, { [$style.isActive]: splitActive }]"
       :title="t('分屏')"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
@@ -14,31 +14,31 @@
 
     <Teleport to="body">
       <Transition name="split-menu-pop">
-        <div v-if="menuOpen" ref="menuRef" :class="$style['split-menu']" role="menu" :style="menuStyle" @click.stop>
-          <div :class="$style['split-menu-title']">{{ t('选择工具分屏打开') }}</div>
-          <div :class="$style['split-menu-list']">
+        <div v-if="menuOpen" ref="menuRef" :class="$style.splitMenu" role="menu" :style="menuStyle" @click.stop>
+          <div :class="$style.splitMenuTitle">{{ t('选择工具分屏打开') }}</div>
+          <div :class="$style.splitMenuList">
             <template v-for="group in groups" :key="group.id">
-              <div :class="$style['split-menu-group']">{{ t(group.label) }}</div>
+              <div :class="$style.splitMenuGroup">{{ t(group.label) }}</div>
               <button
                 v-for="tool in group.tools"
                 :key="tool.path"
                 type="button"
                 role="menuitem"
-                :class="[$style['split-menu-item'], { [$style['is-current']]: secondaryPath === tool.path }]"
+                :class="[$style.splitMenuItem, { [$style.isCurrent]: secondaryPath === tool.path }]"
                 @click="choose(tool)"
               >
-                <span :class="$style['split-menu-icon']" v-html="tool.icon" />
-                <span :class="$style['split-menu-label']">{{ t(tool.name) }}</span>
+                <span :class="$style.splitMenuIcon" v-html="tool.icon" />
+                <span :class="$style.splitMenuLabel">{{ t(tool.name) }}</span>
                 <AppIcon
                   v-if="secondaryPath === tool.path"
                   name="check"
                   :stroke-width="2.4"
-                  :class="$style['split-menu-check']"
+                  :class="$style.splitMenuCheck"
                 />
               </button>
             </template>
           </div>
-          <button v-if="splitActive" type="button" :class="$style['split-menu-close']" @click="emit('close-split')">
+          <button v-if="splitActive" type="button" :class="$style.splitMenuClose" @click="emit('close-split')">
             {{ t('关闭分屏') }}
           </button>
         </div>
@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { SplitPickerEmits, SplitPickerProps } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'

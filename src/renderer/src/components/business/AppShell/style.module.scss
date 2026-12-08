@@ -1,4 +1,4 @@
-.app-shell {
+.appShell {
   --sidebar-width: 232px;
 
   display: flex;
@@ -9,15 +9,15 @@
   background: var(--app-bg);
 }
 
-.app-shell.collapsed {
+.appShell.collapsed {
   --sidebar-width: 84px;
 }
 
-.app-shell.is-resizing .app-sidebar {
+.appShell.isResizing .appSidebar {
   transition: none;
 }
 
-.app-body {
+.appBody {
   flex: 1;
   display: flex;
   min-height: 0;
@@ -26,7 +26,7 @@
   border-top: 1px solid var(--shell-border);
 }
 
-.app-sidebar {
+.appSidebar {
   width: var(--sidebar-width);
   flex-shrink: 0;
   display: flex;
@@ -39,7 +39,7 @@
   overflow: hidden;
 }
 
-.sidebar-brand {
+.sidebarBrand {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -52,7 +52,7 @@
   overflow: hidden;
 }
 
-.sidebar-brand-logo {
+.sidebarBrandLogo {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
   flex-shrink: 0;
@@ -60,19 +60,19 @@
   object-fit: contain;
 }
 
-.sidebar-brand-name {
+.sidebarBrandName {
   font-size: var(--font-size-dense);
   font-weight: 650;
   letter-spacing: 0.2px;
   white-space: nowrap;
 }
 
-.nav-item:focus-visible {
+.navItem:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
 
-.nav-scroll {
+.navScroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -82,20 +82,20 @@
   scrollbar-color: var(--shell-scrollbar) transparent;
 }
 
-.nav-scroll::-webkit-scrollbar {
+.navScroll::-webkit-scrollbar {
   width: 6px;
 }
 
-.nav-scroll::-webkit-scrollbar-thumb {
+.navScroll::-webkit-scrollbar-thumb {
   background: var(--shell-scrollbar);
   border-radius: var(--radius-xs);
 }
 
-.nav-section + .nav-section {
+.navSection + .navSection {
   margin-top: 14px;
 }
 
-.nav-section-title {
+.navSectionTitle {
   max-height: 32px;
   overflow: hidden;
   padding: 0 10px 6px;
@@ -110,7 +110,7 @@
     padding var(--motion-fast) var(--motion-ease);
 }
 
-.nav-item {
+.navItem {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -127,32 +127,32 @@
   transition: var(--transition-fast);
 }
 
-.nav-item:hover {
+.navItem:hover {
   background: var(--shell-hover-bg);
   color: var(--shell-text-strong);
 }
 
-.nav-item.active {
+.navItem.active {
   background: var(--shell-active-bg);
   color: var(--shell-active-text);
 }
 
-.nav-item.can-drop {
+.navItem.canDrop {
   outline: 1px dashed var(--accent-color);
   outline-offset: -1px;
 }
 
-.nav-item.drop-hover {
+.navItem.dropHover {
   background: var(--shell-active-bg);
   color: var(--shell-active-text);
   outline-style: solid;
 }
 
-.nav-row {
+.navRow {
   position: relative;
 }
 
-.nav-pin {
+.navPin {
   position: absolute;
   top: 50%;
   right: 4px;
@@ -175,41 +175,41 @@
     background var(--motion-fast) var(--motion-ease);
 }
 
-.nav-row:hover .nav-pin,
-.nav-pin:focus-visible,
-.nav-pin.is-pinned {
+.navRow:hover .navPin,
+.navPin:focus-visible,
+.navPin.isPinned {
   opacity: 1;
 }
 
-.nav-pin:hover {
+.navPin:hover {
   background: var(--shell-hover-bg);
   color: var(--shell-text-strong);
 }
 
-.nav-pin.is-pinned {
+.navPin.isPinned {
   color: var(--accent-color);
 }
 
 /* 选中项背景为强调色实底：置顶/悬停图钉改用反色文字，避免与背景同色不可见 */
-.nav-row:has(.nav-item.active) .nav-pin {
+.navRow:has(.navItem.active) .navPin {
   color: var(--shell-active-text);
 }
 
-.nav-row:has(.nav-item.active) .nav-pin:hover {
+.navRow:has(.navItem.active) .navPin:hover {
   background: rgba(255, 255, 255, 0.16);
   color: var(--shell-active-text);
 }
 
-.nav-pin:focus-visible {
+.navPin:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
 
-.app-shell.collapsed .nav-pin {
+.appShell.collapsed .navPin {
   display: none;
 }
 
-.nav-badge {
+.navBadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -226,7 +226,7 @@
   line-height: 1;
 }
 
-.nav-badge.running {
+.navBadge.running {
   width: 10px;
   min-width: 10px;
   height: 10px;
@@ -244,12 +244,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-badge.running {
+  .navBadge.running {
     animation-duration: 3s;
   }
 }
 
-.app-shell.collapsed .nav-row .nav-badge {
+.appShell.collapsed .navRow .navBadge {
   position: absolute;
   top: 5px;
   right: 5px;
@@ -259,25 +259,25 @@
   font-size: calc(9px * var(--font-scale));
 }
 
-.app-shell.collapsed .nav-row .nav-badge.running {
+.appShell.collapsed .navRow .navBadge.running {
   min-width: 8px;
   height: 8px;
   padding: 0;
 }
 
-.nav-icon {
+.navIcon {
   display: inline-flex;
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
   flex-shrink: 0;
 }
 
-.nav-icon svg {
+.navIcon svg {
   width: 100%;
   height: 100%;
 }
 
-.nav-label {
+.navLabel {
   flex: 1;
   min-width: 0;
   max-width: 100%;
@@ -290,18 +290,18 @@
     max-width var(--motion-fast) var(--motion-ease);
 }
 
-.sidebar-footer {
+.sidebarFooter {
   flex-shrink: 0;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--shell-divider);
 }
 
-.sidebar-footer .nav-item + .nav-item {
+.sidebarFooter .navItem + .navItem {
   margin-top: 2px;
 }
 
-.shell-main {
+.shellMain {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -311,72 +311,72 @@
   background: var(--app-bg);
 }
 
-.app-shell.collapsed .app-sidebar {
+.appShell.collapsed .appSidebar {
   padding: 12px 4px;
 }
 
-.app-shell.collapsed .sidebar-brand {
+.appShell.collapsed .sidebarBrand {
   justify-content: center;
   padding-left: 0;
   padding-right: 0;
 }
 
-.app-shell.collapsed .sidebar-brand-name {
+.appShell.collapsed .sidebarBrandName {
   display: none;
 }
 
-.app-shell.collapsed .nav-section-title {
+.appShell.collapsed .navSectionTitle {
   max-height: 0;
   padding-bottom: 0;
   opacity: 0;
 }
 
-.app-shell.collapsed .nav-item .nav-label {
+.appShell.collapsed .navItem .navLabel {
   max-width: 0;
   opacity: 0;
   transform: translateX(-4px);
   pointer-events: none;
 }
 
-.app-shell.collapsed .nav-item {
+.appShell.collapsed .navItem {
   justify-content: center;
   gap: 0;
   padding: 9px 0;
 }
 
 @media (max-width: 1000px) {
-  .app-shell {
+  .appShell {
     --sidebar-width: 84px;
   }
 
-  .app-sidebar {
+  .appSidebar {
     padding: 12px 4px;
   }
 
-  .sidebar-brand {
+  .sidebarBrand {
     justify-content: center;
     padding-left: 0;
     padding-right: 0;
   }
 
-  .sidebar-brand-name {
+  .sidebarBrandName {
     display: none;
   }
 
-  .nav-section-title {
+  .navSectionTitle {
     max-height: 0;
     padding-bottom: 0;
     opacity: 0;
   }
 
-  .nav-item .nav-label {
+  .navItem .navLabel {
     max-width: 0;
     opacity: 0;
     transform: translateX(-4px);
     pointer-events: none;
   }
 
-  .nav-item {
+  .navItem {
     justify-content: center;
     gap: 0;
     padding: 9px 0;

@@ -1,12 +1,12 @@
 <template>
-  <div ref="barRef" :class="[$style['tab-bar'], $style[`is-${sizeClass}`]]" role="tablist" :aria-label="ariaLabel">
+  <div ref="barRef" :class="[$style.tabBar, $style[styleKey('is', sizeClass)]]" role="tablist" :aria-label="ariaLabel">
     <button
       v-for="tab in tabs"
       :key="tab.key"
       :data-key="tab.key"
       type="button"
       role="tab"
-      :class="[$style['tab-bar-item'], { [$style.active]: tab.key === modelValue }]"
+      :class="[$style.tabBarItem, { [$style.active]: tab.key === modelValue }]"
       :aria-selected="tab.key === modelValue"
       :tabindex="tab.key === modelValue ? 0 : -1"
       @click="select(tab.key)"
@@ -14,11 +14,12 @@
     >
       {{ tab.label }}
     </button>
-    <span :class="$style['tab-bar-indicator']" :style="indicatorStyle" aria-hidden="true" />
+    <span :class="$style.tabBarIndicator" :style="indicatorStyle" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { TabBarProps, TabBarEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch } from 'vue'
 
@@ -40,7 +41,7 @@ let observer = null
 
 function updateIndicator() {
   const bar = barRef.value
-  const active = bar?.querySelector(`.${css['tab-bar-item']}.${css.active}`)
+  const active = bar?.querySelector(`.${css.tabBarItem}.${css.active}`)
   if (!bar || !active) return
   indicatorStyle.value = {
     width: `${active.offsetWidth}px`,
@@ -73,7 +74,7 @@ onMounted(() => {
   if (typeof ResizeObserverImpl === 'undefined' || !barRef.value) return
   observer = new ResizeObserverImpl(updateIndicator)
   observer.observe(barRef.value)
-  barRef.value.querySelectorAll(`.${css['tab-bar-item']}`).forEach((item) => observer.observe(item))
+  barRef.value.querySelectorAll(`.${css.tabBarItem}`).forEach((item) => observer.observe(item))
 })
 
 onBeforeUnmount(() => {

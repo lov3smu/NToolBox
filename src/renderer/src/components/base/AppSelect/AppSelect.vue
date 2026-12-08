@@ -2,44 +2,44 @@
   <div
     ref="rootRef"
     :class="[
-      $style['app-select'],
+      $style.appSelect,
       'app-select',
-      $style[`is-${sizeClass}`],
-      { [$style['is-open']]: open, [$style['is-disabled']]: disabled, [$style['is-block']]: block }
+      $style[styleKey('is', sizeClass)],
+      { [$style.isOpen]: open, [$style.isDisabled]: disabled, [$style.isBlock]: block }
     ]"
   >
     <button
       type="button"
-      :class="$style['app-select-trigger']"
+      :class="$style.appSelectTrigger"
       :disabled="disabled"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="toggle"
       @keydown="onTriggerKeydown"
     >
-      <span :class="$style['app-select-main']" :style="optionStyle(selectedOption)">
+      <span :class="$style.appSelectMain" :style="optionStyle(selectedOption)">
         <AppIcon
           v-if="selectedOption?.icon"
           :name="selectedOption.icon"
           :size="iconSize"
-          :class="$style['app-select-lead']"
+          :class="$style.appSelectLead"
         />
-        <span :class="[$style['app-select-value'], { [$style.placeholder]: !selectedOption }]">
+        <span :class="[$style.appSelectValue, { [$style.placeholder]: !selectedOption }]">
           {{ selectedOption ? optionLabel(selectedOption) : t(placeholderText) }}
         </span>
       </span>
-      <AppIcon name="chevron-down" :class="[$style['app-select-chevron'], { [$style.open]: open }]" />
+      <AppIcon name="chevron-down" :class="[$style.appSelectChevron, { [$style.open]: open }]" />
     </button>
     <Teleport to="body">
       <div
         v-if="open"
         ref="panelRef"
-        :class="[$style['app-select-panel'], $style[`is-${sizeClass}`]]"
+        :class="[$style.appSelectPanel, $style[styleKey('is', sizeClass)]]"
         role="listbox"
         :style="panelStyle"
         data-floating-layer
       >
-        <div v-if="searchEnabled" :class="$style['app-select-search']">
+        <div v-if="searchEnabled" :class="$style.appSelectSearch">
           <AppInput
             ref="searchRef"
             v-model="filterText"
@@ -50,14 +50,14 @@
             @keydown="onSearchKeydown"
           />
         </div>
-        <div :class="$style['app-select-list']">
+        <div :class="$style.appSelectList">
           <button
             v-for="(option, index) in visibleOptions"
             :key="`${option.value}`"
             type="button"
             :class="[
-              $style['app-select-option'],
-              { [$style['is-active']]: option.value === modelValue, [$style['is-highlighted']]: index === highlighted }
+              $style.appSelectOption,
+              { [$style.isActive]: option.value === modelValue, [$style.isHighlighted]: index === highlighted }
             ]"
             :style="optionStyle(option)"
             role="option"
@@ -72,28 +72,28 @@
               v-if="option.icon"
               :name="option.icon"
               :size="iconSize"
-              :class="$style['app-select-option-icon']"
+              :class="$style.appSelectOptionIcon"
               :style="optionStyle(option)"
             />
             <span
               v-else-if="hasIcons"
-              :class="[$style['app-select-option-icon'], $style['is-empty']]"
+              :class="[$style.appSelectOptionIcon, $style.isEmpty]"
               aria-hidden="true"
               :style="{ width: `${iconSize}px`, height: `${iconSize}px` }"
             />
-            <span :class="$style['app-select-option-text']">
-              <span :class="$style['app-select-option-label']">{{ optionLabel(option) }}</span>
-              <span v-if="option.description" :class="$style['app-select-option-desc']">{{ optionHint(option) }}</span>
+            <span :class="$style.appSelectOptionText">
+              <span :class="$style.appSelectOptionLabel">{{ optionLabel(option) }}</span>
+              <span v-if="option.description" :class="$style.appSelectOptionDesc">{{ optionHint(option) }}</span>
             </span>
             <AppIcon
               v-if="option.value === modelValue"
               name="check"
               :stroke-width="2.4"
-              :class="$style['app-select-check']"
+              :class="$style.appSelectCheck"
               :style="optionStyle(option)"
             />
           </button>
-          <div v-if="!visibleOptions.length" :class="$style['app-select-empty']">
+          <div v-if="!visibleOptions.length" :class="$style.appSelectEmpty">
             {{ hasQuery ? t('无匹配选项') : t('没有可选项') }}
           </div>
         </div>
@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { AppSelectProps, AppSelectEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, useCssModule, watch } from 'vue'
 import { t } from '@/i18n'
@@ -231,7 +232,7 @@ async function openPanel() {
   measure()
   if (highlighted.value >= 0) {
     panelRef.value
-      ?.querySelectorAll(`.${css['app-select-option']}`)
+      ?.querySelectorAll(`.${css.appSelectOption}`)
       ?.[highlighted.value]?.scrollIntoView({ block: 'nearest' })
   }
   window.addEventListener('pointerdown', onWindowPointerdown, true)
@@ -247,7 +248,7 @@ function moveHighlight(step) {
     index = (index + step + total) % total
     if (!visibleOptions.value[index].disabled) {
       highlighted.value = index
-      panelRef.value?.querySelectorAll(`.${css['app-select-option']}`)?.[index]?.scrollIntoView({ block: 'nearest' })
+      panelRef.value?.querySelectorAll(`.${css.appSelectOption}`)?.[index]?.scrollIntoView({ block: 'nearest' })
       return
     }
   }
@@ -302,7 +303,7 @@ function pick(option) {
     emit('change', option.value)
   }
   closePanel()
-  rootRef.value?.querySelector(`.${css['app-select-trigger']}`)?.focus()
+  rootRef.value?.querySelector(`.${css.appSelectTrigger}`)?.focus()
 }
 
 function onTriggerKeydown(event) {
@@ -331,7 +332,7 @@ function onSearchKeydown(event) {
   if (event.key === 'Escape') {
     event.preventDefault()
     closePanel()
-    rootRef.value?.querySelector(`.${css['app-select-trigger']}`)?.focus()
+    rootRef.value?.querySelector(`.${css.appSelectTrigger}`)?.focus()
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     moveHighlight(event.key === 'ArrowDown' ? 1 : -1)

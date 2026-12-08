@@ -1,4 +1,4 @@
-.page-layout {
+.pageLayout {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -8,7 +8,7 @@
   overflow: hidden;
 }
 
-.page-header {
+.pageHeader {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -21,13 +21,13 @@
   box-shadow: var(--shadow-sm);
 }
 
-.page-heading {
+.pageHeading {
   flex-shrink: 0;
   min-width: 0;
   max-width: 52%;
 }
 
-.page-title {
+.pageTitle {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -38,7 +38,7 @@
   color: var(--text-primary);
 }
 
-.header-icon {
+.headerIcon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -50,18 +50,18 @@
   color: var(--text-inverse);
 }
 
-.header-icon svg {
+.headerIcon svg {
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
 }
 
-.title-text {
+.titleText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.page-subtitle {
+.pageSubtitle {
   margin-top: 1px;
   padding-left: 40px;
   font-size: var(--font-size-xs);
@@ -71,7 +71,7 @@
   white-space: nowrap;
 }
 
-.page-extra {
+.pageExtra {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -79,7 +79,7 @@
   justify-content: flex-end;
 }
 
-.pane-actions {
+.paneActions {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -89,7 +89,7 @@
   border-left: 1px solid var(--border-color);
 }
 
-.pane-action {
+.paneAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,22 +105,22 @@
   transition: var(--transition-fast);
 }
 
-.pane-action:hover {
+.paneAction:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
 
-.pane-action:focus-visible {
+.paneAction:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
 
-.pane-action svg {
+.paneAction svg {
   width: 14px;
   height: 14px;
 }
 
-.page-toolbar {
+.pageToolbar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -132,7 +132,7 @@
   border-bottom: 1px solid var(--border-color);
 }
 
-.page-content {
+.pageContent {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -142,15 +142,15 @@
 }
 
 @media (max-width: 900px) {
-  .page-heading {
+  .pageHeading {
     max-width: none;
   }
 
-  .page-header {
+  .pageHeader {
     padding: 10px 16px;
   }
 
-  .page-toolbar {
+  .pageToolbar {
     padding: 6px 16px;
   }
 }
