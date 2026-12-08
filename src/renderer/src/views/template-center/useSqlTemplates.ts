@@ -9,7 +9,7 @@ import {
   sqlTemplateRemove,
   sqlTemplateSetStatus,
   sqlTemplatesList
-} from '@/api'
+} from '@/ipc'
 import { sendResourceTo, useToast } from '@/composables'
 import { SQL_TEMPLATE_ENGINE_NAMES, fillSqlTemplate, matchSqlTemplateKeyword } from '@shared/sqlTemplates'
 import { t } from '@/i18n'

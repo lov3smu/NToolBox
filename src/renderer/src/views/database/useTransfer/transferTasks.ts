@@ -1,6 +1,6 @@
 // 传输任务历史：读取/保存/载入/删除 config.database.transfer_tasks 中的任务预设
 import { t } from '@/i18n'
-import { getConfig, patchConfig } from '@/api'
+import { getConfig, patchConfig } from '@/ipc'
 import { logError } from '@/utils/log'
 import { normalizeTransferSettings, normalizeTransferTask, transferObjectKey } from '../transferPlan'
 

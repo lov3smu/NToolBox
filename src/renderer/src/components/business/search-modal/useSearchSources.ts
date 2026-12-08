@@ -9,7 +9,7 @@ import {
   notificationsList,
   pluginsList,
   userSnippetsLoad
-} from '@/api'
+} from '@/ipc'
 import { t } from '@/i18n'
 import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT } from '@shared/httpClient'
 import { BUILTIN_TEMPLATES, collectPluginTemplates } from '@shared/templates'

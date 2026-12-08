@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbGetDatabaseInfo, dbGetObjectDefinition, dbGetTableDetails, dbGetTableInfo, dbGetTableStructure } from '@/api'
+import { dbGetDatabaseInfo, dbGetObjectDefinition, dbGetTableDetails, dbGetTableInfo, dbGetTableStructure } from '@/ipc'
 import { logError } from '@/utils/log'
 export function createObjects(state, api) {
   const {

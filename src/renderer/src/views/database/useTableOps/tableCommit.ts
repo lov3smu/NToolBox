@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbApplyTableChanges } from '@/api'
+import { dbApplyTableChanges } from '@/ipc'
 import { buildPendingSql, coerceValue } from '../rowEditing'
 import { logError } from '@/utils/log'
 

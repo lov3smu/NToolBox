@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbExportTable, dbGetTableMeta, saveSqlFile, writeFile } from '@/api'
+import { dbExportTable, dbGetTableMeta, saveSqlFile, writeFile } from '@/ipc'
 import { logError } from '@/utils/log'
 
 export function createTableStructure({ api }) {

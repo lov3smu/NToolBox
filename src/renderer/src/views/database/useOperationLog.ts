@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbClearOperationLog, dbQueryOperationLog } from '@/api'
+import { dbClearOperationLog, dbQueryOperationLog } from '@/ipc'
 
 export function createOperationLog(state, api) {
   const { operationLogDialog } = state

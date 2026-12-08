@@ -104,7 +104,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/api'
+import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/ipc'
 import { useConfig, useToast } from '@/composables'
 import { MessageDialog, AppIcon, AppButton, AppInput } from '@/components'
 import { t } from '@/i18n'

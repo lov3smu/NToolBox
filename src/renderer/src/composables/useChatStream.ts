@@ -14,7 +14,7 @@ import {
   onChatStreamEnd,
   respondChatApproval,
   rollbackChatRun
-} from '@/api'
+} from '@/ipc'
 import { applyStreamingContent, createMessageId, finalizeContent, toApiMessage } from '@/views/chat/chatContent'
 import { formatTokens } from './useChatUsage'
 

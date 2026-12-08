@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { chatSearchMessages } from '@/api'
+import { chatSearchMessages } from '@/ipc'
 import { t } from '@/i18n'
 import { detectQuickInput } from '@shared/quickInput'
 import { visibleTools } from '@shared/navTools'

@@ -261,7 +261,7 @@ import {
   profilesList,
   profilesSaveCredential,
   profilesSaveProject
-} from '@/api'
+} from '@/ipc'
 import { createProfileId, PROFILE_LIMITS } from '@shared/profiles'
 import { formatHttpEnvironmentLines, parseHttpEnvironmentLines } from '@shared/httpCollections'
 

@@ -1,6 +1,6 @@
 // 数据导入流程：CSV/JSON 解析（含分隔符探测）、文件与剪贴板读取、列名映射与写入
 import { t } from '@/i18n'
-import { clipboardReadText, dbImportRows, dbSelectImportFile } from '@/api'
+import { clipboardReadText, dbImportRows, dbSelectImportFile } from '@/ipc'
 
 function detectDelimiter(line) {
   const candidates = [',', ';', '\t']

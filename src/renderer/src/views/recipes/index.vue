@@ -145,7 +145,7 @@ import {
 } from '@/components'
 import { takeSendResource, useToast } from '@/composables'
 import { t } from '@/i18n'
-import { getConfig, patchConfig, recipeRun } from '@/api'
+import { getConfig, patchConfig, recipeRun } from '@/ipc'
 import { CODEC_DIRECTIONS, CODEC_MODES } from '@shared/codec'
 import { TEXT_OPERATIONS } from '@shared/textTools'
 import {

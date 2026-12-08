@@ -83,7 +83,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getConfig, mcpServerStatus, patchConfig } from '@/api'
+import { getConfig, mcpServerStatus, patchConfig } from '@/ipc'
 import AppButton from '@/components/base/AppButton.vue'
 import AppInput from '@/components/base/AppInput.vue'
 import AppSwitch from '@/components/base/AppSwitch.vue'

@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbExecuteQuery, dbQueryDatabaseHealth } from '@/api'
+import { dbExecuteQuery, dbQueryDatabaseHealth } from '@/ipc'
 
 function quoteIdentifier(value) {
   return `\`${String(value).replace(/`/g, '``')}\``

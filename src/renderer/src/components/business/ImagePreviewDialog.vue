@@ -68,7 +68,7 @@
 import AppIcon from '@/components/base/AppIcon.vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { imageDownload } from '@/api'
+import { imageDownload } from '@/ipc'
 import { imagePreviewState as state, closeImagePreview, useToast } from '@/composables'
 
 const MIN_ZOOM = 0.25

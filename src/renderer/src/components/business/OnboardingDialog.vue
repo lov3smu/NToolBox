@@ -89,7 +89,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { aiDetectLocalModels, getConfig, patchConfig, platform } from '@/api'
+import { aiDetectLocalModels, getConfig, patchConfig, platform } from '@/ipc'
 import { t } from '@/i18n'
 import { MARKET_PATH, normalizePinnedTools } from '@shared/navTools'
 import AppIcon from '@/components/base/AppIcon.vue'

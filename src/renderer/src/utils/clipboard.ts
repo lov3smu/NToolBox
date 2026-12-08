@@ -1,4 +1,4 @@
-import { clipboardWriteSensitive, platform } from '@/api'
+import { clipboardWriteSensitive, platform } from '@/ipc'
 
 export async function copyToClipboard(text) {
   try {

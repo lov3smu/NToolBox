@@ -1,4 +1,4 @@
-import { appearanceBackgroundGet } from '@/api'
+import { appearanceBackgroundGet } from '@/ipc'
 import { applyBackgroundImage } from './theme'
 
 let objectUrl = ''

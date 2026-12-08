@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { pluginsRunAction } from '@/api'
+import { pluginsRunAction } from '@/ipc'
 import { useToast } from '@/composables'
 import { getSandboxPermission } from '@shared/pluginSandbox'
 import { PLUGIN_PERMISSIONS } from '@shared/pluginBundle'

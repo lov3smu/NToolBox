@@ -10,7 +10,7 @@ import {
   mdOpenDirectory,
   mdReadDocument,
   openExternal
-} from '@/api'
+} from '@/ipc'
 import { renderMarkdownPreview } from '@/utils/markdownEditor'
 import { t } from '@/i18n'
 

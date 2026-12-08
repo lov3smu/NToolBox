@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbGetActiveConnections, getConfig, patchConfig } from '@/api'
+import { dbGetActiveConnections, getConfig, patchConfig } from '@/ipc'
 import {
   createDefaultConnection,
   generateConnectionName,

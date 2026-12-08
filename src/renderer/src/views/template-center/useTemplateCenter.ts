@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { pluginsList } from '@/api'
+import { pluginsList } from '@/ipc'
 import { t } from '@/i18n'
 import { MODE_NAMES } from './templateCenterData'
 import { useBuiltinTemplates } from './useBuiltinTemplates'

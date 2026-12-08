@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { getConfig, getPackageInfo, onConfigChanged, skillsList } from '@/api'
+import { getConfig, getPackageInfo, onConfigChanged, skillsList } from '@/ipc'
 import { dashboardTools, getRecentTools, normalizeRecentToolsLimit, setRecentToolsLimit } from '@shared/navTools'
 
 // 最近使用记录 + 首屏数据的加载与配置变化同步

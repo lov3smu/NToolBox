@@ -11,7 +11,7 @@ import {
   emailTemplateSend,
   emailTemplateSendSupport,
   emailTemplatesList
-} from '@/api'
+} from '@/ipc'
 import { useToast } from '@/composables'
 import {
   EMAIL_TEMPLATE_LIMITS,

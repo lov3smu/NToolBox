@@ -3,7 +3,7 @@ import { NodeSqlParser, SqlStructureAnalyzer, sqlExtension } from '@marimo-team/
 import commonKeywords from '@marimo-team/codemirror-sql/data/common-keywords.json'
 import { isRoutineDdl, splitSqlStatementRanges } from '@shared/sqlStatements'
 import { highlightSqlToHtml } from '@/utils/sqlHighlight'
-import { dbGetTableMeta } from '@/api'
+import { dbGetTableMeta } from '@/ipc'
 import { t } from '@/i18n'
 
 // 语法诊断与表结构悬浮：解析器、语义检查扩展、表名 DDL 提示

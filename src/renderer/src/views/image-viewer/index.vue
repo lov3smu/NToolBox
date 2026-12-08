@@ -176,7 +176,7 @@ import { takeSendResource, usePaneResize, useToast } from '@/composables'
 import { formatBytes } from '@shared/format'
 import { formatDateTime } from '@/utils/format'
 import { copyToClipboard as copyText } from '@/utils/clipboard'
-import { getPathForFile, imageAcceptDropped, imageListDir, imageOpenDialog, imageOpenFolder, imageRead } from '@/api'
+import { getPathForFile, imageAcceptDropped, imageListDir, imageOpenDialog, imageOpenFolder, imageRead } from '@/ipc'
 import { t } from '@/i18n'
 
 const MIN_SCALE = 0.02

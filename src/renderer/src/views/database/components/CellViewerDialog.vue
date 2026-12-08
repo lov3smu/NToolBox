@@ -37,7 +37,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue, toByteArray } from '../cellFormat'
-import { dbSaveBinaryFile } from '@/api'
+import { dbSaveBinaryFile } from '@/ipc'
 
 import { AppIcon, AppButton, CopyButton } from '@/components'
 const databaseStore: any = inject('database')

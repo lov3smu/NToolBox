@@ -1,6 +1,6 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { usePaneResize } from '@/composables'
-import { onSettingsTab } from '@/api'
+import { onSettingsTab } from '@/ipc'
 import { menuItems, resolveTabId, tabMeta } from '../settingsOptions'
 
 export function createNavigationState({ route, router, flush, getKind }) {

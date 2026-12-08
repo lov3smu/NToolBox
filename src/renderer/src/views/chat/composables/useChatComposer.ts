@@ -1,6 +1,6 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { imageRead, platform as hostPlatform } from '@/api'
+import { imageRead, platform as hostPlatform } from '@/ipc'
 import { formatAccelerator, matchesAccelerator, parseAccelerator } from '@/utils/shortcut'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { normalizeAiMaxAttachments, normalizeAiMaxImageMb, normalizeAiMaxTextKb } from '@shared/aiBehavior'

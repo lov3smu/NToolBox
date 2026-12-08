@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbDeleteBackupTask, dbGetBackupTasks, dbRunBackupTask, dbSaveBackupTask, dbSelectBackupDirectory } from '@/api'
+import { dbDeleteBackupTask, dbGetBackupTasks, dbRunBackupTask, dbSaveBackupTask, dbSelectBackupDirectory } from '@/ipc'
 import { backupTaskNextRun, backupTaskScheduleLabel } from '@shared/backupTasks'
 
 function defaultForm(directory = '') {

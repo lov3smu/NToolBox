@@ -1,6 +1,6 @@
 import { computed, inject, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { workspaceOpen as openWorkspacePath } from '@/api'
+import { workspaceOpen as openWorkspacePath } from '@/ipc'
 import {
   SPLIT_SECONDARY_KEY,
   useChatSessions,

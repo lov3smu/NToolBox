@@ -52,7 +52,7 @@ import {
   ImagePreviewDialog,
   Toast
 } from '@/components'
-import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/api'
+import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/ipc'
 import { usePaneResize, useSplitView, useToast } from '@/composables'
 import {
   syncThemeFromConfig,

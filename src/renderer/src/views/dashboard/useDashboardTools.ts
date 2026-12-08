@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { openSettings } from '@/api'
+import { openSettings } from '@/ipc'
 import { t } from '@/i18n'
 import {
   MARKET_PATH,

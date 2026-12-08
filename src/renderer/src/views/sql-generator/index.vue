@@ -221,7 +221,7 @@ import {
   AppTextarea
 } from '@/components'
 import { joinPath } from '@/utils/path'
-import { generateScript, openFile as apiOpenFile, openFolder as apiOpenFolder } from '@/api'
+import { generateScript, openFile as apiOpenFile, openFolder as apiOpenFolder } from '@/ipc'
 import { t } from '@/i18n'
 
 const LAST_DIR_NAME_KEY = 'sqlGeneratorLastDirName'

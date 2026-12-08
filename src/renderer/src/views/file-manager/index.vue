@@ -22,7 +22,7 @@ defineOptions({ name: 'FileManager' })
 import { computed } from 'vue'
 import { useConfig, useToast } from '@/composables'
 import { PageLayout, FileExplorer, AppButton, AppIcon } from '@/components'
-import { patchConfig, selectDirectory } from '@/api'
+import { patchConfig, selectDirectory } from '@/ipc'
 import { t } from '@/i18n'
 
 const { config } = useConfig()

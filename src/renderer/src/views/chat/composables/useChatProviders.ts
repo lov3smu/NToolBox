@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { getAiProviders } from '@/api'
+import { getAiProviders } from '@/ipc'
 import {
   normalizeAiCompressKeepRecent,
   normalizeAiCompressThreshold,

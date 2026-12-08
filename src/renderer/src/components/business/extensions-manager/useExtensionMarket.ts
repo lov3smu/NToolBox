@@ -5,7 +5,7 @@ import {
   navigateMainWindow,
   pluginsInstallFromFolder,
   skillsImport
-} from '@/api'
+} from '@/ipc'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 

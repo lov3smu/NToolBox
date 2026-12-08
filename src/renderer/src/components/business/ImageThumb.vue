@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { imageRead, imageThumbnail } from '@/api'
+import { imageRead, imageThumbnail } from '@/ipc'
 
 import AppIcon from '@/components/base/AppIcon.vue'
 const props = defineProps({

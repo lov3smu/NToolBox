@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { extensionsMarket, getConfig, mcpStatus, pluginsList, skillsList } from '@/api'
+import { extensionsMarket, getConfig, mcpStatus, pluginsList, skillsList } from '@/ipc'
 import { useToast } from '@/composables'
 import { normalizeDisabledSkills, normalizeSkillOverrides } from '@shared/skillOverrides'
 import { t } from '@/i18n'

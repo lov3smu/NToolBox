@@ -1,5 +1,5 @@
 import { onUnmounted, ref } from 'vue'
-import { platform, httpHistorySave } from '@/api'
+import { platform, httpHistorySave } from '@/ipc'
 import { HISTORY_KEY, HISTORY_LIMIT } from './httpClientUtils'
 
 // 历史记录：发送后去重保留，桌面端落库，浏览器端回退到 localStorage。

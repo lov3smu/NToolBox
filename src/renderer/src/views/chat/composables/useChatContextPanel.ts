@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { t } from '@/i18n'
-import { openExternal, workspaceOpen as openWorkspacePath } from '@/api'
+import { openExternal, workspaceOpen as openWorkspacePath } from '@/ipc'
 import { collectToolRuns, collectArtifacts, collectWebPages, collectSubagents, collectSources } from '../chatWorkspace'
 
 const CONTEXT_STATE_KEY = 'chat_context_state'

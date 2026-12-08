@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { getConfig, patchConfig } from '@/api'
+import { getConfig, patchConfig } from '@/ipc'
 import { logError } from '@/utils/log'
 export function createGroups(state, api) {
   const {

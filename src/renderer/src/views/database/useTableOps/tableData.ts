@@ -1,4 +1,4 @@
-import { dbGetTableData } from '@/api'
+import { dbGetTableData } from '@/ipc'
 import { logError } from '@/utils/log'
 
 export function createTableData({

@@ -8,7 +8,7 @@ import {
   dbGetTableMeta,
   dbGetTableStructure,
   dbInsertRows
-} from '@/api'
+} from '@/ipc'
 import {
   applyNameCase,
   buildDropStatement,

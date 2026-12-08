@@ -221,7 +221,7 @@ import {
 } from '@/components'
 import { useConfig, useToast } from '@/composables'
 import { t } from '@/i18n'
-import { automationClearRuns, automationDeleteRule, automationList, automationSaveRule } from '@/api'
+import { automationClearRuns, automationDeleteRule, automationList, automationSaveRule } from '@/ipc'
 import { HTTP_METHODS } from '@shared/httpClient'
 import {
   AUTOMATION_ACTION_TYPES,

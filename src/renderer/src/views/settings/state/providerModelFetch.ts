@@ -1,4 +1,4 @@
-import { getProviderModels } from '@/api'
+import { getProviderModels } from '@/ipc'
 import { t } from '@/i18n'
 
 export function createProviderModelFetch(deps) {

@@ -50,7 +50,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getPackageInfo, openExternal } from '@/api'
+import { getPackageInfo, openExternal } from '@/ipc'
 import { t, getLocale } from '@/i18n'
 import iconUrl from '@resources/icon.png'
 

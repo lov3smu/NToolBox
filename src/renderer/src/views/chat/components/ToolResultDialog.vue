@@ -33,7 +33,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { agentToolResult } from '@/api'
+import { agentToolResult } from '@/ipc'
 import { AppButton, AppIcon, CopyButton } from '@/components'
 
 const PAGE_CHARS = 8000

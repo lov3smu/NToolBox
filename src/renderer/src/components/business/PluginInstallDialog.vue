@@ -153,7 +153,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { extensionsInstallSource, pluginsInstallSource } from '@/api'
+import { extensionsInstallSource, pluginsInstallSource } from '@/ipc'
 import { t } from '@/i18n'
 import RadioOption from '@/components/base/RadioOption.vue'
 

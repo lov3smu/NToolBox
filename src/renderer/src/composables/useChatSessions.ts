@@ -9,7 +9,7 @@ import {
   chatSaveSession,
   chatSessionMetas,
   onChatSessionsCleared
-} from '@/api'
+} from '@/ipc'
 import { ensureMessageIds, finalizeContent, normalizeLegacyThinking } from '@/views/chat/chatContent'
 import { buildSessionMarkdown } from '@shared/chatMarkdown'
 import { RECIPE_LIMITS } from '@shared/recipes'

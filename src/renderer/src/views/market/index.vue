@@ -384,7 +384,7 @@ import {
   openSettings,
   pluginsInstallFromFolder,
   pluginsList
-} from '@/api'
+} from '@/ipc'
 import { useToast } from '@/composables'
 import { getSkillIcon } from '@/utils/skillIcons'
 import { formatDownloads, getCategoryLabel, SKILL_CATEGORY_LABELS, SKILL_STATUS_LABELS } from '@/utils/skillMeta'

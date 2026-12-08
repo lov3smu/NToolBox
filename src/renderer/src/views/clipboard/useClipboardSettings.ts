@@ -1,6 +1,6 @@
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import { clipboardSetPaused } from '@/api'
+import { clipboardSetPaused } from '@/ipc'
 
 // 记录开关：暂停/恢复由主进程持久化；历史条数与持久化策略来自 shared/clipboardSettings.js，在 Settings 中配置
 export function useClipboardSettings({ paused }) {

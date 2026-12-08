@@ -5,7 +5,7 @@ import {
   selectDirectory,
   workspaceInfo as fetchWorkspaceInfo,
   workspaceOpen as openWorkspacePath
-} from '@/api'
+} from '@/ipc'
 import { WORKSPACE_ICONS } from '@/utils/workspaceIcons'
 
 const WORKSPACE_META_KEY = 'chat_workspace_meta'

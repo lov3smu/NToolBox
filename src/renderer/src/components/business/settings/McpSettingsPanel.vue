@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getConfig, mcpReload, mcpStatus, mcpTest, patchConfig } from '@/api'
+import { getConfig, mcpReload, mcpStatus, mcpTest, patchConfig } from '@/ipc'
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 import { useToast } from '@/composables'

@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import { imageHostClearHistory, imageHostRemoveHistory, imageHostState } from '@/api'
+import { imageHostClearHistory, imageHostRemoveHistory, imageHostState } from '@/ipc'
 
 // 上传记录分页、删除/清空确认与结果回填
 export function useImageHostHistory() {

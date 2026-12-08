@@ -6,20 +6,21 @@
 
 ### 1.1 目录结构标准（electron-vite）
 
-固定入口与分层如下，新增目录必须先证明现有分层无法承载，并同步更新本节与 `tests/projectStructure.test.ts`：
+固定入口与分层如下，新增目录必须先证明现有分层无法承载，并同步更新本节与 `tests/projectStructure.spec.ts`：
 
 ```text
 src/
 ├── main/                 # 主进程：index.ts、ipc/、services/、skills/、ui/、utils/、windows/、constants/
 ├── preload/              # 预加载：index.ts
-├── renderer/             # 渲染进程：index.html、splash.html、src/{api,components/{base,layout,business,electron},composables,router/{routes,guards},types,styles,utils,views/<domain>/index.vue}
+├── renderer/             # 渲染进程：index.html、splash.html、src/{api,ipc,stores,components/{base,layout,business,electron},composables,router/{routes,guards},types,styles,utils,views/<domain>/index.vue}
 └── shared/               # 跨进程契约：ipc.ts、各类 normalize*、locales/
 resources/                # 应用图标、JDBC 桥接产物与 Java 源码
 scripts/                  # 构建 / e2e 脚本，全部 .ts
 bin/                      # 发布用 CLI 入口，保留 .mjs
 out/                      # electron-vite 构建产物（忽略）
 release/                  # electron-builder 产物（忽略）
-tests/                    # vitest 测试与 fixtures，全部 .ts
+src/**/*.spec.ts          # 模块测试与被测源码同目录
+tests/                    # 跨模块集成测试与 fixtures
 ```
 
 强制规则：
@@ -31,13 +32,13 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 - 源码、测试、脚本、配置文件全部使用 `.ts`；仅 `bin/*.mjs`（发布 CLI）保留 `.mjs`，`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`。
 - 运行资源统一放 `resources/`；`out/renderer/assets/` 只是构建输出，不作为源码目录。
 - 别名固定：`@/` → `src/renderer/src`，`@shared/` → `src/shared`，`@resources/` → `resources`；禁止新增未登记的全局别名。
-- 结构由 `tests/projectStructure.test.ts` 静态守卫；CI 依次执行 `typecheck`、`lint:check`、`test`。
+- 结构由 `tests/projectStructure.spec.ts` 静态守卫；CI 依次执行 `typecheck`、`lint:check`、`test`。
 
 ### 1.2 技术栈
 
 - Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main / tests / scripts 已全量 TS；`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`；`bin/*.mjs` 为发布用 CLI 入口保留 `.mjs`；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
 - 样式：全局层纯 CSS + CSS 变量；工具层 SCSS（`_variables.scss` / `_mixins.scss`）；业务组件 `<style scoped lang="scss">`；base / layout 组件 CSS Modules（`.module.scss`）；构建期使用 Sass
-- 测试：vitest（node 环境，测试位于 `tests/`）
+- 测试：vitest（node 环境；模块测试 `src/**/*.spec.ts`，集成测试 `tests/`）
 - 包管理：npm；不引入 pnpm/yarn workspace
 
 ## 2. 代码风格
@@ -106,7 +107,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 | i18n 文案键 | 中文原文整句（占位符 `{name}`） | `t('备份完成')`、`t('{name} 已备份到 {file}')` |
 | CSS 类      | kebab-case，页面级加命名空间    | `.ihs-field`、`.setting-row`                   |
 | 设计 token  | `--域-名称`                     | `--accent-color`、`--surface-muted`            |
-| 测试文件    | 被测域名.test.ts                | `ipcContract.test.ts`、`config.test.ts`        |
+| 测试文件    | 被测域名.spec.ts                | `ipcContract.spec.ts`、`config.spec.ts`        |
 
 - 跨进程共用的枚举、选项、默认值与 `normalizeXxx` 纯函数一律放 `src/shared/`，由配置归一化与渲染层共同引用，禁止在主进程/渲染层各维护一份。
 - 同一个共享模块的常量与归一化函数同文件导出（如 `shared/notifications.ts` 提供 `NOTIFICATION_ITEMS` + `normalizeNotificationConfig`），不拆两份清单。
@@ -311,7 +312,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 
 - 同一工具条或表单区域使用同一档位；紧凑场景选 `sm`/`xs`，不得在页面里覆盖通用组件的 padding、高度、字号来「凑效果」
 - 五档共享同一套焦点态、禁用态、主题与可访问性行为（`:focus-visible`、`title` / `aria-label`），不得只为某一档另写交互
-- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.test.ts` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
+- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.spec.ts` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
 - `AppButton` 能力：`variant`（`primary | secondary | ghost | warning | danger`，默认 secondary）、`size` 五档（默认 `md`）、`icon`（渲染 `.btn-icon`，配 `variant="danger"` 输出 `.btn-icon-danger`）、`type`（空字符串不渲染 `type` 属性）；根节点输出 `btn btn-<variant>` + `btn-<size>`（`icon` 时输出 `btn-icon`），布局类、`@click`、`:disabled`、`title`、`aria-*` 通过 class / attrs 透传；组件 ref 暴露 `focus` / `blur` / `el`，菜单复位焦点等场景直接用 `ref.value?.focus()`；页面只追加布局类，不再手写 `btn` 组合类
 - `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`plain`（不叠加 `.input-field`，由页面提供外壳 chrome）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
 - `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
@@ -342,42 +343,42 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 | --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
 | `components/layout/`  | 应用壳层与页面骨架：标题栏、导航壳层、页面容器、分栏与拖拽把手；可依赖路由与壳层状态，不含业务领域知识       | `base`、`electron`                                         | `AppShell`、`AppTitleBar`、`PageLayout`、`SplitPane`、`SplitHandle`                                                   |
-| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/api`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/settings/SettingModelPicker` |
-| `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/api` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
+| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/settings/SettingModelPicker` |
+| `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
 
 - **`electron/` 单独隔离的原因**：
-  - 可测试性：系统能力只在这几个组件里绑定 IPC 监听与生命周期，测试可整体 mock `@/api`，不必在业务组件里逐个打桩
+  - 可测试性：系统能力只在这几个组件里绑定 IPC 监听与生命周期，测试可整体 mock `@/ipc`，不必在业务组件里逐个打桩
   - 安全审查入口：窗口、通知、更新等特权能力有固定清单，审查 sender 校验、参数校验与降级路径时逐项过一遍即可
   - Web / 桌面双端降级：桥不存在时由本层统一隐藏或禁用相关入口（`platform === 'web'`），不把 `if (!window.electronAPI)` 散落到业务组件
 - **放置原则**：
   - 按使用方与依赖决定位置，而不是按外形：同样“长得像按钮”，只有无业务语义、无 IPC 依赖的才进 `base`
   - `base` 严格控制膨胀：先在单个页面验证，至少两个以上场景复用后再下沉；新增 `base` 组件前先评估扩展已有组件
-  - Electron 能力必须经 `electron/` 层（或 `@/api`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一桥接点是 `src/renderer/src/api/index.ts`
+  - Electron 能力必须经 `electron/` 层（或 `@/ipc`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一 IPC 桥接点是 `src/renderer/src/ipc/index.ts`；`api/` 仅承载 HTTP 请求
   - 就近放置优先于过早抽象：单页或单功能组件留在 `views/<page>/components` 或层内专用目录，出现第二个使用方后再上移
   - 页面子树专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`McpSettingsPanel` 仅同层内部使用；`SqlEditor`、`SqlHighlight`、`QueryChart`（数据库页）与 `MarkdownEditor`（CodeMirror 重型编辑器）按路径直引，避免把编辑器内核提升进公共包
 - **统一出口与命名**：
   - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
   - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
-  - `tests/componentLayers.test.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts` 导出与文件一致
+  - `tests/componentLayers.spec.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts` 导出与文件一致
 - **常见反模式**：
 
 | 反模式                                                                 | 问题                                                                 | 修正                                                               |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 业务组件里直接调用 `window.electronAPI.*` 或监听挂载在桥上的事件        | 绕过统一封装与降级，权限面无法审查，测试需要逐处 mock                | 经 `electron/` 层组件或 `@/api` 调用                               |
+| 业务组件里直接调用 `window.electronAPI.*` 或监听挂载在桥上的事件        | 绕过统一封装与降级，权限面无法审查，测试需要逐处 mock                | 经 `electron/` 层组件或 `@/ipc` 调用                               |
 | 把数据库页专用的 `SqlEditor`、页面私有弹窗放进公共层并导出              | 单页依赖污染公共包，CodeMirror 等重依赖被提升到首屏                  | 留在 `views/<page>/components`，必要时按路径直引                   |
 | 只在一个页面用过的组件因为“看起来通用”就放进 `base/`                    | `base` 膨胀，props 里出现页面特判，层间开始反向引用                  | 先页面内验证，两个以上场景复用后再下沉                             |
 | 页面里复制一份 `AppButton` / `AppInput` 并覆盖高度、内边距             | 双实现漂移，焦点态与主题失效                                         | 扩展通用组件的可选能力，用 `size` 五档表达差异                     |
 | 层内组件 `import { AppIcon } from '@/components'`                      | 与公共出口循环依赖，破坏按层拆分与按路由分包                         | 直引 `@/components/base/AppIcon.vue`                               |
 | 在业务组件里写 `if (window.electronAPI)` 做 Web 降级                    | 降级逻辑散落各处，桌面 / Web 行为不一致                              | 由 `electron/` 层集中判断，桥缺失时隐藏或禁用并给出替代入口         |
 
-- **`renderer/src/api/` 与 `main/ipc/` 的边界**（容易混淆）：`api/` 是渲染进程的调用门面——契约来自 `src/shared/ipc.ts`，`preload` 生成 `window.electronAPI`，`api/index.ts` 统一 try/catch、失败回退与 Web 降级（无桥时返回 fallback，`platform === 'web'`），只做协议转换与错误收敛，不含业务实现；`main/ipc/` 是主进程特权实现——按域注册 handler，`isTrustedSenderFrame` 校验来源，统一返回 `{ __ipc, ok, data | error }`，实际工作委托给 `services/`。**判定标准**：需要 Node.js / 系统级权限（文件系统、子进程、数据库、密钥、窗口、系统通知、自动更新）的能力必须走 IPC（shared 契约 + main handler + `@/api` 包装）；纯浏览器能力（DOM、`localStorage`、路由、`navigator.clipboard`）在渲染层就地实现，不进 `api/`。新增跨进程能力按 §9 三处同步。
+- **`renderer/src/ipc/`、`renderer/src/api/` 与 `main/ipc/` 的边界**：`ipc/` 是渲染进程的 IPC 调用门面——契约来自 `src/shared/ipc.ts`，`preload` 生成 `window.electronAPI`，`ipc/index.ts` 统一 try/catch、失败回退与 Web 降级；`api/` 只允许 HTTP（`api/client.ts` 统一 fetch、超时、错误码），不得调用 store/router/electronAPI；`main/ipc/` 是主进程特权实现——按域注册 handler，`isTrustedSenderFrame` 校验来源，统一返回 `{ __ipc, ok, data | error }`，实际工作委托给 `services/`。**判定标准**：需要 Node.js / 系统级权限的能力必须走 IPC（shared 契约 + main handler + `@/ipc` 包装）；纯浏览器能力在渲染层就地实现，不进 `ipc/` 或 `api/`。新增跨进程能力按 §9 三处同步。
 
 ## 8. 多语言（i18n）
 
 - 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config.ts` 经 `normalizeLocale` 归一化，非法值回落默认语言
 - **键即中文原文**：渲染层 `src/renderer/src/i18n.ts` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.ts` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
-- 英文词条按域拆分在 `src/shared/locales/en-US/*.js`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.ts` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
+- 英文词条按域拆分在 `src/shared/locales/en-US/*.ts`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.ts` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
 - 共享契约（`src/shared/*.ts`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
 - 主进程返回给渲染层的错误与原生对话框文案同样经 `services/i18n.ts` 的 `t()` 输出，不得硬编码中文字符串；`en-US` 下这些错误应为英文
 - 语言状态：渲染层为响应式 `locale` ref 并用 localStorage `ntb_locale` 兜底，`App.vue` 在配置变更时重新 `setLocale` 即时生效；主进程在启动时读取已加载配置同步语言
@@ -386,14 +387,14 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 
 ## 9. IPC 契约流程
 
-新功能必须四处同步，缺一不可（`tests/ipcContract.test.ts` 会校验）：
+新功能必须四处同步，缺一不可（`tests/ipcContract.spec.ts` 会校验）：
 
 1. `src/shared/ipc.ts`：新增 channel + method（通道名与 `IPC_METHODS` 方法名）
 2. `src/main/ipc/`：注册 handler
 3. `src/preload/`：暴露桥接（自动生成）
-4. `src/renderer/src/api/`：新增 api 包装
+4. `src/renderer/src/ipc/`：新增 IPC 包装
 
-通道名必须来自 `IPC_CHANNELS`，渲染层只能经 `@/api` 调用，禁止手写字符串或直接访问 `ipcRenderer`。`renderer/src/api/`（调用门面、降级与回退）与 `main/ipc/`（特权实现、来源校验）的职责边界及「是否需要 Node.js / 系统级权限」的判定标准见 §7.16 末条。
+通道名必须来自 `IPC_CHANNELS`，渲染层只能经 `@/ipc` 调用，禁止手写字符串或直接访问 `ipcRenderer`。`renderer/src/api/`（调用门面、降级与回退）与 `main/ipc/`（特权实现、来源校验）的职责边界及「是否需要 Node.js / 系统级权限」的判定标准见 §7.16 末条。
 
 ## 10. 工具注册流程
 
@@ -456,16 +457,16 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 - 存储目录由 `src/main/utils/appPaths.ts` 解析、`storageLayout.ts` 在启动最早期应用：目录名固定为 `ntoolbox`，不随 app name 变化；Linux 遵循 XDG（配置 `$XDG_CONFIG_HOME/ntoolbox`、数据 `$XDG_DATA_HOME/ntoolbox`、缓存 `$XDG_CACHE_HOME/ntoolbox`、日志 `$XDG_STATE_HOME/ntoolbox/logs`），Windows 配置在 `%APPDATA%\ntoolbox`、数据/缓存/日志在 `%LOCALAPPDATA%\ntoolbox`，macOS 用 `~/Library/Application Support|Caches|Logs`
 - 角色分离：配置目录放 `config.json`（及 `.bak` / `.previous`）、`.dbkey`（及 `.previous`）、`sync-state.json` 与一次性 `.layout-migrated` 标记；数据目录放 SQLite、`memory/`、`skills/`、`plugins/`、`agent/{runs,results,snapshots}/`、`mcp/`、`password-vault.json`；Chromium profile 走缓存目录；日志走日志目录
 - 旧布局（userData 根目录平铺）由 `layoutMigration.ts` 一次性迁移，并同步改写 SQLite 内的绝对路径；新 Chromium profile 已有同名条目时，纯缓存（`Cache`、`Code Cache` 等）直接删除旧副本，状态数据重命名为 `<name>.previous` 保留；迁移后清理空的旧根目录与配置目录空壳，配置目录若仍出现已知 Chromium 条目则按体积告警；迁前无 `.layout-migrated` 标记时，开发版仓库根 `config.json` 若比目标文件更新则接管（原文件备份为 `config.json.previous`）；随后 `storageLayout.ts` 用配置中的真实密文在候选密钥（配置目录、仓库根、旧 userData 根）中选出能解密的那把替换为 `.dbkey`（被替换的密钥保留为 `.dbkey.previous`），标记写入后不再重复接管；禁止在 userData 根目录新增散落文件，禁止重新引入按 app name 推导的目录
-- 本地 SQLite 表统一约定：每张表必须包含 `id`、`created_at`、`updated_at` 三列，仓储写入时同步维护；schema 变更只能向 `src/main/services/sqlite/schema.ts` 追加迁移条目（`PRAGMA user_version`），不得改写既有条目，该约定由 `tests/sqlite.test.ts` 校验
-- 仓储通用层在 `src/main/services/sqlite/repositoryKit.ts`：串行写队列（`createWriteQueue` / `createStorageWriter`）、分页（`resolvePage` / `queryPage`）、插入与 upsert（`insertStatement`）、保留裁剪（`retentionStatement`）、`app_state` 读写与 JSON 行解析统一复用；仓储文件不得再各自维护 `writeQueue` / `clampLimit` / `parsePayload` 副本，由 `tests/repositoryKit.test.ts` 校验
-- 软件表结构与关系集中在 `src/main/services/sqlite/tableCatalog.ts`：`TABLE_SPECS` 声明列、主键、索引与逻辑关系（`cascade` / `none`），`TABLE_COLUMNS` 供仓储取列名，`cascadeDeleteStatements` / `truncateTableStatements` 按关系生成删除语句；`tests/tableCatalog.test.ts` 校验目录与迁移后的实际 schema 一致，仓储不得再写本地列名数组
+- 本地 SQLite 表统一约定：每张表必须包含 `id`、`created_at`、`updated_at` 三列，仓储写入时同步维护；schema 变更只能向 `src/main/services/sqlite/schema.ts` 追加迁移条目（`PRAGMA user_version`），不得改写既有条目，该约定由 `src/main/services/sqlite/sqlite.spec.ts` 校验
+- 仓储通用层在 `src/main/services/sqlite/repositoryKit.ts`：串行写队列（`createWriteQueue` / `createStorageWriter`）、分页（`resolvePage` / `queryPage`）、插入与 upsert（`insertStatement`）、保留裁剪（`retentionStatement`）、`app_state` 读写与 JSON 行解析统一复用；仓储文件不得再各自维护 `writeQueue` / `clampLimit` / `parsePayload` 副本，由 `tests/repositoryKit.spec.ts` 校验
+- 软件表结构与关系集中在 `src/main/services/sqlite/tableCatalog.ts`：`TABLE_SPECS` 声明列、主键、索引与逻辑关系（`cascade` / `none`），`TABLE_COLUMNS` 供仓储取列名，`cascadeDeleteStatements` / `truncateTableStatements` 按关系生成删除语句；`tests/tableCatalog.spec.ts` 校验目录与迁移后的实际 schema 一致，仓储不得再写本地列名数组
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1599 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1600 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
-- 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.ts`、注册由 `tests/ipcRegistration.test.ts` 兜底
-- 多语言改动必须通过 `tests/i18n.test.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
+- 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
+- 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
 - **UI 改动必须实测**：启动隔离实例（独立端口 + 独立 `XDG_CONFIG_HOME`），用 CDP 截图验证宽窗/窄窗/明暗主题；不得占用或干扰用户正在运行的开发实例（5173）与数据库容器（mysql57/redis）
 - 界面涉及语言的改动需在隔离实例中分别以 zh-CN / en-US 逐页巡检，确认无渲染异常与空白页
 - 隔离实例结束后按已验证的 PGID 终止，并清理临时目录与截图
@@ -492,7 +493,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 ### 17.2 升级兼容保证
 
 - 旧配置键只增不改：由 `services/config.ts` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
-- SQLite 只追加迁移（`schema.ts`，`PRAGMA user_version`），不得改写既有条目（`tests/sqlite.test.ts` 校验）
+- SQLite 只追加迁移（`schema.ts`，`PRAGMA user_version`），不得改写既有条目（`src/main/services/sqlite/sqlite.spec.ts` 校验）
 - 存储布局迁移（`layoutMigration.ts`）只在首次运行执行并写入 `.layout-migrated` 标记；`config.json.previous` / `.dbkey.previous` 是自动接管前的回滚备份，发布说明需提示保留
 - 引导与置顶等用户可见状态按 `first_launch_done` 等推断（§14），升级后不得重复弹引导
 - 升级前建议在设置 → 存储执行一次应用备份（manifest 带 sha256 校验，恢复前自动校验）

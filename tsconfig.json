@@ -35,5 +35,5 @@
     "vitest.config.ts",
     "eslint.config.ts"
   ],
-  "exclude": ["node_modules", "out", "release", "dist"]
+  "exclude": ["node_modules", "out", "release", "dist", "**/*.spec.ts"]
 }

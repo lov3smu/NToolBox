@@ -2,7 +2,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
-import { openExternal } from '@/api'
+import { openExternal } from '@/ipc'
 import { IMAGE_HOST_LINK_FORMATS, formatImageLink } from '@shared/imageHosts'
 
 // 链接格式切换与复制反馈（格式目录来自 shared/imageHosts.js，不在此处复制）

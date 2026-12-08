@@ -1,5 +1,5 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { draftList, draftSave } from '@/api'
+import { draftList, draftSave } from '@/ipc'
 
 const DRAFT_ID = 'current'
 

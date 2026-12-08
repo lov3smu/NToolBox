@@ -1,4 +1,4 @@
-import { getConfig } from '@/api'
+import { getConfig } from '@/ipc'
 import { auditSqlStatements } from '@shared/sqlAudit'
 
 export function createSqlAudit(state) {

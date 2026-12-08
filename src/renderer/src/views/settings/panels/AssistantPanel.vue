@@ -457,7 +457,7 @@ import {
 } from '@/components'
 import { t } from '@/i18n'
 import { SETTINGS_CONTEXT } from '../settingsContext'
-import { skillsGetToolDefinitions } from '@/api'
+import { skillsGetToolDefinitions } from '@/ipc'
 
 const {
   agentMaxIterations,

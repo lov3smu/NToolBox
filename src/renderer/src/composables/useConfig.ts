@@ -1,39 +1,18 @@
-import { ref, onMounted, onUnmounted } from 'vue'
-import { getConfig, onConfigChanged } from '../api'
+import { onMounted, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useConfigStore } from '@/stores/config'
 
 export function useConfig() {
-  const config = ref(null)
-  const loading = ref(true)
-  const error = ref(null)
-  let removeConfigListener = null
+  const store = useConfigStore()
+  const { config, loading, error } = storeToRefs(store)
 
-  async function loadConfig() {
-    loading.value = true
-    error.value = null
-    try {
-      config.value = await getConfig()
-    } catch (e) {
-      error.value = e.message
-    } finally {
-      loading.value = false
-    }
-  }
-
-  onMounted(async () => {
-    await loadConfig()
-    removeConfigListener = onConfigChanged(loadConfig)
-  })
-
-  onUnmounted(() => {
-    if (removeConfigListener) {
-      removeConfigListener()
-    }
-  })
+  onMounted(() => store.retain())
+  onUnmounted(() => store.release())
 
   return {
     config,
     loading,
     error,
-    reload: loadConfig
+    reload: store.loadConfig
   }
 }
