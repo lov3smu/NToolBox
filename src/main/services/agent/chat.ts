@@ -186,6 +186,7 @@ async function chatWithToolsInternal(messages, options: any = {}, iteration = 0)
         requestApproval: options.requestApproval,
         toolCallId: call.id,
         runChat: chat,
+        allowedTools: options.allowedTools,
         ...toolRuntimeOptions(toolContext, null)
       }
       const approval = await requestToolApproval(call.function.name, call.function.arguments, runtime)
@@ -237,8 +238,11 @@ async function chatWithTools(messages, options: any = {}) {
   )
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...messages]
   const behaviorOptions = behavior.temperature === null ? options : { ...options, temperature: behavior.temperature }
+  const allowedTools = Array.isArray(options.tools)
+    ? new Set(options.tools.map((tool) => tool?.function?.name).filter(Boolean))
+    : null
 
-  return chatWithToolsInternal(messagesWithSystem, { ...behaviorOptions, toolContext })
+  return chatWithToolsInternal(messagesWithSystem, { ...behaviorOptions, toolContext, allowedTools })
 }
 
 export async function chat(messages, options: any = {}) {
