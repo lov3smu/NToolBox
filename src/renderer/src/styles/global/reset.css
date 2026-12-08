@@ -1,0 +1,44 @@
+/* ============================================================
+   NToolBox · 全局层 / Reset
+   纯 CSS：只做桌面端重置，不承载主题与组件样式
+   ============================================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+html {
+  background: var(--app-bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: transparent;
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+}
+
+img,
+svg,
+video,
+canvas {
+  -webkit-user-drag: none;
+}
+
+[hidden] {
+  display: none !important;
+}

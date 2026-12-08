@@ -7,7 +7,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 // 薄客户端：不加载应用代码，只发现主进程写入临时目录的服务文件并调用本机 RPC。
-// 约定见 src/main/services/cliServer.js：文件名 ntoolbox-cli-<pid>.json，POST {rpcUrl}。
+// 约定见 src/main/services/cliServer.ts：文件名 ntoolbox-cli-<pid>.json，POST {rpcUrl}。
 const SERVICE_PREFIX = 'ntoolbox-cli-'
 const SERVICE_SUFFIX = '.json'
 const CURRENT_UID = typeof process.getuid === 'function' ? process.getuid() : null

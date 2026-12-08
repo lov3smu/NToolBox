@@ -1,0 +1,271 @@
+.appTitlebar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  flex-shrink: 0;
+  padding-left: 12px;
+  padding-right: 0;
+  background: var(--shell-titlebar-bg);
+  color: var(--shell-text);
+  user-select: none;
+}
+
+.appTitlebar.platformDarwin {
+  padding-left: 84px;
+  padding-right: 12px;
+}
+
+.titlebarNav {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.titlebarTool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--shell-text-muted);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.titlebarTool:hover:not(:disabled) {
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+}
+
+.titlebarTool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.titlebarTool:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+.titlebarTool svg {
+  width: 16px;
+  height: 16px;
+}
+
+.titlebarCollapseIcon {
+  transition: transform 0.22s;
+}
+
+.titlebarCollapseIcon.collapsed {
+  transform: rotate(180deg);
+}
+
+.titlebarDivider {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--shell-divider);
+}
+
+.titlebarMenus {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menuEntry {
+  position: relative;
+}
+
+.menuTrigger {
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.menuTrigger:hover,
+.menuTrigger.open {
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+}
+
+.menuTrigger:focus-visible,
+.menuOption:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -1px;
+}
+
+.menuPopup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 1200;
+  min-width: 232px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--shell-menu-border);
+  border-radius: var(--radius-md);
+  background: var(--shell-menu-bg);
+  box-shadow: var(--shell-shadow);
+}
+
+:global(.menu-pop-enter-active),
+:global(.menu-pop-leave-active) {
+  transform-origin: top left;
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+:global(.menu-pop-leave-active) {
+  pointer-events: none;
+}
+
+:global(.menu-pop-enter-from),
+:global(.menu-pop-leave-to) {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 5px 8px;
+  background: var(--shell-divider);
+}
+
+.menuOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--shell-menu-text);
+  font: inherit;
+  font-size: var(--font-size-dense);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+
+.menuOption:hover,
+.menuOption.active {
+  background: var(--shell-menu-hover-bg);
+  color: var(--shell-menu-hover-text);
+}
+
+.menuOptionLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.menuOptionShortcut {
+  flex-shrink: 0;
+  color: var(--shell-menu-shortcut);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.2px;
+}
+
+.menuOption:hover .menuOptionShortcut,
+.menuOption.active .menuOptionShortcut {
+  color: var(--shell-menu-shortcut-hover);
+}
+
+.titlebarSpacer {
+  flex: 1;
+  min-width: 8px;
+}
+
+.attentionPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+  font: inherit;
+  font-size: calc(11px * var(--font-scale));
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.attentionPill:hover {
+  background: var(--shell-menu-hover-bg);
+}
+
+.attentionPill:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.attentionPill.warning {
+  border-color: rgba(var(--warning-rgb), 0.5);
+  color: var(--warning-color);
+}
+
+.attentionDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.attentionPill.unread .attentionDot {
+  background: var(--warning-color);
+}
+
+.attentionPill.running .attentionDot {
+  width: 8px;
+  height: 8px;
+  border: 2px solid rgba(var(--accent-rgb), 0.3);
+  border-top-color: var(--accent-color);
+  background: transparent;
+}
+
+.attentionPill .attentionDot.spin {
+  animation: attention-spin 0.9s linear infinite;
+}
+
+@keyframes attention-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attentionPill .attentionDot.spin {
+    animation-duration: 3s;
+  }
+}

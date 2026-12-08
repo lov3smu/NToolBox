@@ -89,7 +89,7 @@
                           <span v-if="planStepState(step) === 'running'" key="running" class="chat-mini-spinner" />
                           <span v-else-if="planStepState(step) === 'done'" key="done">✓</span>
                           <span v-else-if="planStepState(step) === 'failed'" key="failed">!</span>
-                          <span v-else key="idle">{{ stepIndex + 1 }}</span>
+                          <span v-else key="idle">{{ Number(stepIndex) + 1 }}</span>
                         </Transition>
                       </span>
                       <span class="agent-plan-text">{{ planStepText(step) }}</span>
@@ -485,7 +485,7 @@
   <ToolResultDialog :visible="toolResultView.visible" :result-id="toolResultView.resultId" @close="closeToolResult" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
@@ -498,14 +498,14 @@ import ToolResultDialog from './components/ToolResultDialog.vue'
 
 import { AppIcon } from '@/components'
 const props = defineProps({
-  messages: { type: Array, default: () => [] },
+  messages: { type: Array as any, default: () => [] },
   loading: { type: Boolean, default: false },
-  starterPrompts: { type: Array, default: () => [] },
+  starterPrompts: { type: Array as any, default: () => [] },
   emptyLabel: { type: String, default: '' },
   rollbackBusy: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   animateEntry: { type: Boolean, default: true },
-  formatTokens: { type: Function, required: true }
+  formatTokens: { type: Function as any, required: true }
 })
 
 const emit = defineEmits([

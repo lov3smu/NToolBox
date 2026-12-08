@@ -65,12 +65,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import { AppIcon, AppButton } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeResultCompare, formatCellValue, resultCompareDialog } = databaseStore
 
 const tab = computed(() => resultCompareDialog.value.tab)

@@ -114,6 +114,15 @@
       <button class="toolbar-icon-btn" :disabled="!tab.sqlQuery" :title="t('美化 SQL')" @click="formatSqlForTab(tab)">
         <AppIcon name="align-justify" />
       </button>
+      <button
+        class="toolbar-icon-btn"
+        :disabled="!tab.sqlQuery"
+        :title="t('压缩 SQL')"
+        :aria-label="t('压缩 SQL')"
+        @click="compressSqlForTab(tab)"
+      >
+        <AppIcon name="fold-vertical" />
+      </button>
       <button class="toolbar-icon-btn" :title="t('清空')" @click="clearQueryForTab(tab)">
         <AppIcon name="trash" />
       </button>
@@ -754,11 +763,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import SqlEditor from '@/components/business/SqlEditor.vue'
-import QueryChart from '@/components/business/QueryChart.vue'
+import SqlEditor from './SqlEditor/SqlEditor.vue'
+import QueryChart from './QueryChart/QueryChart.vue'
 import { SendToMenu, InlineAiDialog, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
 import { formatCellInput } from '../cellFormat'
@@ -768,7 +777,7 @@ import { DATABASE_RESULT_ROW_LIMIT } from '@shared/databaseClient'
 import { useQueryTabResults } from '../query/useQueryTabResults'
 
 const props = defineProps({
-  tab: { type: Object, required: true }
+  tab: { type: Object as any, required: true }
 })
 
 const databaseEditor = inject('databaseEditor', null)
@@ -818,6 +827,7 @@ const {
   explainQueryForTab,
   openExportDialog,
   formatSqlForTab,
+  compressSqlForTab,
   clearQueryForTab,
   addResultRow,
   canEditResult,

@@ -109,14 +109,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 import { MASK_PRESETS } from '@shared/dataMasking'
 import { DATABASE_EXPORT_DELIMITER_OPTIONS, DATABASE_EXPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 import { RadioOption, AppIcon, AppButton, AppSelect, AppCheckbox } from '@/components'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeExportDialog, executeExport, exportDialog, exportMaxRows } = databaseStore
 
 const formats = [

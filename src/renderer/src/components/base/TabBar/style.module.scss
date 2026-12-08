@@ -1,0 +1,81 @@
+.tabBar {
+  --tab-height: 30px;
+  --tab-padding: 12px;
+  --tab-font: var(--font-size-sm);
+  --tab-indicator: 2px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--tab-height);
+  flex-shrink: 0;
+}
+
+.tabBar.isXl {
+  --tab-height: var(--control-height-xl);
+  --tab-padding: 18px;
+  --tab-font: var(--font-size-base);
+  --tab-indicator: 3px;
+}
+
+.tabBar.isLg {
+  --tab-height: var(--control-height-lg);
+  --tab-padding: 15px;
+  --tab-font: var(--font-size-base);
+}
+
+.tabBar.isSm {
+  --tab-height: var(--control-height-sm);
+  --tab-padding: 10px;
+}
+
+.tabBar.isXs {
+  --tab-height: var(--control-height-xs);
+  --tab-padding: 8px;
+  --tab-font: var(--font-size-xs);
+}
+
+.tabBarItem {
+  height: var(--tab-height);
+  padding: 0 var(--tab-padding);
+  border: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--tab-font);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--motion-ease),
+    background var(--motion-fast) var(--motion-ease);
+}
+
+.tabBarItem:hover {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+.tabBarItem.active {
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+.tabBarItem:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+.tabBarIndicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: var(--tab-indicator);
+  border-radius: var(--radius-xs);
+  background: var(--accent-color);
+  pointer-events: none;
+  transition:
+    transform var(--motion-base) var(--motion-ease),
+    width var(--motion-base) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease);
+}

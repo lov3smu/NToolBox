@@ -219,7 +219,7 @@
       </div>
       <div v-if="!tab.sorts?.length" class="filter-section-hint">{{ t('暂无排序，可点击表头或添加排序') }}</div>
       <div v-for="(sortItem, index) in tab.sorts || []" :key="sortItem.field" class="table-sort-row">
-        <span class="sort-order-index">{{ index + 1 }}</span>
+        <span class="sort-order-index">{{ Number(index) + 1 }}</span>
         <AppSelect
           class="filter-select filter-sort-field"
           size="sm"
@@ -630,7 +630,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, OverflowMenu } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
@@ -639,7 +639,7 @@ import { cellEditorKind } from '../cellEditing'
 import { useTableTab } from '../table/useTableTab'
 
 const props = defineProps({
-  tab: { type: Object, required: true }
+  tab: { type: Object as any, required: true }
 })
 
 const {

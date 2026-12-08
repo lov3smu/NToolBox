@@ -1,0 +1,63 @@
+{
+  "name": "excel",
+  "version": "1.0.0",
+  "description": "生成 Excel 工作簿（.xlsx）：支持多工作表、列定义、对象/数组行数据，输出到当前工作区。",
+  "author": "system",
+  "type": "builtin",
+  "category": "document",
+  "tags": ["Excel", "XLSX", "表格", "Office"],
+  "icon": "database",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "file_path": {
+        "type": "string",
+        "description": "工作区内的输出路径，例如 data/report.xlsx；缺少 .xlsx 时自动补全"
+      },
+      "sheets": {
+        "type": "array",
+        "description": "工作表列表",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "header": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "width": {
+                    "type": "number"
+                  }
+                }
+              }
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "required": ["file_path", "sheets"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "file_path: data/report.xlsx, sheets: [{name: Sheet1, columns: [{header: 名称, key: name}], rows: [{name: A}]}]",
+      "output": "生成 xlsx 并返回文件路径"
+    }
+  ]
+}

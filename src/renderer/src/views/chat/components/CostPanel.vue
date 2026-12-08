@@ -165,12 +165,12 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AppButton, AppIcon } from '@/components'
 import { t } from '@/i18n'
-import { getAiCostReport } from '@/api'
+import { getAiCostReport } from '@/ipc'
 import { formatCostUSD } from '@shared/aiCost'
 import { aiUsageSourceLabel, COST_REPORT_RANGES, normalizeCostRange } from '@shared/costReport'
 
@@ -232,7 +232,7 @@ watch(range, load)
 onMounted(load)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .cost-panel {
   flex: 1;
   min-height: 0;

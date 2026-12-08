@@ -1,0 +1,384 @@
+.appShell {
+  --sidebar-width: 232px;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+.appShell.collapsed {
+  --sidebar-width: 84px;
+}
+
+.appShell.isResizing .appSidebar {
+  transition: none;
+}
+
+.appBody {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  /* 分隔线放在标题栏下沿之外，避免被右上角原生窗口控制按钮的覆盖层遮住 */
+  border-top: 1px solid var(--shell-border);
+}
+
+.appSidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  background: var(--shell-sidebar-bg);
+  border-right: 1px solid var(--shell-border);
+  color: var(--shell-text);
+  transition: width var(--motion-slow) var(--motion-ease);
+  overflow: hidden;
+}
+
+.sidebarBrand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 24px;
+  margin-bottom: 6px;
+  padding: 0 4px 8px;
+  border-bottom: 1px solid var(--shell-divider);
+  color: var(--shell-text-strong);
+  overflow: hidden;
+}
+
+.sidebarBrandLogo {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.sidebarBrandName {
+  font-size: var(--font-size-dense);
+  font-weight: 650;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.navItem:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.navScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-scrollbar) transparent;
+}
+
+.navScroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.navScroll::-webkit-scrollbar-thumb {
+  background: var(--shell-scrollbar);
+  border-radius: var(--radius-xs);
+}
+
+.navSection + .navSection {
+  margin-top: 14px;
+}
+
+.navSectionTitle {
+  max-height: 32px;
+  overflow: hidden;
+  padding: 0 10px 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--shell-text-muted);
+  white-space: nowrap;
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    max-height var(--motion-fast) var(--motion-ease),
+    padding var(--motion-fast) var(--motion-ease);
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-base);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.navItem:hover {
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+}
+
+.navItem.active {
+  background: var(--shell-active-bg);
+  color: var(--shell-active-text);
+}
+
+.navItem.canDrop {
+  outline: 1px dashed var(--accent-color);
+  outline-offset: -1px;
+}
+
+.navItem.dropHover {
+  background: var(--shell-active-bg);
+  color: var(--shell-active-text);
+  outline-style: solid;
+}
+
+.navRow {
+  position: relative;
+}
+
+.navPin {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--shell-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    background var(--motion-fast) var(--motion-ease);
+}
+
+.navRow:hover .navPin,
+.navPin:focus-visible,
+.navPin.isPinned {
+  opacity: 1;
+}
+
+.navPin:hover {
+  background: var(--shell-hover-bg);
+  color: var(--shell-text-strong);
+}
+
+.navPin.isPinned {
+  color: var(--accent-color);
+}
+
+/* 选中项背景为强调色实底：置顶/悬停图钉改用反色文字，避免与背景同色不可见 */
+.navRow:has(.navItem.active) .navPin {
+  color: var(--shell-active-text);
+}
+
+.navRow:has(.navItem.active) .navPin:hover {
+  background: color-mix(in srgb, var(--shell-active-text) 16%, transparent);
+  color: var(--shell-active-text);
+}
+
+.navPin:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.appShell.collapsed .navPin {
+  display: none;
+}
+
+.navBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--warning-color);
+  color: var(--shell-active-text);
+  font-size: calc(10px * var(--font-scale));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.navBadge.running {
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 2px solid rgba(var(--accent-rgb), 0.25);
+  border-top-color: var(--accent-color);
+  background: transparent;
+  animation: nav-badge-spin 0.9s linear infinite;
+}
+
+@keyframes nav-badge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navBadge.running {
+    animation-duration: 3s;
+  }
+}
+
+.appShell.collapsed .navRow .navBadge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  font-size: calc(9px * var(--font-scale));
+}
+
+.appShell.collapsed .navRow .navBadge.running {
+  min-width: 8px;
+  height: 8px;
+  padding: 0;
+}
+
+.navIcon {
+  display: inline-flex;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  flex-shrink: 0;
+}
+
+.navIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease),
+    max-width var(--motion-fast) var(--motion-ease);
+}
+
+.sidebarFooter {
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--shell-divider);
+}
+
+.sidebarFooter .navItem + .navItem {
+  margin-top: 2px;
+}
+
+.shellMain {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-bg);
+}
+
+.appShell.collapsed .appSidebar {
+  padding: 12px 4px;
+}
+
+.appShell.collapsed .sidebarBrand {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.appShell.collapsed .sidebarBrandName {
+  display: none;
+}
+
+.appShell.collapsed .navSectionTitle {
+  max-height: 0;
+  padding-bottom: 0;
+  opacity: 0;
+}
+
+.appShell.collapsed .navItem .navLabel {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
+}
+
+.appShell.collapsed .navItem {
+  justify-content: center;
+  gap: 0;
+  padding: 9px 0;
+}
+
+@media (max-width: 1000px) {
+  .appShell {
+    --sidebar-width: 84px;
+  }
+
+  .appSidebar {
+    padding: 12px 4px;
+  }
+
+  .sidebarBrand {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .sidebarBrandName {
+    display: none;
+  }
+
+  .navSectionTitle {
+    max-height: 0;
+    padding-bottom: 0;
+    opacity: 0;
+  }
+
+  .navItem .navLabel {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+    pointer-events: none;
+  }
+
+  .navItem {
+    justify-content: center;
+    gap: 0;
+    padding: 9px 0;
+  }
+}

@@ -1,0 +1,184 @@
+<template>
+  <span
+    v-if="hasAffix"
+    ref="wrapperRef"
+    :class="[
+      $style.appInput,
+      'app-input',
+      $style[styleKey('is', sizeClass)],
+      fieldClass,
+      { [$style.hasPrefix]: showPrefix, [$style.hasSuffix]: showSuffix }
+    ]"
+  >
+    <span v-if="showPrefix" ref="prefixRef" :class="[$style.appInputAffix, $style.isPrefix]" aria-hidden="true">
+      <slot name="prefix">
+        <AppIcon v-if="prefixIcon" :name="prefixIcon" :size="affixIconSize" />
+      </slot>
+    </span>
+    <input
+      ref="inputRef"
+      v-bind="$attrs"
+      :class="[
+        plain ? '' : 'input-field',
+        $style[styleKey('is', sizeClass)],
+        $style[alignClass],
+        { 'is-invalid': invalid, [$style.isMono]: mono }
+      ]"
+      :aria-invalid="invalid || undefined"
+      :value="displayValue"
+      @input="onInput"
+      @change="onChange"
+      @compositionstart="onCompositionStart"
+      @compositionend="onCompositionEnd"
+    />
+    <span v-if="showSuffix" ref="suffixRef" :class="[$style.appInputAffix, $style.isSuffix]">
+      <button
+        v-if="showClear"
+        type="button"
+        :class="$style.appInputClear"
+        tabindex="-1"
+        :title="t('清除')"
+        :aria-label="t('清除')"
+        @mousedown.prevent
+        @click="clearValue"
+      >
+        <AppIcon name="close" :size="affixIconSize" />
+      </button>
+      <slot name="suffix">
+        <AppIcon v-if="suffixIcon" :name="suffixIcon" :size="affixIconSize" />
+      </slot>
+    </span>
+  </span>
+  <input
+    v-else
+    ref="inputRef"
+    v-bind="$attrs"
+    :class="[
+      plain ? '' : 'input-field',
+      $style[styleKey('is', sizeClass)],
+      $style[alignClass],
+      { 'is-invalid': invalid, [$style.isMono]: mono }
+    ]"
+    :aria-invalid="invalid || undefined"
+    :value="displayValue"
+    @input="onInput"
+    @change="onChange"
+    @compositionstart="onCompositionStart"
+    @compositionend="onCompositionEnd"
+  />
+</template>
+
+<script setup lang="ts">
+import { COMPONENT_ICON_SIZES, normalizeComponentSize } from '@/constants/ui'
+import { styleKey } from '@/utils/css'
+import type { AppInputProps, AppInputEmits } from './types'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+import { t } from '@/i18n'
+
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
+
+defineOptions({ inheritAttrs: false })
+
+const ALIGNS = ['left', 'center', 'right']
+
+const props = withDefaults(defineProps<AppInputProps>(), {
+  modelModifiers: () => ({}),
+  size: 'md',
+  invalid: false,
+  prefixIcon: '',
+  suffixIcon: '',
+  clearable: false,
+  plain: false,
+  mono: false,
+  align: 'left',
+  fieldClass: ''
+})
+
+const emit = defineEmits<AppInputEmits>()
+
+const slots = useSlots()
+const sizeClass = computed(() => normalizeComponentSize(props.size))
+const displayValue = computed(() => props.modelValue ?? props.value ?? '')
+const alignClass = computed(() => (ALIGNS.includes(props.align) && props.align !== 'left' ? `is-${props.align}` : ''))
+const affixIconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
+const showPrefix = computed(() => Boolean(props.prefixIcon) || Boolean(slots.prefix))
+const showSuffix = computed(() => Boolean(props.suffixIcon) || props.clearable || Boolean(slots.suffix))
+const hasAffix = computed(() => showPrefix.value || showSuffix.value)
+const showClear = computed(() => props.clearable && String(props.modelValue ?? '').length > 0)
+
+const inputRef = ref(null)
+const wrapperRef = ref(null)
+const prefixRef = ref(null)
+const suffixRef = ref(null)
+const composing = ref(false)
+let affixObserver = null
+
+// 插槽/图标前后缀宽度不可预知，实测宽度写入 CSS 变量，避免固定预留压住输入文字
+function applyAffixWidths() {
+  const wrapper = wrapperRef.value
+  if (!wrapper) return
+  wrapper.style.setProperty('--app-input-prefix-size', prefixRef.value ? `${prefixRef.value.offsetWidth}px` : '0px')
+  wrapper.style.setProperty('--app-input-suffix-size', suffixRef.value ? `${suffixRef.value.offsetWidth}px` : '0px')
+}
+
+onMounted(() => {
+  const Observer = globalThis.ResizeObserver
+  if (!Observer) {
+    applyAffixWidths()
+    return
+  }
+  affixObserver = new Observer(applyAffixWidths)
+  if (prefixRef.value) affixObserver.observe(prefixRef.value)
+  if (suffixRef.value) affixObserver.observe(suffixRef.value)
+  applyAffixWidths()
+})
+
+onBeforeUnmount(() => {
+  affixObserver?.disconnect()
+})
+
+function normalize(value) {
+  let next = value
+  if (props.modelModifiers?.trim) next = next.trim()
+  if (props.modelModifiers?.number) {
+    const parsed = Number.parseFloat(next)
+    next = Number.isNaN(parsed) ? next : parsed
+  }
+  return next
+}
+
+function onInput(event) {
+  if (composing.value || props.modelModifiers?.lazy) return
+  emit('update:modelValue', normalize(event.target.value))
+}
+
+function onChange(event) {
+  if (composing.value) return
+  if (props.modelModifiers?.lazy) emit('update:modelValue', normalize(event.target.value))
+}
+
+function onCompositionStart() {
+  composing.value = true
+}
+
+function onCompositionEnd(event) {
+  composing.value = false
+  if (props.modelModifiers?.lazy) return
+  emit('update:modelValue', normalize(event.target.value))
+}
+
+function clearValue() {
+  emit('update:modelValue', '')
+  emit('clear')
+  nextTick(() => inputRef.value?.focus())
+}
+
+defineExpose({
+  focus: () => inputRef.value?.focus(),
+  blur: () => inputRef.value?.blur(),
+  select: () => inputRef.value?.select(),
+  el: inputRef
+})
+</script>
+
+<style module lang="scss" src="./style.module.scss"></style>

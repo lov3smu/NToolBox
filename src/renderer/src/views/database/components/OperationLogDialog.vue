@@ -98,12 +98,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { operationLogDialog, connections, clearOperationLog, closeOperationLog, loadOperationLog } = databaseStore
 
 function formatTime(timestamp) {

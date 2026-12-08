@@ -22,8 +22,13 @@ jobs:
           cache: 'npm'
 
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run lint:check
-      - run: npm test
+      - run: npm run format:check
+      - run: npm run check:structure
+      - run: npm run test:report
+      - name: Doc counts
+        run: npm run check:docs -- --report=node_modules/.cache/vitest-report.json
       - name: E2E smoke
         run: xvfb-run -a npm run test:e2e
 

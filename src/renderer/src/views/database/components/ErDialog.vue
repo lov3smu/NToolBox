@@ -53,12 +53,17 @@
               <g v-for="(column, columnIndex) in table.columns" :key="column.name">
                 <text
                   :x="12"
-                  :y="44 + columnIndex * rowHeight"
+                  :y="44 + Number(columnIndex) * rowHeight"
                   :class="['er-column-name', { 'is-pk': column.columnKey === 'PRI' }]"
                 >
                   {{ column.columnKey === 'PRI' ? '🔑' : '' }}{{ column.name }}
                 </text>
-                <text :x="tableWidth - 10" :y="44 + columnIndex * rowHeight" text-anchor="end" class="er-column-type">
+                <text
+                  :x="tableWidth - 10"
+                  :y="44 + Number(columnIndex) * rowHeight"
+                  text-anchor="end"
+                  class="er-column-type"
+                >
                   {{ column.columnType }}
                 </text>
               </g>
@@ -77,12 +82,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
 import { AppIcon, AppButton } from '@/components'
-const { closeErDialog, connections, erDialog, openTable, showMessage } = inject('database')
+const { closeErDialog, connections, erDialog, openTable, showMessage } = inject('database') as any
 
 const tableWidth = 230
 const headerHeight = 28
@@ -99,7 +104,7 @@ const layout = computed(() => {
 
   const columnsPerRow = Math.max(1, Math.min(maxColumnsPerRow, Math.ceil(Math.sqrt(data.tables.length))))
 
-  const boxes = data.tables.map((table) => {
+  const boxes: any[] = data.tables.map((table: any) => {
     const shownColumns = (table.columns || []).slice(0, maxDisplayColumns)
     const height =
       headerHeight + (shownColumns.length > 0 ? columnStartOffset - headerHeight + shownColumns.length * rowHeight : 24)
@@ -130,8 +135,8 @@ const layout = computed(() => {
   const width = 40 + tablesWide * tableWidth + (tablesWide - 1) * gapX
   const height = offsetY - gapY + 20
 
-  const byName = new Map(boxes.map((box) => [box.name, box]))
-  const edges = []
+  const byName = new Map<string, any>(boxes.map((box: any) => [box.name, box]))
+  const edges: any[] = []
   for (const foreignKey of data.foreignKeys || []) {
     const source = byName.get(foreignKey.tableName)
     const target = byName.get(foreignKey.refTable)

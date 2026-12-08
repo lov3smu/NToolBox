@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon.png" width="120" height="120" alt="NToolBox Logo">
+  <img src="resources/icon.png" width="120" height="120" alt="NToolBox Logo">
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 
 ## ✨ Overview
 
-NToolBox is an Electron + Vue 3 desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
+NToolBox is an Electron + Vue 3 + TypeScript desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
 
 - **One window** — database, AI, codec, regex, Markdown, image hosting, clipboard and other daily tools without a pile of browser tabs
 - **AI everywhere** — a standalone Agent assistant, plus in-place polishing and transformation of selected Markdown / SQL text
@@ -126,6 +126,8 @@ The Extension Market discovers and installs; Settings → "Extension Management"
 - **Declarative contribution points** — `plugin.json` can declare commands (navigate to a tool / open settings / send content) and templates that join the command palette and Template Center after install, without running arbitrary scripts
 - **Sandbox actions** — declare actions executed by built-in app capabilities (text and codec transforms, HTTP requests, plugin-local storage) with least-privilege permissions, per-action confirmation on first run and host allowlists
 - **Skills** — built-in skills work offline, open-source skills can be installed from ClawHub, and single skills support overrides and disabling
+- **Office documents** — built-in `word` / `ppt` / `excel` skills generate DOCX, PPTX and XLSX into the current workspace
+- **Git worktree** — the built-in `git-worktree` skill lists/creates/removes isolated worktrees; linked worktrees are marked in the workspace panel
 - **Connectors** — connects to the official MCP registry to give the AI assistant external tools
 - **MCP Server** — the app itself can also act as an MCP server (loopback 127.0.0.1 only, Bearer token) exposing 9 tools to external AI clients: toolbox, timestamp, cron, password generator, web search / fetch, knowledge search and read-only database queries
 
@@ -253,7 +255,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (187 files / 1587 cases)
+npm run test          # run the full test suite (241 files / 1695 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -266,6 +268,12 @@ npm run build:mac     # build macOS (x64)
 npm run build:jdbc    # rebuild the JDBC bridge (target Java 8)
 ```
 
+### Constants
+
+- App-wide constants (identity, update interval, config enums/ranges) live in `src/shared/constants/app.ts`.
+- Renderer UI sizes, icon sizes and `normalizeComponentSize` live in `src/renderer/src/constants/`.
+- Domain constants stay beside their domain module and normalizers; do not create a giant constants barrel.
+
 ### Project Structure
 
 ```
@@ -274,37 +282,44 @@ NToolBox/
 ├── scripts/                # e2e smoke and JDBC bridge build scripts
 ├── src/
 │   ├── shared/             # contracts shared by main and renderer
-│   │   ├── ipc.js          # IPC channels and method definitions
-│   │   ├── navTools.js     # navigation registry (sidebar / menu / tray / search)
-│   │   ├── databaseEngines.js  # database engines and capability matrix
-│   │   ├── aiBehavior.js   # persona, temperature, scenario models, approval policy
-│   │   ├── network.js      # proxy modes and mirror sources
-│   │   ├── imageHosts.js   # image hosting providers and link formats
-│   │   ├── mcpServer.js    # catalog and defaults of the outbound MCP server
+│   │   ├── constants/app.ts    # app identity, update interval, config enums/ranges
+│   │   ├── ipc.ts          # IPC channels and method definitions
+│   │   ├── navTools.ts     # navigation registry (sidebar / menu / tray / search)
+│   │   ├── databaseEngines.ts  # database engines and capability matrix
+│   │   ├── aiBehavior.ts   # persona, temperature, scenario models, approval policy
+│   │   ├── network.ts      # proxy modes and mirror sources
+│   │   ├── imageHosts.ts   # image hosting providers and link formats
+│   │   ├── mcpServer.ts    # catalog and defaults of the outbound MCP server
 │   │   └── …               # i18n, pluginBundle, notifications, etc.
-│   ├── main/               # Electron main process (ESM)
+│   ├── main/               # Electron main process (ESM / TypeScript; skill handler.ts builds to handler.js)
 │   │   ├── ipc/            # IPC registration (handlers/ split by domain)
 │   │   ├── services/
 │   │   │   ├── ai/         # provider registry, capabilities, retry, fallback, usage
 │   │   │   ├── agent/      # Agent loop, context compression, memory, workspaces, tool policy / preview / results, traces, snapshots
 │   │   │   ├── database/   # multi-engine drivers and dialects, JDBC bridge, connection / query / transfer / sessions, SSH tunnel, audit, backup scheduler
 │   │   │   ├── extensions/ # skills, plugin installer, ClawHub, MCP registry and connections
-│   │   │   ├── config.js   # config read/write, normalization and migration
-│   │   │   ├── network.js  # proxy application, netFetch / createRequest
-│   │   │   ├── mcpServer.js / cliServer.js  # outbound MCP server and CLI localhost interface
-│   │   │   └── …           # imageHost, templates, clipboard, updater, etc.
-│   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.js)
+│   │   │   ├── config/     # config read/write, normalization, validation, migration, transfer
+│   │   │   ├── network/    # proxy application, netFetch / createRequest, HTTP client
+│   │   │   ├── clipboard/  # clipboard capture, history and paths
+│   │   │   ├── sync/       # cross-device sync and snapshot crypto
+│   │   │   ├── servers/    # outbound MCP server and CLI localhost interface
+│   │   │   ├── activity/   # activity events
+│   │   │   ├── automation/ # automation engine and scheduled tasks
+│   │   │   └── …           # imageHost, templates, updater, etc.
+│   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.ts, built to handler.js)
 │   │   ├── utils/          # paths, storage layout, icons, logging, crypto
 │   │   ├── windows/        # window management
 │   │   └── ui/             # menu, tray
-│   ├── preload/            # preload scripts (bridge generated from shared/ipc.js)
+│   ├── preload/            # preload scripts (bridge generated from shared/ipc.ts)
 │   └── renderer/src/
-│       ├── views/          # page components (database/, settings/ split into subdirectories)
+│       ├── views/          # page components (<domain>/index.vue; database/, settings/ split by domain)
+│       ├── constants/      # UI size/icon constants and normalizeComponentSize
 │       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
-│       └── …               # api, styles, utils, router, i18n
-├── assets/jdbc/            # JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (187 files / 1587 cases)
+│       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
+│       └── …               # api, utils, router, i18n
+├── resources/              # app icons, JDBC bridge artifact and Java source
+├── tests/                  # vitest tests (241 files / 1695 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …
@@ -323,6 +338,8 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | Cross-platform desktop framework |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | Progressive framework and routing |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | Build setup and tooling        |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | Type system (all layers migrated) |
+| [Sass](https://sass-lang.com/) / CSS Modules                                                                        | Four-layer style system        |
 | [electron-builder](https://www.electron.build/)                                                                     | App packaging                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | Auto update                    |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL client                   |

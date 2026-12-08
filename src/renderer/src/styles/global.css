@@ -1,0 +1,14 @@
+/* ============================================================
+   NToolBox · 全局层入口（纯 CSS + CSS 变量）
+   顺序：变量 → 主题 → 重置 → 排版 → 元素 → 桌面端 → 控件 → 布局 → 滚动条
+   ============================================================ */
+
+@import './global/tokens.css';
+@import './global/themes.css';
+@import './global/reset.css';
+@import './global/typography.css';
+@import './global/elements.css';
+@import './global/desktop.css';
+@import './global/controls.css';
+@import './global/layout.css';
+@import './global/scrollbar.css';

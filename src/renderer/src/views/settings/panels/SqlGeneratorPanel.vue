@@ -147,7 +147,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
 import { AppButton, AppIcon, AppSelect, AppInput } from '@/components'
@@ -176,5 +176,5 @@ const {
   startConfigDrag,
   textEditApp,
   textEditorOptions
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 </script>

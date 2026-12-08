@@ -9,7 +9,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { normalizeDatabaseEngine } from '@shared/databaseEngines'
 import { ENGINE_LOGOS } from '@/icons/engineLogos'
@@ -23,7 +23,7 @@ const normalizedEngine = computed(() => normalizeDatabaseEngine(props.engine))
 const markup = computed(() => ENGINE_LOGOS[normalizedEngine.value])
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .engine-logo {
   display: block;
   flex-shrink: 0;
