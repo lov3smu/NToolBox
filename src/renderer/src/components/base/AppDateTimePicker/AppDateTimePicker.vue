@@ -80,7 +80,7 @@
 
           <div v-if="mode !== 'date'" :class="$style.timeSection">
             <div :class="$style.timeHeader">{{ t('时间') }}</div>
-            <div :class="$style.timeColumns">
+            <div :class="[$style.timeColumns, { [$style.withSeconds]: seconds }]">
               <div :class="$style.timeColumn">
                 <button
                   v-for="hour in hourOptions"
@@ -110,6 +110,23 @@
                   {{ minute }}
                 </button>
               </div>
+              <template v-if="seconds">
+                <span :class="$style.timeSeparator">:</span>
+                <div :class="$style.timeColumn">
+                  <button
+                    v-for="second in secondOptions"
+                    :key="second"
+                    :data-second="second"
+                    :aria-label="second"
+                    :disabled="isTimeDisabled(Number(draftHour), Number(draftMinute), Number(second))"
+                    type="button"
+                    :class="[$style.timeOption, { [$style.isSelected]: second === draftSecond }]"
+                    @click="selectSecond(second)"
+                  >
+                    {{ second }}
+                  </button>
+                </div>
+              </template>
             </div>
           </div>
 
@@ -160,6 +177,8 @@ const props = withDefaults(defineProps<AppDateTimePickerProps>(), {
   min: '',
   max: '',
   minuteStep: 1,
+  seconds: false,
+  secondStep: 1,
   disabled: false,
   clearable: true,
   invalid: false
@@ -174,13 +193,14 @@ const panelStyle = ref({})
 const draftDate = ref(new Date())
 const draftHour = ref('00')
 const draftMinute = ref('00')
+const draftSecond = ref('00')
 const cursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
 let previousFocus = null
 let lastEmitted = props.modelValue || ''
 
 const sizeClass = computed(() => normalizeComponentSize(props.size))
 const iconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
-const displayValue = computed(() => formatDisplay(props.modelValue, props.mode))
+const displayValue = computed(() => formatDisplay(props.modelValue, props.mode, props.seconds))
 const placeholderText = computed(
   () =>
     props.placeholder ||
@@ -202,12 +222,19 @@ const minuteStep = computed(() => {
 const minuteOptions = computed(() =>
   Array.from({ length: Math.floor(59 / minuteStep.value) + 1 }, (_, index) => pad2(index * minuteStep.value))
 )
+const secondStep = computed(() => {
+  const step = Number(props.secondStep)
+  return Number.isFinite(step) && step >= 1 ? Math.min(30, Math.floor(step)) : 1
+})
+const secondOptions = computed(() =>
+  Array.from({ length: Math.floor(59 / secondStep.value) + 1 }, (_, index) => pad2(index * secondStep.value))
+)
 
 function parsedOrNow(): DateTimeParts {
   const parsed = parseValue(props.modelValue, props.mode)
   if (parsed) return parsed
   const now = new Date()
-  return { date: now, hour: now.getHours(), minute: now.getMinutes() }
+  return { date: now, hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds() }
 }
 
 function syncDraft(): void {
@@ -216,6 +243,7 @@ function syncDraft(): void {
   draftDate.value = parsed.date
   draftHour.value = pad2(parsed.hour)
   draftMinute.value = pad2(parsed.minute)
+  draftSecond.value = pad2(parsed.second)
   cursor.value = { year: parsed.date.getFullYear(), month: parsed.date.getMonth() }
 }
 
@@ -254,7 +282,7 @@ function close(): void {
 function positionPanel(): void {
   if (!open.value || !rootRef.value) return
   const rect = rootRef.value.getBoundingClientRect()
-  const width = props.mode === 'time' ? 220 : 292
+  const width = props.mode === 'time' ? (props.seconds ? 270 : 220) : 292
   const height = props.mode === 'time' ? 310 : 390
   const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
   const below = rect.bottom + 6
@@ -278,21 +306,26 @@ function onWindowKeydown(event: KeyboardEvent): void {
 
 function boundValue(value: string, end = false): string {
   if (!value) return ''
-  if (props.mode === 'datetime' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T${end ? '23:59' : '00:00'}`
+  if (props.mode === 'datetime' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+    return `${value}T${end ? (props.seconds ? '23:59:59' : '23:59') : '00:00:00'}`
   return value
 }
 
-function timeValue(hour: number, minute: number): string {
-  return formatModelValue({ date: draftDate.value, hour, minute }, props.mode)
+function timeValue(hour: number, minute: number, second = Number(draftSecond.value)): string {
+  return formatModelValue({ date: draftDate.value, hour, minute, second }, props.mode, props.seconds)
 }
 
-function isTimeDisabled(hour: number, minute: number): boolean {
-  return !isValueInRange(timeValue(hour, minute), boundValue(props.min), boundValue(props.max, true))
+function isTimeDisabled(hour: number, minute: number, second = Number(draftSecond.value)): boolean {
+  return !isValueInRange(timeValue(hour, minute, second), boundValue(props.min), boundValue(props.max, true))
 }
 
 const nowValue = computed(() => {
   const now = new Date()
-  return formatModelValue({ date: now, hour: now.getHours(), minute: now.getMinutes() }, props.mode)
+  return formatModelValue(
+    { date: now, hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds() },
+    props.mode,
+    props.seconds
+  )
 })
 const nowDisabled = computed(() => !isValueInRange(nowValue.value, boundValue(props.min), boundValue(props.max, true)))
 
@@ -310,7 +343,16 @@ function selectDay(cell: CalendarCell): void {
     return
   }
   emitValue(
-    formatModelValue({ date: cell.date, hour: Number(draftHour.value), minute: Number(draftMinute.value) }, props.mode)
+    formatModelValue(
+      {
+        date: cell.date,
+        hour: Number(draftHour.value),
+        minute: Number(draftMinute.value),
+        second: Number(draftSecond.value)
+      },
+      props.mode,
+      props.seconds
+    )
   )
 }
 
@@ -324,11 +366,22 @@ function selectMinute(value: string): void {
   emitDraft()
 }
 
+function selectSecond(value: string): void {
+  draftSecond.value = value
+  emitDraft()
+}
+
 function emitDraft(): void {
   emitValue(
     formatModelValue(
-      { date: draftDate.value, hour: Number(draftHour.value), minute: Number(draftMinute.value) },
-      props.mode
+      {
+        date: draftDate.value,
+        hour: Number(draftHour.value),
+        minute: Number(draftMinute.value),
+        second: Number(draftSecond.value)
+      },
+      props.mode,
+      props.seconds
     )
   )
 }
@@ -347,8 +400,17 @@ function setNow(): void {
   cursor.value = { year: now.getFullYear(), month: now.getMonth() }
   draftHour.value = pad2(now.getHours())
   draftMinute.value = pad2(now.getMinutes())
-  if (props.mode === 'time') emitValue(formatTimeValue(now.getHours(), now.getMinutes()))
-  else emitValue(formatModelValue({ date: now, hour: now.getHours(), minute: now.getMinutes() }, props.mode))
+  draftSecond.value = pad2(now.getSeconds())
+  if (props.mode === 'time')
+    emitValue(formatTimeValue(now.getHours(), now.getMinutes(), now.getSeconds(), props.seconds))
+  else
+    emitValue(
+      formatModelValue(
+        { date: now, hour: now.getHours(), minute: now.getMinutes(), second: now.getSeconds() },
+        props.mode,
+        props.seconds
+      )
+    )
   close()
 }
 
@@ -360,8 +422,14 @@ function clear(): void {
 
 function confirm(): void {
   const value = formatModelValue(
-    { date: draftDate.value, hour: Number(draftHour.value), minute: Number(draftMinute.value) },
-    props.mode
+    {
+      date: draftDate.value,
+      hour: Number(draftHour.value),
+      minute: Number(draftMinute.value),
+      second: Number(draftSecond.value)
+    },
+    props.mode,
+    props.seconds
   )
   if (!isValueInRange(value, boundValue(props.min), boundValue(props.max, true))) return
   emitDraft()

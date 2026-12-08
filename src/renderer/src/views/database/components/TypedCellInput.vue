@@ -20,6 +20,7 @@
     class="cell-editor"
     :model-value="pickerValue"
     :mode="pickerMode"
+    :seconds="true"
     size="xs"
     :disabled="disabled"
     @update:model-value="onPickerChange"
@@ -86,12 +87,12 @@ const pickerValue = computed(() => {
   const text = String(model.value || '')
   if (props.kind === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : ''
   if (props.kind === 'datetime') {
-    const match = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/)
-    return match ? `${match[1]}T${match[2]}:${match[3]}` : ''
+    const match = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/)
+    return match ? `${match[1]}T${match[2]}:${match[3]}:${match[4] || '00'}` : ''
   }
   if (props.kind === 'time') {
-    const match = text.match(/^(\d{1,2}):(\d{2})/)
-    return match && Number(match[1]) < 24 ? `${match[1].padStart(2, '0')}:${match[2]}` : ''
+    const match = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+    return match && Number(match[1]) < 24 ? `${match[1].padStart(2, '0')}:${match[2]}:${match[3] || '00'}` : ''
   }
   return ''
 })
@@ -104,8 +105,11 @@ function secondsSuffix(): string {
 function fromPickerValue(value: string): string {
   if (!value) return ''
   if (props.kind === 'date') return value
-  const time = value.replace('T', ' ')
-  return props.kind === 'datetime' ? `${time}:${secondsSuffix()}` : `${value}:${secondsSuffix()}`
+  const includesSeconds =
+    props.kind === 'datetime' ? /T\d{2}:\d{2}:\d{2}$/.test(value) : /^\d{2}:\d{2}:\d{2}$/.test(value)
+  const suffix = includesSeconds ? '' : `:${secondsSuffix()}`
+  if (props.kind === 'datetime') return `${value.replace('T', ' ')}${suffix}`
+  return `${value}${suffix}`
 }
 
 const trueValue = computed(() => (props.engine === 'postgres' ? 'true' : '1'))

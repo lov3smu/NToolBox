@@ -319,7 +319,7 @@ tests/                    # 跨模块集成测试与 fixtures
 - `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
 - `AppCheckbox` 能力：`modelValue` 支持 Boolean 与 Array（`value` 定位数组项），`indeterminate` 半选；`AppSwitch` 能力：Boolean `modelValue`，`class="switch"` 由组件内置，`disabled` 等属性透传；派生状态开关用 `:model-value` + `@update:model-value`
 - `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description | hint, icon, tone, color, disabled }`；`description` / `hint` 渲染为选项副说明，`icon` 同时显示在触发器与选项前，`tone`（`danger|warning|success|accent|muted`）或 `color` 决定文字颜色；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；`searchable` 支持 `true | false | 'auto'`（默认 `auto`，选项 ≥ 8 时开启搜索），搜索匹配标题、副说明与值；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内，外部滚动仅在触发器实际移位时关闭；`block` 让控件占满父宽；支持方向键 / Enter / Space / Esc 与空态提示；模型选择用 `SettingModelPicker`
-- `AppDateTimePicker` 能力：`mode` 支持 `date | time | datetime`，输出分别为 `YYYY-MM-DD` / `HH:mm` / `YYYY-MM-DDTHH:mm`；五档 `size`、`min`/`max` 日期边界、`minuteStep` 分钟步长、`clearable`、`disabled`、`invalid`；浮层 Teleport 到 body，支持月份切换、今天/现在、清除、确定与 Esc/点外关闭，不打开系统原生选择器。
+- `AppDateTimePicker` 能力：`mode` 支持 `date | time | datetime`，输出分别为 `YYYY-MM-DD` / `HH:mm`（秒精度为 `HH:mm:ss`）/ `YYYY-MM-DDTHH:mm`（秒精度为 `YYYY-MM-DDTHH:mm:ss`）；五档 `size`、`min`/`max` 日期边界、`minuteStep` 分钟步长、`seconds` / `secondStep` 秒精度、`clearable`、`disabled`、`invalid`；浮层 Teleport 到 body，支持月份切换、今天/现在、清除、确定与 Esc/点外关闭，不打开系统原生选择器。
 - `AppColorPicker` 能力：`modelValue` 为十六进制颜色，`size` 五档（默认 `md`，触发器尺寸取 `--control-height*`）；点击打开 Teleport 到 `body` 的取色浮层（24 色预设 + HEX 输入 + 取消 / 确定），浮层按触发器位置自动上下翻转并夹在视口内，不使用系统取色弹窗；Esc、点外与滚动关闭，`class` 等属性透传到触发器
 - 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`AppDateTimePicker`、`RadioOption`、`MessageDialog`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
 - 通用化能力落地时同步更新本节与 `AGENTS.md`，并补 props 默认值、修饰类输出与关键交互（清除、禁用项跳过、键盘选择）的测试；复用与尺寸改动必须在隔离实例中按五档 × 明暗主题截图验收（见 §15）
@@ -468,7 +468,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 232 个测试文件 / 1661 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 232 个测试文件 / 1663 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条

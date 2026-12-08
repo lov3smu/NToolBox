@@ -2,6 +2,7 @@ export interface DateTimeParts {
   date: Date
   hour: number
   minute: number
+  second: number
 }
 
 export interface CalendarCell {
@@ -24,12 +25,13 @@ export function formatDateValue(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
-export function formatTimeValue(hour: number, minute: number): string {
-  return `${pad2(hour)}:${pad2(minute)}`
+export function formatTimeValue(hour: number, minute: number, second = 0, withSeconds = false): string {
+  const value = `${pad2(hour)}:${pad2(minute)}`
+  return withSeconds ? `${value}:${pad2(second)}` : value
 }
 
-export function formatDateTimeValue(date: Date, hour: number, minute: number): string {
-  return `${formatDateValue(date)}T${formatTimeValue(hour, minute)}`
+export function formatDateTimeValue(date: Date, hour: number, minute: number, second = 0, withSeconds = false): string {
+  return `${formatDateValue(date)}T${formatTimeValue(hour, minute, second, withSeconds)}`
 }
 
 export function parseDate(value?: string): Date | null {
@@ -46,13 +48,14 @@ export function parseDate(value?: string): Date | null {
   return date
 }
 
-export function parseTime(value?: string): { hour: number; minute: number } | null {
-  const match = String(value || '').match(/^(\d{2}):(\d{2})/)
+export function parseTime(value?: string): { hour: number; minute: number; second: number } | null {
+  const match = String(value || '').match(/^(\d{2}):(\d{2})(?::(\d{2}))?/)
   if (!match) return null
   const hour = Number(match[1])
   const minute = Number(match[2])
-  if (hour > 23 || minute > 59) return null
-  return { hour, minute }
+  const second = Number(match[3] || 0)
+  if (hour > 23 || minute > 59 || second > 59) return null
+  return { hour, minute, second }
 }
 
 export function parseValue(value: string | undefined, mode: string): DateTimeParts | null {
@@ -60,7 +63,7 @@ export function parseValue(value: string | undefined, mode: string): DateTimePar
   if (!text) return null
   if (mode === 'date') {
     const date = parseDate(text)
-    return date ? { date, hour: 0, minute: 0 } : null
+    return date ? { date, hour: 0, minute: 0, second: 0 } : null
   }
   if (mode === 'time') {
     const time = parseTime(text)
@@ -72,10 +75,10 @@ export function parseValue(value: string | undefined, mode: string): DateTimePar
   return date && time ? { date, ...time } : null
 }
 
-export function formatModelValue(parts: DateTimeParts, mode: string): string {
+export function formatModelValue(parts: DateTimeParts, mode: string, withSeconds = false): string {
   if (mode === 'date') return formatDateValue(parts.date)
-  if (mode === 'time') return formatTimeValue(parts.hour, parts.minute)
-  return formatDateTimeValue(parts.date, parts.hour, parts.minute)
+  if (mode === 'time') return formatTimeValue(parts.hour, parts.minute, parts.second, withSeconds)
+  return formatDateTimeValue(parts.date, parts.hour, parts.minute, parts.second, withSeconds)
 }
 
 export function isSameDay(a: Date, b: Date): boolean {
@@ -110,12 +113,12 @@ export function monthCells(
   })
 }
 
-export function formatDisplay(value: string | undefined, mode: string): string {
+export function formatDisplay(value: string | undefined, mode: string, withSeconds = false): string {
   const parsed = parseValue(value, mode)
   if (!parsed) return ''
   if (mode === 'date') return formatDateValue(parsed.date)
-  if (mode === 'time') return formatTimeValue(parsed.hour, parsed.minute)
-  return `${formatDateValue(parsed.date)} ${formatTimeValue(parsed.hour, parsed.minute)}`
+  if (mode === 'time') return formatTimeValue(parsed.hour, parsed.minute, parsed.second, withSeconds)
+  return `${formatDateValue(parsed.date)} ${formatTimeValue(parsed.hour, parsed.minute, parsed.second, withSeconds)}`
 }
 
 export function isValueInRange(value: string, min?: string, max?: string): boolean {
