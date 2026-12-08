@@ -459,3 +459,44 @@ export function formatSql(sql) {
   flush()
   return lines.join('\n')
 }
+
+export function compressSql(sql) {
+  if (typeof sql !== 'string' || !sql.trim()) return ''
+  const tokens = tokenize(sql)
+  let output = ''
+  let previous = null
+
+  for (const token of tokens) {
+    if (token.type === 'line-comment') continue
+    if (token.type === 'block-comment') {
+      // 保留 MySQL 版本注释与优化器提示，其余注释在压缩时移除
+      if (/^\/\*[!+]/.test(token.value)) {
+        if (output && !output.endsWith(' ')) output += ' '
+        output += token.value + ' '
+        previous = { type: 'word', value: token.value }
+      }
+      continue
+    }
+
+    const starBefore =
+      token.value === '*' &&
+      previous &&
+      (previous.type === 'word' || previous.type === 'literal' || previous.type === 'close')
+    const starAfter =
+      previous?.type === 'punct' && previous.value === '*' && (token.type === 'word' || token.type === 'literal')
+    const needsSpace =
+      previous &&
+      previous.type !== 'open' &&
+      token.type !== 'close' &&
+      token.type !== 'comma' &&
+      (token.type !== 'punct' || starBefore) &&
+      token.type !== 'operator' &&
+      (previous.type === 'word' || previous.type === 'literal' || previous.type === 'close' || starAfter) &&
+      (token.type === 'word' || token.type === 'literal' || starBefore || starAfter)
+    if (needsSpace && output && !output.endsWith(' ')) output += ' '
+    output += token.value
+    previous = token
+  }
+
+  return output.trim()
+}

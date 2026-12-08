@@ -821,6 +821,7 @@ export default {
   缺少数据库名称: 'Database name is missing',
   缺表: 'Missing tables',
   '美化 SQL': 'Format SQL',
+  '压缩 SQL': 'Compress SQL',
   '翻页会丢弃未保存的修改，是否继续？': 'Changing pages will discard unsaved changes. Continue?',
   耗时: 'Duration',
   自动刷新: 'Auto refresh',

@@ -114,6 +114,15 @@
       <button class="toolbar-icon-btn" :disabled="!tab.sqlQuery" :title="t('美化 SQL')" @click="formatSqlForTab(tab)">
         <AppIcon name="align-justify" />
       </button>
+      <button
+        class="toolbar-icon-btn"
+        :disabled="!tab.sqlQuery"
+        :title="t('压缩 SQL')"
+        :aria-label="t('压缩 SQL')"
+        @click="compressSqlForTab(tab)"
+      >
+        <AppIcon name="fold-vertical" />
+      </button>
       <button class="toolbar-icon-btn" :title="t('清空')" @click="clearQueryForTab(tab)">
         <AppIcon name="trash" />
       </button>
@@ -818,6 +827,7 @@ const {
   explainQueryForTab,
   openExportDialog,
   formatSqlForTab,
+  compressSqlForTab,
   clearQueryForTab,
   addResultRow,
   canEditResult,
