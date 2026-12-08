@@ -2,6 +2,7 @@ import { log } from '../../utils'
 import { getConfig } from '../config'
 import { getSkillsManager, initSkills } from '../extensions/skills'
 import { TOOL_LOADING_DEFAULT, needsApprovalForPolicy, normalizeToolAllowlist } from '../../../shared/aiBehavior'
+import { parseMcpToolName } from '../../../shared/mcp'
 import { buildToolPreview } from './toolPreview'
 import {
   MAX_ACTIVE_EXTRA_TOOLS,
@@ -41,6 +42,22 @@ async function getAllToolDefinitions() {
   return definitions.filter((item) => allowlist.includes(item?.function?.name))
 }
 
+function buildMcpHint(definitions) {
+  const servers = new Map()
+  for (const item of definitions || []) {
+    const name = item?.function?.name || item?.name || ''
+    if (!name.startsWith('mcp__')) continue
+    const parsed = parseMcpToolName(name)
+    if (!parsed) continue
+    servers.set(parsed.server, (servers.get(parsed.server) || 0) + 1)
+  }
+  if (!servers.size) return ''
+  const summary = Array.from(servers.entries())
+    .map(([server, count]) => `${server}（${count} 个工具）`)
+    .join('、')
+  return `已连接的 MCP 连接器：${summary}。MCP 工具默认按需加载；需要邮件、记忆或连接器能力时，先调用 tool-search，query 用连接器名或具体工具名（例如 mail、send_email、memory），下一轮再调用加载后的工具。`
+}
+
 function createToolContext(definitions, options: any = {}) {
   const names = Array.isArray(options.seedNames) ? options.seedNames : []
   const seen = new Set<any>()
@@ -55,6 +72,7 @@ function createToolContext(definitions, options: any = {}) {
     mode: options.mode === 'all' ? 'all' : TOOL_LOADING_DEFAULT,
     definitions: Array.isArray(definitions) ? definitions : [],
     catalog: buildToolCatalog(definitions),
+    mcpHint: buildMcpHint(definitions),
     activeToolNames
   }
 }
@@ -98,7 +116,8 @@ function toolRuntimeOptions(toolContext, onChunk) {
 }
 
 function toolsHintForContext(toolContext) {
-  return toolContext && toolContext.mode !== 'all' ? DEFERRED_TOOLS_HINT : ''
+  if (!toolContext || toolContext.mode === 'all') return ''
+  return [DEFERRED_TOOLS_HINT, toolContext.mcpHint].filter(Boolean).join('\n')
 }
 
 async function executeToolCall(name, args, runtime: any = {}) {
