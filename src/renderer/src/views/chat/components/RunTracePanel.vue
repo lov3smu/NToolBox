@@ -15,16 +15,16 @@
         </button>
       </div>
       <div class="runs-toolbar-actions">
-        <button type="button" class="runs-btn" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</button>
-        <button type="button" class="runs-btn" :disabled="!selectedId || evaluating" @click="handleEvaluate">
+        <AppButton size="sm" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</AppButton>
+        <AppButton size="sm" :disabled="!selectedId || evaluating" @click="handleEvaluate">
           {{ evaluating ? t('评测中…') : t('评测') }}
-        </button>
-        <button type="button" class="runs-btn" :disabled="evaluating || importingEval" @click="handleImportEval">
+        </AppButton>
+        <AppButton size="sm" :disabled="evaluating || importingEval" @click="handleImportEval">
           {{ importingEval ? t('导入中…') : t('导入评测') }}
-        </button>
-        <button type="button" class="runs-btn" :disabled="!selectedId || exporting" @click="handleExport">
+        </AppButton>
+        <AppButton size="sm" :disabled="!selectedId || exporting" @click="handleExport">
           {{ exporting ? t('导出中…') : t('导出 JSON') }}
-        </button>
+        </AppButton>
       </div>
     </div>
 
