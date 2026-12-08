@@ -160,12 +160,9 @@
 <script setup>
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/SqlHighlight.vue'
+import SqlHighlight from '@/components/business/SqlHighlight.vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import { AppIcon, AppButton, AppInput, EmptyState } from '@/components'
 const databaseStore = inject('database')
 const {
   activeTabId,

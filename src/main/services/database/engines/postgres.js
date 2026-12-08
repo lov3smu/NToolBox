@@ -71,8 +71,12 @@ function buildPoolConfig(config, host, port, database) {
 function createPool(poolConfig) {
   const pool = new Pool(poolConfig)
   const run = pool.query.bind(pool)
-  // 元数据查询统一使用 `?` 占位符，这里转换为 pg 的 `$n`
-  pool.query = (sql, values) => run(typeof sql === 'string' ? convertQuestionMarksToDollar(sql) : sql, values)
+  // 元数据查询统一使用 `?` 占位符，这里转换为 pg 的 `$n`；没有参数时不转换，避免破坏 JSONB 的 `?` 运算符
+  pool.query = (sql, values) =>
+    run(
+      typeof sql === 'string' && Array.isArray(values) && values.length ? convertQuestionMarksToDollar(sql) : sql,
+      values
+    )
   return pool
 }
 
@@ -224,16 +228,17 @@ export async function acquirePostgresClient(entry, database) {
   }
   return {
     kind: 'postgres',
+    engine: 'postgres',
     client,
     pid,
     database: database || entry.config.database || 'postgres'
   }
 }
 
-export async function releasePostgresClient(tx) {
+export async function releasePostgresClient(tx, destroy = false) {
   if (!tx?.client) return
   try {
-    tx.client.release()
+    tx.client.release(destroy ? new Error(t('事务连接已丢弃')) : undefined)
   } catch {
     // ignore
   }

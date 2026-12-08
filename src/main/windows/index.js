@@ -1,6 +1,7 @@
-import { BrowserWindow, dialog, app, nativeTheme } from 'electron'
+import { BrowserWindow, dialog, app, nativeTheme, shell } from 'electron'
 import path from 'path'
 import fs from 'fs'
+import { fileURLToPath } from 'node:url'
 import { log, getWindowIcon, getAssetsDir } from '../utils'
 import { getConfig, saveConfig } from '../services/config.js'
 import { t } from '../services/i18n'
@@ -10,6 +11,9 @@ let mainWindow = null
 let settingsWindow = null
 let splashWindow = null
 let splashStartTime = null
+
+const STARTUP_BUDGET_MS = 4000
+const startupStartedAt = Date.now()
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 const isDev = Boolean(devServerUrl)
@@ -31,6 +35,63 @@ function getWindowBackground() {
 function getTitleBarOptions() {
   if (isMac) return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 14 } }
   return { titleBarStyle: 'hidden' }
+}
+
+const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
+
+function isInternalAppUrl(rawUrl) {
+  let target
+  try {
+    target = new URL(rawUrl)
+  } catch {
+    return false
+  }
+
+  if (isDev) {
+    try {
+      return target.origin === new URL(devServerUrl).origin
+    } catch {
+      return false
+    }
+  }
+
+  if (target.protocol !== 'file:') return false
+  try {
+    const targetPath = fileURLToPath(target)
+    return [path.join(__dirname, '../renderer/index.html'), path.join(__dirname, '../renderer/splash.html')].includes(
+      targetPath
+    )
+  } catch {
+    return false
+  }
+}
+
+function openExternalIfAllowed(rawUrl) {
+  let target
+  try {
+    target = new URL(rawUrl)
+  } catch {
+    return
+  }
+  if (!EXTERNAL_PROTOCOLS.has(target.protocol)) return
+  shell.openExternal(rawUrl).catch((error) => log.warn('打开外部链接失败:', error))
+}
+
+// 禁止页面自行打开新窗口或跳转到外部地址；外部 http(s)/mailto 链接交给系统浏览器
+function hardenWindowNavigation(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalIfAllowed(url)
+    return { action: 'deny' }
+  })
+
+  const guardNavigation = (event, url) => {
+    if (isInternalAppUrl(url)) return
+    event.preventDefault()
+    openExternalIfAllowed(url)
+  }
+
+  win.webContents.on('will-navigate', guardNavigation)
+  win.webContents.on('will-redirect', guardNavigation)
 }
 
 // 自绘窗口控制按钮，DevTools 固定底部停靠以保持既有布局
@@ -70,6 +131,8 @@ function createSplashWindow() {
     },
     title: '启动中...'
   })
+
+  hardenWindowNavigation(splashWindow)
 
   if (isDev) {
     splashWindow.loadURL(devServerUrl + '/splash.html?theme=' + getResolvedTheme())
@@ -129,6 +192,8 @@ function createMainWindow() {
     title: 'NToolBox'
   })
 
+  hardenWindowNavigation(mainWindow)
+
   if (isDev) {
     mainWindow.loadURL(devServerUrl)
     mainWindow.webContents.openDevTools({ mode: DEVTOOLS_MODE })
@@ -136,15 +201,19 @@ function createMainWindow() {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 
-  mainWindow.once('ready-to-show', () => {
+  let revealScheduled = false
+  const scheduleReveal = (reason) => {
+    if (revealScheduled) return
+    revealScheduled = true
     const elapsed = Date.now() - (splashStartTime || Date.now())
     const minSplashTime = 1500
     const delay = Math.max(0, minSplashTime - elapsed)
 
     setTimeout(async () => {
       closeSplashWindow()
+      const startupElapsed = Date.now() - startupStartedAt
       if (startHidden) {
-        log.info('主窗口已在后台就绪')
+        log.info(`主窗口已在后台就绪（${reason}，启动 ${startupElapsed} ms）`)
         return
       }
       mainWindow.show()
@@ -166,9 +235,16 @@ function createMainWindow() {
 
       if (!mainWindow || mainWindow.isDestroyed()) return
       mainWindow.maximize()
-      log.info('主窗口已显示')
+      log.info(`主窗口已显示（${reason}，启动 ${startupElapsed} ms）`)
+      if (startupElapsed > STARTUP_BUDGET_MS) {
+        log.warn(`启动耗时 ${startupElapsed} ms 超出预算 ${STARTUP_BUDGET_MS} ms（${reason}）`)
+      }
     }, delay)
-  })
+  }
+
+  // 隐藏窗口的首帧在部分环境下不会触发 ready-to-show，加载完成兜底，避免启动页常驻
+  mainWindow.once('ready-to-show', () => scheduleReveal('ready-to-show'))
+  mainWindow.webContents.once('did-finish-load', () => scheduleReveal('did-finish-load'))
 
   const sendFullscreenState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return
@@ -267,6 +343,7 @@ export function createSettingsWindow(defaultTab = null) {
     title: '设置 - NToolBox'
   })
 
+  hardenWindowNavigation(settingsWindow)
   settingsWindow.setMenu(null)
 
   const sendMaximizedState = () => {

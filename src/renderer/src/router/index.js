@@ -92,6 +92,11 @@ const routes = [
     component: () => import('@/views/ScheduledTasks.vue')
   },
   {
+    path: '/automation',
+    name: 'Automation',
+    component: () => import('@/views/Automation.vue')
+  },
+  {
     path: '/json-parser',
     name: 'JsonParser',
     component: () => import('@/views/JsonParser.vue')

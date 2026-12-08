@@ -21,10 +21,9 @@
 <script setup>
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/SqlHighlight.vue'
+import SqlHighlight from '@/components/business/SqlHighlight.vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppIcon, AppButton } from '@/components'
 const databaseStore = inject('database')
 const { closeSqlPreview, copySql, sqlPreviewDialog } = databaseStore
 </script>

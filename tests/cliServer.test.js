@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   executeSkill: vi.fn(async () => ({ success: true, content: 'skill-ok', metadata: { from: 'skill' } })),
-  runInlineAi: vi.fn(async () => ({ success: true, content: 'ai-ok', model: 'mock-model' }))
+  runInlineAi: vi.fn(async () => ({ success: true, content: 'ai-ok', model: 'mock-model' })),
+  getConfig: vi.fn(() => ({}))
 }))
 
 vi.mock('../src/main/utils/index.js', () => ({
@@ -14,6 +15,10 @@ vi.mock('../src/main/utils/index.js', () => ({
 
 vi.mock('../src/main/services/extensions/skills.js', () => ({ executeSkill: mocks.executeSkill }))
 vi.mock('../src/main/services/ai/inline.js', () => ({ runInlineAi: mocks.runInlineAi }))
+vi.mock('../src/main/services/config.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getConfig: mocks.getConfig
+}))
 
 const { CLI_COMMANDS, normalizeCliCommand, resolveToolPath, startCliServer, stopCliServer } =
   await import('../src/main/services/cliServer.js')
@@ -143,6 +148,31 @@ describe('CLI 命令归一化', () => {
     ).toBe(false)
   })
 
+  it('recipe 归一化与最小校验', () => {
+    expect(normalizeCliCommand('recipe', { action: 'list' })).toEqual({ ok: true, kind: 'recipe-list' })
+    expect(
+      normalizeCliCommand('recipe', {
+        action: 'steps',
+        steps: [{ type: 'text', operation: 'upper' }],
+        text: 'hello'
+      })
+    ).toEqual({
+      ok: true,
+      kind: 'recipe-steps',
+      steps: [{ type: 'text', operation: 'upper' }],
+      text: 'hello'
+    })
+    expect(normalizeCliCommand('recipe', { action: 'steps', steps: [] }).ok).toBe(false)
+    expect(normalizeCliCommand('recipe', { action: 'run', name: '大写', text: 'x' })).toMatchObject({
+      ok: true,
+      kind: 'recipe-run',
+      name: '大写'
+    })
+    expect(normalizeCliCommand('recipe', { action: 'run' }).ok).toBe(false)
+    expect(normalizeCliCommand('recipe', { action: 'drop' }).ok).toBe(false)
+    expect(CLI_COMMANDS).toContain('recipe')
+  })
+
   it('ai 与 open 的最小校验', () => {
     expect(normalizeCliCommand('ai', { action: 'polish', text: 'hello' })).toEqual({
       ok: true,
@@ -247,6 +277,53 @@ describe('CLI 伴生服务', () => {
     expect(mocks.runInlineAi).toHaveBeenCalledWith({ action: 'summarize', text: '很长的内容' })
   })
 
+  it('recipe 列表与运行使用配置中的 Recipe', async () => {
+    mocks.getConfig.mockReturnValue({
+      recipes: [
+        {
+          id: 'recipe-upper',
+          name: '转大写',
+          steps: [{ type: 'text', operation: 'upper' }],
+          createdAt: 1,
+          updatedAt: 1
+        }
+      ]
+    })
+
+    const list = await rpc({ cmd: 'recipe', args: { action: 'list' } })
+    const listData = await list.json()
+    expect(listData.ok).toBe(true)
+    expect(listData.metadata.recipes[0]).toMatchObject({ id: 'recipe-upper', name: '转大写' })
+    expect(listData.content).toContain('转大写')
+
+    const run = await rpc({ cmd: 'recipe', args: { action: 'run', name: '转大写', text: 'hello' } })
+    const runData = await run.json()
+    expect(runData).toMatchObject({ ok: true, content: 'HELLO' })
+    expect(runData.metadata.recipe).toEqual({ id: 'recipe-upper', name: '转大写' })
+
+    const missing = await rpc({ cmd: 'recipe', args: { action: 'run', name: '不存在', text: 'x' } })
+    expect((await missing.json()).ok).toBe(false)
+  })
+
+  it('recipe steps 直接运行步骤数组', async () => {
+    mocks.getConfig.mockReturnValue({ recipes: [] })
+    const response = await rpc({
+      cmd: 'recipe',
+      args: {
+        action: 'steps',
+        steps: [
+          { type: 'text', operation: 'upper' },
+          { type: 'codec', mode: 'base64', direction: 'encode' }
+        ],
+        text: 'hi'
+      }
+    })
+    const data = await response.json()
+    expect(data.ok).toBe(true)
+    expect(data.content).toBe('SEk=')
+    expect(data.metadata.steps).toHaveLength(2)
+  })
+
   it('缺少 token、跨源请求与错误路径都会被拒绝', async () => {
     const unauthorized = await fetch(endpoint.rpcUrl, {
       method: 'POST',
@@ -279,5 +356,27 @@ describe('CLI 伴生服务', () => {
     expect(fs.existsSync(serviceFile)).toBe(true)
     stopCliServer()
     expect(fs.existsSync(serviceFile)).toBe(false)
+  })
+})
+
+describe('CLI 服务文件写入安全', () => {
+  it('不会跟随临时目录中预置的同名符号链接', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-cli-safe-'))
+    const target = path.join(dir, 'target.txt')
+    const link = path.join(dir, `ntoolbox-cli-${process.pid}.json`)
+    fs.writeFileSync(target, 'do-not-touch')
+    try {
+      fs.symlinkSync(target, link)
+    } catch {
+      fs.rmSync(dir, { recursive: true, force: true })
+      return
+    }
+
+    await startCliServer({ serviceDir: dir, version: '1.0.0' })
+    expect(fs.readFileSync(target, 'utf8')).toBe('do-not-touch')
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(false)
+    expect(JSON.parse(fs.readFileSync(link, 'utf8')).pid).toBe(process.pid)
+    stopCliServer()
+    fs.rmSync(dir, { recursive: true, force: true })
   })
 })

@@ -43,7 +43,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import HoverPopover from '@/components/HoverPopover.vue'
+import { HoverPopover } from '@/components'
 import { t } from '@/i18n'
 import { WORKSPACE_ICONS } from '@/utils/workspaceIcons'
 

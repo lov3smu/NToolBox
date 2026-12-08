@@ -3,6 +3,9 @@ import path from 'path'
 import crypto from 'crypto'
 import { getConfig, saveConfig } from '../config.js'
 import { log } from '../../utils/index.js'
+import { isPathWithinBase } from '../../utils/sanitize'
+import { isImagePathGranted } from '../imageAccess.js'
+import { emitAutomationEvent } from '../automation/index.js'
 import {
   getImageHostMaxFileSize,
   getMissingRequiredFields,
@@ -99,12 +102,20 @@ function resolveUploadContext() {
   }
 }
 
+// 渲染进程只能上传用户选择过（或位于脚本根目录）的图片，避免读取任意绝对路径
+function isUploadPathAllowed(resolvedPath) {
+  if (isImagePathGranted(resolvedPath)) return true
+  const basePath = getConfig()?.sql_generator?.base_path
+  return Boolean(basePath) && isPathWithinBase(resolvedPath, basePath)
+}
+
 async function prepareFile(filePath, maxBytes) {
   if (typeof filePath !== 'string' || !filePath.trim()) throw new Error(t('无效的图片路径'))
 
   const resolvedPath = path.resolve(filePath)
   const mime = getImageMime(resolvedPath)
   if (!mime) throw new Error(t('不支持的图片格式'))
+  if (!isUploadPathAllowed(resolvedPath)) throw new Error(t('无权访问该图片'))
 
   const stat = await fs.promises.stat(resolvedPath)
   if (!stat.isFile()) throw new Error(t('不是有效的图片文件'))
@@ -131,6 +142,18 @@ function createHistoryRecord(file, providerId, providerName, url) {
     providerName,
     size: file.size,
     uploadedAt: Date.now()
+  }
+}
+
+function emitUploadEvents(records) {
+  for (const record of records.slice(0, 20)) {
+    void emitAutomationEvent('upload.done', {
+      text: record.url,
+      url: record.url,
+      name: record.name,
+      provider: record.providerName || record.provider,
+      size: record.size
+    })
   }
 }
 
@@ -221,6 +244,7 @@ export async function uploadImagePaths(paths) {
   const history = await commitHistory(records, context.settings.historyLimit)
   const successCount = records.length
   const failedCount = results.length - successCount
+  emitUploadEvents(records)
 
   if (results.length > 0) {
     void notify('upload_done', {
@@ -277,6 +301,7 @@ export async function uploadImageBuffer({ buffer, name, mime }) {
     const file = { filePath: fileName, name: fileName, mime: fileMime, size: data.length, buffer: data }
     const { result, record } = await uploadPreparedFile(file, context)
     const history = await commitHistory([record], context.settings.historyLimit)
+    emitUploadEvents([record])
     void notify('upload_done', { title: t('上传完成'), body: t('图片已上传到图床') })
     return { success: true, results: [result], history, error: '' }
   } catch (error) {

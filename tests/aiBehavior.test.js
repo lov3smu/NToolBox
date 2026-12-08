@@ -44,7 +44,12 @@ import {
   AI_TOOL_ALLOWLIST_MAX,
   normalizeToolAllowlist,
   isToolAllowedByList,
+  TOOL_LOADING_MODE_OPTIONS,
+  TOOL_LOADING_MODES,
+  CORE_TOOL_NAMES,
+  normalizeToolLoading,
   normalizeMcpToolGrants,
+  normalizeToolGrants,
   normalizeAiRetryConfig,
   normalizeAiUsageConfig,
   AI_RETRY_ATTEMPTS_DEFAULT,
@@ -289,6 +294,35 @@ describe('tool allowlist and MCP grants', () => {
     expect(
       normalizeMcpToolGrants(['mcp:github:create_issue', 'file-ops:write', 'mcp:github:create_issue', 'mcp:'])
     ).toEqual(['mcp:github:create_issue'])
+  })
+
+  it('normalizes persistent tool grants but never stores run-command', () => {
+    expect(normalizeToolGrants(null)).toEqual([])
+    expect(
+      normalizeToolGrants([
+        ' file-ops:write ',
+        'file-ops:write',
+        'run-command:abc123',
+        'mcp:github:create_issue',
+        '',
+        'memory:update'
+      ])
+    ).toEqual(['file-ops:write', 'memory:update'])
+  })
+})
+
+describe('tool loading mode', () => {
+  it('offers core and all modes with core as default', () => {
+    expect(TOOL_LOADING_MODES).toEqual(['core', 'all'])
+    expect(TOOL_LOADING_MODE_OPTIONS).toHaveLength(2)
+    expect(normalizeToolLoading(undefined)).toBe('core')
+    expect(normalizeToolLoading('all')).toBe('all')
+    expect(normalizeToolLoading('eager')).toBe('core')
+    expect(normalizeToolLoading(' all ')).toBe('all')
+  })
+
+  it('pins the tool-search meta tool as core', () => {
+    expect(CORE_TOOL_NAMES).toContain('tool-search')
   })
 })
 

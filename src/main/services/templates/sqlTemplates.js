@@ -1,4 +1,6 @@
 import { getStorage } from '../sqlite/index.js'
+import { createWriteQueue, insertStatement, parseJsonObject } from '../sqlite/repositoryKit.js'
+import { TABLE_COLUMNS } from '../sqlite/tableCatalog.js'
 import { t } from '../i18n.js'
 import { log } from '../../utils'
 import {
@@ -17,25 +19,12 @@ import {
   validateSqlTemplate
 } from '../../../shared/sqlTemplates.js'
 
-let writeQueue = Promise.resolve()
+const SQL_TEMPLATE_COLUMNS = TABLE_COLUMNS.sql_templates
 
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function parsePayload(raw) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
+const enqueue = createWriteQueue()
 
 function rowToTemplate(row) {
-  const payload = parsePayload(row.payload)
+  const payload = parseJsonObject(row.payload)
   return normalizeSqlTemplate({
     ...payload,
     id: row.id,
@@ -174,36 +163,40 @@ export async function saveSqlTemplate(input, options = {}) {
       }
     }
 
-    await db.run(
-      `INSERT INTO sql_templates
-        (id, name, engine, operate_type, status, version, hash, usage_count, last_used_at, created_at, updated_at, payload)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          name = excluded.name,
-          engine = excluded.engine,
-          operate_type = excluded.operate_type,
-          status = excluded.status,
-          version = excluded.version,
-          hash = excluded.hash,
-          usage_count = excluded.usage_count,
-          last_used_at = excluded.last_used_at,
-          updated_at = excluded.updated_at,
-          payload = excluded.payload`,
-      [
-        template.id,
-        template.name,
-        template.engine,
-        template.operateType,
-        template.status,
-        template.version,
-        template.hash,
-        template.usageCount,
-        template.lastUsedAt,
-        template.createdAt,
-        template.updatedAt,
-        templatePayload(template)
-      ]
+    const statement = insertStatement(
+      'sql_templates',
+      {
+        id: template.id,
+        name: template.name,
+        engine: template.engine,
+        operate_type: template.operateType,
+        status: template.status,
+        version: template.version,
+        hash: template.hash,
+        usage_count: template.usageCount,
+        last_used_at: template.lastUsedAt,
+        created_at: template.createdAt,
+        updated_at: template.updatedAt,
+        payload: templatePayload(template)
+      },
+      SQL_TEMPLATE_COLUMNS,
+      {
+        conflict: 'id',
+        update: [
+          'name',
+          'engine',
+          'operate_type',
+          'status',
+          'version',
+          'hash',
+          'usage_count',
+          'last_used_at',
+          'updated_at',
+          'payload'
+        ]
+      }
     )
+    await db.run(statement.sql, statement.params)
     log.debug(`SQL 模板已保存：${template.id} v${template.version}`)
     return { success: true, template }
   })

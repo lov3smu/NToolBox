@@ -50,9 +50,7 @@
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
+import { AppIcon, AppButton, AppTextarea } from '@/components'
 const databaseStore = inject('database')
 const { aiDialog, applyAiResultToTab, closeAiDialog, copySql, generateSqlForTab } = databaseStore
 </script>

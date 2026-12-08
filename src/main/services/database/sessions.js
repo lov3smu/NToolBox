@@ -50,6 +50,7 @@ export async function getSessionInfo(name) {
         deadlockText: ''
       }
     }
+    if (engineOf(entry) !== 'mysql') return capabilityError()
     conn = await entry.pool.getConnection()
 
     const [identityRows] = await conn.query('SELECT CONNECTION_ID() AS id, VERSION() AS version')
@@ -234,6 +235,7 @@ export async function killSession(name, threadId, mode = 'connection') {
       log.info(`已终止会话: ${name}, pid: ${id}`)
       return { success: true, message: t('会话已终止') }
     }
+    if (engineOf(entry) !== 'mysql') return capabilityError()
     conn = await entry.pool.getConnection()
     const [identityRows] = await conn.query('SELECT CONNECTION_ID() AS id')
     if (Number(identityRows[0]?.id) === id) {
@@ -352,7 +354,7 @@ export async function querySlowQueries(name, database = '', limit = 10) {
     }
 
     const [rows] = await conn.query(
-      `SELECT DIGEST_TEXT AS \`sql\`, COUNT_STAR AS executions,
+      `SELECT DIGEST_TEXT AS \`sql\`, SCHEMA_NAME AS schemaName, COUNT_STAR AS executions,
               ROUND(AVG_TIMER_WAIT / 1000000000, 2) AS avgMs,
               ROUND(MAX_TIMER_WAIT / 1000000000, 2) AS maxMs,
               ROUND(SUM_TIMER_WAIT / 1000000000, 2) AS totalMs,
@@ -369,6 +371,7 @@ export async function querySlowQueries(name, database = '', limit = 10) {
       enabled: true,
       queries: rows.map((row) => ({
         sql: String(row.sql || ''),
+        schemaName: String(row.schemaName || ''),
         executions: toFiniteNumber(row.executions),
         avgMs: toFiniteNumber(row.avgMs),
         maxMs: toFiniteNumber(row.maxMs),

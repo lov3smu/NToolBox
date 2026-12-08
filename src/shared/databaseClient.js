@@ -62,6 +62,15 @@ export const DATABASE_QUERY_LIMIT_OPTIONS = Object.freeze([
 export const DATABASE_QUERY_LIMITS = DATABASE_QUERY_LIMIT_OPTIONS.map((option) => option.value)
 export const DEFAULT_DATABASE_QUERY_LIMIT = 1000
 
+// 单次查询返回渲染进程的硬上限：超过后截断并标记，避免超大结果拖垮界面
+export const DATABASE_RESULT_ROW_LIMIT = 20000
+
+export function capResultRows(rows, limit = DATABASE_RESULT_ROW_LIMIT) {
+  if (!Array.isArray(rows)) return { rows, truncated: false, fetchedRows: 0 }
+  if (limit <= 0 || rows.length <= limit) return { rows, truncated: false, fetchedRows: rows.length }
+  return { rows: rows.slice(0, limit), truncated: true, fetchedRows: rows.length }
+}
+
 export const DATABASE_EXPORT_ROWS_OPTIONS = Object.freeze([
   { value: 10000, label: '10000 行', hint: '小文件，适合快速分享' },
   { value: 100000, label: '100000 行（默认）', hint: '默认导出上限，超出部分截断' },

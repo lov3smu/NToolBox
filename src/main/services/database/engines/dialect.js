@@ -36,8 +36,33 @@ const DIALECTS = {
   }
 }
 
+// 通用 JDBC 方言：引号取自驱动的 identifierQuoteString，类型转换与比较使用 ANSI 语法
+export function jdbcDialect(quoteString = '"') {
+  const quote = String(quoteString || '"')
+  return {
+    engine: 'jdbc',
+    quote: (value) =>
+      `${quote}${String(value)
+        .split(quote)
+        .join(quote + quote)}${quote}`,
+    castText: (column) => `CAST(${column} AS VARCHAR)`,
+    nullSafeEquals: (column) => `${column} = ?`,
+    likeOperator: 'LIKE',
+    convertPlaceholders: (sql) => sql
+  }
+}
+
+DIALECTS.jdbc = jdbcDialect('"')
+
 export function getDialect(engine) {
   return DIALECTS[normalizeDatabaseEngine(engine)]
+}
+
+export function dialectOf(entry) {
+  if (normalizeDatabaseEngine(entry?.engine) === 'jdbc') {
+    return jdbcDialect(entry?.quoteString || '"')
+  }
+  return getDialect(entry?.engine)
 }
 
 export function qualifyTable(dialect, database, tableName) {

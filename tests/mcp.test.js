@@ -23,6 +23,7 @@ import {
   getMcpToolDefinitions,
   initMcp,
   isMcpToolName,
+  resolveMcpEndpointUrl,
   stopMcp
 } from '../src/main/services/extensions/mcp.js'
 import { buildMcpToolName, normalizeMcpServers, parseMcpToolName, splitCommandLine } from '../src/shared/mcp.js'
@@ -132,6 +133,18 @@ describe('MCP 名称与配置规范化', () => {
     expect(parseMcpToolName(name)).toEqual({ server: 'filesystem', tool: 'read_file' })
     expect(parseMcpToolName('file-ops')).toBeNull()
     expect(isMcpToolName(name)).toBe(true)
+  })
+
+  it('SSE endpoint 只接受与连接同源的地址', () => {
+    expect(resolveMcpEndpointUrl('/messages?id=1', 'https://mcp.example.com/sse')).toBe(
+      'https://mcp.example.com/messages?id=1'
+    )
+    expect(resolveMcpEndpointUrl('https://mcp.example.com/messages', 'https://mcp.example.com/sse')).toBe(
+      'https://mcp.example.com/messages'
+    )
+    expect(resolveMcpEndpointUrl('https://evil.example/messages', 'https://mcp.example.com/sse')).toBe('')
+    expect(resolveMcpEndpointUrl('//evil.example/messages', 'https://mcp.example.com/sse')).toBe('')
+    expect(resolveMcpEndpointUrl('ftp://mcp.example.com/messages', 'https://mcp.example.com/sse')).toBe('')
   })
 
   it('整行命令自动拆分为命令与参数', () => {

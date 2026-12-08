@@ -117,6 +117,13 @@ function getHandler(channel) {
   return entry[1]
 }
 
+function trustedEvent(extra = {}) {
+  return {
+    senderFrame: { url: 'file:///tmp/ntoolbox/out/renderer/index.html' },
+    ...extra
+  }
+}
+
 describe('IPC startup smoke test', () => {
   setupIPCHandlers()
 
@@ -127,13 +134,13 @@ describe('IPC startup smoke test', () => {
 
   it('wraps successful responses in the unified envelope', async () => {
     getPublicConfig.mockReturnValueOnce({ app: { base_path: '/tmp/custom' } })
-    const result = await getHandler(IPC_CHANNELS.getConfig)({})
+    const result = await getHandler(IPC_CHANNELS.getConfig)(trustedEvent())
     expect(result).toEqual({ __ipc: true, ok: true, data: { app: { base_path: '/tmp/custom' } } })
   })
 
   it('converts thrown errors into a logged failure envelope', async () => {
     chat.mockRejectedValueOnce(new Error('provider unavailable'))
-    const result = await getHandler(IPC_CHANNELS.chat)({}, [{ role: 'user', content: 'hi' }], {})
+    const result = await getHandler(IPC_CHANNELS.chat)(trustedEvent(), [{ role: 'user', content: 'hi' }], {})
     expect(result).toEqual({ __ipc: true, ok: false, error: 'provider unavailable' })
   })
 
@@ -147,7 +154,7 @@ describe('IPC startup smoke test', () => {
       close: vi.fn()
     }
     BrowserWindow.fromWebContents.mockReturnValue(win)
-    const event = { sender: {} }
+    const event = trustedEvent({ sender: {} })
 
     const minimize = await getHandler(IPC_CHANNELS.windowMinimize)(event)
     expect(minimize).toEqual({ __ipc: true, ok: true, data: true })
@@ -182,7 +189,7 @@ describe('IPC startup smoke test', () => {
     getMainWindow.mockReturnValue(mainWindow)
     getSettingsWindow.mockReturnValue(settingsWindow)
 
-    const result = await getHandler(IPC_CHANNELS.returnToApp)({})
+    const result = await getHandler(IPC_CHANNELS.returnToApp)(trustedEvent())
     expect(result).toEqual({ __ipc: true, ok: true, data: true })
     expect(mainWindow.restore).toHaveBeenCalled()
     expect(mainWindow.show).toHaveBeenCalled()
@@ -202,8 +209,15 @@ describe('IPC startup smoke test', () => {
     getMainWindow.mockReturnValue(mainWindow)
     getSettingsWindow.mockReturnValue(null)
 
-    const result = await getHandler(IPC_CHANNELS.returnToApp)({ sender: webContents })
+    const result = await getHandler(IPC_CHANNELS.returnToApp)(trustedEvent({ sender: webContents }))
     expect(result).toEqual({ __ipc: true, ok: true, data: true })
     expect(webContents.send).toHaveBeenCalledWith('navigate-to', '/')
+  })
+
+  it('rejects IPC calls from untrusted frames', async () => {
+    const result = await getHandler(IPC_CHANNELS.getConfig)({
+      senderFrame: { url: 'https://evil.example/renderer/index.html' }
+    })
+    expect(result).toEqual({ __ipc: true, ok: false, error: 'IPC sender is not trusted' })
   })
 })

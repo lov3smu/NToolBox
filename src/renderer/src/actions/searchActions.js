@@ -27,10 +27,18 @@ export const ACTION_GROUP_LABELS = Object.freeze({
   tool: '工具',
   split: '分屏',
   resource: '资源',
+  message: '消息',
+  snippet: '片段',
+  notification: '通知',
   command: '命令',
   settings: '设置',
   plugin: '插件',
   recent: '最近动作'
+})
+
+const SNIPPET_KIND_LABELS = Object.freeze({
+  staging: '暂存架',
+  'clipboard-snippet': '剪贴板片段'
 })
 
 const THEME_CHOICES = [
@@ -64,6 +72,11 @@ export function buildSearchActions({
   clipboardEntries = [],
   recentDocs = [],
   dbSnippets = [],
+  recipes = [],
+  sessions = [],
+  messages = [],
+  snippets = [],
+  notifications = [],
   searchQuery = ''
 }) {
   const { showSuccess, showError, showInfo } = useToast()
@@ -165,6 +178,7 @@ export function buildSearchActions({
         }))
     : []
 
+  const trimmedQuery = String(searchQuery || '').trim()
   const resourceActions = [
     ...(Array.isArray(templates) ? templates : []).map((template) => ({
       id: `template:${template.id}`,
@@ -239,6 +253,79 @@ export function buildSearchActions({
       keywords: ['markdown 文档 document', doc.name, doc.path].filter(Boolean).join(' '),
       run: () => navigate(`/markdown-editor?doc=${encodeURIComponent(doc.path)}`)
     })),
+    ...(Array.isArray(recipes) ? recipes : []).map((recipe) => ({
+      id: `recipe:${recipe.id}`,
+      group: 'resource',
+      categoryLabel: 'Recipe',
+      title: recipe.name || t('未命名 Recipe'),
+      subtitle: t('{p0} 个步骤', { p0: recipe.steps.length }),
+      icon: iconSvg('shuffle'),
+      keywords: ['recipe 链 流程', recipe.name].filter(Boolean).join(' '),
+      run: () => navigate(`/recipes?recipe=${encodeURIComponent(recipe.id)}`)
+    })),
+    ...(Array.isArray(sessions) ? sessions : []).map((session) => ({
+      id: `session:${session.id}`,
+      group: 'resource',
+      categoryLabel: '会话',
+      title: session.title || t('新会话'),
+      subtitle: [session.workspace, session.model].filter(Boolean).join(' · '),
+      icon: iconSvg('message-square'),
+      keywords: ['会话 session chat', session.title, session.workspace, session.model].filter(Boolean).join(' '),
+      run: () => navigate(`/chat?session=${encodeURIComponent(session.id)}`)
+    })),
+    ...(Array.isArray(messages) ? messages : []).map((item) => {
+      const excerpt = String(item.snippet || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      return {
+        id: `message:${item.sessionId}`,
+        group: 'message',
+        categoryLabel: '消息',
+        title: excerpt.slice(0, 80) || item.title || t('会话消息'),
+        subtitle: [item.title, item.workspace].filter(Boolean).join(' · '),
+        icon: iconSvg('message-square'),
+        keywords: ['消息 message chat', item.title, item.workspace, item.snippet].filter(Boolean).join(' '),
+        run: () =>
+          navigate(
+            trimmedQuery
+              ? `/chat?session=${encodeURIComponent(item.sessionId)}&search=${encodeURIComponent(trimmedQuery)}`
+              : `/chat?session=${encodeURIComponent(item.sessionId)}`
+          )
+      }
+    }),
+    ...(Array.isArray(snippets) ? snippets : []).map((snippet) => {
+      const kindLabel = SNIPPET_KIND_LABELS[snippet.kind] || '片段'
+      const preview = String(snippet.text || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      return {
+        id: `snippet:${snippet.kind}:${snippet.id}`,
+        group: 'snippet',
+        categoryLabel: '片段',
+        title: snippet.title || preview.slice(0, 60) || t('片段'),
+        subtitle: `${t(kindLabel)} · ${preview.slice(0, 80)}`,
+        icon: iconSvg(snippet.kind === 'staging' ? 'archive' : 'bookmark'),
+        keywords: ['片段 snippet', kindLabel, snippet.title, snippet.text].filter(Boolean).join(' '),
+        run: () => copyResourceText(snippet.text)
+      }
+    }),
+    ...(Array.isArray(notifications) ? notifications : []).map((notification) => ({
+      id: `notification:${notification.id}`,
+      group: 'notification',
+      categoryLabel: '通知',
+      title: notification.title || String(notification.body || '').slice(0, 60) || t('通知'),
+      subtitle: String(notification.body || '')
+        .replace(/\s+/g, ' ')
+        .slice(0, 100),
+      icon: iconSvg('bell'),
+      keywords: ['通知 notification', notification.kind, notification.title, notification.body]
+        .filter(Boolean)
+        .join(' '),
+      run: () => {
+        if (notification.target) navigate(notification.target)
+        else showInfo(notification.body || notification.title || t('通知'))
+      }
+    })),
     ...(Array.isArray(dbSnippets) ? dbSnippets : []).map((snippet) => ({
       id: `sql-snippet:${snippet.id}`,
       group: 'resource',
@@ -261,7 +348,6 @@ export function buildSearchActions({
     run: () => navigate({ path: SETTINGS_PATH, query: { tab: tab.id } })
   }))
 
-  const trimmedQuery = String(searchQuery || '').trim()
   if (trimmedQuery.length >= 2) {
     settingsActions.push({
       id: `settings:search:${trimmedQuery}`,

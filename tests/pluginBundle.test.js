@@ -22,8 +22,10 @@ describe('插件包 manifest', () => {
     expect(manifest).toEqual({
       name: 'office-pack',
       version: '1.2.0',
+      apiVersion: 1,
       description: '办公插件',
       author: 'tester',
+      permissions: ['skills', 'connectors'],
       skills: ['skills/excel', 'skills/doc'],
       connectors: [
         {
@@ -171,5 +173,31 @@ describe('插件包 manifest', () => {
         ]
       }).error
     ).toContain('模板 ID 重复')
+  })
+
+  it('默认插件 API 版本并按内容派生权限', () => {
+    const { manifest } = normalizePluginManifest({
+      name: 'legacy-pack',
+      commands: [{ id: 'open', title: '打开', action: 'navigate', target: '/json-parser' }],
+      templates: [{ id: 'note', name: '备注', content: 'x' }]
+    })
+    expect(manifest.apiVersion).toBe(1)
+    expect(manifest.permissions).toEqual(['commands', 'templates'])
+  })
+
+  it('校验 apiVersion 与显式 permissions', () => {
+    const base = {
+      name: 'perm-pack',
+      commands: [{ id: 'open', title: '打开', action: 'navigate', target: '/json-parser' }]
+    }
+    const declared = normalizePluginManifest({ ...base, apiVersion: '1', permissions: ['commands'] })
+    expect(declared.manifest.apiVersion).toBe(1)
+    expect(declared.manifest.permissions).toEqual(['commands'])
+    expect(normalizePluginManifest({ ...base, permissions: [] }).error).toContain('permissions')
+    expect(normalizePluginManifest({ ...base, permissions: ['commands', 'root'] }).error).toContain('未知的插件权限')
+    expect(normalizePluginManifest({ ...base, permissions: 'commands' }).error).toContain('必须是数组')
+    expect(normalizePluginManifest({ ...base, apiVersion: 2 }).error).toContain('仅支持')
+    expect(normalizePluginManifest({ ...base, apiVersion: 'v1' }).error).toContain('apiVersion')
+    expect(normalizePluginManifest({ ...base, apiVersion: 0 }).error).toContain('apiVersion')
   })
 })

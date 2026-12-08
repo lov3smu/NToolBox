@@ -35,9 +35,11 @@ import {
   AI_RETRY_BASE_DELAY_MIN,
   MCP_GRANT_PATTERN,
   SCENARIO_MODEL_KEYS,
+  TOOL_LOADING_MODES,
   TOOL_POLICIES,
   normalizeMcpToolGrants,
   normalizeToolAllowlist,
+  normalizeToolGrants,
   parseScenarioModel
 } from '../../shared/aiBehavior.js'
 import {
@@ -564,6 +566,9 @@ function validateAi(ai) {
   if (ai.agent?.tool_policy !== undefined && !TOOL_POLICIES.includes(ai.agent.tool_policy)) {
     return t('ai.agent.tool_policy 值不合法')
   }
+  if (ai.agent?.tool_loading !== undefined && !TOOL_LOADING_MODES.includes(ai.agent.tool_loading)) {
+    return t('ai.agent.tool_loading 值不合法')
+  }
   if (ai.agent?.tool_allowlist !== undefined) {
     const allowlist = ai.agent.tool_allowlist
     if (!Array.isArray(allowlist)) return t('ai.agent.tool_allowlist 必须是数组')
@@ -584,6 +589,13 @@ function validateAi(ai) {
     }
     if (normalizeMcpToolGrants(grants).length !== grants.length) {
       return t('ai.agent.mcp_tool_grants 中存在重复或无效的授权项')
+    }
+  }
+  if (ai.agent?.tool_grants !== undefined) {
+    const grants = ai.agent.tool_grants
+    if (!Array.isArray(grants)) return t('ai.agent.tool_grants 必须是数组')
+    if (normalizeToolGrants(grants).length !== grants.length) {
+      return t('ai.agent.tool_grants 中存在重复或无效的授权项')
     }
   }
   return null

@@ -14,9 +14,16 @@ function createInvoker({ name, channel, fallback }) {
       return result ?? fallback
     } catch (error) {
       logError(`ipc ${channel}`, error)
+      lastIpcError = error?.message || String(error)
       return fallback
     }
   }
+}
+
+let lastIpcError = ''
+
+export function getLastIpcError() {
+  return lastIpcError
 }
 
 function createSubscriber({ name }) {
@@ -36,8 +43,10 @@ for (const listener of IPC_LISTENERS) {
 export const {
   getConfig,
   getPackageInfo,
+  credentialsOverview,
   saveConfig,
   patchConfig,
+  configLastError,
   generateScript,
   openFile,
   openFolder,
@@ -87,6 +96,7 @@ export const {
   copyRichText,
   clipboardHistory,
   clipboardReadText,
+  clipboardWriteSensitive,
   clipboardCopy,
   clipboardRemove,
   clipboardTogglePin,
@@ -96,6 +106,14 @@ export const {
   scheduledTasksSave,
   scheduledTasksDelete,
   scheduledTasksRun,
+  automationList,
+  automationSaveRule,
+  automationDeleteRule,
+  automationClearRuns,
+  teamShareExport,
+  teamSharePreview,
+  teamShareApply,
+  recipeRun,
   notificationsList,
   notificationsUnread,
   notificationsMarkRead,
@@ -104,6 +122,8 @@ export const {
   chat,
   chatStream,
   cancelChatStream,
+  chatSteer,
+  chatPauseStream,
   isChatStreamActive,
   respondChatApproval,
   rollbackChatRun,
@@ -115,13 +135,19 @@ export const {
   runTraceStats,
   readRunTrace,
   exportRunTrace,
+  evaluateRunTrace,
+  importRunTraceEval,
   compressChatContext,
   agentToolResult,
-  chatLoadSessions,
+  chatSessionMetas,
   chatSessionSummaries,
+  chatSearchMessages,
+  chatExportMarkdown,
+  aiDetectLocalModels,
   chatImportSessions,
   chatSaveSession,
   chatDeleteSession,
+  chatClearMessages,
   chatMessagePage,
   workspaceInfo,
   workspaceOpen,
@@ -142,10 +168,12 @@ export const {
   getAiApiKey,
   getAiProviders,
   getAiBudgetStatus,
+  getAiCostReport,
   getProviderModels,
   dbTestConnection,
   dbCreateConnection,
   dbSelectSqliteFile,
+  dbSelectJdbcDriverFiles,
   dbCloseConnection,
   dbCloseAllConnections,
   dbExecuteQuery,
@@ -214,10 +242,15 @@ export const {
   emailTemplateSaveDraft,
   draftList,
   draftSave,
+  userSnippetsLoad,
+  userSnippetsSave,
   draftRemove,
   draftImport,
   mdOpenDocument,
+  mdOpenDirectory,
+  mdListDirectory,
   mdListRecents,
+  mdClearRecents,
   mdReadDocument,
   mdSaveDocument,
   mdSaveDocumentAs,
@@ -292,10 +325,20 @@ export const {
   mcpAudit,
   mcpAuditClear,
   mcpRegistryServers,
+  mcpServerStatus,
   networkTest,
   httpRequest,
+  httpStateLoad,
+  httpStateSave,
+  httpHistorySave,
   systemPorts,
   systemSslCheck,
+  storageStats,
+  storageVacuum,
+  diagnosticsExport,
+  appBackupCreate,
+  appBackupInspect,
+  appBackupRestore,
   extensionsMarket,
   extensionsInstall,
   extensionsInstallFromFolder,
@@ -316,6 +359,7 @@ export const {
   onChatStreamChunk,
   onChatStreamEnd,
   onChatApprovalRequest,
+  onChatApprovalResolved,
   onNavigateTo,
   onSettingsTab,
   onShowAbout,
@@ -324,7 +368,8 @@ export const {
   onWindowMaximized,
   onWindowFullscreen,
   onClipboardChanged,
-  onNotificationCreated
+  onNotificationCreated,
+  onChatSessionsCleared
 } = generated
 
 export function getPathForFile(file) {

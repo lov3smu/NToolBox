@@ -1,6 +1,7 @@
 import { t } from '../i18n.js'
 import { recordDbOperation } from './dbAuditLog.js'
-import { splitSqlStatementRanges } from '../../../shared/sqlStatements.js'
+import { isWriteSqlStatement, maskSqlForAnalysis, redactSqlLiterals } from '../../../shared/sqlStatements.js'
+import { capResultRows } from '../../../shared/databaseClient.js'
 import { getDialect } from './engines/dialect.js'
 
 export const DEFAULT_LIMIT = 1000
@@ -35,8 +36,6 @@ export function quoteTable(database, tableName) {
 }
 
 export const READONLY_BLOCK_MESSAGE = t('只读连接不允许执行写操作，请在连接设置中关闭只读模式')
-const WRITE_STATEMENT_PATTERN =
-  /^\s*(insert|update|delete|replace|create|alter|drop|truncate|rename|grant|revoke|load\s+(?:data|xml)|lock\s+tables?|unlock\s+tables?|optimize|repair|analyze|flush|kill|call)\b/i
 
 function stripSqlLeadingComments(sql) {
   return String(sql || '').replace(/^(?:\/\*[\s\S]*?\*\/|--[^\n]*(?:\n|$)|#[^\n]*(?:\n|$)|\s)+/g, '')
@@ -48,9 +47,7 @@ function sqlVerb(sql) {
 }
 
 function hasWriteStatement(sql) {
-  return String(sql || '')
-    .split(';')
-    .some((statement) => WRITE_STATEMENT_PATTERN.test(stripSqlLeadingComments(statement)))
+  return isWriteSqlStatement(sql)
 }
 
 export function auditWrite(
@@ -87,15 +84,9 @@ export function auditSqlResult(name, database, sql, result, duration, source) {
   return result
 }
 
-export function readOnlyBlock(entry, sql, { multiple = false } = {}) {
+export function readOnlyBlock(entry, sql) {
   if (!entry?.config?.readOnly) return null
-  const statements = multiple ? splitSqlStatementRanges(String(sql || '')).map((statement) => statement.text) : [sql]
-  for (const statement of statements) {
-    if (WRITE_STATEMENT_PATTERN.test(stripSqlLeadingComments(statement))) {
-      return READONLY_BLOCK_MESSAGE
-    }
-  }
-  return null
+  return isWriteSqlStatement(sql) ? READONLY_BLOCK_MESSAGE : null
 }
 
 function toQueryTimeout(seconds) {
@@ -118,7 +109,9 @@ function normalizeFields(fields = []) {
 
 export function addLimitToQuery(sql, limit) {
   const trimmed = sql.trim().replace(/;\s*$/, '')
-  if (!/^\s*SELECT\b/i.test(trimmed) || /\bLIMIT\b/i.test(trimmed)) {
+  // 只分析去掉字符串/注释后的 SQL，避免把字面量里的 LIMIT 误认为已有上限
+  const masked = maskSqlForAnalysis(trimmed)
+  if (!/^\s*SELECT\b/i.test(masked) || /\bLIMIT\b/i.test(masked)) {
     return trimmed
   }
   return `${trimmed} LIMIT ${limit}`
@@ -126,13 +119,15 @@ export function addLimitToQuery(sql, limit) {
 
 export function normalizeResult(rows, fields, duration) {
   if (Array.isArray(rows)) {
+    const capped = capResultRows(rows)
     return {
       success: true,
-      rows,
+      rows: capped.rows,
       fields: normalizeFields(fields),
       duration,
-      rowCount: rows.length,
-      isSelect: true
+      rowCount: capped.rows.length,
+      isSelect: true,
+      ...(capped.truncated ? { truncated: true, fetchedRows: capped.fetchedRows } : {})
     }
   }
 
@@ -153,9 +148,9 @@ export function normalizeResult(rows, fields, duration) {
 export function toErrorResult(error, fallbackMessage) {
   return {
     success: false,
-    error: error.message || fallbackMessage,
+    error: redactSqlLiterals(error.message || fallbackMessage),
     code: error.code,
-    sql: error.sql,
+    sql: typeof error.sql === 'string' ? redactSqlLiterals(error.sql) : undefined,
     position: error.position,
     errno: error.errno,
     sqlState: error.sqlState

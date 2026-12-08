@@ -67,6 +67,14 @@ export function maskConfigForRenderer(config) {
       keys: maskAiApiKeys(config.ai?.keys)
     },
     image_hosting: maskImageHostSettings(config.image_hosting),
+    network: config.network
+      ? {
+          ...config.network,
+          proxy: config.network.proxy
+            ? { ...config.network.proxy, url: maskProxyUrl(config.network.proxy.url) }
+            : config.network.proxy
+        }
+      : config.network,
     extensions: {
       ...config.extensions,
       mcp_servers: maskMcpServers(config.extensions?.mcp_servers)
@@ -121,6 +129,39 @@ export function restoreMaskedMcpServers(input, stored) {
     }
     return server
   })
+}
+
+function parseProxyUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    return new URL(value.trim())
+  } catch {
+    return null
+  }
+}
+
+export function proxyUrlHasCredentials(value) {
+  const url = parseProxyUrl(value)
+  return Boolean(url && (url.username || url.password))
+}
+
+export function maskProxyUrl(value) {
+  const url = parseProxyUrl(value)
+  if (!url || (!url.username && !url.password)) return value
+  if (url.password) url.password = SECRET_MASK
+  else url.username = SECRET_MASK
+  return url.toString()
+}
+
+export function restoreMaskedProxyUrl(input, stored) {
+  if (typeof input !== 'string' || !input.includes(SECRET_MASK)) return input
+  const incoming = parseProxyUrl(input)
+  if (!incoming) return input
+  const previous = parseProxyUrl(stored)
+  const sameTarget = Boolean(previous && previous.protocol === incoming.protocol && previous.host === incoming.host)
+  if (incoming.password === SECRET_MASK) incoming.password = sameTarget ? previous.password : ''
+  if (incoming.username === SECRET_MASK) incoming.username = sameTarget ? previous.username : ''
+  return incoming.toString()
 }
 
 export function transformImageHostSecrets(settings, transform) {

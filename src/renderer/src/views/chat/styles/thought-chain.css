@@ -1,0 +1,268 @@
+/* Thought chain */
+.thought-chain {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface-muted) 55%, var(--surface)));
+  overflow: hidden;
+  transition: border-color var(--motion-fast) var(--motion-ease);
+}
+
+.thought-chain.streaming {
+  border-color: color-mix(in srgb, var(--accent-color) 34%, var(--border-color));
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.06);
+}
+
+/* 工具链结束后折叠态虚化，展开时恢复完整对比度 */
+.thought-chain.is-done:not(.is-open) {
+  opacity: 0.62;
+}
+
+.thought-chain.is-done:not(.is-open):hover {
+  opacity: 0.88;
+}
+
+.thought-chain-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.thought-chain-head:hover {
+  background: var(--surface-hover);
+}
+
+.thought-chain-icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-color);
+}
+
+.thought-chain-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.thought-chain-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.thought-chain-title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.thought-chain-summary {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thought-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-color);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+
+.thought-live span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  animation: thinking-breathe var(--motion-pulse) ease-in-out infinite;
+}
+
+.thought-chain-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.thought-chain-chevron.expanded {
+  transform: none;
+}
+
+.thought-chain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-top: 1px solid var(--border-color);
+  background: var(--surface);
+}
+
+.thought-chain-body .agent-plan {
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.chain-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chain-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.chain-section-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.chain-section-dot.think {
+  background: var(--accent-color);
+}
+
+.chain-section-dot.run {
+  background: var(--success-color);
+}
+
+.chain-section-live {
+  margin-left: auto;
+  color: var(--accent-color);
+  font-weight: 500;
+}
+
+.chain-section-meta {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.thought-chain-body .thinking-content {
+  padding: 9px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  font-size: calc(12.5px * var(--font-scale));
+  line-height: 1.72;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.thought-chain-body .agent-steps-list {
+  padding: 0;
+  border-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.thought-chain-body .agent-step {
+  padding: 0 2px;
+}
+
+.steps-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin: 2px 2px 6px;
+  padding: 4px 9px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+
+.steps-more:hover {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.steps-more-chevron {
+  flex-shrink: 0;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.steps-more-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+.clamp-toggle {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-color);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.clamp-toggle:hover {
+  text-decoration: underline;
+}
+
+.message-bubble .clamp-toggle {
+  display: inline-block;
+  margin-top: 6px;
+}
+
+.thought-chain-body .thinking-content.is-clamped {
+  position: relative;
+  max-height: 132px;
+  overflow: hidden;
+}
+
+.thought-chain-body .thinking-content.is-clamped::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 48px;
+  background: linear-gradient(180deg, transparent, var(--surface-muted));
+  pointer-events: none;
+}
+
+.thought-chain-body .agent-reflections {
+  margin: 0;
+}

@@ -76,6 +76,41 @@ export function isToolAllowedByList(allowlist, name) {
   return list.includes(name)
 }
 
+export const TOOL_LOADING_MODE_OPTIONS = Object.freeze([
+  {
+    value: 'core',
+    label: '按需加载（默认）',
+    hint: '只内置核心工具，其余工具与连接器按检索结果逐轮加载，减少上下文占用',
+    icon: 'layers'
+  },
+  {
+    value: 'all',
+    label: '全部加载',
+    hint: '每轮请求都携带全部工具定义，兼容性最好但占用更多上下文',
+    icon: 'list'
+  }
+])
+
+export const TOOL_LOADING_MODES = TOOL_LOADING_MODE_OPTIONS.map((option) => option.value)
+export const TOOL_LOADING_DEFAULT = 'core'
+
+// 按需加载模式下每轮都会携带的核心工具
+export const CORE_TOOL_NAMES = Object.freeze([
+  'db-connect',
+  'db-query',
+  'db-schema',
+  'file-ops',
+  'memory',
+  'result-read',
+  'toolbox',
+  'tool-search'
+])
+
+export function normalizeToolLoading(value, fallback = TOOL_LOADING_DEFAULT) {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  return TOOL_LOADING_MODES.includes(raw) ? raw : fallback
+}
+
 export const MCP_GRANT_PATTERN = /^mcp:[^:]+:.+$/
 
 export function normalizeMcpToolGrants(value) {
@@ -85,6 +120,22 @@ export function normalizeMcpToolGrants(value) {
   for (const item of value) {
     const key = typeof item === 'string' ? item.trim() : ''
     if (!MCP_GRANT_PATTERN.test(key) || seen.has(key)) continue
+    seen.add(key)
+    result.push(key)
+    if (result.length >= AI_TOOL_ALLOWLIST_MAX) break
+  }
+  return result
+}
+
+// run-command 始终逐次确认，不进入长期授权
+export function normalizeToolGrants(value) {
+  if (!Array.isArray(value)) return []
+  const seen = new Set()
+  const result = []
+  for (const item of value) {
+    const key = typeof item === 'string' ? item.trim() : ''
+    if (!key || key.length > 200 || key.startsWith('mcp:') || key.startsWith('run-command')) continue
+    if (seen.has(key)) continue
     seen.add(key)
     result.push(key)
     if (result.length >= AI_TOOL_ALLOWLIST_MAX) break

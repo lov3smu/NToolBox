@@ -10,7 +10,7 @@
           <span class="setting-row-desc">{{ t('界面显示语言，切换后立即生效') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="language" :options="languageOptions" :placeholder="t('选择语言')" />
+          <AppSelect v-model="language" :options="languageOptions" :placeholder="t('选择语言')" />
         </div>
       </div>
     </div>
@@ -36,7 +36,7 @@
           <span class="setting-row-desc">{{ t('应用运行期间按此间隔自动检查新版本') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="updateCheckInterval"
             :options="updateCheckIntervalOptions"
             :disabled="!autoUpdate"
@@ -59,7 +59,7 @@
           <span class="setting-row-desc">{{ t('点击关闭按钮时默认执行的窗口操作') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="closeAction" :options="closeActionOptions" :placeholder="t('选择关闭行为')" />
+          <AppSelect v-model="closeAction" :options="closeActionOptions" :placeholder="t('选择关闭行为')" />
         </div>
       </div>
       <div class="setting-row">
@@ -68,7 +68,7 @@
           <span class="setting-row-desc">{{ t('控制写入日志文件的详细程度，排查问题时可用调试级别') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="logLevel" :options="logLevelOptions" :placeholder="t('选择日志级别')" />
+          <AppSelect v-model="logLevel" :options="logLevelOptions" :placeholder="t('选择日志级别')" />
         </div>
       </div>
     </div>
@@ -85,7 +85,7 @@
           <span class="setting-row-desc">{{ t(item.hint) }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="notifications[item.key]"
             :options="notificationChannelOptions"
             :placeholder="t('选择通知方式')"
@@ -117,12 +117,35 @@
           <span class="setting-row-desc">{{ t('超出后自动清理最早的记录，置顶记录不受影响') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="clipboardMaxEntriesModel"
             :options="clipboardLimitOptions"
             :disabled="!clipboardPersist"
             :placeholder="t('选择条数')"
           />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('凭据概览') }}</h3>
+      <span class="setting-section-desc">
+        {{ t('集中查看本机保存的敏感凭据状态；凭据值不会在此显示，均以加密形式存储') }}
+      </span>
+    </div>
+    <div class="setting-section-body">
+      <div v-for="group in credentialGroups" :key="group.id" class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ group.label }}</span>
+          <span class="setting-row-desc">{{ group.desc }}</span>
+        </div>
+        <div class="setting-row-control credential-control">
+          <span :class="['credential-count', { empty: !group.count }]" :title="group.itemNames">
+            {{ group.count ? t('{p0} 项', { p0: group.count }) : t('未配置') }}
+          </span>
+          <AppButton size="sm" @click="openCredentialGroup(group)">{{ t('管理') }}</AppButton>
         </div>
       </div>
     </div>
@@ -147,6 +170,12 @@
               </template>
             </template>
             <template v-else>{{ t('未启用，所有设置由本机管理') }}</template>
+          </span>
+          <span
+            v-if="managedProfileInfo.active && managedProfileInfo.signature === 'missing'"
+            class="setting-row-desc managed-profile-signature-warning"
+          >
+            {{ t('该配置未签名，已按兼容模式应用；建议团队启用签名后再分发') }}
           </span>
         </div>
         <div class="setting-row-control">
@@ -229,6 +258,44 @@
           <AppButton :disabled="configTransferBusy" @click="pickSettingsConfigImport">
             {{ t('导入') }}
           </AppButton>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('团队共享') }}</h3>
+      <span class="setting-section-desc">
+        {{ t('在团队间共享 Recipe、SQL 模板、邮件模板与知识库来源；导出文件不包含密钥、数据库连接与 MCP 凭据') }}
+      </span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('导出团队资源') }}</span>
+          <span class="setting-row-desc">{{
+            t('将本机的 Recipe、SQL 模板、邮件模板与知识库来源打包为 JSON 文件')
+          }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppButton :disabled="teamShareBusy" @click="exportTeamShareBundle">{{ t('导出') }}</AppButton>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('导入团队资源') }}</span>
+          <span class="setting-row-desc">{{
+            t('选择文件后先预览新增与重复项，确认后再合并；知识库路径不存在时忽略')
+          }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppButton :disabled="teamShareBusy" @click="previewTeamShareBundle">{{ t('导入') }}</AppButton>
+        </div>
+      </div>
+      <div v-if="teamShareStatus" class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-desc">{{ teamShareStatus }}</span>
         </div>
       </div>
     </div>
@@ -382,6 +449,17 @@
   />
 
   <MessageDialog
+    :visible="teamPreviewVisible"
+    size="lg"
+    type="confirm"
+    :title="t('导入团队资源预览')"
+    :message="teamPreviewMessage"
+    @confirm="applyTeamSharePreview"
+    @cancel="teamPreviewVisible = false"
+    @close="teamPreviewVisible = false"
+  />
+
+  <MessageDialog
     :visible="managedProfileConfirm.visible"
     type="confirm"
     :title="managedProfileConfirm.mode === 'clear' ? t('取消团队托管') : t('应用团队托管配置')"
@@ -393,18 +471,16 @@
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
+import { AppButton, AppInput, AppSwitch, AppCheckbox, AppSelect, MessageDialog } from '@/components'
 import { formatDateTime } from '@/utils/format'
-import AppInput from '@/components/AppInput.vue'
-import AppSwitch from '@/components/AppSwitch.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
+import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/api'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {
+  activeTab,
   autoStart,
   autoUpdate,
   cancelManagedProfileConfirm,
@@ -448,6 +524,7 @@ const {
   runSyncNow,
   saveSyncDeviceName,
   saveSyncPassphrase,
+  selectTab,
   setSyncAutoSyncEnabled,
   stopSync,
   syncBusy,
@@ -464,6 +541,73 @@ const {
   updateCheckInterval,
   updateCheckIntervalOptions
 } = inject(SETTINGS_CONTEXT)
+
+const router = useRouter()
+
+const CREDENTIAL_GROUP_META = {
+  ai: { label: 'AI 服务商密钥', desc: '模型服务商的 API Key，可在「模型」中修改', tab: 'api' },
+  'image-hosting': {
+    label: '图床上传凭据',
+    desc: '图床 Token、密码等，可在「图床配置」中修改',
+    tab: 'image-hosting'
+  },
+  proxy: { label: '网络代理凭据', desc: '代理地址中的用户名与密码，可在「网络」中修改', tab: 'network' },
+  mcp: { label: 'MCP 连接器凭据', desc: '连接器 env 与 headers 中的敏感值，可在「扩展管理」中维护', tab: 'extensions' },
+  database: {
+    label: '数据库连接密码',
+    desc: '随连接保存的密码，可在数据库页面的连接设置中修改',
+    route: '/database'
+  },
+  http: {
+    label: 'HTTP 环境变量',
+    desc: '环境变量中的 Token、密钥等敏感值，可在 HTTP 客户端的环境管理中修改',
+    route: '/http-client'
+  },
+  scheduled: {
+    label: '计划任务凭据',
+    desc: '计划任务请求头与地址中的敏感值，可在计划任务页面中修改',
+    route: '/scheduled-tasks'
+  }
+}
+
+const credentialOverview = ref({ total: 0, groups: [] })
+
+const credentialGroups = computed(() =>
+  credentialOverview.value.groups.map((group) => {
+    const meta = CREDENTIAL_GROUP_META[group.id]
+    const items = Array.isArray(group.items) ? group.items : []
+    return {
+      id: group.id,
+      count: items.length,
+      itemNames: items
+        .map((item) => item.name)
+        .filter(Boolean)
+        .join(t('、')),
+      label: meta?.label ? t(meta.label) : group.id,
+      desc: meta?.desc ? t(meta.desc) : '',
+      tab: meta?.tab || '',
+      route: meta?.route || ''
+    }
+  })
+)
+
+async function loadCredentialOverview() {
+  const overview = await credentialsOverview()
+  if (overview && Array.isArray(overview.groups)) credentialOverview.value = overview
+}
+
+function openCredentialGroup(group) {
+  if (group.route) {
+    void router.push(group.route)
+    return
+  }
+  if (group.tab) selectTab(group.tab)
+}
+
+onMounted(loadCredentialOverview)
+watch(activeTab, (tab) => {
+  if (tab === 'general') void loadCredentialOverview()
+})
 
 const syncSummary = computed(() => {
   const info = syncInfo.value
@@ -483,4 +627,102 @@ const syncSummary = computed(() => {
   }
   return parts.join(' · ')
 })
+
+const teamShareBusy = ref(false)
+const teamShareStatus = ref('')
+const teamPreview = ref(null)
+const teamPreviewVisible = ref(false)
+
+const teamPreviewMessage = computed(() => {
+  const result = teamPreview.value
+  if (!result) return ''
+  const preview = result.preview || {}
+  const recipes = preview.recipes || {}
+  const sql = preview.sqlTemplates || {}
+  const email = preview.emailTemplates || {}
+  const knowledge = preview.knowledge || {}
+  const lines = [t('文件：{p0}', { p0: result.fileName || '' })]
+  lines.push(
+    t('Recipe：新增 {p0} 个 · 跳过重复 {p1} 个', { p0: recipes.newCount || 0, p1: recipes.duplicateCount || 0 })
+  )
+  lines.push(t('SQL 模板：新增 {p0} 个 · 跳过相似 {p1} 个', { p0: sql.newCount || 0, p1: sql.duplicateCount || 0 }))
+  if (sql.invalidCount) lines.push(t('SQL 模板中有 {p0} 个无法解析，将被忽略', { p0: sql.invalidCount }))
+  lines.push(
+    t('邮件模板：新增 {p0} 个 · 跳过重复 {p1} 个', {
+      p0: email.newCount || 0,
+      p1: email.duplicateCount || 0
+    })
+  )
+  lines.push(
+    t('知识库来源：新增 {p0} 个 · 已存在 {p1} 个 · 路径不存在 {p2} 个', {
+      p0: knowledge.newCount || 0,
+      p1: knowledge.duplicateCount || 0,
+      p2: knowledge.missingCount || 0
+    })
+  )
+  lines.push(t('导入后合并到当前配置，不会覆盖已有条目。'))
+  return lines.join('\n')
+})
+
+async function exportTeamShareBundle() {
+  if (teamShareBusy.value) return
+  teamShareBusy.value = true
+  const result = await teamShareExport()
+  teamShareBusy.value = false
+  if (result?.canceled) return
+  if (!result?.success) {
+    teamShareStatus.value = result?.error || t('导出团队资源失败')
+    return
+  }
+  const counts = result.counts || {}
+  teamShareStatus.value = t('已导出 {p0} 个 Recipe、{p1} 个 SQL 模板、{p2} 个邮件模板、{p3} 个知识库来源', {
+    p0: counts.recipes || 0,
+    p1: counts.sqlTemplates || 0,
+    p2: counts.emailTemplates || 0,
+    p3: counts.knowledge || 0
+  })
+}
+
+async function previewTeamShareBundle() {
+  if (teamShareBusy.value) return
+  teamShareBusy.value = true
+  const result = await teamSharePreview()
+  teamShareBusy.value = false
+  if (result?.canceled) return
+  if (!result?.success) {
+    teamShareStatus.value = result?.error || t('导入团队资源失败')
+    return
+  }
+  teamPreview.value = result
+  teamPreviewVisible.value = true
+}
+
+async function applyTeamSharePreview() {
+  const token = teamPreview.value?.token
+  teamPreviewVisible.value = false
+  if (!token || teamShareBusy.value) return
+  teamShareBusy.value = true
+  const result = await teamShareApply({ token })
+  teamShareBusy.value = false
+  teamPreview.value = null
+  if (!result?.success) {
+    teamShareStatus.value = result?.error || t('导入团队资源失败')
+    return
+  }
+  const summary = result.summary || {}
+  const recipes = summary.recipes || {}
+  const sql = summary.sqlTemplates || {}
+  const email = summary.emailTemplates || {}
+  const knowledge = summary.knowledge || {}
+  const skipped = (recipes.skipped || 0) + (sql.skipped || 0) + (email.skipped || 0) + (knowledge.skipped || 0)
+  let text = t('导入完成：Recipe {p0}、SQL 模板 {p1}、邮件模板 {p2}、知识库来源 {p3}', {
+    p0: recipes.imported || 0,
+    p1: sql.imported || 0,
+    p2: email.imported || 0,
+    p3: knowledge.imported || 0
+  })
+  if (skipped) text += t(' · 跳过 {p0} 个重复项', { p0: skipped })
+  if (knowledge.missing) text += t(' · {p0} 个知识库路径不存在', { p0: knowledge.missing })
+  teamShareStatus.value = text
+}
 </script>

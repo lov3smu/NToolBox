@@ -1,12 +1,53 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRenderer, defineComponent, h, ref } from 'vue'
 import { useChatSessions } from '@/composables/useChatSessions'
 import { useChatStream } from '@/composables/useChatStream'
+
+// 组合式函数内部的 onUnmounted 需要活跃组件实例：用无 DOM 渲染器挂载宿主组件，
+// 避免在组件 setup 之外直接调用时触发 Vue 生命周期警告
+const renderer = createRenderer({
+  patchProp() {},
+  insert() {},
+  remove() {},
+  createElement: () => ({}),
+  createText: () => ({}),
+  createComment: () => ({}),
+  setText() {},
+  setElementText() {},
+  parentNode: () => null,
+  nextSibling: () => null,
+  querySelector: () => null,
+  setScopeId() {},
+  cloneNode: (node) => node,
+  insertStaticContent: () => [{}, {}]
+})
+
+const mountedApps = []
+
+function inComponent(setupFn) {
+  let result
+  const app = renderer.createApp(
+    defineComponent({
+      setup() {
+        result = setupFn()
+        return () => h('div')
+      }
+    })
+  )
+  app.mount({})
+  mountedApps.push(app)
+  return result
+}
+
+afterEach(() => {
+  while (mountedApps.length) mountedApps.pop().unmount()
+})
 
 const api = vi.hoisted(() => ({
   chatStream: vi.fn(),
   chatSaveSession: vi.fn(),
-  chatLoadSessions: vi.fn(),
+  chatSessionMetas: vi.fn(),
+  chatMessagePage: vi.fn(),
   chatImportSessions: vi.fn(),
   chatDeleteSession: vi.fn(),
   cancelChatStream: vi.fn(),
@@ -16,7 +57,9 @@ const api = vi.hoisted(() => ({
   rollbackChatRun: vi.fn(),
   onChatStreamChunk: vi.fn(),
   onChatStreamEnd: vi.fn(),
-  onChatApprovalRequest: vi.fn()
+  onChatApprovalRequest: vi.fn(),
+  onChatApprovalResolved: vi.fn(),
+  onChatSessionsCleared: vi.fn()
 }))
 
 vi.mock('@/i18n', () => ({ t: (key) => key }))
@@ -27,54 +70,56 @@ function createChatSession({ editingMessageIndex = ref(null) } = {}) {
   const inputText = ref('')
   const selectedProvider = ref('bailian')
   const selectedModel = ref('qwen-max')
-  const session = useChatSessions({
-    inputText,
-    messagesContainer: ref(null),
-    atBottom: ref(true),
-    selectedProvider,
-    selectedModel,
-    applyProviderModels: vi.fn(),
-    resizeInput: vi.fn(),
-    openMemoryPage: vi.fn(),
-    copyToClipboard: vi.fn(async () => true),
-    openWorkspacePath: vi.fn(),
-    showSuccess: vi.fn(),
-    showError: vi.fn()
+  return inComponent(() => {
+    const session = useChatSessions({
+      inputText,
+      messagesContainer: ref(null),
+      atBottom: ref(true),
+      selectedProvider,
+      selectedModel,
+      applyProviderModels: vi.fn(),
+      resizeInput: vi.fn(),
+      openMemoryPage: vi.fn(),
+      copyToClipboard: vi.fn(async () => true),
+      openWorkspacePath: vi.fn(),
+      showSuccess: vi.fn(),
+      showError: vi.fn()
+    })
+    const stream = useChatStream({
+      sessions: session.sessions,
+      currentSessionId: session.currentSessionId,
+      currentSession: session.currentSession,
+      inputText,
+      editingMessageIndex,
+      attachments: ref([]),
+      hasCurrentApiKey: ref(true),
+      currentProvider: ref({ name: '百炼' }),
+      selectedProvider,
+      selectedModel,
+      modelSupportsThinking: ref(false),
+      thinkingMode: ref('auto'),
+      approvalMode: ref('auto'),
+      compressThreshold: ref(0.7),
+      compressKeepRecent: ref(6),
+      contextPanelOpen: session.contextPanelOpen,
+      contextWindowSize: ref(1000000),
+      pendingStream: session.pendingStream,
+      persistPendingStream: session.persistPendingStream,
+      saveSessions: session.saveSessions,
+      markStreamInterrupted: session.markStreamInterrupted,
+      clearDraft: session.clearDraft,
+      createNewChat: session.createNewChat,
+      finishMessageTiming: session.finishMessageTiming,
+      scrollToBottom: vi.fn(),
+      refreshWorkspaceInfo: vi.fn(),
+      refreshRunStats: vi.fn(),
+      resizeInput: vi.fn(),
+      showSuccess: vi.fn(),
+      showError: vi.fn(),
+      toggleContextPanel: vi.fn()
+    })
+    return { inputText, session, stream, editingMessageIndex }
   })
-  const stream = useChatStream({
-    sessions: session.sessions,
-    currentSessionId: session.currentSessionId,
-    currentSession: session.currentSession,
-    inputText,
-    editingMessageIndex,
-    attachments: ref([]),
-    hasCurrentApiKey: ref(true),
-    currentProvider: ref({ name: '百炼' }),
-    selectedProvider,
-    selectedModel,
-    modelSupportsThinking: ref(false),
-    thinkingMode: ref('auto'),
-    approvalMode: ref('auto'),
-    compressThreshold: ref(0.7),
-    compressKeepRecent: ref(6),
-    contextPanelOpen: session.contextPanelOpen,
-    contextWindowSize: ref(1000000),
-    pendingStream: session.pendingStream,
-    persistPendingStream: session.persistPendingStream,
-    saveSessions: session.saveSessions,
-    markStreamInterrupted: session.markStreamInterrupted,
-    clearDraft: session.clearDraft,
-    createNewChat: session.createNewChat,
-    finishMessageTiming: session.finishMessageTiming,
-    scrollToBottom: vi.fn(),
-    refreshWorkspaceInfo: vi.fn(),
-    refreshRunStats: vi.fn(),
-    resizeInput: vi.fn(),
-    showSuccess: vi.fn(),
-    showError: vi.fn(),
-    toggleContextPanel: vi.fn()
-  })
-  return { inputText, session, stream, editingMessageIndex }
 }
 
 describe('chat send flow', () => {
@@ -89,7 +134,8 @@ describe('chat send flow', () => {
     api.chatStream.mockResolvedValue({ success: true })
     api.chatSaveSession.mockResolvedValue(true)
     api.chatImportSessions.mockResolvedValue({ imported: 0 })
-    api.chatLoadSessions.mockResolvedValue([])
+    api.chatSessionMetas.mockResolvedValue([])
+    api.chatMessagePage.mockResolvedValue({ items: [], total: 0, hasMore: false, nextBeforeSeq: null })
     api.chatDeleteSession.mockResolvedValue(true)
     api.isChatStreamActive.mockResolvedValue(true)
     api.compressChatContext.mockResolvedValue({ success: false })

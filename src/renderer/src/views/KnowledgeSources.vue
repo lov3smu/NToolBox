@@ -80,7 +80,9 @@
                 <span class="knowledge-result-name">{{ item.label }}</span>
                 <span class="knowledge-result-score">{{ item.score }}</span>
               </div>
-              <div class="knowledge-result-path" :title="item.path">{{ item.path }}</div>
+              <div class="knowledge-result-path" :title="item.path">
+                {{ item.path }}<template v-if="item.line">:{{ item.line }}</template>
+              </div>
               <p class="knowledge-result-excerpt">{{ item.excerpt }}</p>
             </article>
           </div>
@@ -124,15 +126,9 @@ import {
   selectDirectory
 } from '@/api'
 import { useToast } from '@/composables'
-import PageLayout from '@/layouts/PageLayout.vue'
-import MessageDialog from '@/components/MessageDialog.vue'
+import { PageLayout, MessageDialog, AppIcon, AppButton, AppSwitch, EmptyState, AppInput } from '@/components'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSwitch from '@/components/AppSwitch.vue'
-import EmptyState from '@/components/EmptyState.vue'
-import AppInput from '@/components/AppInput.vue'
 const { showSuccess, showError } = useToast()
 
 const overview = ref(null)

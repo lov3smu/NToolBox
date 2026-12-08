@@ -1,21 +1,22 @@
 import { getStorage } from './index.js'
+import {
+  createWriteQueue,
+  insertStatement,
+  parseJsonObject,
+  queryPage,
+  resolvePage,
+  retentionStatement
+} from './repositoryKit.js'
+import { TABLE_COLUMNS } from './tableCatalog.js'
 
 export const DB_HISTORY_PAGE_SIZE = 50
 const MAX_PAGE_SIZE = 200
+const HISTORY_COLUMNS = TABLE_COLUMNS.db_query_history
+const SNIPPET_COLUMNS = TABLE_COLUMNS.db_sql_snippets
+const FOLDER_COLUMNS = TABLE_COLUMNS.db_sql_folders
+const MEMORY_COLUMNS = TABLE_COLUMNS.memory_entries
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function clampPageSize(value, fallback = DB_HISTORY_PAGE_SIZE) {
-  const size = Math.floor(Number(value))
-  if (!Number.isFinite(size) || size <= 0) return fallback
-  return Math.min(size, MAX_PAGE_SIZE)
-}
+const enqueue = createWriteQueue()
 
 function historyRow(entry) {
   const createdAt = Number(entry.createdAt) || Date.now()
@@ -28,22 +29,13 @@ function historyRow(entry) {
       duration: Number(entry.duration) || 0,
       success: entry.success !== false
     }),
-    createdAt,
-    updatedAt: Number(entry.updatedAt) || createdAt
-  }
-}
-
-function parsePayload(raw) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
+    created_at: createdAt,
+    updated_at: Number(entry.updatedAt) || createdAt
   }
 }
 
 function historyItem(row) {
-  const payload = parsePayload(row.payload)
+  const payload = parseJsonObject(row.payload)
   return {
     id: row.id,
     sql: typeof payload.sql === 'string' ? payload.sql : '',
@@ -55,40 +47,29 @@ function historyItem(row) {
   }
 }
 
+function historyPruneStatement(limit) {
+  return retentionStatement('db_query_history', { orderBy: 'created_at DESC, id DESC', limit })
+}
+
 export async function listDbQueryHistory({ limit, offset } = {}) {
   const db = await getStorage()
-  const size = clampPageSize(limit)
-  const start = Math.max(0, Math.floor(Number(offset)) || 0)
-  const [countRow, rows] = await Promise.all([
-    db.get('SELECT COUNT(*) AS total FROM db_query_history'),
-    db.all('SELECT * FROM db_query_history ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?', [size, start])
-  ])
-  const total = Number(countRow?.total) || 0
-  return { items: rows.map(historyItem), total, hasMore: start + rows.length < total }
+  const { size, start } = resolvePage(limit, offset, DB_HISTORY_PAGE_SIZE, MAX_PAGE_SIZE)
+  return queryPage(db, {
+    table: 'db_query_history',
+    orderBy: 'created_at DESC, id DESC',
+    size,
+    start,
+    mapRow: historyItem
+  })
 }
 
 export async function addDbQueryHistory(entry, retentionLimit) {
   if (!entry || !entry.id || !entry.sql) return false
-  const row = historyRow(entry)
   const limit = Math.max(1, Math.floor(Number(retentionLimit)) || 200)
+  const statement = insertStatement('db_query_history', historyRow(entry), HISTORY_COLUMNS, { conflict: 'id' })
   return enqueue(async () => {
     const db = await getStorage()
-    await db.transaction([
-      {
-        type: 'run',
-        sql: `INSERT INTO db_query_history (id, payload, created_at, updated_at) VALUES (?, ?, ?, ?)
-          ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at,
-            updated_at = excluded.updated_at`,
-        params: [row.id, row.payload, row.createdAt, row.updatedAt]
-      },
-      {
-        type: 'run',
-        sql: `DELETE FROM db_query_history WHERE id NOT IN (
-          SELECT id FROM db_query_history ORDER BY created_at DESC, id DESC LIMIT ?
-        )`,
-        params: [limit]
-      }
-    ])
+    await db.transaction([statement, historyPruneStatement(limit)])
     return true
   })
 }
@@ -99,21 +80,10 @@ export async function importDbQueryHistory(records, retentionLimit) {
   const limit = Math.max(1, Math.floor(Number(retentionLimit)) || 200)
   return enqueue(async () => {
     const db = await getStorage()
-    const statements = list.map((entry) => {
-      const row = historyRow(entry)
-      return {
-        type: 'run',
-        sql: 'INSERT OR IGNORE INTO db_query_history (id, payload, created_at, updated_at) VALUES (?, ?, ?, ?)',
-        params: [row.id, row.payload, row.createdAt, row.updatedAt]
-      }
-    })
-    statements.push({
-      type: 'run',
-      sql: `DELETE FROM db_query_history WHERE id NOT IN (
-        SELECT id FROM db_query_history ORDER BY created_at DESC, id DESC LIMIT ?
-      )`,
-      params: [limit]
-    })
+    const statements = list.map((entry) =>
+      insertStatement('db_query_history', historyRow(entry), HISTORY_COLUMNS, { mode: 'ignore' })
+    )
+    statements.push(historyPruneStatement(limit))
     await db.transaction(statements)
     return list.length
   })
@@ -123,12 +93,8 @@ export async function pruneDbQueryHistory(retentionLimit) {
   const limit = Math.max(1, Math.floor(Number(retentionLimit)) || 200)
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(
-      `DELETE FROM db_query_history WHERE id NOT IN (
-        SELECT id FROM db_query_history ORDER BY created_at DESC, id DESC LIMIT ?
-      )`,
-      [limit]
-    )
+    const statement = historyPruneStatement(limit)
+    await db.run(statement.sql, statement.params)
     return true
   })
 }
@@ -160,7 +126,7 @@ function snippetPayload(entry) {
 }
 
 function snippetItem(row) {
-  const payload = parsePayload(row.payload)
+  const payload = parseJsonObject(row.payload)
   return {
     id: row.id,
     name: typeof payload.name === 'string' ? payload.name : '',
@@ -181,13 +147,15 @@ export async function saveDbSnippet(entry) {
   if (!entry || !entry.id || !entry.sql) return false
   const now = Date.now()
   const createdAt = Number(entry.createdAt) || now
+  const statement = insertStatement(
+    'db_sql_snippets',
+    { id: String(entry.id), payload: snippetPayload(entry), created_at: createdAt, updated_at: now },
+    SNIPPET_COLUMNS,
+    { conflict: 'id', update: ['payload', 'updated_at'] }
+  )
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(
-      `INSERT INTO db_sql_snippets (id, payload, created_at, updated_at) VALUES (?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
-      [String(entry.id), snippetPayload(entry), createdAt, now]
-    )
+    await db.run(statement.sql, statement.params)
     return true
   })
 }
@@ -199,11 +167,12 @@ export async function importDbSnippets(records) {
     const db = await getStorage()
     const statements = list.map((entry) => {
       const createdAt = Number(entry.createdAt) || Date.now()
-      return {
-        type: 'run',
-        sql: 'INSERT OR IGNORE INTO db_sql_snippets (id, payload, created_at, updated_at) VALUES (?, ?, ?, ?)',
-        params: [String(entry.id), snippetPayload(entry), createdAt, createdAt]
-      }
+      return insertStatement(
+        'db_sql_snippets',
+        { id: String(entry.id), payload: snippetPayload(entry), created_at: createdAt, updated_at: createdAt },
+        SNIPPET_COLUMNS,
+        { mode: 'ignore' }
+      )
     })
     await db.transaction(statements)
     return list.length
@@ -230,14 +199,15 @@ export async function addDbSnippetFolder(name) {
   const folder = String(name || '').trim()
   if (!folder) return false
   const now = Date.now()
+  const statement = insertStatement(
+    'db_sql_folders',
+    { id: folder, name: folder, created_at: now, updated_at: now },
+    FOLDER_COLUMNS,
+    { mode: 'ignore' }
+  )
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run('INSERT OR IGNORE INTO db_sql_folders (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [
-      folder,
-      folder,
-      now,
-      now
-    ])
+    await db.run(statement.sql, statement.params)
     return true
   })
 }
@@ -249,11 +219,14 @@ export async function importDbSnippetFolders(folders) {
     const db = await getStorage()
     const now = Date.now()
     await db.transaction(
-      list.map((folder, index) => ({
-        type: 'run',
-        sql: 'INSERT OR IGNORE INTO db_sql_folders (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
-        params: [folder, folder, now + index, now + index]
-      }))
+      list.map((folder, index) =>
+        insertStatement(
+          'db_sql_folders',
+          { id: folder, name: folder, created_at: now + index, updated_at: now + index },
+          FOLDER_COLUMNS,
+          { mode: 'ignore' }
+        )
+      )
     )
     return list.length
   })
@@ -270,8 +243,21 @@ function memoryRow(scope, workspace, entry) {
       .slice(0, 120),
     category: String(entry.category || ''),
     content: String(entry.content || ''),
-    createdAt: Number(entry.createdAt) || 0,
-    updatedAt: Number(entry.updatedAt) || Number(entry.createdAt) || 0
+    created_at: Number(entry.createdAt) || 0,
+    updated_at: Number(entry.updatedAt) || Number(entry.createdAt) || 0
+  }
+}
+
+function memoryItem(row) {
+  return {
+    id: row.id,
+    scope: row.scope,
+    workspace: row.workspace,
+    title: row.title,
+    category: row.category,
+    content: row.content,
+    createdAt: Number(row.created_at) || 0,
+    updatedAt: Number(row.updated_at) || 0
   }
 }
 
@@ -287,16 +273,7 @@ export async function replaceMemoryEntries(scope, workspace, entries) {
         sql: 'DELETE FROM memory_entries WHERE scope = ? AND workspace = ?',
         params: [scope, key]
       },
-      ...list.map((entry) => {
-        const row = memoryRow(scope, key, entry)
-        return {
-          type: 'run',
-          sql: `INSERT INTO memory_entries
-            (scope, workspace, id, title, category, content, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          params: [row.scope, row.workspace, row.id, row.title, row.category, row.content, row.createdAt, row.updatedAt]
-        }
-      })
+      ...list.map((entry) => insertStatement('memory_entries', memoryRow(scope, key, entry), MEMORY_COLUMNS))
     ]
     await db.transaction(statements)
     return list.length
@@ -305,8 +282,7 @@ export async function replaceMemoryEntries(scope, workspace, entries) {
 
 export async function listMemoryEntries({ scope, workspace, limit, offset } = {}) {
   const db = await getStorage()
-  const size = clampPageSize(limit, 50)
-  const start = Math.max(0, Math.floor(Number(offset)) || 0)
+  const { size, start } = resolvePage(limit, offset, 50, MAX_PAGE_SIZE)
   const filters = []
   const params = []
   if (scope === 'global' || scope === 'project') {
@@ -318,27 +294,13 @@ export async function listMemoryEntries({ scope, workspace, limit, offset } = {}
     params.push(String(workspace || ''))
   }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
-  const [countRow, rows] = await Promise.all([
-    db.get(`SELECT COUNT(*) AS total FROM memory_entries ${where}`, params),
-    db.all(`SELECT * FROM memory_entries ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`, [
-      ...params,
-      size,
-      start
-    ])
-  ])
-  const total = Number(countRow?.total) || 0
-  return {
-    items: rows.map((row) => ({
-      id: row.id,
-      scope: row.scope,
-      workspace: row.workspace,
-      title: row.title,
-      category: row.category,
-      content: row.content,
-      createdAt: Number(row.created_at) || 0,
-      updatedAt: Number(row.updated_at) || 0
-    })),
-    total,
-    hasMore: start + rows.length < total
-  }
+  return queryPage(db, {
+    table: 'memory_entries',
+    where,
+    params,
+    orderBy: 'updated_at DESC, id DESC',
+    size,
+    start,
+    mapRow: memoryItem
+  })
 }

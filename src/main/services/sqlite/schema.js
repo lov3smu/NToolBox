@@ -1,5 +1,6 @@
 // schema 版本记录在 PRAGMA user_version；新增迁移只能追加，不能改写既有条目
 // 约定：所有表都必须包含 id / created_at / updated_at，仓储写入时同步维护
+// 迁移后的列、主键、索引与表关系另见 tableCatalog.js，由 tests/tableCatalog.test.js 校验一致
 export const MIGRATIONS = [
   `
   CREATE TABLE IF NOT EXISTS chat_sessions (
@@ -262,5 +263,130 @@ export const MIGRATIONS = [
     payload TEXT NOT NULL DEFAULT '{}'
   );
   CREATE INDEX IF NOT EXISTS idx_email_templates_updated ON email_templates (updated_at DESC);
+  `,
+  `
+  ALTER TABLE notifications ADD COLUMN target TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  CREATE VIRTUAL TABLE IF NOT EXISTS chat_messages_fts USING fts5(
+    content,
+    session_id UNINDEXED,
+    msg_id UNINDEXED,
+    tokenize = 'trigram'
+  );
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS automation_runs (
+    id TEXT PRIMARY KEY,
+    rule_id TEXT NOT NULL DEFAULT '',
+    rule_name TEXT NOT NULL DEFAULT '',
+    event TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    input TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL DEFAULT '{}',
+    rule_json TEXT NOT NULL DEFAULT '{}',
+    result TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    started_at INTEGER NOT NULL DEFAULT 0,
+    ended_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_automation_runs_created ON automation_runs (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_automation_runs_status ON automation_runs (status, created_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS ai_usage_events (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL DEFAULT 'inline',
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    session_id TEXT NOT NULL DEFAULT '',
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    calls INTEGER NOT NULL DEFAULT 1,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_ai_usage_events_created ON ai_usage_events (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_ai_usage_events_source ON ai_usage_events (source, created_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS user_snippets (
+    kind TEXT NOT NULL,
+    id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (kind, id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_snippets_kind ON user_snippets (kind, updated_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS knowledge_files (
+    id TEXT PRIMARY KEY,
+    path TEXT NOT NULL DEFAULT '',
+    source_id TEXT NOT NULL DEFAULT '',
+    source_label TEXT NOT NULL DEFAULT '',
+    label TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    size INTEGER NOT NULL DEFAULT 0,
+    modified_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_knowledge_files_source ON knowledge_files (source_id);
+
+  CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_files_fts USING fts5(
+    content,
+    file_id UNINDEXED,
+    tokenize = 'trigram'
+  );
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS http_collections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS http_requests (
+    id TEXT PRIMARY KEY,
+    collection_id TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL DEFAULT '',
+    method TEXT NOT NULL DEFAULT 'GET',
+    url TEXT NOT NULL DEFAULT '',
+    headers TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    timeout_seconds INTEGER NOT NULL DEFAULT 30,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_http_requests_collection ON http_requests (collection_id, created_at);
+
+  CREATE TABLE IF NOT EXISTS http_environments (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    variables TEXT NOT NULL DEFAULT '{}',
+    is_active INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS http_history (
+    id TEXT PRIMARY KEY,
+    method TEXT NOT NULL DEFAULT 'GET',
+    url TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_http_history_created ON http_history (created_at DESC);
   `
 ]

@@ -3,10 +3,13 @@ import { t } from '@/i18n'
 import { nextTick, onUnmounted, ref } from 'vue'
 import {
   cancelChatStream,
+  chatPauseStream,
+  chatSteer,
   chatStream,
   compressChatContext,
   isChatStreamActive,
   onChatApprovalRequest,
+  onChatApprovalResolved,
   onChatStreamChunk,
   onChatStreamEnd,
   respondChatApproval,
@@ -14,6 +17,9 @@ import {
 } from '@/api'
 import { applyStreamingContent, createMessageId, finalizeContent, toApiMessage } from '@/views/chat/chatContent'
 import { formatTokens } from './useChatUsage'
+
+// 停止请求成功后等待流结束事件的最长时间；超时后本地兜底复位，避免 UI 永远卡在运行中
+const STOP_FALLBACK_MS = 3000
 
 export function useChatStream({
   sessions,
@@ -36,6 +42,7 @@ export function useChatStream({
   pendingStream,
   persistPendingStream,
   saveSessions,
+  ensureSessionMessages = async () => true,
   markStreamInterrupted,
   clearDraft,
   createNewChat,
@@ -46,7 +53,8 @@ export function useChatStream({
   resizeInput,
   showSuccess,
   showError,
-  toggleContextPanel
+  toggleContextPanel,
+  chatVisible
 }) {
   const loading = ref(false)
   const chatTab = ref('chat')
@@ -56,16 +64,41 @@ export function useChatStream({
   const rollbackBusy = ref(false)
   const compressBusy = ref(false)
   const currentRequestId = ref('')
+  const runDeadline = ref(null)
+  const runElapsedMs = ref(0)
   let removeChunkListener = null
   let removeEndListener = null
   let removeApprovalListener = null
+  let removeResolvedListener = null
   let pendingChunks = []
   let chunkTimer = null
+  let runClockTimer = null
+  let runClockBase = 0
+  let stopFallbackTimer = null
+
+  function clearStopFallback() {
+    if (stopFallbackTimer) clearTimeout(stopFallbackTimer)
+    stopFallbackTimer = null
+  }
 
   function clearPendingChunks() {
     if (chunkTimer) clearTimeout(chunkTimer)
     chunkTimer = null
     pendingChunks = []
+  }
+
+  function startRunClock(startedAt = Date.now()) {
+    stopRunClock()
+    runClockBase = startedAt
+    runElapsedMs.value = Math.max(0, Date.now() - startedAt)
+    runClockTimer = setInterval(() => {
+      runElapsedMs.value = Math.max(0, Date.now() - runClockBase)
+    }, 1000)
+  }
+
+  function stopRunClock() {
+    if (runClockTimer) clearInterval(runClockTimer)
+    runClockTimer = null
   }
 
   function flushPendingChunks() {
@@ -202,16 +235,24 @@ export function useChatStream({
       }
     } else if (event.kind === 'status') {
       if (!message.notices) message.notices = []
-      message.notices.push(event.text)
+      message.notices.push({ text: event.text, source: event.source || 'model' })
+    } else if (event.kind === 'deadline') {
+      runDeadline.value = {
+        elapsedMs: Number(event.elapsedMs) || 0,
+        timeoutMs: Number(event.timeoutMs) || 0
+      }
     }
     if (!sessionId || currentSessionId.value === sessionId) scrollToBottom()
   }
 
   async function respondApproval(approval, decision) {
     if (!approval || approval.status !== 'pending') return
-    approval.status = decision === 'deny' ? 'denied' : decision === 'allow_always' ? 'always' : 'allowed'
-    // MCP 常驻授权由主进程落盘，这里只记住会话级的内置工具，避免移除授权后被旧会话复活
-    if (decision === 'allow_always' && approval.key && !approval.key.startsWith('mcp:')) {
+    const statusByDecision = { deny: 'denied', allow_always: 'always', allow_session: 'session', allow_once: 'allowed' }
+    approval.status = statusByDecision[decision] || 'allowed'
+    // MCP 的「总是允许」由主进程落盘；本会话允许（含 MCP）与内置工具的总是允许写入会话白名单
+    const remembersInSession =
+      decision === 'allow_session' || (decision === 'allow_always' && !String(approval.key || '').startsWith('mcp:'))
+    if (remembersInSession && approval.key) {
       const session = sessions.value.find((item) =>
         (item.messages || []).some((message) => (message.approvals || []).includes(approval))
       )
@@ -222,8 +263,8 @@ export function useChatStream({
         saveSessions(session.id)
       }
     }
-    const ok = await respondChatApproval(approval.approvalId, { decision })
-    if (!ok) approval.status = 'expired'
+    const result = await respondChatApproval(approval.approvalId, { decision })
+    if (!(result === true || result?.ok)) approval.status = 'expired'
   }
 
   function requestRollback(message) {
@@ -232,7 +273,7 @@ export function useChatStream({
   }
 
   function switchChatTab(tab) {
-    chatTab.value = tab === 'traces' ? 'traces' : tab === 'memory' ? 'memory' : 'chat'
+    chatTab.value = tab === 'traces' || tab === 'memory' || tab === 'cost' ? tab : 'chat'
     if (chatTab.value !== 'chat' && contextPanelOpen.value) toggleContextPanel()
   }
 
@@ -266,6 +307,8 @@ export function useChatStream({
     if (removeChunkListener) removeChunkListener()
     if (removeEndListener) removeEndListener()
     if (removeApprovalListener) removeApprovalListener()
+    if (removeResolvedListener) removeResolvedListener()
+    clearStopFallback()
     clearPendingChunks()
 
     // 流式分片按帧间隔批量合并，避免每个 token 触发整棵消息列表重渲染
@@ -287,23 +330,44 @@ export function useChatStream({
         arguments: payload.arguments || {},
         preview: payload.preview || null,
         allowRemember: payload.allowRemember !== false,
+        allowPersistent: payload.allowPersistent === true,
+        expiresAt: Number(payload.expiresAt) || 0,
+        timeoutMs: Number(payload.timeoutMs) || 0,
         status: 'pending'
       })
       if (currentSessionId.value === session.id) scrollToBottom()
     })
 
+    removeResolvedListener = onChatApprovalResolved((payload) => {
+      if (!payload || payload.requestId !== requestId) return
+      const approval = (assistantMessage.approvals || []).find((item) => item.approvalId === payload.approvalId)
+      if (!approval || approval.status !== 'pending') return
+      if (payload.reason === 'timeout') approval.status = 'expired_timeout'
+      else if (payload.reason === 'cancelled') approval.status = 'expired_cancel'
+      else if (payload.reason === 'denied') approval.status = 'denied'
+      else if (payload.reason === 'allowed') approval.status = 'allowed'
+    })
+
     removeEndListener = onChatStreamEnd((result) => {
       if (!result || result.requestId !== requestId) return
+      clearStopFallback()
       flushPendingChunks()
       currentRequestId.value = ''
       loading.value = false
       assistantMessage.isStreaming = false
-      session.unread = currentSessionId.value !== session.id
+      const visible =
+        currentSessionId.value === session.id && chatVisible?.value !== false && document.visibilityState === 'visible'
+      session.unread = !visible
+      stopRunClock()
       finishMessageTiming(assistantMessage)
       finalizeContent(assistantMessage)
       if (removeApprovalListener) {
         removeApprovalListener()
         removeApprovalListener = null
+      }
+      if (removeResolvedListener) {
+        removeResolvedListener()
+        removeResolvedListener = null
       }
       for (const approval of assistantMessage.approvals || []) {
         if (approval.status === 'pending') approval.status = 'expired'
@@ -329,11 +393,16 @@ export function useChatStream({
         }
       }
 
-      if (result.cancelled) {
+      if (result.paused) {
+        assistantMessage.stopped = true
+        assistantMessage.paused = true
+        if (!assistantMessage.notices) assistantMessage.notices = []
+        assistantMessage.notices.push({ text: t('已暂停 · 可继续'), source: 'system' })
+      } else if (result.cancelled && !assistantMessage.stopped) {
         assistantMessage.stopped = true
         if (!assistantMessage.notices) assistantMessage.notices = []
-        assistantMessage.notices.push(t('已停止生成'))
-      } else if (!result.success) {
+        assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
+      } else if (!result.cancelled && !result.success) {
         const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
         const hint = result.hint ? `\n\n${result.hint}` : ''
         assistantMessage.content = t('{p0}错误: {p1}{p2}', { p0: prefix, p1: result.error, p2: hint })
@@ -352,8 +421,13 @@ export function useChatStream({
     if (!pendingStream.value) return
     const { requestId, sessionId } = pendingStream.value
     const session = sessions.value.find((s) => s.id === sessionId)
-    const assistantMessage = session?.messages?.[session.messages.length - 1]
-    if (!session || assistantMessage?.role !== 'assistant' || !assistantMessage.isStreaming) {
+    if (!session) {
+      persistPendingStream(null)
+      return
+    }
+    await ensureSessionMessages(session)
+    const assistantMessage = session.messages?.[session.messages.length - 1]
+    if (assistantMessage?.role !== 'assistant' || !assistantMessage.isStreaming) {
       persistPendingStream(null)
       return
     }
@@ -365,6 +439,8 @@ export function useChatStream({
 
     currentRequestId.value = requestId
     if (currentSessionId.value === session.id) loading.value = true
+    runDeadline.value = null
+    startRunClock(Number(assistantMessage.startedAt) || Date.now())
     attachStreamListeners(session, assistantMessage, requestId)
 
     const active = await isChatStreamActive(requestId)
@@ -372,6 +448,7 @@ export function useChatStream({
 
     currentRequestId.value = ''
     loading.value = false
+    stopRunClock()
     markStreamInterrupted(assistantMessage)
     persistPendingStream(null)
     saveSessions(session.id)
@@ -438,6 +515,7 @@ export function useChatStream({
   async function compressNow() {
     const session = currentSession.value
     if (!session || loading.value || compressBusy.value) return
+    if (!(await ensureSessionMessages(session))) return
     const history = session.messages.slice()
     const upToIndex = Math.min(Number(session.context?.upToIndex) || 0, history.length)
     if (history.length - upToIndex <= compressKeepRecent.value + 1) {
@@ -490,7 +568,22 @@ export function useChatStream({
     if (e && e.isComposing) return
     const text = inputText.value.trim()
     const files = attachments.value.slice()
-    if ((!text && files.length === 0) || loading.value) return
+    if (!text && files.length === 0) return
+    if (loading.value) {
+      if (!text || files.length > 0) {
+        if (files.length > 0) showError(t('运行中暂不支持添加附件'))
+        return
+      }
+      const queued = await steerMessage(text)
+      if (queued) {
+        inputText.value = ''
+        clearDraft(currentSessionId.value)
+        await nextTick()
+        resizeInput()
+        scrollToBottom()
+      }
+      return
+    }
     if (!hasCurrentApiKey.value) {
       showError(t('请先在设置中配置 {p0} API Key', { p0: currentProvider.value?.name || t('当前服务商') }))
       return
@@ -499,6 +592,10 @@ export function useChatStream({
 
     const session = sessions.value.find((s) => s.id === currentSessionId.value)
     if (!session) return
+    if (!(await ensureSessionMessages(session))) {
+      showError(t('会话消息加载失败，请重新打开会话'))
+      return
+    }
 
     applyEditedMessage(session)
     if (editingMessageIndex) editingMessageIndex.value = null
@@ -539,6 +636,8 @@ export function useChatStream({
     const assistantMessage = session.messages[session.messages.length - 1]
     assistantMessage.isStreaming = true
     assistantMessage.startedAt = Date.now()
+    runDeadline.value = null
+    startRunClock(assistantMessage.startedAt)
 
     persistPendingStream({ requestId, sessionId: session.id })
     attachStreamListeners(session, assistantMessage, requestId)
@@ -579,6 +678,7 @@ export function useChatStream({
     } catch (error) {
       currentRequestId.value = ''
       loading.value = false
+      stopRunClock()
       assistantMessage.isStreaming = false
       session.unread = currentSessionId.value !== session.id
       finishMessageTiming(assistantMessage)
@@ -601,21 +701,100 @@ export function useChatStream({
     await sendMessage()
   }
 
+  // 流结束事件丢失或取消请求失败时，本地收尾停止状态与待审批项
+  function settleStoppedLocally(requestId) {
+    if (currentRequestId.value !== requestId) return
+    clearStopFallback()
+    flushPendingChunks()
+    currentRequestId.value = ''
+    loading.value = false
+    stopRunClock()
+    const sessionId = pendingStream.value?.sessionId || currentSession.value?.id
+    const session = sessions.value.find((item) => item.id === sessionId) || currentSession.value
+    const messages = session?.messages || []
+    const assistantMessage = [...messages]
+      .reverse()
+      .find((message) => message.role === 'assistant' && message.isStreaming)
+    if (assistantMessage) {
+      assistantMessage.isStreaming = false
+      finishMessageTiming(assistantMessage)
+      finalizeContent(assistantMessage)
+      if (!assistantMessage.stopped) {
+        assistantMessage.stopped = true
+        if (!assistantMessage.notices) assistantMessage.notices = []
+        assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
+      }
+    }
+    for (const message of messages) {
+      for (const approval of message.approvals || []) {
+        if (approval.status === 'pending') approval.status = 'expired'
+      }
+    }
+    persistPendingStream(null)
+    if (session) {
+      session.updatedAt = Date.now()
+      session.unread = currentSessionId.value !== session.id
+      saveSessions(session.id)
+    }
+    if (currentSessionId.value === session?.id) scrollToBottom()
+  }
+
+  async function steerMessage(text) {
+    const requestId = currentRequestId.value
+    const value = typeof text === 'string' ? text.trim() : ''
+    if (!requestId || !value) return false
+    const result = await chatSteer(requestId, value)
+    if (!(result === true || result?.ok)) {
+      showError(t('补充指令发送失败，任务可能已结束'))
+      return false
+    }
+    const sessionId = pendingStream.value?.sessionId || currentSessionId.value
+    const session = sessions.value.find((item) => item.id === sessionId)
+    if (session) {
+      session.messages.push({
+        id: createMessageId(),
+        role: 'user',
+        content: value,
+        steer: true,
+        createdAt: Date.now()
+      })
+      session.updatedAt = Date.now()
+      saveSessions(session.id)
+    }
+    return true
+  }
+
+  async function pauseResponse() {
+    if (!currentRequestId.value) return
+    const paused = await chatPauseStream(currentRequestId.value)
+    if (!paused) {
+      showError(t('暂停失败，任务可能已结束'))
+      return
+    }
+    showSuccess(t('将在当前步骤完成后暂停'))
+  }
+
   async function stopResponse() {
     if (!currentRequestId.value) return
-    const stopped = await cancelChatStream(currentRequestId.value)
+    const requestId = currentRequestId.value
+    const stopped = await cancelChatStream(requestId)
     if (!stopped) {
-      loading.value = false
-      currentRequestId.value = ''
-      persistPendingStream(null)
+      settleStoppedLocally(requestId)
+      return
     }
+    // 取消成功但结束事件可能丢失：设置兜底定时器，事件到达时会清除
+    clearStopFallback()
+    stopFallbackTimer = setTimeout(() => settleStoppedLocally(requestId), STOP_FALLBACK_MS)
   }
 
   onUnmounted(() => {
+    clearStopFallback()
     clearPendingChunks()
+    stopRunClock()
     if (removeChunkListener) removeChunkListener()
     if (removeEndListener) removeEndListener()
     if (removeApprovalListener) removeApprovalListener()
+    if (removeResolvedListener) removeResolvedListener()
   })
 
   return {
@@ -627,6 +806,8 @@ export function useChatStream({
     rollbackBusy,
     compressBusy,
     currentRequestId,
+    runDeadline,
+    runElapsedMs,
     respondApproval,
     requestRollback,
     switchChatTab,
@@ -635,6 +816,8 @@ export function useChatStream({
     resumePendingStream,
     compressNow,
     sendMessage,
+    steerMessage,
+    pauseResponse,
     continueRun,
     stopResponse
   }

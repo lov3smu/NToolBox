@@ -15,7 +15,9 @@ import {
   normalizePluginCommand,
   normalizePluginManifest,
   normalizePluginTemplate,
-  PLUGIN_NAME_PATTERN
+  PLUGIN_API_VERSION,
+  PLUGIN_NAME_PATTERN,
+  PLUGIN_PERMISSIONS
 } from '../../../shared/pluginBundle.js'
 import { normalizeSandbox } from '../../../shared/pluginSandbox.js'
 
@@ -57,11 +59,18 @@ function normalizeRecord(raw) {
       : []
   const toContributions = (value, normalize) => (Array.isArray(value) ? value.map(normalize).filter(Boolean) : [])
   const sandbox = normalizeSandboxRecord(raw.sandbox)
+  const knownPermissions = new Set(PLUGIN_PERMISSIONS.map((permission) => permission.id))
+  const permissions = Array.isArray(raw.permissions)
+    ? [...new Set(raw.permissions.filter((item) => typeof item === 'string' && knownPermissions.has(item)))]
+    : []
+  const apiVersion = Number.isInteger(raw.apiVersion) && raw.apiVersion >= 1 ? raw.apiVersion : PLUGIN_API_VERSION
   return {
     name,
     version: typeof raw.version === 'string' ? raw.version : '',
+    apiVersion,
     description: typeof raw.description === 'string' ? raw.description : '',
     author: typeof raw.author === 'string' ? raw.author : '',
+    permissions,
     source: typeof raw.source === 'string' ? raw.source : 'local',
     sourcePath: typeof raw.sourcePath === 'string' ? raw.sourcePath : '',
     installedAt: typeof raw.installedAt === 'string' ? raw.installedAt : '',
@@ -342,8 +351,11 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       return { success: false, error: t('连接器 {p0} 已存在，请先重命名或删除', { p0: connector.name }) }
     }
     const previous = currentServers.find((server) => server?.name === connector.name)
+    // 新连接器默认停用，避免安装插件时静默启动任意命令；更新时沿用用户已启用的状态
     nextConnectors.push(
-      previous && ownConnectors.has(connector.name) ? { ...connector, enabled: previous.enabled !== false } : connector
+      previous && ownConnectors.has(connector.name)
+        ? { ...connector, enabled: previous.enabled !== false }
+        : { ...connector, enabled: false }
     )
     currentNames.add(connector.name)
   }
@@ -383,8 +395,10 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
     const record = {
       name: manifest.name,
       version: manifest.version,
+      apiVersion: manifest.apiVersion,
       description: manifest.description,
       author: manifest.author,
+      permissions: manifest.permissions,
       source,
       sourcePath: source === 'local' ? root : existingRecord?.sourcePath || '',
       installedAt: existingRecord?.installedAt || new Date().toISOString(),
@@ -412,6 +426,8 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       success: true,
       name: manifest.name,
       version: manifest.version,
+      apiVersion: manifest.apiVersion,
+      permissions: manifest.permissions,
       updated: Boolean(existingRecord),
       skills: installedSkills,
       connectors: record.connectors,

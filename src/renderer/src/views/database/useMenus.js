@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 export function createMenus(state, api) {
-  const { contextMenu, fieldSortMenu, tabContextMenu, tableToolbarState } = state
+  const { contextMenu, fieldSortMenu, tabContextMenu } = state
 
   async function showContextMenu(e, type, target = null) {
     contextMenu.value = {
@@ -85,12 +85,27 @@ export function createMenus(state, api) {
     await api.clearTableSort(tab)
   }
 
+  function filterField() {
+    const { tab, fieldName } = fieldSortMenu.value
+    hideFieldSortMenu()
+    if (!tab || !fieldName) return
+    api.prepareTableFilter(tab, fieldName)
+  }
+
+  async function clearFieldFilter() {
+    const { tab, fieldName } = fieldSortMenu.value
+    hideFieldSortMenu()
+    if (!tab || !fieldName) return
+    await api.clearTableFieldFilters(tab, fieldName)
+  }
+
   async function toggleFieldSort(tab, fieldName, event) {
     await api.setTableSort(tab, fieldName, Boolean(event?.shiftKey))
   }
 
-  function toggleFilterSort() {
-    tableToolbarState.value.filterSortActive = !tableToolbarState.value.filterSortActive
+  function toggleFilterSort(tab) {
+    if (!tab) return
+    tab.filterSortOpen = !tab.filterSortOpen
   }
 
   async function refreshTableData(tab) {
@@ -122,6 +137,8 @@ export function createMenus(state, api) {
     appendFieldSortAsc,
     appendFieldSortDesc,
     clearFieldSort,
+    filterField,
+    clearFieldFilter,
     toggleFieldSort,
     toggleFilterSort,
     refreshTableData,

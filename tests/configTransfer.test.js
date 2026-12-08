@@ -15,6 +15,7 @@ function createConfig() {
     app: { shortcuts: { settings: 'CmdOrCtrl+,' } },
     ai: { provider: 'bailian', keys: { bailian: 'sk-real', moonshot: '' } },
     database: { connections: [{ id: 'c1', name: 'local', password: 'db-secret', savePassword: true }] },
+    network: { proxy: { mode: 'manual', url: 'http://user:proxy-secret@proxy.example.com:7890', bypass: '<local>' } },
     image_hosting: {
       providers: {
         github: { token: 'ghp-secret' },
@@ -50,6 +51,8 @@ describe('buildConfigExport', () => {
     expect(payload.config.extensions.mcp_servers[0].env.FILES_TOKEN).toBe(SECRET_MASK)
     expect(payload.config.extensions.mcp_servers[1].env.DB_PASSWORD).toBe('')
     expect(payload.config.extensions.mcp_servers[2].headers.Authorization).toBe(SECRET_MASK)
+    expect(payload.config.network.proxy.url).toContain(SECRET_MASK)
+    expect(payload.config.network.proxy.url).not.toContain('proxy-secret')
   })
 
   it('does not mutate the source config', () => {

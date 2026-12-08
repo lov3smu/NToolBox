@@ -3,10 +3,10 @@
   <div class="query-toolbar table-query-toolbar">
     <button
       class="toolbar-btn"
-      :class="{ active: tableToolbarState.filterSortActive || activeFilterCount > 0 }"
+      :class="{ active: tab.filterSortOpen || activeFilterCount > 0 }"
       :disabled="tab.executing"
       :title="t('筛选和排序')"
-      @click="toggleFilterSort"
+      @click="toggleFilterSort(tab)"
     >
       <AppIcon name="filter" class="toolbar-btn-icon" />
       <span class="toolbar-btn-text">{{ t('筛选排序') }}</span>
@@ -133,7 +133,7 @@
     </div>
   </div>
 
-  <div v-if="tableToolbarState.filterSortActive" class="table-filter-panel">
+  <div v-if="tab.filterSortOpen" class="table-filter-panel">
     <div class="filter-panel-section">
       <div class="filter-section-head">
         <span class="filter-section-title">{{ t('筛选条件') }}</span>
@@ -172,6 +172,7 @@
         />
         <AppInput
           v-if="!['IS NULL', 'IS NOT NULL'].includes(filter.operator)"
+          :ref="(el) => setFilterInputRef(filter, el)"
           v-model="filter.value"
           type="text"
           class="filter-value"
@@ -211,6 +212,9 @@
           @click="addTableSort(tab, nextSortField(tab))"
         >
           {{ t('添加排序') }}
+        </AppButton>
+        <AppButton v-if="tab.sorts?.length" size="sm" :disabled="tab.executing" @click="clearTableSort(tab)">
+          {{ t('清空排序') }}
         </AppButton>
       </div>
       <div v-if="!tab.sorts?.length" class="filter-section-hint">{{ t('暂无排序，可点击表头或添加排序') }}</div>
@@ -331,7 +335,11 @@
                         @dragover.prevent="onFieldDragOver($event)"
                         @drop.prevent="onFieldDrop($event, tab, fieldName)"
                       >
-                        <div class="th-content">
+                        <div
+                          class="th-content"
+                          :title="t('点击表头切换排序，Shift + 点击可追加多列排序')"
+                          @click="toggleFieldSort(tab, fieldName, $event)"
+                        >
                           <span
                             v-if="sortIndex(tab, fieldName) >= 0"
                             class="sort-rank-badge"
@@ -339,18 +347,23 @@
                           >
                             {{ sortIndex(tab, fieldName) + 1 }}
                           </span>
-                          <span
-                            class="th-name"
-                            :title="fieldTitle(fieldName)"
-                            @click="toggleFieldSort(tab, fieldName, $event)"
-                          >
+                          <span class="th-name" :title="fieldTitle(fieldName)">
                             {{ fieldName }}
                           </span>
                           <span v-if="columnMeta(fieldName)?.columnKey === 'PRI'" class="pk-badge">PK</span>
                           <span class="th-type">{{ columnMeta(fieldName)?.columnType }}</span>
+                          <button
+                            v-if="fieldFilterCount(fieldName)"
+                            type="button"
+                            class="th-filter-badge"
+                            :title="t('该列已设置 {p0} 个筛选条件，点击编辑', { p0: fieldFilterCount(fieldName) })"
+                            @click.stop="prepareTableFilter(tab, fieldName)"
+                          >
+                            <AppIcon name="filter" />
+                          </button>
                           <div
                             class="th-actions"
-                            :title="t('排序')"
+                            :title="t('筛选与排序')"
                             @click.stop="showFieldSortMenu($event, tab, fieldName)"
                           >
                             <AppIcon name="more-vertical" />
@@ -619,538 +632,118 @@
 
 <script setup>
 import { t } from '@/i18n'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getEngineCapabilities } from '@shared/databaseEngines'
-import { formatBytes, formatCellInput, getNullText, isBinaryColumn, isBinaryValue } from '../cellFormat'
-import { cellEditorKind } from '../cellEditing'
-import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
-
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import OverflowMenu from '@/components/OverflowMenu.vue'
-import { copyToClipboard } from '@/utils/clipboard'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, OverflowMenu } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
-const databaseStore = inject('database')
-const {
-  addRow,
-  addTableFilter,
-  addTableSort,
-  applyTableFilters,
-  canEditTable,
-  changeTableSortField,
-  changeTableSortOrder,
-  connections,
-  copyRowAsInsert,
-  copyRowsAsInsert,
-  defaultFilterOperator,
-  deleteRow,
-  deleteSelectedRows,
-  discardTableChanges,
-  duplicateRow,
-  exportData,
-  firstPage,
-  formatCellValue,
-  getCellValue,
-  fetchTableCellValue,
-  getPendingCounts,
-  hasPendingChanges,
-  importData,
-  isAllSelected,
-  isComparisonColumn,
-  isLazyCell,
-  isRowDeleted,
-  jumpToPage,
-  lastPage,
-  nextPage,
-  onFieldDragOver,
-  onFieldDragStart,
-  onFieldDrop,
-  openCellFilterMenu,
-  openCellViewer,
-  openErDialog,
-  openStructureDialog,
-  openTableDesigner,
-  prevPage,
-  previewChanges,
-  refreshTableData,
-  removeNewRow,
-  removeTableSort,
-  removeTableFilter,
-  resetColumnWidths,
-  resetTableFilters,
-  restoreDeletedRow,
-  setColumnWidth,
-  setFrozenColumnCount,
-  rowKey,
-  saveTableChanges,
-  searchTableData,
-  setNewRowValue,
-  setTablePageSize,
-  showAllColumns,
-  showFieldSortMenu,
-  showMessage,
-  tableToolbarState,
-  toggleAllRows,
-  toggleFieldSort,
-  toggleColumnVisibility,
-  toggleFilterSort,
-  toggleRowSelection,
-  updateCell
-} = databaseStore
+import { formatCellInput } from '../cellFormat'
+import { cellEditorKind } from '../cellEditing'
+import { useTableTab } from '../table/useTableTab'
 
 const props = defineProps({
   tab: { type: Object, required: true }
 })
 
-const currentCapabilities = computed(() =>
-  getEngineCapabilities(connections.value.find((conn) => conn.name === props.tab.connectionName)?.engine)
-)
-
-const tabEngine = computed(
-  () => connections.value.find((conn) => conn.name === props.tab.connectionName)?.engine || 'mysql'
-)
-
-function notifyInvalidCell(message) {
-  showMessage(message, 'warning')
-}
-
-const TEXT_OPERATORS = ['=', '!=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
-const COMPARISON_OPERATORS = ['=', '!=', '>', '>=', '<', '<=', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
-
-const OPERATOR_LABELS = {
-  '=': t('等于 (=)'),
-  '!=': t('不等于 (!=)'),
-  '>': t('大于 (>)'),
-  '>=': t('大于等于 (>=)'),
-  '<': t('小于 (<)'),
-  '<=': t('小于等于 (<=)'),
-  LIKE: t('包含 (LIKE)'),
-  'NOT LIKE': t('不包含 (NOT LIKE)'),
-  IN: t('在列表中 (IN)'),
-  'NOT IN': t('不在列表中 (NOT IN)'),
-  BETWEEN: t('介于 (BETWEEN)'),
-  'IS NULL': t('为空'),
-  'IS NOT NULL': t('不为空')
-}
-
-const pageSizeOptions = [50, 100, 200, 500]
-
-const connectorOptions = computed(() => [
-  { value: 'AND', label: t('且') },
-  { value: 'OR', label: t('或') }
-])
-
-const showColumnPanel = ref(false)
-const structureMenuOpen = ref(false)
-
-const moreActions = computed(() => [
-  { key: 'copySql', label: t('复制 SQL'), icon: 'copy', disabled: props.tab.executing },
-  { key: 'import', label: t('导入'), icon: 'upload', disabled: props.tab.executing },
-  { key: 'export', label: t('导出'), icon: 'download', disabled: props.tab.executing }
-])
-
-function onMoreAction(action) {
-  if (action.key === 'copySql') copyRowsAsInsert(props.tab)
-  else if (action.key === 'import') importData(props.tab)
-  else if (action.key === 'export') exportData(props.tab)
-}
-const editingCell = ref(null)
-const cellEditorEl = ref(null)
-const freezeOptions = [0, 1, 2, 3, 4, 5]
-const freezeSelectOptions = computed(() =>
-  freezeOptions.map((count) => ({
-    value: count,
-    label: count === 0 ? t('不冻结') : t('前 {p0} 列', { p0: count })
-  }))
-)
-const DEFAULT_COLUMN_WIDTH = 150
-
-function closeStructureMenu() {
-  structureMenuOpen.value = false
-}
-
-const structureMenuRef = ref(null)
-
-async function toggleStructureMenu() {
-  structureMenuOpen.value = !structureMenuOpen.value
-  if (!structureMenuOpen.value) return
-  await nextTick()
-  focusFirstMenuItem(structureMenuRef.value)
-}
-
-function onStructureMenuKeydown(event) {
-  handleMenuKeydown(event, structureMenuRef.value, closeStructureMenu)
-}
-
-onMounted(() => document.addEventListener('click', closeStructureMenu))
-onBeforeUnmount(() => document.removeEventListener('click', closeStructureMenu))
-
-function runStructureAction(action, tab) {
-  structureMenuOpen.value = false
-  action(tab)
-}
-
-const allFields = computed(() => {
-  const order = props.tab.fieldOrder || []
-  if (order.length) return order
-  return (props.tab.queryResult?.fields || []).map((field) => field.name)
-})
-
-const fieldOptions = computed(() => (props.tab.columns || []).map((column) => column.name))
-
-const fields = computed(() => {
-  const hidden = props.tab.hiddenFields || []
-  return allFields.value.filter((name) => !hidden.includes(name))
-})
-
-const hiddenFieldCount = computed(() => (props.tab.hiddenFields || []).length)
-
-function isFieldHidden(tab, fieldName) {
-  return (tab.hiddenFields || []).includes(fieldName)
-}
-
-function sortIndex(tab, fieldName) {
-  return (tab.sorts || []).findIndex((item) => item.field === fieldName)
-}
-
-function sortOrder(tab, fieldName) {
-  return (tab.sorts || []).find((item) => item.field === fieldName)?.order || ''
-}
-
-function nextSortField(tab) {
-  return allFields.value.find((name) => !(tab.sorts || []).some((item) => item.field === name)) || ''
-}
-
-function columnWidth(tab, fieldName) {
-  const width = Number(tab.fieldWidths?.[fieldName])
-  return width > 0 ? width : DEFAULT_COLUMN_WIDTH
-}
-
-function isFrozenField(tab, fieldName) {
-  if (!(tab.frozenCount > 0)) return false
-  const index = fields.value.indexOf(fieldName)
-  return index >= 0 && index < tab.frozenCount
-}
-
-function columnWidthStyle(tab, fieldName) {
-  if (!isFrozenField(tab, fieldName) && !tab.fieldWidths?.[fieldName]) return undefined
-  return { width: `${columnWidth(tab, fieldName)}px` }
-}
-
-function frozenStyle(tab, fieldName) {
-  if (!isFrozenField(tab, fieldName)) return undefined
-  let left = 36 + 56
-  const index = fields.value.indexOf(fieldName)
-  for (let i = 0; i < index; i++) {
-    left += columnWidth(tab, fields.value[i])
-  }
-  return { left: `${left}px` }
-}
-
-function startColumnResize(event, tab, fieldName) {
-  const th = event.currentTarget.closest('th')
-  const startX = event.clientX
-  const startWidth = th?.offsetWidth || columnWidth(tab, fieldName)
-  const onMove = (moveEvent) => {
-    const width = Math.min(720, Math.max(60, Math.round(startWidth + moveEvent.clientX - startX)))
-    tab.fieldWidths = { ...(tab.fieldWidths || {}), [fieldName]: width }
-  }
-  const onUp = () => {
-    window.removeEventListener('mousemove', onMove)
-    window.removeEventListener('mouseup', onUp)
-    setColumnWidth(tab, fieldName, tab.fieldWidths?.[fieldName] || startWidth)
-  }
-  window.addEventListener('mousemove', onMove)
-  window.addEventListener('mouseup', onUp)
-}
-
-const rows = computed(() => props.tab.queryResult?.rows || [])
-
-const columnMap = computed(() => new Map((props.tab.columns || []).map((column) => [column.name, column])))
-
-function columnMeta(fieldName) {
-  return columnMap.value.get(fieldName)
-}
-
-const pendingCounts = computed(() => getPendingCounts(props.tab))
-
-const activeFilterCount = computed(() => (props.tab.filters || []).filter((filter) => filter.field).length)
-
-const colSpan = computed(() => fields.value.length + 2 + (canEditTable(props.tab) ? 1 : 0))
-
-const displayRows = computed(() => {
-  const tab = props.tab
-  const editable = canEditTable(tab)
-  const fieldList = fields.value
-  const rowDeletes = tab.rowDeletes || {}
-  const rowEdits = tab.rowEdits || {}
-  const selectedRows = tab.selectedRows || {}
-  return rows.value.map((row, index) => {
-    const key = rowKey(tab, row)
-    const deleted = Boolean(key && rowDeletes[key])
-    const editValues = key && rowEdits[key] ? rowEdits[key].values : null
-    const cells = fieldList.map((fieldName) => {
-      const lazy = isLazyCell(tab, fieldName)
-      const edited = Boolean(editValues && Object.prototype.hasOwnProperty.call(editValues, fieldName))
-      let value = row[fieldName]
-      if (!deleted && edited) {
-        value = editValues[fieldName]
-      }
-      const isNullValue = value === null || value === undefined
-      return {
-        field: fieldName,
-        editable: editable && isEditableColumn(fieldName),
-        edited: !deleted && edited,
-        frozen: isFrozenField(tab, fieldName),
-        frozenStyle: frozenStyle(tab, fieldName),
-        text: lazy
-          ? isNullValue
-            ? getNullText()
-            : t('[二进制 {p0}]', { p0: formatBytes(value) })
-          : formatCellValue(value),
-        class: {
-          'is-null': isNullValue,
-          'is-binary': lazy ? !isNullValue : isBinaryValue(value),
-          'is-json': !lazy && isStructuredValue(value)
-        }
-      }
-    })
-    return {
-      row,
-      index,
-      key,
-      renderKey: key || `row-${index}`,
-      deleted,
-      updated: Boolean(key && rowEdits[key]),
-      selected: Boolean(key && selectedRows[key]),
-      cells
-    }
-  })
-})
-
-function isEditingRow(rowView) {
-  const current = editingCell.value
-  return Boolean(current && current.tabId === props.tab.id && current.key === rowView.key)
-}
-
-function fieldTitle(fieldName) {
-  const meta = columnMeta(fieldName)
-  if (!meta) return fieldName
-  return `${meta.name} ${meta.columnType || meta.dataType || ''}${meta.nullable ? '' : ' NOT NULL'}`
-}
-
-function isEditableColumn(fieldName) {
-  const meta = columnMeta(fieldName)
-  if (!meta) return true
-  if (/GENERATED/i.test(String(meta.extra || ''))) return false
-  return !isBinaryColumn(meta.dataType || meta.columnType)
-}
-
-function isAutoIncrement(fieldName) {
-  return /auto_increment/i.test(String(columnMeta(fieldName)?.extra || ''))
-}
-
-function isStructuredValue(value) {
-  return value !== null && typeof value === 'object' && !(value instanceof Date) && !isBinaryValue(value)
-}
-
-function cellInputValue(tab, row, fieldName) {
-  return formatCellInput(getCellValue(tab, row, fieldName))
-}
-
-function isEditingCell(tab, row, fieldName) {
-  const current = editingCell.value
-  if (!current || current.tabId !== tab.id || current.field !== fieldName) return false
-  return current.key === rowKey(tab, row)
-}
-
-function setCellEditorRef(el) {
-  cellEditorEl.value = el
-}
-
-async function beginCellEdit(tab, row, fieldName) {
-  if (!canEditTable(tab) || !isEditableColumn(fieldName) || isRowDeleted(tab, row)) return
-  const key = rowKey(tab, row)
-  if (!key) return
-  editingCell.value = { tabId: tab.id, key, field: fieldName }
-  await nextTick()
-  cellEditorEl.value?.focus()
-}
-
-function endCellEdit() {
-  editingCell.value = null
-}
-
-function cancelCellEdit() {
-  editingCell.value = null
-}
-
-const GRID_PAGE_ROWS = 20
-const tableScrollRef = ref(null)
-let keyboardCellEl = null
-let keyboardPosition = null
-
-function tableCellElement(rowIndex, columnIndex) {
-  const row = tableScrollRef.value?.querySelector(`tbody tr[data-row-index="${rowIndex}"]`)
-  return row?.querySelectorAll('td[data-field]')[columnIndex] || null
-}
-
-function focusTableGridCell(rowIndex, columnIndex) {
-  const rowCount = displayRows.value.length
-  const columnCount = fields.value.length
-  if (!rowCount || !columnCount) return
-  const nextRow = Math.min(Math.max(rowIndex, 0), rowCount - 1)
-  const nextColumn = Math.min(Math.max(columnIndex, 0), columnCount - 1)
-  keyboardPosition = { rowIndex: nextRow, columnIndex: nextColumn }
-  keyboardCellEl?.classList.remove('cell-keyboard-focus')
-  const cell = tableCellElement(nextRow, nextColumn)
-  if (!cell) return
-  keyboardCellEl = cell
-  cell.classList.add('cell-keyboard-focus')
-  cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-}
-
-function clearTableGridFocus() {
-  keyboardCellEl?.classList.remove('cell-keyboard-focus')
-  keyboardCellEl = null
-  keyboardPosition = null
-}
-
-function onTableGridFocus() {
-  if (!keyboardPosition) focusTableGridCell(0, 0)
-}
-
-watch(
-  () => [props.tab.id, rows.value.length, fields.value.length],
-  () => clearTableGridFocus()
-)
-
-async function copyTableGridCell() {
-  const position = keyboardPosition
-  const rowView = position && displayRows.value[position.rowIndex]
-  const cell = rowView?.cells[position.columnIndex]
-  if (!cell) return
-  const copied = await copyToClipboard(cell.text)
-  showMessage(copied ? t('已复制单元格') : t('复制失败'), copied ? 'success' : 'error')
-}
-
-async function onTableGridKeydown(event) {
-  if (event.target !== event.currentTarget) return
-  if (!displayRows.value.length || !fields.value.length) return
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
-    if (!keyboardPosition) return
-    event.preventDefault()
-    await copyTableGridCell()
-    return
-  }
-  const current = keyboardPosition || { rowIndex: 0, columnIndex: 0 }
-  let handled = true
-  switch (event.key) {
-    case 'ArrowUp':
-      focusTableGridCell(current.rowIndex - 1, current.columnIndex)
-      break
-    case 'ArrowDown':
-      focusTableGridCell(current.rowIndex + 1, current.columnIndex)
-      break
-    case 'ArrowLeft':
-      focusTableGridCell(current.rowIndex, current.columnIndex - 1)
-      break
-    case 'ArrowRight':
-      focusTableGridCell(current.rowIndex, current.columnIndex + 1)
-      break
-    case 'Home':
-      focusTableGridCell(event.ctrlKey || event.metaKey ? 0 : current.rowIndex, 0)
-      break
-    case 'End':
-      focusTableGridCell(
-        event.ctrlKey || event.metaKey ? displayRows.value.length - 1 : current.rowIndex,
-        fields.value.length - 1
-      )
-      break
-    case 'PageUp':
-      focusTableGridCell(current.rowIndex - GRID_PAGE_ROWS, current.columnIndex)
-      break
-    case 'PageDown':
-      focusTableGridCell(current.rowIndex + GRID_PAGE_ROWS, current.columnIndex)
-      break
-    case 'Enter': {
-      const rowView = displayRows.value[current.rowIndex]
-      const fieldName = fields.value[current.columnIndex]
-      if (!rowView || !fieldName) {
-        handled = false
-        break
-      }
-      await beginCellEdit(props.tab, rowView.row, fieldName)
-      if (!isEditingCell(props.tab, rowView.row, fieldName)) {
-        showCellViewer(props.tab, rowView.row, fieldName)
-      }
-      break
-    }
-    case 'Escape':
-      clearTableGridFocus()
-      break
-    default:
-      handled = false
-  }
-  if (handled) event.preventDefault()
-}
-
-function showCellViewer(tab, row, fieldName) {
-  if (canEditTable(tab) && isEditableColumn(fieldName) && !isRowDeleted(tab, row)) return
-  const meta = columnMeta(fieldName)
-  const columnType = meta?.columnType || meta?.dataType || ''
-  if (isLazyCell(tab, fieldName)) {
-    const length = Number(getCellValue(tab, row, fieldName))
-    openCellViewer(fieldName, columnType, null, {
-      byteLength: Number.isFinite(length) ? length : 0,
-      load: () => fetchTableCellValue(tab, row, fieldName)
-    })
-    return
-  }
-  openCellViewer(fieldName, columnType, getCellValue(tab, row, fieldName))
-}
-
-function rowNumber(index) {
-  const page = props.tab.queryResult?.currentPage || 1
-  const size = props.tab.queryResult?.pageSize || props.tab.pageSize || 100
-  return (page - 1) * size + index + 1
-}
-
-function filterPlaceholder(operator) {
-  if (operator === 'IN' || operator === 'NOT IN') return t('多个值用英文逗号分隔')
-  if (operator === 'BETWEEN') return t('起止值用逗号分隔')
-  if (operator === 'LIKE' || operator === 'NOT LIKE') return t('使用 % 作为通配符')
-  return t('筛选值')
-}
-
-function operatorsFor(fieldName) {
-  return isComparisonColumn(columnMeta(fieldName)) ? COMPARISON_OPERATORS : TEXT_OPERATORS
-}
-
-function operatorLabel(operator) {
-  return OPERATOR_LABELS[operator] || operator
-}
-
-function operatorOptionsFor(fieldName) {
-  return operatorsFor(fieldName).map((operator) => ({ value: operator, label: operatorLabel(operator) }))
-}
-
-function onFilterFieldChange(tab, filter) {
-  const allowed = operatorsFor(filter.field)
-  if (!allowed.includes(filter.operator)) {
-    filter.operator = defaultFilterOperator(columnMeta(filter.field))
-  }
-}
-
-function onPageSizeChange(value) {
-  setTablePageSize(props.tab, value)
-}
-
-function clearSearch(tab) {
-  tab.searchKeyword = ''
-  searchTableData(tab)
-}
+const {
+  currentCapabilities,
+  tabEngine,
+  showColumnPanel,
+  structureMenuOpen,
+  structureMenuRef,
+  moreActions,
+  onMoreAction,
+  toggleStructureMenu,
+  onStructureMenuKeydown,
+  runStructureAction,
+  refreshTableData,
+  toggleFilterSort,
+  openStructureDialog,
+  openTableDesigner,
+  openErDialog,
+  allFields,
+  fields,
+  hiddenFieldCount,
+  isFieldHidden,
+  columnWidthStyle,
+  frozenStyle,
+  isFrozenField,
+  startColumnResize,
+  columnMeta,
+  fieldTitle,
+  isAutoIncrement,
+  freezeSelectOptions,
+  resetColumnWidths,
+  setFrozenColumnCount,
+  showAllColumns,
+  toggleColumnVisibility,
+  addRow,
+  canEditTable,
+  copyRowAsInsert,
+  deleteRow,
+  deleteSelectedRows,
+  discardTableChanges,
+  duplicateRow,
+  getCellValue,
+  hasPendingChanges,
+  isAllSelected,
+  previewChanges,
+  removeNewRow,
+  restoreDeletedRow,
+  saveTableChanges,
+  setNewRowValue,
+  toggleAllRows,
+  toggleRowSelection,
+  updateCell,
+  pendingCounts,
+  isEditingRow,
+  isEditingCell,
+  setCellEditorRef,
+  beginCellEdit,
+  endCellEdit,
+  cancelCellEdit,
+  cellInputValue,
+  notifyInvalidCell,
+  showCellViewer,
+  addTableFilter,
+  addTableSort,
+  applyTableFilters,
+  changeTableSortField,
+  changeTableSortOrder,
+  clearTableSort,
+  connectorOptions,
+  fieldOptions,
+  activeFilterCount,
+  fieldFilterCount,
+  setFilterInputRef,
+  sortIndex,
+  sortOrder,
+  nextSortField,
+  filterPlaceholder,
+  operatorOptionsFor,
+  onFilterFieldChange,
+  onFieldDragOver,
+  onFieldDragStart,
+  onFieldDrop,
+  openCellFilterMenu,
+  prepareTableFilter,
+  removeTableFilter,
+  removeTableSort,
+  resetTableFilters,
+  showFieldSortMenu,
+  toggleFieldSort,
+  pageSizeOptions,
+  rows,
+  colSpan,
+  displayRows,
+  rowNumber,
+  onPageSizeChange,
+  clearSearch,
+  firstPage,
+  prevPage,
+  nextPage,
+  lastPage,
+  jumpToPage,
+  searchTableData,
+  tableScrollRef,
+  onTableGridFocus,
+  onTableGridKeydown
+} = useTableTab(props)
 </script>

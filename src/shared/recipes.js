@@ -5,12 +5,14 @@ export const RECIPE_LIMITS = Object.freeze({
   max: 30,
   nameLength: 60,
   maxSteps: 12,
-  textLength: 100000
+  textLength: 100000,
+  promptLength: 4000
 })
 
 export const RECIPE_STEP_TYPES = Object.freeze([
   { value: 'codec', label: '编码转换' },
-  { value: 'text', label: '文本处理' }
+  { value: 'text', label: '文本处理' },
+  { value: 'ai', label: 'AI 处理' }
 ])
 
 export const RECIPE_ERROR_LABELS = Object.freeze({
@@ -20,7 +22,10 @@ export const RECIPE_ERROR_LABELS = Object.freeze({
   'invalid-hex': '十六进制解码失败，请检查输入',
   'invalid-json': 'JSON 字符串解码失败，请检查输入',
   'unsupported-mode': '不支持的编码方式',
-  'unsupported-step': '不支持的步骤类型'
+  'unsupported-step': '不支持的步骤类型',
+  'empty-ai-prompt': '请填写 AI 步骤的提示词',
+  'empty-ai-input': 'AI 步骤需要非空的输入文本',
+  'ai-failed': 'AI 步骤执行失败'
 })
 
 const CODEC_MODE_IDS = CODEC_MODES.map((mode) => mode.id)
@@ -36,6 +41,10 @@ export function normalizeRecipeStep(raw) {
   if (raw.type === 'text') {
     if (!TEXT_OPERATION_IDS.includes(raw.operation)) return null
     return { type: 'text', operation: raw.operation }
+  }
+  if (raw.type === 'ai') {
+    const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim().slice(0, RECIPE_LIMITS.promptLength) : ''
+    return prompt ? { type: 'ai', prompt } : null
   }
   const mode = CODEC_MODE_IDS.includes(raw.mode) ? raw.mode : 'base64'
   const direction = raw.direction === 'decode' ? 'decode' : 'encode'
@@ -58,6 +67,10 @@ export function recipeStepLabel(step) {
   if (step.type === 'text') {
     return TEXT_OPERATIONS.find((operation) => operation.id === step.operation)?.label || ''
   }
+  if (step.type === 'ai') {
+    const prompt = typeof step.prompt === 'string' ? step.prompt.replace(/\s+/g, ' ').trim() : ''
+    return prompt ? `AI · ${prompt.length > 40 ? `${prompt.slice(0, 40)}…` : prompt}` : 'AI'
+  }
   const mode = CODEC_MODES.find((item) => item.id === step.mode)?.label || ''
   const direction = CODEC_DIRECTIONS.find((item) => item.id === step.direction)?.label || ''
   return `${mode} ${direction}`.trim()
@@ -65,6 +78,7 @@ export function recipeStepLabel(step) {
 
 export function createRecipeStep(type = 'codec') {
   if (type === 'text') return { type: 'text', operation: TEXT_OPERATIONS[0].id }
+  if (type === 'ai') return { type: 'ai', prompt: '' }
   return { type: 'codec', mode: CODEC_MODES[0].id, direction: 'decode' }
 }
 
@@ -117,8 +131,11 @@ export function runRecipeSteps(steps, text) {
         return { ok: false, error: result.error, stepIndex: index, steps: trace, value }
       }
       value = result.value
-    } else {
+    } else if (step.type === 'text') {
       value = transformText(step.operation, value)
+    } else {
+      trace.push({ index, ok: false, label, error: 'unsupported-step', value: '' })
+      return { ok: false, error: 'unsupported-step', stepIndex: index, steps: trace, value }
     }
     trace.push({ index, ok: true, label, value })
   }

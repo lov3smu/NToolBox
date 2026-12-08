@@ -1,0 +1,9 @@
+export const PROTOCOL_VERSION = '2024-11-05'
+export const CLIENT_INFO = { name: 'NToolBox', version: '1.0.0' }
+export const REQUEST_TIMEOUT = 30 * 1000
+export const CALL_TIMEOUT = 2 * 60 * 1000
+export const MAX_BUFFER_SIZE = 4 * 1024 * 1024
+export const MAX_TOOLS_PER_SERVER = 200
+export const MEMORY_SERVER_PACKAGE = '@modelcontextprotocol/server-memory'
+export const MAX_RECONNECT_ATTEMPTS = 3
+export const RECONNECT_BASE_DELAY = 2000

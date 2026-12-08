@@ -7,6 +7,14 @@ import { createSshTunnel } from './sshTunnel.js'
 import { connections, transactions, runningQueries, getEntry } from './state.js'
 import { quoteIdentifier } from './helpers.js'
 import {
+  beginJdbcTransaction,
+  closeJdbcConnection,
+  commitJdbcTransaction,
+  openJdbcConnection,
+  rollbackJdbcTransaction,
+  testJdbcConnection
+} from './engines/jdbc.js'
+import {
   acquirePostgresClient,
   closePostgresConnection,
   openPostgresConnection,
@@ -69,6 +77,7 @@ export async function testConnection(config) {
   const engine = normalizeDatabaseEngine(config?.engine)
   if (engine === 'postgres') return testPostgresConnection(config || {})
   if (engine === 'sqlite') return testSqliteConnection(config || {})
+  if (engine === 'jdbc') return testJdbcConnection(config || {})
 
   let connection = null
   let tunnel = null
@@ -185,7 +194,9 @@ export async function createConnection(name, config) {
         ? await openPostgresConnection(name, config)
         : engine === 'sqlite'
           ? await openSqliteConnection(name, config)
-          : await openMySqlConnection(name, config)
+          : engine === 'jdbc'
+            ? await openJdbcConnection(name, config)
+            : await openMySqlConnection(name, config)
 
     connections.set(name, entry)
 
@@ -201,24 +212,43 @@ export async function createConnection(name, config) {
   }
 }
 
-async function releaseTransaction(name) {
+async function releaseTransaction(name, { destroy = false } = {}) {
   const tx = transactions.get(name)
   if (!tx) return
   transactions.delete(name)
   try {
     if (tx.kind === 'postgres') {
-      releasePostgresClient(tx)
+      releasePostgresClient(tx, destroy)
     } else if (tx.conn) {
-      await tx.conn.release()
+      if (destroy && typeof tx.conn.destroy === 'function') tx.conn.destroy()
+      else await tx.conn.release()
     }
   } catch (e) {
     log.warn(`释放事务连接失败: ${name}`, e.message)
   }
 }
 
+async function discardTransaction(tx) {
+  if (!tx) return
+  try {
+    if (tx.kind === 'postgres') {
+      await tx.client.query('ROLLBACK')
+    } else if (tx.kind === 'sqlite') {
+      await rollbackSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await rollbackJdbcTransaction(tx)
+    } else if (typeof tx.conn?.rollback === 'function') {
+      await tx.conn.rollback()
+    }
+  } catch (error) {
+    log.warn('丢弃事务时回滚失败:', error.message)
+  }
+}
+
 async function closeEntry(entry) {
-  if (entry.keepAliveTimer && entry.engine === 'mysql') {
+  if (entry.keepAliveTimer) {
     clearInterval(entry.keepAliveTimer)
+    entry.keepAliveTimer = null
   }
   if (entry.engine === 'postgres') {
     await closePostgresConnection(entry)
@@ -226,6 +256,10 @@ async function closeEntry(entry) {
   }
   if (entry.engine === 'sqlite') {
     await closeSqliteConnection(entry)
+    return
+  }
+  if (entry.engine === 'jdbc') {
+    await closeJdbcConnection(entry)
     return
   }
   try {
@@ -293,13 +327,22 @@ export async function closeAllConnections() {
 async function beginEngineTransaction(entry, database) {
   if (entry.engine === 'postgres') {
     const tx = await acquirePostgresClient(entry, database)
-    await tx.client.query('BEGIN')
+    try {
+      await tx.client.query('BEGIN')
+    } catch (error) {
+      releasePostgresClient(tx, true)
+      throw error
+    }
     tx.kind = 'postgres'
+    tx.engine = 'postgres'
     tx.database = database || entry.config.database || 'postgres'
     return tx
   }
   if (entry.engine === 'sqlite') {
     return beginSqliteTransaction(entry)
+  }
+  if (entry.engine === 'jdbc') {
+    return beginJdbcTransaction(entry)
   }
   const conn = await entry.pool.getConnection()
   try {
@@ -311,7 +354,7 @@ async function beginEngineTransaction(entry, database) {
     conn.release()
     throw error
   }
-  return { conn, database: database || '', kind: 'mysql' }
+  return { conn, database: database || '', kind: 'mysql', engine: 'mysql' }
 }
 
 export async function beginTransaction(name, database) {
@@ -342,6 +385,8 @@ export async function commitTransaction(name) {
       await tx.client.query('COMMIT')
     } else if (tx.kind === 'sqlite') {
       await commitSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await commitJdbcTransaction(tx)
     } else {
       await tx.conn.commit()
     }
@@ -350,6 +395,9 @@ export async function commitTransaction(name) {
     return { success: true, message: t('事务已提交') }
   } catch (error) {
     log.error('提交事务失败:', error)
+    const tx = transactions.get(name)
+    await discardTransaction(tx)
+    await releaseTransaction(name, { destroy: true })
     return { success: false, error: error.message }
   }
 }
@@ -365,6 +413,8 @@ export async function rollbackTransaction(name) {
       await tx.client.query('ROLLBACK')
     } else if (tx.kind === 'sqlite') {
       await rollbackSqliteTransaction(tx)
+    } else if (tx.kind === 'jdbc') {
+      await rollbackJdbcTransaction(tx)
     } else {
       await tx.conn.rollback()
     }
@@ -373,6 +423,7 @@ export async function rollbackTransaction(name) {
     return { success: true, message: t('事务已回滚') }
   } catch (error) {
     log.error('回滚事务失败:', error)
+    await releaseTransaction(name, { destroy: true })
     return { success: false, error: error.message }
   }
 }

@@ -1,3 +1,4 @@
+import { watch } from 'vue'
 import { t } from '@/i18n'
 import { dbQueryDatabases, dbQueryObjects, dbQueryTables } from '@/api'
 import { logError } from '@/utils/log'
@@ -9,6 +10,9 @@ const CATEGORY_OBJECT_TYPES = {
   events: 'event'
 }
 
+const WORKSPACE_STORAGE_KEY = 'ntoolbox-db-workspace'
+const WORKSPACE_CATEGORY_TYPES = ['tables', 'views', 'functions', 'procedures', 'triggers', 'events']
+
 export function createSidebar(state, api) {
   const {
     connectionDatabases,
@@ -19,7 +23,9 @@ export function createSidebar(state, api) {
     draggingConnection,
     expandedConnections,
     expandedDatabases,
+    expandedGroups,
     expandedObjectCategories,
+    groups,
     objectCategoryLoading,
     openedDatabases,
     selectedCategory,
@@ -258,6 +264,156 @@ export function createSidebar(state, api) {
       await loadDatabaseCategory(connName, dbName, categoryType, options)
     }
   }
+
+  function resolveWorkspaceTarget(key) {
+    const conn = [...connections.value]
+      .filter((item) => item.active && key.startsWith(`${item.name}_`))
+      .sort((a, b) => b.name.length - a.name.length)[0]
+    if (!conn) return null
+    return { connectionName: conn.name, database: key.slice(conn.name.length + 1) }
+  }
+
+  function resolveWorkspaceCategory(key) {
+    const categoryType = WORKSPACE_CATEGORY_TYPES.find((type) => key.endsWith(`_${type}`))
+    if (!categoryType) return null
+    const databaseKey = key.slice(0, key.length - categoryType.length - 1)
+    const target = resolveWorkspaceTarget(databaseKey)
+    return target ? { ...target, databaseKey, categoryType } : null
+  }
+
+  function saveSidebarWorkspace() {
+    try {
+      localStorage.setItem(
+        WORKSPACE_STORAGE_KEY,
+        JSON.stringify({
+          expandedConnections: [...expandedConnections.value],
+          openedDatabases: [...openedDatabases.value],
+          expandedDatabases: [...expandedDatabases.value],
+          expandedObjectCategories: [...expandedObjectCategories.value],
+          expandedGroups: [...expandedGroups.value],
+          selectedConnection: selectedConnection.value?.name || '',
+          selectedDatabase: selectedDatabase.value || '',
+          selectedObject: selectedObject.value
+            ? { type: selectedObject.value.type, name: selectedObject.value.name }
+            : null
+        })
+      )
+    } catch (error) {
+      logError('保存数据库工作区失败:', error)
+    }
+  }
+
+  function restoreSelectedObject(object, database) {
+    const type = object?.type
+    const name = typeof object?.name === 'string' ? object.name : ''
+    if (type === 'table' && name) return api.selectTableObject(name)
+    if (type === 'view' && name) return api.selectViewObject(name)
+    if (type === 'function' && name) return api.selectFunctionObject(name)
+    if (type === 'procedure' && name) return api.selectProcedureObject(name)
+    if (type === 'trigger' && name) return api.selectTriggerObject(name)
+    if (type === 'event' && name) return api.selectEventObject(name)
+    return api.selectDatabaseObject(database)
+  }
+
+  async function restoreSidebarWorkspace() {
+    let saved
+    try {
+      saved = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || 'null')
+    } catch {
+      return false
+    }
+    if (!saved) return false
+
+    const strings = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
+    const activeNames = new Set(connections.value.filter((conn) => conn.active).map((conn) => conn.name))
+    const targets = new Map()
+    for (const key of [...strings(saved.openedDatabases), ...strings(saved.expandedDatabases)]) {
+      const target = resolveWorkspaceTarget(key)
+      if (target) targets.set(key, target)
+    }
+
+    const groupNames = new Set(groups.value)
+    expandedGroups.value = strings(saved.expandedGroups).filter((name) => groupNames.has(name))
+    expandedConnections.value = strings(saved.expandedConnections).filter((name) => activeNames.has(name))
+    openedDatabases.value = strings(saved.openedDatabases).filter((key) => targets.has(key))
+    expandedDatabases.value = strings(saved.expandedDatabases).filter((key) => targets.has(key))
+    expandedObjectCategories.value = strings(saved.expandedObjectCategories).filter((key) => {
+      const category = resolveWorkspaceCategory(key)
+      return Boolean(category && targets.has(category.databaseKey))
+    })
+
+    await Promise.all(expandedConnections.value.map((name) => loadConnectionDatabases(name)))
+
+    const databaseExists = (connectionName, database) => {
+      const list = connectionDatabases.value[connectionName]
+      return !Array.isArray(list) || list.includes(database)
+    }
+    const targetDatabaseExists = (key) => {
+      const target = targets.get(key)
+      return Boolean(target && databaseExists(target.connectionName, target.database))
+    }
+    openedDatabases.value = openedDatabases.value.filter(targetDatabaseExists)
+    expandedDatabases.value = expandedDatabases.value.filter(targetDatabaseExists)
+    expandedObjectCategories.value = expandedObjectCategories.value.filter((key) => {
+      const category = resolveWorkspaceCategory(key)
+      return Boolean(category && expandedDatabases.value.includes(category.databaseKey))
+    })
+
+    const expandedDatabaseKeys = new Set(expandedDatabases.value)
+    const tasks = expandedDatabases.value.map((key) => {
+      const target = targets.get(key)
+      return target ? loadDatabaseObjects(target.connectionName, target.database) : Promise.resolve()
+    })
+    for (const key of expandedObjectCategories.value) {
+      const category = resolveWorkspaceCategory(key)
+      if (!category) continue
+      if (
+        expandedDatabaseKeys.has(category.databaseKey) &&
+        (category.categoryType === 'tables' || category.categoryType === 'views')
+      ) {
+        continue
+      }
+      tasks.push(loadDatabaseCategory(category.connectionName, category.database, category.categoryType))
+    }
+    await Promise.all(tasks)
+
+    const connectionName = typeof saved.selectedConnection === 'string' ? saved.selectedConnection : ''
+    const conn = connections.value.find((item) => item.name === connectionName && item.active)
+    if (conn) {
+      api.selectConnection(conn)
+      if (!connectionDatabases.value[conn.name]) await loadConnectionDatabases(conn.name)
+      const database = typeof saved.selectedDatabase === 'string' ? saved.selectedDatabase : ''
+      if (database && databaseExists(conn.name, database)) {
+        await api.selectDatabase(database)
+        restoreSelectedObject(saved.selectedObject, database)
+      }
+    }
+    return true
+  }
+
+  let workspaceSaveTimer = null
+  function scheduleSaveSidebarWorkspace() {
+    clearTimeout(workspaceSaveTimer)
+    workspaceSaveTimer = setTimeout(() => {
+      workspaceSaveTimer = null
+      saveSidebarWorkspace()
+    }, 400)
+  }
+
+  watch(
+    () =>
+      [
+        expandedGroups.value.join('\n'),
+        expandedConnections.value.join('\n'),
+        openedDatabases.value.join('\n'),
+        expandedDatabases.value.join('\n'),
+        expandedObjectCategories.value.join('\n'),
+        selectedConnection.value?.name || '',
+        selectedDatabase.value || '',
+        selectedObject.value ? `${selectedObject.value.type}:${selectedObject.value.name}` : ''
+      ].join('|'),
+    scheduleSaveSidebarWorkspace
+  )
 
   function handleSelectConnectionDatabase(conn, db) {
     api.selectConnection(conn)
@@ -518,6 +674,8 @@ export function createSidebar(state, api) {
     onDropToHeader,
     toggleConnectionDatabases,
     loadConnectionDatabases,
+    saveSidebarWorkspace,
+    restoreSidebarWorkspace,
     toggleDatabaseObjects,
     toggleObjectCategory,
     selectCategory,

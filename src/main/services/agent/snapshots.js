@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { app } from 'electron'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
+import { isPathWithinBase } from '../../utils/sanitize'
+import { signHmacSha256, verifyHmacSha256 } from '../../utils/crypto'
 import { recordSnapshot, pruneArtifacts } from '../sqlite/artifactRepository.js'
 
 const MAX_ENTRIES = 50
@@ -82,9 +84,47 @@ async function cleanupOldSnapshots() {
   }
 }
 
+// 清单签名只覆盖恢复所需的字段，字段顺序固定，避免 JSON 重新格式化影响校验。
+// 旧版快照没有签名，无法证明 workspace/entries 未被篡改，恢复时明确拒绝。
+function manifestPayload(manifest) {
+  return JSON.stringify({
+    requestId: manifest?.requestId,
+    workspace: manifest?.workspace,
+    createdAt: manifest?.createdAt,
+    entries: Array.isArray(manifest?.entries)
+      ? manifest.entries.map((entry) => ({
+          id: entry?.id,
+          path: entry?.path,
+          existed: entry?.existed,
+          kind: entry?.kind
+        }))
+      : []
+  })
+}
+
+function signManifest(manifest) {
+  return {
+    algorithm: 'hmac-sha256',
+    value: signHmacSha256(manifestPayload(manifest))
+  }
+}
+
+function verifyManifestSignature(manifest) {
+  const signature = manifest?.signature
+  if (!signature) return 'missing'
+  if (signature.algorithm !== 'hmac-sha256' || typeof signature.value !== 'string') return 'invalid'
+  try {
+    return verifyHmacSha256(manifestPayload(manifest), signature.value) ? 'valid' : 'invalid'
+  } catch {
+    return 'invalid'
+  }
+}
+
 export function createSnapshotStore(requestId, options = {}) {
   const dir = storeDir(requestId)
   const conversationId = String(options.conversationId || '')
+  // 记录会话工作区，撤销时用于收敛目标路径，防止被篡改的清单写出工作区
+  const workspacePath = options.workspacePath ? path.resolve(String(options.workspacePath)) : ''
   const entries = []
   let initialized = false
 
@@ -97,6 +137,7 @@ export function createSnapshotStore(requestId, options = {}) {
   async function writeManifest() {
     const manifest = {
       requestId: normalizeStoreId(requestId),
+      workspace: workspacePath,
       createdAt: Date.now(),
       entries: entries.map((entry) => ({
         id: entry.id,
@@ -105,7 +146,8 @@ export function createSnapshotStore(requestId, options = {}) {
         kind: entry.kind
       }))
     }
-    await fs.promises.writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8')
+    const signed = { ...manifest, signature: signManifest(manifest) }
+    await fs.promises.writeFile(path.join(dir, 'manifest.json'), JSON.stringify(signed, null, 2), 'utf8')
     void recordSnapshot({
       requestId: manifest.requestId,
       conversationId,
@@ -157,6 +199,9 @@ export function createSnapshotStore(requestId, options = {}) {
 
 export async function restoreSnapshot(requestId) {
   const dir = storeDir(requestId)
+  if (!isPathWithinBase(dir, snapshotsRoot())) {
+    return { success: false, error: t('快照目录无效，已拒绝撤销') }
+  }
   let manifest
 
   try {
@@ -165,11 +210,33 @@ export async function restoreSnapshot(requestId) {
     return { success: false, error: t('没有可撤销的文件变更') }
   }
 
+  // 恢复范围完全由清单决定，必须先确认清单未被篡改，再读取 workspace/entries
+  const signatureStatus = verifyManifestSignature(manifest)
+  if (signatureStatus === 'missing') {
+    return {
+      success: false,
+      error: t('旧版快照缺少签名，已不再支持撤销，请重新执行操作')
+    }
+  }
+  if (signatureStatus !== 'valid') {
+    return {
+      success: false,
+      error: t('快照清单签名校验失败，可能已被篡改，已拒绝撤销')
+    }
+  }
+
   const entries = Array.isArray(manifest?.entries) ? manifest.entries : []
   if (entries.length === 0) {
     return { success: false, error: t('没有可撤销的文件变更') }
   }
+  // 旧版快照没有工作区信息，无法安全判断目标范围，直接拒绝
+  const workspaceRaw = typeof manifest?.workspace === 'string' ? manifest.workspace.trim() : ''
+  const workspacePath = workspaceRaw ? path.resolve(workspaceRaw) : ''
+  if (!workspacePath || !path.isAbsolute(workspacePath)) {
+    return { success: false, error: t('快照缺少工作区信息，无法安全撤销') }
+  }
 
+  const backupRoot = path.join(dir, 'files')
   const errors = []
   let restored = 0
 
@@ -179,10 +246,20 @@ export async function restoreSnapshot(requestId) {
       errors.push(`跳过不安全的路径：${entry?.path || '未知'}`)
       continue
     }
+    // 目标必须位于创建快照时的会话工作区内
+    if (!isPathWithinBase(target, workspacePath)) {
+      errors.push(t('跳过工作区外的路径：{p0}', { p0: target }))
+      continue
+    }
 
     try {
       if (entry.existed) {
-        const backup = path.join(dir, 'files', String(entry.id))
+        const backupId = String(entry.id || '')
+        const backup = path.join(backupRoot, backupId)
+        if (!/^s\d+$/.test(backupId) || !isPathWithinBase(backup, backupRoot)) {
+          errors.push(`跳过不安全的快照：${backupId || '未知'}`)
+          continue
+        }
         if (!(await pathExists(backup))) {
           errors.push(`快照缺失：${target}`)
           continue

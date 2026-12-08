@@ -25,6 +25,8 @@ let clipboardRepository
 let draftRepository
 let notificationRepository
 let auditRepository
+let aiUsageRepository
+let snippetRepository
 
 beforeAll(async () => {
   storage = await import('../src/main/services/sqlite/index.js')
@@ -37,6 +39,8 @@ beforeAll(async () => {
   draftRepository = await import('../src/main/services/sqlite/draftRepository.js')
   notificationRepository = await import('../src/main/services/sqlite/notificationRepository.js')
   auditRepository = await import('../src/main/services/sqlite/auditRepository.js')
+  aiUsageRepository = await import('../src/main/services/sqlite/aiUsageRepository.js')
+  snippetRepository = await import('../src/main/services/sqlite/snippetRepository.js')
 })
 
 afterAll(async () => {
@@ -84,7 +88,9 @@ describe('SQLite 存储层', () => {
 
   it('所有表都包含 id / created_at / updated_at', async () => {
     const db = await storage.getStorage()
-    const rows = await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    const rows = await db.all(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'chat_messages_fts%' AND name NOT LIKE 'knowledge_files_fts%'"
+    )
     const tables = rows.map((item) => item.name)
     expect(tables.length).toBeGreaterThan(0)
     const missing = []
@@ -131,6 +137,60 @@ describe('SQLite 存储层', () => {
     const loaded = (await chatRepository.loadChatSessions()).find((item) => item.id === 's2')
     expect(loaded.messages).toHaveLength(1)
     expect(loaded.messages[0].content).toBe('只剩一条')
+  })
+
+  it('不带消息字段的保存只更新会话元数据', async () => {
+    const session = makeSession('meta-only')
+    await chatRepository.saveChatSession(session)
+    const metaOnly = { ...session }
+    delete metaOnly.messages
+    await chatRepository.saveChatSession({ ...metaOnly, title: '仅改标题' })
+    const loaded = (await chatRepository.loadChatSessions()).find((item) => item.id === 'meta-only')
+    expect(loaded.title).toBe('仅改标题')
+    expect(loaded.messages).toHaveLength(2)
+    expect(loaded.messages[0].content).toBe('你好')
+  })
+
+  it('增量保存只重写变化的消息并同步全文索引', async () => {
+    const base = [
+      { role: 'user', content: '第一条原始内容' },
+      { role: 'assistant', content: '中间内容' }
+    ]
+    await chatRepository.saveChatSession(makeSession('incremental', { messages: base }))
+    const db = await storage.getStorage()
+    const first = await db.all(
+      'SELECT id, payload, updated_at FROM chat_messages WHERE session_id = ? ORDER BY seq ASC',
+      ['incremental']
+    )
+
+    await chatRepository.saveChatSession(
+      makeSession('incremental', { messages: [...base, { role: 'user', content: '新增第三条内容' }] })
+    )
+    const appended = await db.all(
+      'SELECT id, payload, updated_at FROM chat_messages WHERE session_id = ? ORDER BY seq ASC',
+      ['incremental']
+    )
+    expect(appended).toHaveLength(3)
+    expect(appended[0]).toEqual(first[0])
+    expect(appended[1]).toEqual(first[1])
+    expect((await chatRepository.searchChatMessages({ keyword: '新增第三条', limit: 10 })).items).not.toHaveLength(0)
+
+    const edited = [base[0], { role: 'assistant', content: '中间内容已修改' }, { role: 'user', content: '新增第三条内容' }]
+    await chatRepository.saveChatSession(makeSession('incremental', { messages: edited }))
+    const afterEdit = await db.all(
+      'SELECT id, payload, updated_at FROM chat_messages WHERE session_id = ? ORDER BY seq ASC',
+      ['incremental']
+    )
+    expect(afterEdit).toHaveLength(3)
+    expect(afterEdit[0]).toEqual(first[0])
+    expect(afterEdit[1].payload).toContain('已修改')
+    expect((await chatRepository.searchChatMessages({ keyword: '中间内容已修改', limit: 10 })).items).not.toHaveLength(0)
+    const ftsRows = await db.all('SELECT msg_id FROM chat_messages_fts WHERE session_id = ?', ['incremental'])
+    expect(ftsRows.map((row) => row.msg_id).sort()).toEqual([
+      'incremental:0',
+      'incremental:1',
+      'incremental:2'
+    ])
   })
 
   it('导入历史会话是幂等的', async () => {
@@ -184,6 +244,30 @@ describe('SQLite 存储层', () => {
 
     const activeOnly = await chatRepository.loadChatSessionSummaries({ includeArchived: false, limit: 50 })
     expect(activeOnly.items.some((item) => item.id === 'summary-a')).toBe(false)
+  })
+
+  it('全文搜索命中消息内容并返回片段', async () => {
+    await chatRepository.saveChatSession(
+      makeSession('search-a', {
+        title: '普通会话',
+        messages: [
+          { role: 'user', content: '帮我检查 PostgreSQL 慢查询日志' },
+          { role: 'assistant', content: '可以先开启 pg_stat_statements。' }
+        ]
+      })
+    )
+
+    const longQuery = await chatRepository.searchChatMessages({ keyword: '慢查询', limit: 10 })
+    expect(longQuery.success).toBe(true)
+    const longHit = longQuery.items.find((item) => item.sessionId === 'search-a')
+    expect(longHit).toBeTruthy()
+    expect(longHit.snippet).toContain('慢查询')
+
+    const shortQuery = await chatRepository.searchChatMessages({ keyword: '日志', limit: 10 })
+    expect(shortQuery.items.some((item) => item.sessionId === 'search-a')).toBe(true)
+
+    const empty = await chatRepository.searchChatMessages({ keyword: '完全不存在的检索词', limit: 10 })
+    expect(empty.items).toHaveLength(0)
   })
 
   it('删除会话时一并清理消息', async () => {
@@ -588,6 +672,17 @@ describe('草稿仓储', () => {
     expect((await draftRepository.listDrafts('wechat-draft')).total).toBe(1)
   })
 
+  it('保存时按保留条数裁剪最旧草稿', async () => {
+    await draftRepository.clearDrafts('markdown')
+    for (let index = 0; index < 5; index += 1) {
+      await draftRepository.saveDraft('markdown', { id: `r-${index}`, content: `c${index}`, updatedAt: 1000 + index }, 3)
+    }
+    const page = await draftRepository.listDrafts('markdown', { limit: 10 })
+    expect(page.total).toBe(3)
+    expect(page.items.map((item) => item.id)).toEqual(['r-4', 'r-3', 'r-2'])
+    await draftRepository.clearDrafts('markdown')
+  })
+
   it('编辑器草稿支持 JSON/YAML/HTML', async () => {
     for (const kind of ['json', 'yaml', 'html']) {
       await draftRepository.clearDrafts(kind)
@@ -714,5 +809,99 @@ describe('database audit log repository', () => {
 
     await auditRepository.clearAuditRecords()
     expect((await auditRepository.listAuditRecords({ limit: 10 })).entries).toEqual([])
+  })
+})
+
+describe('AI 用量台账', () => {
+  const DAY = 86400000
+  const now = Date.now()
+
+  it('写入、按时间读取并裁剪事件', async () => {
+    await storage.getStorage()
+    const db = await storage.getStorage()
+    await db.run('DELETE FROM ai_usage_events')
+
+    await aiUsageRepository.insertAiUsageEvent({
+      source: 'automation',
+      provider: 'bailian',
+      model: 'qwen-plus',
+      sessionId: 's1',
+      promptTokens: 100,
+      completionTokens: 50,
+      totalTokens: 150,
+      calls: 1,
+      costUSD: 0.02,
+      createdAt: now - 2 * DAY
+    })
+    await aiUsageRepository.insertAiUsageEvent({
+      source: 'sql',
+      totalTokens: 42,
+      calls: 1,
+      costUSD: 0.01,
+      createdAt: now - 40 * DAY
+    })
+    await aiUsageRepository.insertAiUsageEvent({
+      source: 'inline',
+      calls: 1,
+      createdAt: now
+    })
+
+    const all = await aiUsageRepository.loadAiUsageEvents({})
+    expect(all).toHaveLength(3)
+    expect(all[0].source).toBe('inline')
+    expect(all[0].calls).toBe(1)
+    expect(all[0].totalTokens).toBe(0)
+    expect(all[1]).toMatchObject({
+      source: 'automation',
+      provider: 'bailian',
+      model: 'qwen-plus',
+      sessionId: 's1',
+      promptTokens: 100,
+      completionTokens: 50,
+      totalTokens: 150,
+      costUSD: 0.02
+    })
+
+    const recent = await aiUsageRepository.loadAiUsageEvents({ since: now - 7 * DAY })
+    expect(recent.map((item) => item.source)).toEqual(['inline', 'automation'])
+
+    expect(await aiUsageRepository.countAiUsageEvents()).toBe(3)
+    const removed = await aiUsageRepository.pruneAiUsageEvents({ retentionDays: 30, now })
+    expect(removed).toBe(1)
+    expect(await aiUsageRepository.countAiUsageEvents()).toBe(2)
+
+    await aiUsageRepository.pruneAiUsageEvents({ retentionDays: 30, maxEvents: 1000, now })
+    expect(await aiUsageRepository.countAiUsageEvents()).toBe(2)
+  })
+})
+
+describe('用户片段存储', () => {
+  it('按类型整体替换、置顶优先排序并限制条数', async () => {
+    await snippetRepository.replaceUserSnippets('staging', [
+      { id: 's1', title: '普通', text: 'aaa', pinned: false, createdAt: 1, updatedAt: 3 },
+      { id: 's2', title: '置顶', text: 'bbb', pinned: true, createdAt: 2, updatedAt: 2 }
+    ])
+    const items = await snippetRepository.loadUserSnippets('staging')
+    expect(items.map((item) => item.id)).toEqual(['s2', 's1'])
+    expect(items[0]).toMatchObject({ title: '置顶', pinned: true, createdAt: 2, updatedAt: 2 })
+
+    await snippetRepository.replaceUserSnippets('staging', [
+      { id: 's3', title: '新条目', text: 'ccc', createdAt: 5, updatedAt: 5 }
+    ])
+    expect((await snippetRepository.loadUserSnippets('staging')).map((item) => item.id)).toEqual(['s3'])
+
+    const many = Array.from({ length: 40 }, (_item, index) => ({
+      id: `m-${index}`,
+      title: `条目 ${index}`,
+      text: `t${index}`,
+      createdAt: index,
+      updatedAt: index
+    }))
+    const saved = await snippetRepository.replaceUserSnippets('staging', many)
+    expect(saved).toEqual({ success: true, count: 30 })
+    expect(await snippetRepository.loadUserSnippets('staging')).toHaveLength(30)
+
+    expect(await snippetRepository.replaceUserSnippets('bogus', many)).toEqual({ success: false, count: 0 })
+    expect(await snippetRepository.loadUserSnippets('bogus')).toEqual([])
   })
 })

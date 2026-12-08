@@ -1,4 +1,6 @@
 import { ipcMain } from 'electron'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { log } from '../utils'
 import { registerAppHandlers } from './handlers/app'
 import { registerWindowHandlers } from './handlers/window'
@@ -8,6 +10,7 @@ import { registerChatHandlers } from './handlers/chat'
 import { registerAiHandlers } from './handlers/ai'
 import { registerDatabaseHandlers } from './handlers/database'
 import { registerDraftHandlers } from './handlers/drafts'
+import { registerSnippetHandlers } from './handlers/snippets'
 import { registerMarkdownHandlers } from './handlers/markdown'
 import { registerImageViewerHandlers } from './handlers/imageViewer'
 import { registerAppearanceHandlers } from './handlers/appearance'
@@ -22,6 +25,8 @@ import { registerSystemHandlers } from './handlers/system'
 import { registerScheduledTaskHandlers } from './handlers/scheduledTasks'
 import { registerSqlTemplateHandlers } from './handlers/sqlTemplates'
 import { registerEmailTemplateHandlers } from './handlers/emailTemplates'
+import { registerAutomationHandlers } from './handlers/automation'
+import { registerTeamShareHandlers } from './handlers/teamShare'
 
 const registerHandlers = [
   registerAppHandlers,
@@ -32,6 +37,7 @@ const registerHandlers = [
   registerAiHandlers,
   registerDatabaseHandlers,
   registerDraftHandlers,
+  registerSnippetHandlers,
   registerMarkdownHandlers,
   registerImageViewerHandlers,
   registerAppearanceHandlers,
@@ -45,12 +51,51 @@ const registerHandlers = [
   registerSystemHandlers,
   registerScheduledTaskHandlers,
   registerSqlTemplateHandlers,
-  registerEmailTemplateHandlers
+  registerEmailTemplateHandlers,
+  registerAutomationHandlers,
+  registerTeamShareHandlers
 ]
+
+const TRUSTED_RENDERER_FILE = path.join('renderer', 'index.html')
+
+// 只接受应用自身渲染页面发起的 IPC；子帧、about:srcdoc、外部页面一律拒绝
+export function isTrustedSenderFrame(frame) {
+  const rawUrl = frame?.url
+  if (typeof rawUrl !== 'string' || !rawUrl) return false
+
+  let parsed
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    return false
+  }
+
+  if (parsed.protocol === 'file:') {
+    try {
+      const filePath = fileURLToPath(parsed)
+      return filePath.split(path.sep).slice(-2).join(path.sep) === TRUSTED_RENDERER_FILE
+    } catch {
+      return false
+    }
+  }
+
+  const devServerUrl = process.env.ELECTRON_RENDERER_URL
+  if (!devServerUrl) return false
+  try {
+    return parsed.origin === new URL(devServerUrl).origin
+  } catch {
+    return false
+  }
+}
 
 export function registerIPCHandlers(ipc = ipcMain) {
   const handle = (channel, handler) => {
     ipc.handle(channel, async (event, ...args) => {
+      if (!isTrustedSenderFrame(event?.senderFrame)) {
+        log.warn(`已拒绝不受信任来源的 IPC 调用 [${channel}]`)
+        return { __ipc: true, ok: false, error: 'IPC sender is not trusted' }
+      }
+
       try {
         const data = await handler(event, ...args)
         return { __ipc: true, ok: true, data }

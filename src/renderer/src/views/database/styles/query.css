@@ -245,11 +245,38 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
+    cursor: pointer;
+    user-select: none;
   }
 
   .th-name {
     flex: 1;
     font-weight: 600;
+  }
+
+  .th-filter-badge {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: rgba(var(--accent-rgb), 0.14);
+    color: var(--accent-color);
+    cursor: pointer;
+    transition: var(--transition-normal);
+  }
+
+  .th-filter-badge svg {
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
+  }
+
+  .th-filter-badge:hover {
+    background: rgba(var(--accent-rgb), 0.24);
   }
 
   .th-actions {

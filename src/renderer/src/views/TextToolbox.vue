@@ -76,12 +76,9 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { PageLayout, AppButton, CopyButton, AppTextarea } from '@/components'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import AppButton from '@/components/AppButton.vue'
-import CopyButton from '@/components/CopyButton.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
 import { TEXT_OPERATION_GROUPS, TEXT_OPERATIONS, textStats, transformText } from '@shared/textTools'
 import '@/styles/dev-tools.css'
 

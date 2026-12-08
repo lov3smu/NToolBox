@@ -3,7 +3,7 @@ const FOCUSABLE =
 
 // 下拉/浮层由控件自身 Teleport 到 body，点击它们仍属于弹窗内交互
 const FLOATING_LAYER =
-  '[data-floating-layer], .app-select-panel, .setting-select-panel, .setting-model-panel, .hover-popover, .app-color-panel'
+  '[data-floating-layer], .app-select-panel, .setting-model-panel, .hover-popover, .app-color-panel'
 
 const stack = []
 let previousOverflow = ''

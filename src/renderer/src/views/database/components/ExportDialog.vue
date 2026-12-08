@@ -114,12 +114,8 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 import { MASK_PRESETS } from '@shared/dataMasking'
 import { DATABASE_EXPORT_DELIMITER_OPTIONS, DATABASE_EXPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
-import RadioOption from '@/components/RadioOption.vue'
+import { RadioOption, AppIcon, AppButton, AppSelect, AppCheckbox } from '@/components'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
 const databaseStore = inject('database')
 const { closeExportDialog, executeExport, exportDialog, exportMaxRows } = databaseStore
 

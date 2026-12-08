@@ -1,0 +1,416 @@
+.page-body {
+  width: 100%;
+}
+
+.cron-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+  grid-template-areas:
+    'field expression'
+    'help schedule';
+  gap: 14px;
+  align-items: stretch;
+}
+
+.cron-grid > .panel {
+  margin-top: 0;
+}
+
+.field-panel {
+  grid-area: field;
+  display: flex;
+  flex-direction: column;
+}
+
+.field-panel .panel-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.expression-panel {
+  grid-area: expression;
+}
+
+.schedule-panel {
+  grid-area: schedule;
+}
+
+.help-panel {
+  grid-area: help;
+  align-self: start;
+}
+
+/* ---------- 规则类型 ---------- */
+.type-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* ---------- 取值配置 ---------- */
+.value-config {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.value-config .input-field[type='number'] {
+  width: 76px;
+  text-align: center;
+}
+
+.value-config .app-select {
+  width: 92px;
+}
+
+.inline-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.range-separator,
+.interval-label {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.specific-input {
+  width: 240px;
+}
+
+.specific-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.specific-grid.hour-grid {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.specific-grid.month-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.specific-grid.day-grid {
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.specific-grid.week-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.specific-grid.week-grid .specific-item {
+  width: auto;
+  min-width: 48px;
+  padding: 0 8px;
+}
+
+.hour-grid-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.time-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.time-section-title {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.specific-item {
+  width: auto;
+  min-width: 36px;
+  height: var(--control-height-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.specific-item:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.specific-item:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.specific-item.active {
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+  color: var(--btn-primary-text);
+}
+
+/* ---------- 表达式 ---------- */
+.expression-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.field-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-tag {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 44px;
+  padding: 4px 8px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tag-label {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+
+.expression-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.expression-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.expression-desc {
+  padding: 8px 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+/* ---------- 执行计划 ---------- */
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.schedule-empty {
+  min-height: 120px;
+}
+
+.schedule-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.schedule-item .index {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0;
+  background: rgba(var(--accent-rgb), 0.12);
+  border-radius: 50%;
+  color: var(--accent-color);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.schedule-item .time {
+  flex: 1;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.schedule-item .remaining {
+  margin-left: 0;
+  padding: 2px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+/* ---------- 语法说明 ---------- */
+.help-content {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.help-intro {
+  margin: 0 0 14px;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.help-section h4 {
+  margin: 0 0 8px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.help-content ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.help-content li {
+  margin-bottom: 5px;
+}
+
+.help-content code {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--inset-bg);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.cron-structure {
+  padding: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+
+.cron-structure pre {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.7;
+}
+
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.example-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 0;
+}
+
+.example-list code {
+  align-self: flex-start;
+}
+
+.example-list span {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1200px) {
+  .help-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .help-section:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .help-section:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .cron-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'field'
+      'expression'
+      'schedule'
+      'help';
+  }
+}
+
+@media (max-width: 760px) {
+  .help-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-section:first-child,
+  .help-section:last-child {
+    grid-column: auto;
+  }
+
+  .expression-input-wrapper {
+    flex-wrap: wrap;
+  }
+
+  .expression-input {
+    flex-basis: 100%;
+  }
+}

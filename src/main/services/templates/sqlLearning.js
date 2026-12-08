@@ -118,7 +118,7 @@ export async function learnSqlTemplate(input = {}) {
     }
   ]
 
-  const result = await runOneShotAi({ messages, maxTokens: 4096, temperature: 0.2 })
+  const result = await runOneShotAi({ messages, maxTokens: 4096, temperature: 0.2, source: 'sql' })
   if (!result.success) return { success: false, error: result.error, category: result.category, hint: result.hint }
 
   const parsed = parseSqlTemplateDraft(result.content)
@@ -204,7 +204,7 @@ export async function inferSqlTemplateValues({
     }
   ]
 
-  const result = await runOneShotAi({ messages, maxTokens: 1024, temperature: 0.2 })
+  const result = await runOneShotAi({ messages, maxTokens: 1024, temperature: 0.2, source: 'sql' })
   if (!result.success) return { success: false, error: result.error, category: result.category, hint: result.hint }
 
   const json = extractJsonObject(result.content)

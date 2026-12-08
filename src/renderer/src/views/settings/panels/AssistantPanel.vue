@@ -189,11 +189,7 @@
           <span class="setting-row-desc">{{ t('历史占用达到上下文窗口的该比例时开始压缩') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="aiCompressThreshold"
-            :options="aiCompressThresholdOptions"
-            :placeholder="t('选择阈值')"
-          />
+          <AppSelect v-model="aiCompressThreshold" :options="aiCompressThresholdOptions" :placeholder="t('选择阈值')" />
         </div>
       </div>
       <div class="setting-row">
@@ -202,7 +198,7 @@
           <span class="setting-row-desc">{{ t('最近若干条消息保留原文，更早的内容才会被摘要') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="aiCompressKeepRecent"
             :options="aiCompressKeepRecentOptions"
             :placeholder="t('选择条数')"
@@ -224,7 +220,7 @@
           <span class="setting-row-desc">{{ t('单条消息最多可添加的附件个数') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="aiMaxAttachments" :options="aiMaxAttachmentOptions" :placeholder="t('选择数量')" />
+          <AppSelect v-model="aiMaxAttachments" :options="aiMaxAttachmentOptions" :placeholder="t('选择数量')" />
         </div>
       </div>
       <div class="setting-row">
@@ -233,7 +229,7 @@
           <span class="setting-row-desc">{{ t('单张图片超过该大小时拒绝添加') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="aiMaxImageMb" :options="aiMaxImageMbOptions" :placeholder="t('选择大小')" />
+          <AppSelect v-model="aiMaxImageMb" :options="aiMaxImageMbOptions" :placeholder="t('选择大小')" />
         </div>
       </div>
       <div class="setting-row">
@@ -242,7 +238,7 @@
           <span class="setting-row-desc">{{ t('单个文本附件超过该大小时拒绝添加') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="aiMaxTextKb" :options="aiMaxTextKbOptions" :placeholder="t('选择大小')" />
+          <AppSelect v-model="aiMaxTextKb" :options="aiMaxTextKbOptions" :placeholder="t('选择大小')" />
         </div>
       </div>
     </div>
@@ -260,11 +256,7 @@
           <span class="setting-row-desc">{{ t('模型与工具循环的上限，达到后停止自动执行并给出提示') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="agentMaxIterations"
-            :options="agentMaxIterationsOptions"
-            :placeholder="t('选择轮次')"
-          />
+          <AppSelect v-model="agentMaxIterations" :options="agentMaxIterationsOptions" :placeholder="t('选择轮次')" />
         </div>
       </div>
       <div class="setting-row">
@@ -273,7 +265,7 @@
           <span class="setting-row-desc">{{ t('单次任务从开始到结束的时长上限，超时后停止并提示') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="agentTimeoutMin" :options="agentTimeoutMinOptions" :placeholder="t('选择时长')" />
+          <AppSelect v-model="agentTimeoutMin" :options="agentTimeoutMinOptions" :placeholder="t('选择时长')" />
         </div>
       </div>
       <div class="setting-row">
@@ -282,7 +274,7 @@
           <span class="setting-row-desc">{{ t('规划器最多拆分的步骤数，复杂任务可适当调高') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="agentPlanSteps" :options="agentPlanStepsOptions" :placeholder="t('选择步骤数')" />
+          <AppSelect v-model="agentPlanSteps" :options="agentPlanStepsOptions" :placeholder="t('选择步骤数')" />
         </div>
       </div>
       <div class="setting-row">
@@ -291,11 +283,7 @@
           <span class="setting-row-desc">{{ t('同一轮内多个工具调用的并发上限，调低更稳、调高更快') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="agentParallelTools"
-            :options="agentParallelToolsOptions"
-            :placeholder="t('选择并发数')"
-          />
+          <AppSelect v-model="agentParallelTools" :options="agentParallelToolsOptions" :placeholder="t('选择并发数')" />
         </div>
       </div>
     </div>
@@ -313,7 +301,7 @@
           <span class="setting-row-desc">{{ t('单个工具输出超过该大小时截断，完整内容落盘保留') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="toolResultMaxKb" :options="toolResultMaxKbOptions" :placeholder="t('选择大小')" />
+          <AppSelect v-model="toolResultMaxKb" :options="toolResultMaxKbOptions" :placeholder="t('选择大小')" />
         </div>
       </div>
       <div class="setting-row">
@@ -322,7 +310,7 @@
           <span class="setting-row-desc">{{ t('一次任务累计工具输出的上限，超出后后续结果也会被截断') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="toolResultRunKb" :options="toolResultRunKbOptions" :placeholder="t('选择大小')" />
+          <AppSelect v-model="toolResultRunKb" :options="toolResultRunKbOptions" :placeholder="t('选择大小')" />
         </div>
       </div>
       <div class="setting-row">
@@ -331,11 +319,29 @@
           <span class="setting-row-desc">{{ t('落盘的完整工具结果保留天数，过期自动清理') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="toolResultRetentionDays"
             :options="toolResultRetentionOptions"
             :placeholder="t('选择天数')"
           />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('工具加载') }}</h3>
+      <span class="setting-section-desc">{{ t('控制每轮请求携带的工具定义数量，减少上下文占用') }}</span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('加载方式') }}</span>
+          <span class="setting-row-desc">{{ t(toolLoadingHint) }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppSelect v-model="toolLoadingMode" :options="toolLoadingOptions" :placeholder="t('选择加载方式')" />
         </div>
       </div>
     </div>
@@ -353,7 +359,7 @@
           <span class="setting-row-desc">{{ t(toolPolicyHint) }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="toolPolicy" :options="toolPolicyOptions" :placeholder="t('选择审批策略')" />
+          <AppSelect v-model="toolPolicy" :options="toolPolicyOptions" :placeholder="t('选择审批策略')" />
         </div>
       </div>
       <div class="setting-row is-block">
@@ -370,6 +376,23 @@
             <span class="tool-catalog-name">{{ tool.name }}</span>
           </label>
           <span v-if="!toolCatalog.length" class="setting-row-desc">{{ t('暂无可用工具') }}</span>
+        </div>
+      </div>
+      <div class="setting-row is-block">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('长期授权工具') }}</span>
+          <span class="setting-row-desc">{{
+            t('在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 始终逐次确认')
+          }}</span>
+        </div>
+        <div class="tool-grant-list">
+          <span v-for="key in aiToolGrants" :key="key" class="tool-grant-chip">
+            <code>{{ key }}</code>
+            <button type="button" class="tool-grant-remove" :aria-label="t('移除授权')" @click="removeToolGrant(key)">
+              ×
+            </button>
+          </span>
+          <span v-if="!aiToolGrants.length" class="setting-row-desc">{{ t('暂无长期授权') }}</span>
         </div>
       </div>
       <div class="setting-row is-block">
@@ -421,17 +444,19 @@
 
 <script setup>
 import { inject, onMounted, ref } from 'vue'
-import AppButton from '@/components/AppButton.vue'
+import {
+  AppButton,
+  AppSelect,
+  SettingModelPicker,
+  AppInput,
+  AppSwitch,
+  AppCheckbox,
+  AppTextarea,
+  AppIcon,
+  CopyButton
+} from '@/components'
 import { t } from '@/i18n'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
-import SettingModelPicker from '@/components/settings/SettingModelPicker.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
-import AppInput from '@/components/AppInput.vue'
-import AppSwitch from '@/components/AppSwitch.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import CopyButton from '@/components/CopyButton.vue'
 import { skillsGetToolDefinitions } from '@/api'
 
 const {
@@ -459,6 +484,7 @@ const {
   aiTemperature,
   aiToolAllowlist,
   aiMcpToolGrants,
+  aiToolGrants,
   appliedPresetId,
   applyAiPreset,
   scenarioCompression,
@@ -471,6 +497,9 @@ const {
   toolPolicy,
   toolPolicyHint,
   toolPolicyOptions,
+  toolLoadingMode,
+  toolLoadingHint,
+  toolLoadingOptions,
   toolResultMaxKb,
   toolResultMaxKbOptions,
   toolResultRetentionDays,
@@ -499,5 +528,9 @@ function toggleAllowlistTool(name) {
 
 function removeMcpGrant(key) {
   aiMcpToolGrants.value = aiMcpToolGrants.value.filter((item) => item !== key)
+}
+
+function removeToolGrant(key) {
+  aiToolGrants.value = aiToolGrants.value.filter((item) => item !== key)
 }
 </script>

@@ -178,8 +178,13 @@ export function createInstanceStatus(state, api, options = {}) {
       api.showMessage(t('该语句类型不支持 EXPLAIN'), 'warning')
       return
     }
+    if (/\.\.\.\s*$/.test(query.sql)) {
+      api.showMessage(t('该语句已被 performance_schema 截断，无法直接 EXPLAIN'), 'warning')
+      return
+    }
+    const database = query.schemaName || dialog.database || selectedDatabase.value || ''
     const explainableSql = query.sql.replace(/\?/g, '1')
-    const result = await dbExplainQuery(dialog.connectionName, dialog.database, explainableSql)
+    const result = await dbExplainQuery(dialog.connectionName, database, explainableSql)
     explainDialog.value = { show: true, tab: null, result, loading: false }
   }
 

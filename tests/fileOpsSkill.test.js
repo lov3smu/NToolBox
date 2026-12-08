@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 import fileOps from '../src/main/skills/builtin/file-ops/handler.js'
 import { isPathWithinBase } from '../src/main/utils/sanitize.js'
+import { createFileMap, syncFileMap } from '../src/main/services/agent/fileMap.js'
 
 const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntoolbox-file-ops-'))
 const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntoolbox-file-ops-outside-'))
@@ -132,6 +133,26 @@ describe('file-ops write and read', () => {
     expect(fs.readFileSync(path.join(baseDir, 'preview.txt'), 'utf8')).toBe('alpha\nbeta\n')
   })
 
+  it('reads a line window and hints the next offset', async () => {
+    const lines = Array.from({ length: 10 }, (_, index) => `L${index + 1}`)
+    fs.writeFileSync(path.join(baseDir, 'window.txt'), lines.join('\n'))
+
+    const first = await run({ action: 'read', path: 'window.txt', offset: 2, max_lines: 3 })
+    expect(first.success).toBe(true)
+    expect(first.content.split('\n')[0]).toBe('L3')
+    expect(first.content).toContain('L5')
+    expect(first.metadata.offset).toBe(2)
+    expect(first.metadata.endLine).toBe(5)
+    expect(first.metadata.totalLines).toBe(10)
+    expect(first.metadata.truncated).toBe(true)
+    expect(first.content).toContain('offset=5')
+
+    const tail = await run({ action: 'read', path: 'window.txt', offset: 8 })
+    expect(tail.success).toBe(true)
+    expect(tail.content.split('\n')[0]).toBe('L9')
+    expect(tail.metadata.truncated).toBe(false)
+  })
+
   it('rejects binary files and truncates oversized reads', async () => {
     fs.writeFileSync(path.join(baseDir, 'binary.bin'), Buffer.from([0, 1, 2, 3]))
     const binary = await run({ action: 'read', path: 'binary.bin' })
@@ -146,6 +167,50 @@ describe('file-ops write and read', () => {
     expect(large.metadata.returnedBytes).toBe(1024)
     expect(large.content.startsWith('x'.repeat(1024))).toBe(true)
     expect(large.content).toContain('内容已截断')
+  })
+})
+
+describe('file-ops batch read', () => {
+  it('reads multiple files in one call', async () => {
+    await run({ action: 'write', path: 'batch/a.txt', content: 'AAA', create_dirs: true })
+    await run({ action: 'write', path: 'batch/b.txt', content: 'BBB', create_dirs: true })
+
+    const result = await run({ action: 'read', paths: ['batch/a.txt', 'batch/b.txt'] })
+    expect(result.success).toBe(true)
+    expect(result.metadata.requested).toBe(2)
+    expect(result.metadata.files.map((item) => item.path)).toEqual([
+      path.join('batch', 'a.txt'),
+      path.join('batch', 'b.txt')
+    ])
+    expect(result.content).toContain(`===== ${path.join('batch', 'a.txt')}`)
+    expect(result.content).toContain('AAA')
+    expect(result.content).toContain('BBB')
+  })
+
+  it('keeps readable files when some entries fail', async () => {
+    await run({ action: 'write', path: 'batch/ok.txt', content: 'ok', create_dirs: true })
+    fs.writeFileSync(path.join(baseDir, 'batch/binary.bin'), Buffer.from([0, 1, 2]))
+
+    const result = await run({
+      action: 'read',
+      paths: ['batch/ok.txt', 'batch/missing.txt', '../escape.txt', 'batch/binary.bin']
+    })
+    expect(result.success).toBe(true)
+    expect(result.metadata.files).toHaveLength(1)
+    expect(result.metadata.failed).toHaveLength(3)
+    expect(result.content).toContain('ok')
+    expect(result.content).toContain('未读取')
+    expect(result.content).not.toContain('outside')
+  })
+
+  it('rejects empty and oversized batches', async () => {
+    const empty = await run({ action: 'read', paths: [] })
+    expect(empty.success).toBe(false)
+    expect(empty.error).toContain('不能为空')
+
+    const tooMany = await run({ action: 'read', paths: Array.from({ length: 11 }, (_, i) => `f${i}.txt`) })
+    expect(tooMany.success).toBe(false)
+    expect(tooMany.error).toContain('最多')
   })
 })
 
@@ -234,6 +299,35 @@ describe('file-ops directory operations', () => {
   })
 })
 
+describe('file-ops file map', () => {
+  it('lists files read in this session and drops entries changed afterwards', async () => {
+    const fileMap = createFileMap()
+    const session = { ...context, fileMap }
+
+    const read = await fileOps({ action: 'read', path: 'nested/report.md' }, session)
+    syncFileMap(fileMap, read)
+
+    const map = await fileOps({ action: 'map' }, session)
+    expect(map.success).toBe(true)
+    expect(map.metadata.total).toBe(1)
+    expect(map.content).toContain(path.join('nested', 'report.md'))
+    expect(map.content).toContain('行')
+
+    const write = await fileOps({ action: 'write', path: 'nested/report.md', content: 'changed' }, session)
+    syncFileMap(fileMap, write)
+
+    const after = await fileOps({ action: 'map' }, session)
+    expect(after.metadata.total).toBe(0)
+    expect(after.content).toContain('尚未读取')
+  })
+
+  it('reports an empty map when no session map is available', async () => {
+    const result = await fileOps({ action: 'map' }, context)
+    expect(result.success).toBe(true)
+    expect(result.metadata.total).toBe(0)
+  })
+})
+
 describe('file-ops search', () => {
   it('finds files by name and by content', async () => {
     fs.writeFileSync(path.join(baseDir, 'schema.sql'), 'CREATE TABLE users (id int);')
@@ -251,6 +345,11 @@ describe('file-ops search', () => {
     })
     expect(byContent.success).toBe(true)
     expect(byContent.metadata.matches.map((item) => item.name).sort()).toEqual(['notes.txt', 'schema.sql'])
+
+    const schemaMatch = byContent.metadata.matches.find((item) => item.name === 'schema.sql')
+    expect(schemaMatch.hits[0].line).toBe(1)
+    expect(schemaMatch.hits[0].snippet).toContain('CREATE TABLE')
+    expect(byContent.content).toContain('schema.sql:1')
   })
 
   it('requires a pattern and a directory', async () => {

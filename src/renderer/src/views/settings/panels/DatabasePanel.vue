@@ -11,11 +11,7 @@
           <span class="setting-row-desc">{{ t('结果网格中空值的呈现方式，仅影响显示，不改动数据') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="databaseNullText"
-            :options="databaseNullTextOptions"
-            :placeholder="t('选择显示方式')"
-          />
+          <AppSelect v-model="databaseNullText" :options="databaseNullTextOptions" :placeholder="t('选择显示方式')" />
         </div>
       </div>
       <div class="setting-row">
@@ -24,7 +20,7 @@
           <span class="setting-row-desc">{{ t('日期时间类型字段在结果网格与单元格查看器中的显示格式') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseDateFormat"
             :options="databaseDateFormatOptions"
             :placeholder="t('选择日期格式')"
@@ -37,11 +33,7 @@
           <span class="setting-row-desc">{{ t('结果网格的行高与内边距，紧凑模式一屏显示更多行') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="databaseRowDensity"
-            :options="databaseRowDensityOptions"
-            :placeholder="t('选择行密度')"
-          />
+          <AppSelect v-model="databaseRowDensity" :options="databaseRowDensityOptions" :placeholder="t('选择行密度')" />
         </div>
       </div>
     </div>
@@ -59,7 +51,7 @@
           <span class="setting-row-desc">{{ t('打开表数据时每页加载的行数，可在标签页内临时调整') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="databasePageSize" :options="databasePageSizeOptions" :placeholder="t('选择行数')" />
+          <AppSelect v-model="databasePageSize" :options="databasePageSizeOptions" :placeholder="t('选择行数')" />
         </div>
       </div>
       <div class="setting-row">
@@ -70,7 +62,7 @@
           }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseQueryTimeout"
             :options="databaseQueryTimeoutOptions"
             :placeholder="t('选择超时')"
@@ -92,7 +84,7 @@
           <span class="setting-row-desc">{{ t('自动追加 LIMIT 时默认返回的最大行数，可在查询标签页内临时调整') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseQueryLimitRows"
             :options="databaseQueryLimitRowsOptions"
             :placeholder="t('选择行数')"
@@ -105,7 +97,7 @@
           <span class="setting-row-desc">{{ t('本地保留的查询历史条数，超出后自动清理最早的记录') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseHistoryLimit"
             :options="databaseHistoryLimitOptions"
             :placeholder="t('选择条数')"
@@ -145,7 +137,7 @@
           <span class="setting-row-desc">{{ t('实例状态与会话面板的轮询间隔，选择「关闭」仅手动刷新') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseRefreshInterval"
             :options="databaseRefreshIntervalOptions"
             :placeholder="t('选择间隔')"
@@ -176,7 +168,7 @@
           <span class="setting-row-desc">{{ t('数据传输时每批读取与写入的行数，可在传输对话框中临时调整') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseTransferBatchSize"
             :options="databaseTransferBatchSizeOptions"
             :placeholder="t('选择批量')"
@@ -189,11 +181,7 @@
           <span class="setting-row-desc">{{ t('导出表数据时的最大行数，超出部分会被截断') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="databaseExportRows"
-            :options="databaseExportRowsOptions"
-            :placeholder="t('选择行数')"
-          />
+          <AppSelect v-model="databaseExportRows" :options="databaseExportRowsOptions" :placeholder="t('选择行数')" />
         </div>
       </div>
       <div class="setting-row">
@@ -202,7 +190,7 @@
           <span class="setting-row-desc">{{ t('导出 CSV 时的列分隔符，可在导出对话框中临时调整') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseExportDelimiter"
             :options="databaseExportDelimiterOptions"
             :placeholder="t('选择分隔符')"
@@ -215,7 +203,7 @@
           <span class="setting-row-desc">{{ t('导出 CSV 时使用的编码，带 BOM 可避免 Excel 打开中文乱码') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseExportEncoding"
             :options="databaseExportEncodingOptions"
             :placeholder="t('选择编码')"
@@ -237,7 +225,7 @@
           <span class="setting-row-desc">{{ t('读取 CSV / JSON 文件时的编码，自动识别按 BOM 判断') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseImportEncoding"
             :options="databaseImportEncodingOptions"
             :placeholder="t('选择编码')"
@@ -317,11 +305,7 @@
           <span class="setting-row-desc">{{ t('操作审计日志的最大占用，超出后自动清理最旧记录') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
-            v-model="databaseAuditMaxMb"
-            :options="databaseAuditMaxMbOptions"
-            :placeholder="t('选择体积')"
-          />
+          <AppSelect v-model="databaseAuditMaxMb" :options="databaseAuditMaxMbOptions" :placeholder="t('选择体积')" />
         </div>
       </div>
       <div class="setting-row">
@@ -347,7 +331,7 @@
           <span class="setting-row-desc">{{ t('SQL 编辑器的配色方案') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseEditor.theme"
             :options="databaseEditorThemes"
             :placeholder="t('选择编辑器主题')"
@@ -360,7 +344,7 @@
           <span class="setting-row-desc">{{ t('SQL 编辑器的文字大小') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseEditorFontSize"
             :options="databaseEditorFontSizeOptions"
             :placeholder="t('选择字号')"
@@ -373,7 +357,7 @@
           <span class="setting-row-desc">{{ t('SQL 编辑器中制表符与缩进的宽度') }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect
+          <AppSelect
             v-model="databaseEditorTabSize"
             :options="databaseEditorTabSizeOptions"
             :placeholder="t('选择宽度')"
@@ -396,8 +380,7 @@
 <script setup>
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import AppSwitch from '@/components/AppSwitch.vue'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
+import { AppSwitch, AppSelect } from '@/components'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {

@@ -8,6 +8,7 @@ const PAGE_CACHE_LIMIT = 12
 
 export function createPagination(state, api) {
   const { lastExecutedSql, lastExecutedTime, limitCount } = state
+  let requestSeq = 0
 
   async function firstPage(tab) {
     if (!tab.queryResult || tab.queryResult.currentPage <= 1) return
@@ -54,6 +55,9 @@ export function createPagination(state, api) {
     const pageCache = tab.queryResult.pageCache instanceof Map ? tab.queryResult.pageCache : null
     const cachedPage = pageCache?.get(page)
     if (cachedPage) {
+      // 命中缓存时作废仍在途的请求，避免旧响应覆盖刚显示的缓存页
+      tab.requestId = null
+      tab.executing = false
       Object.assign(tab.queryResult, {
         success: true,
         rows: cachedPage.rows,
@@ -61,6 +65,7 @@ export function createPagination(state, api) {
         error: null,
         canceled: false,
         rowCount: cachedPage.rows.length,
+        truncated: false,
         currentPage: page,
         jumpPage: page
       })
@@ -80,7 +85,8 @@ export function createPagination(state, api) {
     sql = `${sql} LIMIT ${offset}, ${pageSize}`
 
     tab.executing = true
-    const requestId = `${tab.id}_${Date.now()}`
+    tab.canceling = false
+    const requestId = `${tab.id}_${Date.now()}_${++requestSeq}`
     tab.requestId = requestId
 
     try {
@@ -90,6 +96,8 @@ export function createPagination(state, api) {
         requestId,
         database: tab.database
       })
+      // 快速翻页时只接受当前请求的响应
+      if (tab.requestId !== requestId) return
       const duration = Date.now() - startedAt
 
       if (!tab.queryResult) return
@@ -105,6 +113,7 @@ export function createPagination(state, api) {
         canceled: result.canceled,
         duration,
         rowCount: result.rowCount || 0,
+        truncated: Boolean(result.truncated),
         currentPage: page,
         jumpPage: page
       })
@@ -114,12 +123,17 @@ export function createPagination(state, api) {
       }
     } catch (error) {
       logError('分页查询失败:', error)
+      if (tab.requestId !== requestId) return
       if (tab.queryResult) {
         Object.assign(tab.queryResult, { success: false, error: error.message })
       }
     } finally {
-      tab.executing = false
-      tab.requestId = null
+      // 仅复位当前请求的状态，旧请求不能清掉新请求的 executing
+      if (tab.requestId === requestId) {
+        tab.executing = false
+        tab.canceling = false
+        tab.requestId = null
+      }
     }
   }
 

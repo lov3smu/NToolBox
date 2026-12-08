@@ -1,4 +1,4 @@
-import { app, nativeTheme } from 'electron'
+import { app, nativeTheme, powerMonitor } from 'electron'
 import { log, initLogger, getIconPath } from './utils'
 import { prepareStorageLayout } from './utils/storageLayout'
 import { APP_ID } from './constants'
@@ -8,12 +8,19 @@ import { startAutoUpdateCheck, checkForUpdates } from './services/updater.js'
 import { promptAutoStartOnFirstLaunch } from './services/autostart.js'
 import { initClipboardHistory, stopClipboardHistory } from './services/clipboard.js'
 import { closeAllSshTunnels } from './services/database/sshTunnel.js'
+import { shutdownJdbcBridges } from './services/database/engines/jdbcBridge.js'
 import { startBackupScheduler, stopBackupScheduler } from './services/database/backupScheduler.js'
 import { startScheduledTasks, stopScheduledTasks } from './services/scheduledTasks.js'
+import { startAutomationEngine } from './services/automation/index.js'
+import { ensureChatSearchIndex } from './services/sqlite/chatRepository.js'
+import { applyRetentionPolicy } from './services/retention.js'
+import { runAutoBackup } from './services/appBackup.js'
 import { initMcp, stopMcp } from './services/extensions/mcp.js'
 import { startCliServer, stopCliServer } from './services/cliServer.js'
+import { applyMcpServerConfig, stopMcpServer } from './services/mcpServer.js'
 import { applyNetworkConfig } from './services/network.js'
 import { setLocale } from './services/i18n.js'
+import { lockPasswordVault } from './services/passwordVault.js'
 import { setupIPCHandlers } from './ipc'
 import { initWindows, getMainWindow, refreshWindowTheme } from './windows'
 import { createTray, destroyTray, createAppMenu } from './ui'
@@ -57,11 +64,27 @@ app.on('before-quit', () => {
   stopBackupScheduler()
   stopScheduledTasks()
   stopCliServer()
+  stopMcpServer()
   closeAllSshTunnels()
+  shutdownJdbcBridges()
   stopMcp()
   stopClipboardHistory()
   destroyTray()
 })
+
+// 页面重载、渲染进程崩溃或窗口销毁时立即锁定密码保险库，避免内存密钥残留
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('did-start-loading', () => lockPasswordVault())
+  contents.on('render-process-gone', () => lockPasswordVault())
+  contents.on('destroyed', () => lockPasswordVault())
+})
+
+try {
+  powerMonitor.on('lock-screen', () => lockPasswordVault())
+  powerMonitor.on('suspend', () => lockPasswordVault())
+} catch (error) {
+  log.warn('注册密码保险库自动锁定失败:', error.message)
+}
 
 app.whenReady().then(async () => {
   try {
@@ -108,13 +131,23 @@ app.whenReady().then(async () => {
   }
 
   setupIPCHandlers()
+  // 保留策略先于剪贴板历史加载，避免清理后的旧记录被内存状态重新写回
+  await applyRetentionPolicy().catch((error) => log.warn('应用数据保留策略失败:', error.message))
   await initClipboardHistory()
   startBackupScheduler()
   startScheduledTasks()
+  startAutomationEngine()
+  // 自动备份不阻塞启动；同一目录 24 小时内只生成一份
+  runAutoBackup(loadedConfig).catch((error) => log.warn('自动备份失败:', error.message))
+  ensureChatSearchIndex().catch((error) => log.warn('构建会话全文索引失败:', error.message))
 
   initMcp().catch((error) => log.warn('初始化 MCP 服务失败:', error.message))
 
   startCliServer({ version: app.getVersion() }).catch((error) => log.warn('启动 CLI 伴生服务失败:', error.message))
+
+  applyMcpServerConfig(undefined, { version: app.getVersion() }).catch((error) =>
+    log.warn('启动 MCP Server 失败:', error.message)
+  )
 
   const { mainWindow, createSettingsWindow } = initWindows()
   createAppMenu(mainWindow, checkForUpdates, createSettingsWindow)

@@ -1,18 +1,11 @@
 import { getStorage } from './index.js'
+import { createWriteQueue, insertStatement, makeId, queryPage, retentionStatement } from './repositoryKit.js'
+import { TABLE_COLUMNS } from './tableCatalog.js'
 
 const MAX_QUERY_LIMIT = 1000
+const AUDIT_COLUMNS = TABLE_COLUMNS.db_audit_log
 
-let writeQueue = Promise.resolve()
-
-function enqueue(task) {
-  const run = writeQueue.catch(() => {}).then(task)
-  writeQueue = run.catch(() => {})
-  return run
-}
-
-function makeId() {
-  return `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
-}
+const enqueue = createWriteQueue()
 
 function rowToRecord(row) {
   return {
@@ -32,46 +25,42 @@ function rowToRecord(row) {
   }
 }
 
-function recordParams(record) {
+function auditRow(record) {
   const time = Number(record.time) || Date.now()
-  return [
-    String(record.id || makeId()),
-    String(record.connection || ''),
-    String(record.database || ''),
-    String(record.table || ''),
-    String(record.action || ''),
-    String(record.sql || ''),
-    record.success === false ? 0 : 1,
-    Number(record.duration) || 0,
-    Number(record.rows) || 0,
-    String(record.source || ''),
-    String(record.error || ''),
-    record.readonlyBlocked === true ? 1 : 0,
-    time,
-    time
-  ]
+  return {
+    id: String(record.id || makeId('aud')),
+    connection: String(record.connection || ''),
+    database_name: String(record.database || ''),
+    table_name: String(record.table || ''),
+    action: String(record.action || ''),
+    sql: String(record.sql || ''),
+    success: record.success === false ? 0 : 1,
+    duration: Number(record.duration) || 0,
+    row_count: Number(record.rows) || 0,
+    source: String(record.source || ''),
+    error: String(record.error || ''),
+    readonly_blocked: record.readonlyBlocked === true ? 1 : 0,
+    created_at: time,
+    updated_at: time
+  }
 }
 
-const INSERT_SQL = `INSERT OR REPLACE INTO db_audit_log (
-  id, connection, database_name, table_name, action, sql, success, duration,
-  row_count, source, error, readonly_blocked, created_at, updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+function auditStatement(record) {
+  return insertStatement('db_audit_log', auditRow(record), AUDIT_COLUMNS, { mode: 'replace' })
+}
 
 async function pruneTo(db, maxRows) {
   const cap = Math.max(1, Math.floor(Number(maxRows)) || 0)
   if (cap <= 0) return
-  await db.run(
-    `DELETE FROM db_audit_log WHERE id NOT IN (
-      SELECT id FROM db_audit_log ORDER BY created_at DESC, id DESC LIMIT ?
-    )`,
-    [cap]
-  )
+  const statement = retentionStatement('db_audit_log', { orderBy: 'created_at DESC, id DESC', limit: cap })
+  await db.run(statement.sql, statement.params)
 }
 
 export function insertAuditRecord(record, maxRows) {
   return enqueue(async () => {
     const db = await getStorage()
-    await db.run(INSERT_SQL, recordParams(record))
+    const statement = auditStatement(record)
+    await db.run(statement.sql, statement.params)
     await pruneTo(db, maxRows)
   })
 }
@@ -83,11 +72,21 @@ export function pruneAuditRecords(maxRows) {
   })
 }
 
+export async function pruneAuditRecordsBefore(cutoff) {
+  const threshold = Number(cutoff)
+  if (!Number.isFinite(threshold)) return 0
+  return enqueue(async () => {
+    const db = await getStorage()
+    const result = await db.run('DELETE FROM db_audit_log WHERE created_at < ?', [threshold])
+    return Number(result?.changes) || 0
+  })
+}
+
 export function insertAuditRecords(records) {
   if (!Array.isArray(records) || records.length === 0) return Promise.resolve(0)
   return enqueue(async () => {
     const db = await getStorage()
-    await db.transaction(records.map((record) => ({ type: 'run', sql: INSERT_SQL, params: recordParams(record) })))
+    await db.transaction(records.map((record) => auditStatement(record)))
     return records.length
   })
 }
@@ -113,11 +112,15 @@ export async function listAuditRecords({ limit = 200, connection = '', keyword =
     params.push(like, like, like, like)
   }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : ''
-  const [countRow, rows] = await Promise.all([
-    db.get(`SELECT COUNT(*) AS total FROM db_audit_log ${where}`, params),
-    db.all(`SELECT * FROM db_audit_log ${where} ORDER BY created_at DESC, id DESC LIMIT ?`, [...params, size])
-  ])
-  return { entries: rows.map(rowToRecord), scanned: Number(countRow?.total) || 0 }
+  const page = await queryPage(db, {
+    table: 'db_audit_log',
+    where,
+    params,
+    orderBy: 'created_at DESC, id DESC',
+    size,
+    mapRow: rowToRecord
+  })
+  return { entries: page.items, scanned: page.total }
 }
 
 export function clearAuditRecords() {

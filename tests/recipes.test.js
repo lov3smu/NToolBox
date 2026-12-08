@@ -33,10 +33,30 @@ describe('recipe steps', () => {
     expect(createRecipeStep()).toMatchObject({ type: 'codec', mode: 'base64' })
   })
 
+  it('normalizes AI steps and rejects empty prompts', () => {
+    expect(normalizeRecipeStep({ type: 'ai', prompt: '  总结输入内容  ' })).toEqual({
+      type: 'ai',
+      prompt: '总结输入内容'
+    })
+    expect(normalizeRecipeStep({ type: 'ai', prompt: '   ' })).toBe(null)
+    expect(
+      normalizeRecipeStep({ type: 'ai', prompt: 'x'.repeat(RECIPE_LIMITS.promptLength + 50) }).prompt
+    ).toHaveLength(RECIPE_LIMITS.promptLength)
+    expect(createRecipeStep('ai')).toEqual({ type: 'ai', prompt: '' })
+  })
+
   it('labels steps with their mode or operation', () => {
     expect(recipeStepLabel({ type: 'codec', mode: 'base64', direction: 'decode' })).toBe('Base64 解码')
     expect(recipeStepLabel({ type: 'text', operation: 'trim-lines' })).toBe('去除行首尾空白')
+    expect(recipeStepLabel({ type: 'ai', prompt: '总结输入内容' })).toBe('AI · 总结输入内容')
     expect(recipeStepLabel(null)).toBe('')
+  })
+
+  it('local runner refuses AI steps', () => {
+    const result = runRecipeSteps([{ type: 'ai', prompt: '总结' }], '内容')
+    expect(result.ok).toBe(false)
+    expect(result.error).toBe('unsupported-step')
+    expect(result.stepIndex).toBe(0)
   })
 
   it('drops invalid steps and caps the chain length', () => {

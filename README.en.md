@@ -29,7 +29,7 @@
 
 ## ✨ Overview
 
-NToolBox is an Electron + Vue 3 desktop toolbox for developers: 30 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
+NToolBox is an Electron + Vue 3 desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
 
 - **One window** — database, AI, codec, regex, Markdown, image hosting, clipboard and other daily tools without a pile of browser tabs
 - **AI everywhere** — a standalone Agent assistant, plus in-place polishing and transformation of selected Markdown / SQL text
@@ -44,7 +44,8 @@ The sidebar is organized as Overview / Core / Files / Dev Tools / Text & Content
 | :------------------ | :-------------------------------- | :------------------------------------------------------------------------------ |
 | Overview            | Home                              | Workbench entry: frequently used tools, recents and the full tool list         |
 | Core                | [AI Assistant](#-ai-assistant)    | Multi-model Agent chat and tool calling                                         |
-| Core                | [Database Client](#-database-client) | MySQL, PostgreSQL and SQLite connections, queries, ER diagrams and data transfer |
+| Core                | Knowledge Base                    | Import local documents into a knowledge base; AI answers cite source paths and line numbers |
+| Core                | [Database Client](#-database-client) | MySQL, PostgreSQL, SQLite and JDBC connections, queries, ER diagrams and data transfer |
 | Core                | SQL Script Generator              | Quickly generate standardized SQL script files (FIX / PUBLISH / QUERY)          |
 | Files               | File Manager                      | Browse the script storage directory with list / tile / compact views and search |
 | Files               | Image Viewer                      | Zoom, pan and rotate local images                                               |
@@ -67,7 +68,8 @@ The sidebar is organized as Overview / Core / Files / Dev Tools / Text & Content
 | System & Resources  | Projects & Environments           | Per-project environment variables with `{{secret:alias}}` placeholders for secrets |
 | System & Resources  | Image Hosting                     | GitHub, Gitee, SM.MS, Imgur, Qiniu, OSS, COS, S3 / MinIO                        |
 | System & Resources  | Clipboard Manager                 | Text and image history, pinning, type filters, persistence toggle                |
-| System & Resources  | Scheduled Tasks                   | Timed HTTP requests, Recipe processing written to files, clipboard history cleanup |
+| System & Resources  | Scheduled Tasks                   | Timed HTTP requests, Recipe / AI processing written to files, clipboard history cleanup |
+| System & Resources  | Local Automation                  | Trigger Recipe / AI / HTTP actions on clipboard changes, finished uploads or successful queries |
 | System & Resources  | Activity Timeline                 | Aggregates queries, uploads, backups, AI runs and file changes, filterable by range |
 | System & Resources  | System Tools                      | Listening ports and process usage, SSL certificate checks                       |
 | Extensions          | [Extension Market](#-extension-system) | Discover, install and manage plugins, skills and connectors (MCP)          |
@@ -77,21 +79,22 @@ The sidebar is organized as Overview / Core / Files / Dev Tools / Text & Content
 
 A built-in single-Agent loop (plan → tool calls → reflection → summary) that can be interrupted at any time.
 
-- **Multi-model** — Bailian, Moonshot, Zhipu, MiniMax, Volcano Engine, DeepSeek, Xiaomi MiMo, OpenCode / OpenCode Go, OpenAI, Google, Anthropic; local Ollama and LM Studio need no API key
+- **Multi-model** — Bailian, Kimi (Moonshot), Zhipu AI, MiniMax, Volcano Ark, DeepSeek, Xiaomi MiMo, OpenCode / OpenCode Go, OpenAI, Google, Anthropic; local Ollama and LM Studio need no API key
 - **Agent capabilities** — execution plans (live step status), parallel tool calls, result reflection, success reflection and replanning, execution summary; runs can continue after exceeding the step budget
-- **Execution chain** — streamed thinking, plans, tool arguments and results with collapsible sections; a separate "Traces" tab records every run
+- **Execution chain** — streamed thinking, plans, tool arguments and results with collapsible sections; Chat / Traces / Cost / Memory tabs hold run records, spend grouped by entry and session (with monthly budget alerts) and global / project memory
 - **Multimodal** — image and text attachments, Auto / Thinking / Fast modes; thinking parameters adapt to each vendor's rules automatically
 - **Tool approval** — three policies (ask before writes / ask only for high-risk / auto-run); file writes show a dry-run diff first and keep rollback snapshots; every run has an audit trail
 - **Tool result budget** — oversized results are truncated to disk with paged reads; budget and retention are configurable
 - **Context management** — history is compressed into a summary at 70% of the context window while recent messages are kept; context usage, rate and token counts sit below the input box
 - **Reliability** — request retry with backoff, automatic fallback models, per-provider and per-model context window detection
 - **Sessions & memory** — sessions bind to project workspaces with pinning, rename, fork and archive; global / project memory is captured automatically and can be injected into conversations
+- **Knowledge citations** — local documents are indexed and searched by keyword; citations carry source path, line number and excerpt, and export with the conversation as Markdown
 - **Scenario presets** — Thrifty / Long task / Strict approval presets adjust temperature, compression, steps and tool budget in one click
 - **In-place AI** — select text in the Markdown or SQL editor to polish, summarize, translate or explain it directly
 
 ## 🗄️ Database Client
 
-A connection manager and daily operations workbench for MySQL, PostgreSQL and SQLite, hiding unavailable features per engine capability.
+A connection manager and daily operations workbench for MySQL, PostgreSQL, SQLite and generic JDBC, hiding unavailable features per engine capability.
 
 | Capability                                                                  | MySQL | PostgreSQL |  SQLite  |
 | :-------------------------------------------------------------------------- | :---: | :--------: | :------: |
@@ -109,10 +112,11 @@ A connection manager and daily operations workbench for MySQL, PostgreSQL and SQ
 | Scheduled backups, schema comparison                                        |  ✅   |     —      |    —     |
 | Events                                                                      |  ✅   |     —      |    —     |
 
+- **JDBC engine** — requires JRE 8+ and user-supplied driver JARs; connections, queries, table browsing, data editing, exports and transactions run through a local bridge, with SQL generated per driver dialect
 - **Query workbench** — SQL editor, parameterized queries, execution history and favorites
 - **Table data** — total count reused across pages, filtering and sorting, field management, JSON / binary cell display
 - **Safety & audit** — safe mode, read-only connections, SQL audit rules, operation log
-- **Result visualization** — switch the current page between table and chart, with a vertically resizable result area
+- **Result visualization** — switch the current page between table and chart (bar / line / pie) with a vertically resizable result area; the grid supports row numbers, full-result search with "matches only", frozen columns, whole-row / selection JSON copy and selection stats
 
 ## 🧩 Extension System
 
@@ -123,6 +127,7 @@ The Extension Market discovers and installs; Settings → "Extension Management"
 - **Sandbox actions** — declare actions executed by built-in app capabilities (text and codec transforms, HTTP requests, plugin-local storage) with least-privilege permissions, per-action confirmation on first run and host allowlists
 - **Skills** — built-in skills work offline, open-source skills can be installed from ClawHub, and single skills support overrides and disabling
 - **Connectors** — connects to the official MCP registry to give the AI assistant external tools
+- **MCP Server** — the app itself can also act as an MCP server (loopback 127.0.0.1 only, Bearer token) exposing 9 tools to external AI clients: toolbox, timestamp, cron, password generator, web search / fetch, knowledge search and read-only database queries
 
 ## ⌨️ Terminal CLI
 
@@ -135,11 +140,14 @@ echo hello | ntb codec base64          # encode / decode, text transforms, regex
 ntb regex "\d+" "Order 42 and 7"
 ntb json --file package.json --indent 2
 ntb db query local "SELECT * FROM users" --limit 20   # reuse a saved connection, read-only
+ntb db export local users --out users.csv             # export table data (csv / json / sql / markdown)
+ntb sql-template list --status active                 # list team SQL templates
+ntb recipe list                        # list Recipe chains; recipe run executes one
 cat changelog.md | ntb ai summarize
 ntb open database                      # open the page in the app
 ```
 
-When text is omitted or passed as `-`, it is read from stdin; `--json` prints the full result; packaged builds can point to the executable via `NTB_APP`. The CLI can only invoke built-in skills, in-place AI and page navigation — no file operations, config writes or credential reads.
+When text is omitted or passed as `-`, it is read from stdin; `--json` prints the full result; packaged builds can point to the executable via `NTB_APP`. The CLI can only invoke built-in skills (codec, regex, data query / export, SQL templates, Recipes, etc.), in-place AI and page navigation — no file operations, config writes or credential reads.
 
 ## 📦 Installation
 
@@ -179,7 +187,7 @@ npm run dev
 1. Press `Ctrl+K` to open global search and find tools or commands by category; the left sidebar works too
 2. Enter provider API keys and pick models in Settings → "Models" to use the AI assistant and in-place AI
 3. Tune persona, temperature, scenario models, approval policy and Agent runtime settings in Settings → "AI Assistant"
-4. Create a database connection: choose the engine → fill in host / account (pick a file for SQLite) → test and save
+4. Create a database connection: choose the engine → fill in host / account (pick a file for SQLite; pick driver JARs for JDBC) → test and save
 
 ### Common Configuration
 
@@ -219,7 +227,7 @@ The config is a nested structure (`config_version` identifies the version, older
 
 ### Data & Logs
 
-Outside the config directory, the platform data directory holds runtime data: `ntoolbox.db` (sessions, history, traces and other SQLite data), `memory/`, `skills/`, `plugins/`, `agent/`, `mcp/`, `password-vault.json`; caches and logs live in the platform cache / logs directories. The legacy directory layout is migrated automatically on first launch.
+Outside the config directory, the platform data directory holds runtime data: `ntoolbox.db` (sessions, history, traces and other SQLite data), `memory/`, `skills/`, `plugins/`, `agent/`, `mcp/`, `password-vault.json`, the MCP Server access token (`mcp-server.json`) and more; caches and logs live in the platform cache / logs directories. The legacy directory layout is migrated automatically on first launch.
 
 ### Backup, Sync & Managed Profile
 
@@ -245,8 +253,9 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (136 files / 1138 cases)
+npm run test          # run the full test suite (187 files / 1587 cases)
 npm run test:watch    # watch mode
+npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
 npm run lint:check    # ESLint check
 npm run format:check  # Prettier check
@@ -254,6 +263,7 @@ npm run build         # build all platforms
 npm run build:win     # build Windows (x64)
 npm run build:linux   # build Linux (x64)
 npm run build:mac     # build macOS (x64)
+npm run build:jdbc    # rebuild the JDBC bridge (target Java 8)
 ```
 
 ### Project Structure
@@ -261,6 +271,7 @@ npm run build:mac     # build macOS (x64)
 ```
 NToolBox/
 ├── bin/ntb-cli.mjs         # terminal CLI thin client
+├── scripts/                # e2e smoke and JDBC bridge build scripts
 ├── src/
 │   ├── shared/             # contracts shared by main and renderer
 │   │   ├── ipc.js          # IPC channels and method definitions
@@ -269,16 +280,18 @@ NToolBox/
 │   │   ├── aiBehavior.js   # persona, temperature, scenario models, approval policy
 │   │   ├── network.js      # proxy modes and mirror sources
 │   │   ├── imageHosts.js   # image hosting providers and link formats
+│   │   ├── mcpServer.js    # catalog and defaults of the outbound MCP server
 │   │   └── …               # i18n, pluginBundle, notifications, etc.
 │   ├── main/               # Electron main process (ESM)
 │   │   ├── ipc/            # IPC registration (handlers/ split by domain)
 │   │   ├── services/
 │   │   │   ├── ai/         # provider registry, capabilities, retry, fallback, usage
 │   │   │   ├── agent/      # Agent loop, context compression, memory, workspaces, tool policy / preview / results, traces, snapshots
-│   │   │   ├── database/   # multi-engine drivers and dialects, connection / query / transfer / sessions, SSH tunnel, audit, backup scheduler
+│   │   │   ├── database/   # multi-engine drivers and dialects, JDBC bridge, connection / query / transfer / sessions, SSH tunnel, audit, backup scheduler
 │   │   │   ├── extensions/ # skills, plugin installer, ClawHub, MCP registry and connections
 │   │   │   ├── config.js   # config read/write, normalization and migration
 │   │   │   ├── network.js  # proxy application, netFetch / createRequest
+│   │   │   ├── mcpServer.js / cliServer.js  # outbound MCP server and CLI localhost interface
 │   │   │   └── …           # imageHost, templates, clipboard, updater, etc.
 │   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.js)
 │   │   ├── utils/          # paths, storage layout, icons, logging, crypto
@@ -287,11 +300,11 @@ NToolBox/
 │   ├── preload/            # preload scripts (bridge generated from shared/ipc.js)
 │   └── renderer/src/
 │       ├── views/          # page components (database/, settings/ split into subdirectories)
-│       ├── components/     # shared components (design system, dialogs, editors)
+│       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
-│       ├── layouts/        # AppShell, title bar, page shell
 │       └── …               # api, styles, utils, router, i18n
-├── tests/                  # vitest tests
+├── assets/jdbc/            # JDBC bridge artifact and Java source
+├── tests/                  # vitest tests (187 files / 1587 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …
@@ -315,6 +328,7 @@ NToolBox/
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL client                   |
 | [pg](https://github.com/brianc/node-postgres)                                                                       | PostgreSQL client              |
 | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3)                                                       | SQLite driver (N-API)          |
+| [JDBC](https://docs.oracle.com/javase/tutorial/jdbc/)                                                               | Generic database access (JRE 8+, user-supplied driver JARs) |
 | [CodeMirror 6](https://codemirror.net/)                                                                             | Code editor                    |
 | [marked](https://github.com/markedjs/marked) / [DOMPurify](https://github.com/cure53/DOMPurify)                     | Markdown rendering and HTML sanitizing |
 | [highlight.js](https://highlightjs.org/) / [Mermaid](https://mermaid.js.org/) / [MathJax](https://www.mathjax.org/) | Highlighting, diagrams and formulas |

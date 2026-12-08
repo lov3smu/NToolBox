@@ -33,7 +33,10 @@ async function loadOrGenerateKey() {
     const keyBase64 = await fs.promises.readFile(keyPath, 'utf8')
     const key = Buffer.from(keyBase64.trim(), 'base64')
     if (key.length !== KEY_LENGTH) {
-      log.warn('加密密钥长度不正确，重新生成')
+      // 不静默覆盖损坏的密钥：保留原文件供人工恢复，再生成新密钥
+      const backupPath = `${keyPath}.invalid-${Date.now()}`
+      await fs.promises.rename(keyPath, backupPath).catch(() => {})
+      log.error(`加密密钥长度不正确，原文件已保留为 ${backupPath}，将生成新密钥`)
       return await generateAndSaveKey()
     }
     if (process.platform !== 'win32') {
@@ -51,8 +54,13 @@ async function loadOrGenerateKey() {
 }
 
 export async function initCrypto() {
+  if (encryptionKey) return
   encryptionKey = await loadOrGenerateKey()
   log.info('加密模块初始化完成')
+}
+
+export function isCryptoReady() {
+  return Boolean(encryptionKey)
 }
 
 export function encrypt(plaintext) {
@@ -116,6 +124,24 @@ export function decrypt(ciphertext) {
 
 export function isEncrypted(value) {
   return typeof value === 'string' && value.startsWith(ENCRYPTED_PREFIX)
+}
+
+// 本地完整性校验（快照清单等）复用同一把 .dbkey；签名不离开本机
+export function signHmacSha256(value) {
+  if (!encryptionKey) {
+    throw new Error('加密模块未初始化')
+  }
+  return crypto.createHmac('sha256', encryptionKey).update(String(value), 'utf8').digest('base64')
+}
+
+export function verifyHmacSha256(value, signature) {
+  if (!encryptionKey) {
+    throw new Error('加密模块未初始化')
+  }
+  const provided = Buffer.from(String(signature || ''), 'base64')
+  if (provided.length !== 32) return false
+  const expected = Buffer.from(signHmacSha256(value), 'base64')
+  return crypto.timingSafeEqual(provided, expected)
 }
 
 export function encryptDbPassword(password) {

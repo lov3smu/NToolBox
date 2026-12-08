@@ -33,6 +33,11 @@ export const SETTINGS_TAB_ITEMS = Object.freeze([
     label: '扩展管理',
     keywords: '扩展 extension 插件 plugin 技能 skill 连接器 connector mcp 市场 market'
   },
+  {
+    id: 'storage',
+    label: '存储',
+    keywords: '存储 storage 数据 data 清理 clean 体积 size 数据库 database vacuum 空间 space'
+  },
   { id: 'about', label: '关于', keywords: '关于 about 版本 version 更新 update 版权 copyright' }
 ])
 

@@ -127,6 +127,27 @@ export default {
   '尚未添加模型服务商，可通过下方按钮添加': 'No model providers yet. Add one with the button below',
   已配置: 'Configured',
   未配置: 'Not configured',
+  凭据概览: 'Credential overview',
+  '集中查看本机保存的敏感凭据状态；凭据值不会在此显示，均以加密形式存储':
+    'Shows the status of sensitive credentials stored on this device. Values are never displayed here and are stored encrypted',
+  'AI 服务商密钥': 'AI provider keys',
+  '模型服务商的 API Key，可在「模型」中修改': 'API keys for model providers; edit them in Models',
+  图床上传凭据: 'Image host credentials',
+  '图床 Token、密码等，可在「图床配置」中修改': 'Image host tokens and passwords; edit them in Image Hosting',
+  网络代理凭据: 'Proxy credentials',
+  '代理地址中的用户名与密码，可在「网络」中修改': 'Username and password in the proxy URL; edit them in Network',
+  'MCP 连接器凭据': 'MCP connector credentials',
+  '连接器 env 与 headers 中的敏感值，可在「扩展管理」中维护':
+    'Sensitive values in connector env and headers; maintain them in Extensions',
+  数据库连接密码: 'Database connection passwords',
+  '随连接保存的密码，可在数据库页面的连接设置中修改':
+    'Passwords saved with connections; edit them in the connection settings of the Database page',
+  'HTTP 环境变量': 'HTTP environment variables',
+  '环境变量中的 Token、密钥等敏感值，可在 HTTP 客户端的环境管理中修改':
+    'Tokens and keys in environment variables; edit them in the HTTP client environment manager',
+  计划任务凭据: 'Scheduled task credentials',
+  '计划任务请求头与地址中的敏感值，可在计划任务页面中修改':
+    'Sensitive values in scheduled task headers and URLs; edit them on the Scheduled Tasks page',
   默认对话: 'Default chat',
   自定义地址: 'Custom URL',
   自定义服务商: 'Custom provider',
@@ -306,6 +327,17 @@ export default {
   溢出结果保留: 'Spilled result retention',
   '落盘的完整工具结果保留天数，过期自动清理': 'Days to keep spilled tool results before automatic cleanup',
   选择天数: 'Select days',
+  工具加载: 'Tool loading',
+  '控制每轮请求携带的工具定义数量，减少上下文占用':
+    'Control how many tool definitions each request carries to reduce context usage',
+  加载方式: 'Loading mode',
+  选择加载方式: 'Select loading mode',
+  '按需加载（默认）': 'On demand (default)',
+  '只内置核心工具，其余工具与连接器按检索结果逐轮加载，减少上下文占用':
+    'Only core tools stay loaded; other tools and connectors are fetched on demand, saving context',
+  全部加载: 'Load all',
+  '每轮请求都携带全部工具定义，兼容性最好但占用更多上下文':
+    'Every request carries all tool definitions; best compatibility but uses more context',
   工具审批: 'Tool approval',
   'AI 调用写操作工具前的确认策略；对话页可临时切换本次会话的策略':
     'How AI write-tool calls are confirmed; the chat page can switch the policy for the current session',
@@ -424,8 +456,8 @@ export default {
   连接方式: 'Connection mode',
   选择连接方式: 'Select connection mode',
   代理地址: 'Proxy address',
-  '支持 http:// 、https:// 与 socks5://；代理凭据会以明文保存在本地 config.json':
-    'Supports http://, https:// and socks5://; credentials are stored in plain text in the local config.json',
+  '支持 http:// 、https:// 与 socks5://；代理用户名和密码会加密保存在本地，界面中仅显示掩码':
+    'Supports http://, https:// and socks5://; proxy username and password are encrypted locally and only shown as a mask',
   忽略代理的地址: 'Bypass list',
   '&lt;local&gt; 表示本机地址；多条规则用逗号或空格分隔，例如 &lt;local&gt; 10.0.0.0/8,*.corp':
     '&lt;local&gt; means local addresses; separate rules with commas or spaces, e.g. &lt;local&gt; 10.0.0.0/8,*.corp',
@@ -505,6 +537,7 @@ export default {
   请至少保留一个模型: 'Keep at least one model',
   '模型 ID "{id}" 重复': 'Duplicate model ID "{id}"',
   '保存失败，请检查配置': 'Save failed; check the configuration',
+  '读取配置失败，请重启应用': 'Failed to load the configuration; restart the app and try again',
   '{name} 配置已保存': '{name} settings saved',
   '正在读取图床配置…': 'Loading image host settings...',
   上传设置: 'Upload settings',
@@ -621,6 +654,129 @@ export default {
   '设置打开设置窗口的全局快捷键，留空则不启用。': 'Global shortcut to open Settings; leave empty to disable.',
   '配置打开设置窗口、聊天发送、数据库执行查询与全局搜索的快捷键。':
     'Configure shortcuts for opening Settings, sending chat messages, running database queries, and global search.',
+
+  存储: 'Storage',
+  '查看本地数据库与数据表占用，整理碎片空间，并按会话清理消息历史。':
+    'Inspect local database and table usage, reclaim fragmented space, and clear message history per conversation.',
+  保留策略: 'Retention policy',
+  '应用启动时自动清理超过保留期的历史数据；置顶会话与手动清理不受影响':
+    'Old history is cleaned automatically at startup; pinned conversations and manual cleanup are unaffected',
+  会话保留: 'Conversation retention',
+  '删除超过保留期的 AI 会话及其消息与全文索引，置顶会话始终保留':
+    'Deletes AI conversations older than the retention period along with their messages and full-text index; pinned conversations are always kept',
+  活动记录保留: 'Activity retention',
+  '删除超过保留期的活动时间线记录，通知中心仍按条数上限清理':
+    'Deletes activity timeline entries older than the retention period; the notification center still trims by count',
+  'AI 用量保留': 'AI usage retention',
+  '删除超过保留期的 AI 用量与费用记录，预算统计只覆盖保留期内数据':
+    'Deletes AI usage and cost records older than the retention period; budget stats cover only retained data',
+  剪贴板保留: 'Clipboard retention',
+  '删除超过保留期的剪贴板历史，置顶内容始终保留；另有条数与图片容量上限':
+    'Deletes clipboard history older than the retention period; pinned items are kept, and count/image caps still apply',
+  智能体运行数据保留: 'Agent run data retention',
+  '删除超过保留期的运行轨迹、工具结果文件与文件快照，释放磁盘空间':
+    'Deletes run traces, tool result files and file snapshots older than the retention period to free disk space',
+  数据库审计保留: 'Database audit retention',
+  '删除超过保留期的数据库审计日志，审计页仍按条数上限清理':
+    'Deletes database audit logs older than the retention period; the audit page still trims by row count',
+  不自动清理: 'Keep all',
+  '清理 {p0} 天前的记录': 'Remove records older than {p0} days',
+  清理一年前的记录: 'Remove records older than one year',
+  清理两年前的记录: 'Remove records older than two years',
+  保存保留策略失败: 'Failed to save retention policy',
+  数据库概览: 'Database overview',
+  统计信息: 'Statistics',
+  '更新于 {p0}': 'Updated {p0}',
+  未获取: 'Not available',
+  '主库 {p0} · WAL {p1} · 共享内存 {p2}': 'Main {p0} · WAL {p1} · shared memory {p2}',
+  剪贴板图片: 'Clipboard images',
+  '{p0} 张图片 · 占用 {p1}': '{p0} images · {p1} used',
+  页面使用: 'Page usage',
+  '{p0} 页 × {p1}，空闲 {p2} 页（{p3}）': '{p0} pages × {p1}, {p2} free pages ({p3})',
+  整理数据库: 'Compact database',
+  '执行 VACUUM 回收已删除数据占用的空间，数据量较大时可能需要一些时间。':
+    'Run VACUUM to reclaim space used by deleted data; large databases may take a while.',
+  '整理中…': 'Compacting…',
+  立即整理: 'Compact now',
+  数据表: 'Tables',
+  '行数与数据页占用，体积不含索引。': 'Row counts and data page usage; size excludes indexes.',
+  体积: 'Size',
+  '{p0} 行 · {p1}': '{p0} rows · {p1}',
+  暂无数据表: 'No tables yet',
+  会话占用: 'Conversation usage',
+  '按消息内容大小排序；清理后会话保留，消息与全文索引会被删除。':
+    'Sorted by message content size; clearing keeps the conversation but deletes its messages and full-text index.',
+  未命名会话: 'Untitled conversation',
+  '{p0} 条消息 · {p1} · {p2}': '{p0} messages · {p1} · {p2}',
+  '清理中…': 'Clearing…',
+  清理消息: 'Clear messages',
+  暂无会话消息: 'No conversation messages',
+  清理会话消息: 'Clear conversation messages',
+  '将删除「{p0}」的全部 {p1} 条消息，并同步清理全文索引，且无法恢复。':
+    'This deletes all {p1} messages in "{p0}" and clears the full-text index. It cannot be undone.',
+  '读取存储信息失败：{p0}': 'Failed to read storage information: {p0}',
+  '数据库整理失败：{p0}': 'Failed to compact the database: {p0}',
+  读取存储信息失败: 'Failed to read storage information',
+  数据库已整理: 'Database compacted',
+  数据库整理失败: 'Failed to compact the database',
+  备份与恢复: 'Backup & restore',
+  '备份数据库、配置与用户数据；恢复会覆盖当前数据并重启应用。':
+    'Back up the database, configuration, and user data; restoring overwrites current data and restarts the app.',
+  创建备份: 'Create backup',
+  '包含数据库、配置文件、密码保险库、AI 记忆与已安装的扩展；密钥文件会一并备份，请妥善保管。':
+    'Includes the database, configuration, password vault, AI memory, and installed extensions. The key file is included too; keep the backup folder safe.',
+  '备份中…': 'Backing up…',
+  恢复备份: 'Restore backup',
+  '从备份目录恢复数据，操作前会自动保存当前数据的安全副本，完成后应用将自动重启。':
+    'Restore data from a backup folder. A safety copy of current data is saved first, and the app restarts when done.',
+  '恢复中…': 'Restoring…',
+  '选择备份…': 'Choose backup…',
+  自动备份: 'Automatic backup',
+  '启动时自动备份到指定目录，每个目录每天最多一份，并按保留数量清理旧备份':
+    'Back up automatically at startup to the chosen folder, at most once per day, and prune older backups by the keep count',
+  尚未选择自动备份目录: 'No automatic backup folder selected',
+  '选择目录…': 'Choose folder…',
+  自动备份保留数量: 'Automatic backups to keep',
+  '自动备份目录中只保留最近几份，更早的备份会被删除':
+    'Keep only the most recent backups in the automatic backup folder; older ones are deleted',
+  '保留最近 {p0} 份': 'Keep the latest {p0} backups',
+  保存自动备份设置失败: 'Failed to save automatic backup settings',
+  '其中覆盖 {p0} 项、新增 {p1} 项、删除 {p2} 项。': 'Planned: {p0} overwritten, {p1} added, {p2} deleted.',
+  '备份清单包含无效路径：{p0}': 'The backup manifest contains an invalid path: {p0}',
+  '备份文件缺失：{p0}': 'Backup file missing: {p0}',
+  '备份校验失败：{p0} 内容已被修改': 'Backup verification failed: the contents of {p0} have changed',
+  自动备份目录无效: 'The automatic backup folder is invalid',
+  自动备份目录不存在: 'The automatic backup folder does not exist',
+  恢复应用备份: 'Restore app backup',
+  '备份创建于 {p0}（版本 {p1}，共 {p2} 个文件，{p3}）。恢复将覆盖当前数据库、配置与用户数据，完成后应用会自动重启。':
+    'Backup created {p0} (version {p1}, {p2} files, {p3}). Restoring overwrites the current database, configuration, and user data, then restarts the app.',
+  备份已创建: 'Backup created',
+  创建备份失败: 'Failed to create backup',
+  读取备份失败: 'Failed to read backup',
+  '恢复完成，应用即将重启': 'Restore complete; the app will restart shortly',
+  恢复备份失败: 'Failed to restore backup',
+  已清理会话消息: 'Conversation messages cleared',
+  清理会话消息失败: 'Failed to clear conversation messages',
+  'AI 会话': 'AI conversations',
+  会话消息: 'Conversation messages',
+  会话全文索引: 'Conversation full-text index',
+  图床上传历史: 'Image host upload history',
+  工具结果: 'Tool results',
+  文件快照索引: 'File snapshot index',
+  数据库查询历史: 'Database query history',
+  'SQL 收藏夹': 'SQL favorite folders',
+  'AI 记忆': 'AI memory',
+  剪贴板历史: 'Clipboard history',
+  应用状态: 'App state',
+  数据库审计日志: 'Database audit log',
+  自动化运行记录: 'Automation runs',
+  'AI 用量记录': 'AI usage records',
+  用户代码片段: 'User snippets',
+  知识库文件: 'Knowledge files',
+  知识库全文索引: 'Knowledge full-text index',
+  'HTTP 集合': 'HTTP collections',
+  'HTTP 请求模板': 'HTTP request templates',
+  'HTTP 请求历史': 'HTTP request history',
   通用快捷键: 'General shortcuts',
   '作用于聊天输入框、数据库查询与全局搜索，清除后恢复默认值':
     'Used by the chat composer, database queries, and global search; Clear restores the defaults',
@@ -742,8 +898,16 @@ export default {
   '托管配置过大，无法导入': 'Managed profile is too large to import',
   读取托管配置失败: 'Failed to read managed profile',
   '请输入以 http:// 或 https:// 开头的托管配置地址': 'Enter a profile URL starting with http:// or https://',
+  '请输入以 https:// 开头的托管配置地址（本机地址可用 http://）':
+    'Enter a profile URL starting with https:// (localhost may use http://)',
   '下载托管配置失败，请检查网络或地址': 'Failed to download the profile; check the network or URL',
   '当前托管配置不是从 URL 导入的，无法同步': 'The current profile was not imported from a URL and cannot be synced',
+  '托管配置签名校验失败，可能已被篡改':
+    'Managed profile signature verification failed; the profile may have been tampered with',
+  '托管配置带有签名，但本机未配置可信公钥，无法校验':
+    'The managed profile is signed, but no trusted public key is configured on this device',
+  '该配置未签名，已按兼容模式应用；建议团队启用签名后再分发':
+    'This profile is unsigned and was applied in compatibility mode; sign profiles before distributing them',
   应用托管配置失败: 'Failed to apply managed profile',
   跨设备同步: 'Cross-device sync',
   '通过共享文件夹在多台设备间同步非敏感设置；密钥、数据库连接与 MCP 凭据不会写入同步文件':
@@ -764,8 +928,10 @@ export default {
   通知: 'Notifications',
   剪贴板: 'Clipboard',
   镜像源: 'Mirrors',
+  工作台布局: 'Workspace layout',
   数据库偏好: 'Database preferences',
   'SQL 生成器': 'SQL generator',
+  'Recipe 链': 'Recipe chains',
   'AI 行为': 'AI behavior',
   记忆开关: 'Memory toggle',
   自动同步: 'Auto sync',
@@ -833,5 +999,12 @@ export default {
   数据库安全模式: 'Database safe mode',
   扩展与更新源: 'Extension and update sources',
   禁用的技能: 'Disabled skills',
-  技能覆盖: 'Skill overrides'
+  技能覆盖: 'Skill overrides',
+  长期授权工具: 'Permanently allowed tools',
+  '在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 始终逐次确认':
+    'Choosing "Always allow" for a built-in tool in chat keeps it here permanently; run-command always asks every time',
+  暂无长期授权: 'No permanent grants',
+  导出诊断信息: 'Export diagnostics',
+  诊断信息已导出: 'Diagnostics exported',
+  导出诊断信息失败: 'Failed to export diagnostics'
 }

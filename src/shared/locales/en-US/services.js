@@ -37,6 +37,9 @@ export default {
     'Execution stopped after exceeding the time limit; the plan may not be fully completed',
   '执行达到最大轮次被终止，计划可能未全部完成':
     'Execution stopped after reaching the maximum steps; the plan may not be fully completed',
+  '执行达到最大轮次被终止，还有 {p0} 步未完成':
+    'Execution stopped after reaching the maximum steps; {p0} step(s) remain unfinished',
+  '执行超时，且未能生成收尾总结': 'Execution timed out and no wrap-up summary could be generated',
   '用户手动停止，结果可能不完整': 'Stopped manually by the user; results may be incomplete',
   '执行过程发生错误，回答可能不完整': 'An error occurred during execution; the answer may be incomplete',
   '未调用工具，结论基于模型已有知识': 'No tools were used; the conclusion is based on the model’s existing knowledge',
@@ -190,6 +193,7 @@ export default {
   导出数据库失败: 'Failed to export database',
   当前连接已在事务中: 'The current connection is already in a transaction',
   当前连接没有进行中的事务: 'The current connection has no active transaction',
+  事务连接已丢弃: 'Transaction connection discarded',
   当前数据库引擎暂不支持该功能: 'The current database engine does not support this feature',
   '无法加载 SQLite 驱动': 'Failed to load the SQLite driver',
   '请选择 SQLite 数据库文件': 'Please select a SQLite database file',
@@ -266,6 +270,8 @@ export default {
 
   '请求超时（{p0}s）': 'Request timed out ({p0}s)',
   网络请求失败: 'Network request failed',
+  '当前网络代理无法固定 DNS，请先在设置 → 网络中将代理切换为直连':
+    'The current network proxy cannot pin DNS resolution. Switch the proxy to direct connection in Settings → Network first',
 
   '安装源地址格式无效，请以 http:// 或 https:// 开头':
     'Invalid installation source URL; it must start with http:// or https://',
@@ -350,6 +356,7 @@ export default {
   'ai.agent.scenario_models.{p0} 格式应为 provider:model':
     'ai.agent.scenario_models.{p0} must be in provider:model format',
   'ai.agent.tool_policy 值不合法': 'ai.agent.tool_policy has an invalid value',
+  'ai.agent.tool_loading 值不合法': 'ai.agent.tool_loading has an invalid value',
   'ai.agent.tool_allowlist 必须是数组': 'ai.agent.tool_allowlist must be an array',
   'ai.agent.tool_allowlist 中的每项必须是非空字符串': 'Each ai.agent.tool_allowlist item must be a non-empty string',
   'ai.agent.tool_allowlist 中存在重复或无效的工具名':
@@ -358,6 +365,8 @@ export default {
   'ai.agent.mcp_tool_grants 每项格式应为 mcp:server:tool':
     'Each ai.agent.mcp_tool_grants item must look like mcp:server:tool',
   'ai.agent.mcp_tool_grants 中存在重复或无效的授权项': 'ai.agent.mcp_tool_grants contains duplicate or invalid grants',
+  'ai.agent.tool_grants 必须是数组': 'ai.agent.tool_grants must be an array',
+  'ai.agent.tool_grants 中存在重复或无效的授权项': 'ai.agent.tool_grants contains duplicate or invalid grants',
   'ai.base_urls 必须是对象': 'ai.base_urls must be an object',
   'ai.base_urls.{p0} 必须是有效的 http(s) 地址': 'ai.base_urls.{p0} must be a valid http(s) URL',
   'ai.connection_timeout 必须是 1 到 600 之间的整数（秒）':
@@ -805,6 +814,9 @@ export default {
   '参数 {p0} 必须是整数': 'Argument {p0} must be an integer',
   '参数 {p0} 超过长度上限（{p1} 字符）': 'Argument {p0} exceeds the {p1}-character limit',
   '未找到可打开的工具或页面：{p0}': 'No tool or page found to open: {p0}',
+  '还没有 Recipe，可在「Recipe 链」页面创建': 'No recipes yet. Create one on the Recipe Chains page.',
+  'Recipe 执行失败（第 {p0} 步 {p1}）：{p2}': 'Recipe failed at step {p0} ({p1}): {p2}',
+  '未找到 Recipe：{p0}': 'Recipe not found: {p0}',
   工具执行失败: 'Tool execution failed',
   主窗口未就绪: 'The main window is not ready',
   '已在 NToolBox 中打开：{p0}': 'Opened in NToolBox: {p0}',
@@ -822,6 +834,13 @@ export default {
 
   工具结果不存在或已过期: 'Tool result does not exist or has expired',
   没有可撤销的文件变更: 'No file changes to revert',
+  '快照目录无效，已拒绝撤销': 'Invalid snapshot directory; rollback refused',
+  '快照缺少工作区信息，无法安全撤销': 'The snapshot has no workspace information and cannot be reverted safely',
+  '旧版快照缺少签名，已不再支持撤销，请重新执行操作':
+    'Legacy snapshots without a signature are no longer supported; run the operation again',
+  '快照清单签名校验失败，可能已被篡改，已拒绝撤销':
+    'Snapshot manifest signature verification failed; it may have been tampered with and rollback was refused',
+  '跳过工作区外的路径：{p0}': 'Skipped path outside the workspace: {p0}',
   历史版本数据格式异常: 'Unexpected format of historical release data',
   缺少应用代码或功能权限组数据: 'Missing application code or permission group data',
   无权访问该文件夹: 'No permission to access this folder',
@@ -838,6 +857,7 @@ export default {
   '审批超时，已拒绝执行': 'Approval timed out; execution was rejected',
   用户拒绝执行该操作: 'The user rejected this operation',
   '已达到最大执行轮次，且未能生成收尾总结': 'Reached the maximum rounds and failed to produce a wrap-up summary',
+  '已加载工具：{p0}': 'Loaded tools: {p0}',
   记忆目录不可用: 'Memory directory is unavailable',
   记忆内容不能为空: 'Memory content cannot be empty',
   '记忆内容疑似包含密码、密钥或令牌，请勿保存敏感信息':
@@ -851,6 +871,8 @@ export default {
   未提取到有效关键词: 'No valid keywords extracted',
   没有可压缩的对话内容: 'No conversation content to compress',
   'Handler 不是有效的函数': 'Handler is not a valid function',
+  'Skill {p0} 无法在受限沙箱中运行（{p1}），已拒绝执行。如需允许内联执行，请在 skill.json 中设置 "sandbox": "inline"。':
+    'Skill {p0} cannot run in the restricted sandbox ({p1}) and was rejected. To allow inline execution, set "sandbox": "inline" in skill.json.',
   'AI 调用失败': 'AI call failed',
   '缺少 skill.json 定义文件': 'Missing skill.json definition file',
   '扩展目录无效，已拒绝覆盖': 'Invalid extension directory; overwrite rejected',
@@ -890,5 +912,17 @@ export default {
     'eslint --fix is not allowed; use the file-ops edit tool to apply fixes',
   '自定义 Cron 表达式必须是 5 段，例如 */5 * * * *': 'Custom Cron expressions must have 5 fields, e.g. */5 * * * *',
   '自定义 Cron 表达式包含非法字符': 'Custom Cron expression contains invalid characters',
-  '该域名解析到本地或内网地址，已拒绝访问': 'The domain resolves to a local or private address; access denied'
+  '该域名解析到本地或内网地址，已拒绝访问': 'The domain resolves to a local or private address; access denied',
+
+  // Local MCP server
+  '无效的 JSON-RPC 请求': 'Invalid JSON-RPC request',
+  '不支持的方法：{p0}': 'Unsupported method: {p0}',
+  '未知的 MCP 工具：{p0}': 'Unknown MCP tool: {p0}',
+  工具参数必须是对象: 'Tool arguments must be an object',
+  '仅支持 POST': 'Only POST is supported',
+  '端口 {p0} 已被占用，无法启动 MCP Server': 'Port {p0} is already in use; failed to start the MCP server',
+  '启动 MCP Server 失败：{p0}': 'Failed to start the MCP server: {p0}',
+  导出诊断信息: 'Export diagnostics',
+  诊断信息: 'Diagnostics',
+  '导出诊断信息失败：{p0}': 'Failed to export diagnostics: {p0}'
 }

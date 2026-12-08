@@ -89,15 +89,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAutoDraft, usePaneResize, useSendReceiver, useToast } from '@/composables'
-import SplitHandle from '@/components/SplitHandle.vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { SplitHandle, PageLayout, AppIcon, AppButton, AppSelect, AppTextarea, AppCheckbox } from '@/components'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppTextarea from '@/components/AppTextarea.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
 const { showSuccess, showError, showWarning, showInfo } = useToast()
 
 const htmlInput = ref('')

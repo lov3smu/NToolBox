@@ -2,6 +2,7 @@ import { normalizeDatabaseEngine } from '../../../../shared/databaseEngines.js'
 import { t } from '../../i18n.js'
 import { runQuery } from '../helpers.js'
 import { getDialect } from './dialect.js'
+import { openJdbcSession, queryJdbcSession } from './jdbc.js'
 import { getPgPool, runPostgresClientQuery } from './postgres.js'
 import { runSqliteQuery } from './sqlite.js'
 
@@ -44,7 +45,8 @@ async function openPostgresSession(entry, database) {
 }
 
 async function queryPostgresSession(session, sql, params = [], timeout) {
-  const text = getDialect('postgres').convertPlaceholders(sql)
+  // 无参数时保持原样，避免把 JSONB 的 `?` 运算符误判为占位符
+  const text = params.length ? getDialect('postgres').convertPlaceholders(sql) : sql
   const result = await runPostgresClientQuery(session.client, text, params, timeout)
   return {
     raw: result.isSelect
@@ -81,7 +83,8 @@ async function querySqliteSession(session, sql, params = []) {
 const ENGINE_ADAPTERS = Object.freeze({
   mysql: Object.freeze({ openSession: openMySqlSession, querySession: queryMySqlSession }),
   postgres: Object.freeze({ openSession: openPostgresSession, querySession: queryPostgresSession }),
-  sqlite: Object.freeze({ openSession: openSqliteSession, querySession: querySqliteSession })
+  sqlite: Object.freeze({ openSession: openSqliteSession, querySession: querySqliteSession }),
+  jdbc: Object.freeze({ openSession: openJdbcSession, querySession: queryJdbcSession })
 })
 
 export function getEngineAdapter(engine) {

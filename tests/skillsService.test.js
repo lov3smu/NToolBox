@@ -7,6 +7,8 @@ const testUserData = path.join(os.tmpdir(), `ntoolbox-skills-${process.pid}`)
 const userSkillDir = path.join(testUserData, 'skills', 'toolbox')
 const promptSkillDir = path.join(testUserData, 'skills', 'prompt-skill')
 const scriptSkillDir = path.join(testUserData, 'skills', 'script-skill')
+const depSkillDir = path.join(testUserData, 'skills', 'dep-skill')
+const escapeSkillDir = path.join(testUserData, 'skills', 'escape-skill')
 const testFileBase = path.join(testUserData, 'files')
 
 const chatMock = vi.fn(async () => ({ success: true, content: 'prompt-result' }))
@@ -59,7 +61,23 @@ beforeAll(async () => {
   fs.mkdirSync(userSkillDir, { recursive: true })
   fs.mkdirSync(promptSkillDir, { recursive: true })
   fs.mkdirSync(scriptSkillDir, { recursive: true })
+  fs.mkdirSync(depSkillDir, { recursive: true })
+  fs.mkdirSync(escapeSkillDir, { recursive: true })
   fs.mkdirSync(testFileBase, { recursive: true })
+  fs.writeFileSync(path.join(testUserData, 'outside-handler.js'), "export default async () => ({ success: true })\n")
+  fs.writeFileSync(path.join(testUserData, 'outside-prompt.txt'), 'outside prompt')
+  fs.writeFileSync(
+    path.join(escapeSkillDir, 'skill.json'),
+    JSON.stringify({
+      name: 'escape-skill',
+      version: '1.0.0',
+      description: '试图越权读取技能目录外的文件',
+      author: 'test',
+      handler: '../../outside-handler.js',
+      promptTemplate: '../../outside-prompt.txt',
+      parameters: { type: 'object', properties: {} }
+    })
+  )
   fs.writeFileSync(
     path.join(scriptSkillDir, 'skill.json'),
     JSON.stringify({
@@ -102,6 +120,26 @@ beforeAll(async () => {
   const handlerPath = path.join(scriptSkillDir, 'handler.js')
   fs.writeFileSync(handlerPath, "export default async () => ({ success: true, content: 'script-ok' })\n")
 
+  const writeDepManifest = (extra = {}) =>
+    fs.writeFileSync(
+      path.join(depSkillDir, 'skill.json'),
+      JSON.stringify({
+        name: 'dep-skill',
+        version: '1.0.0',
+        description: '带相对依赖的用户脚本技能',
+        author: 'test',
+        handler: 'handler.js',
+        parameters: { type: 'object', properties: {} },
+        ...extra
+      })
+    )
+  writeDepManifest()
+  fs.writeFileSync(
+    path.join(depSkillDir, 'handler.js'),
+    "import value from './helper.js'\nexport default async () => ({ success: true, content: value })\n"
+  )
+  fs.writeFileSync(path.join(depSkillDir, 'helper.js'), "export default 'dep-ok'\n")
+
   skills = await import('../src/main/services/extensions/skills.js')
   await skills.initSkills()
 })
@@ -118,6 +156,19 @@ describe('skills service', () => {
     expect(manager.getSkill('prompt-skill')).toBeTruthy()
     expect(manager.getSkill('file-ops').type).toBe('builtin')
     expect(manager.getToolDefinitions().some((tool) => tool.function.name === 'file-ops')).toBe(true)
+  })
+
+  it('ignores handler and prompt paths outside the skill directory', async () => {
+    const listed = skills.getSkills().find((skill) => skill.name === 'escape-skill')
+    expect(listed).toBeTruthy()
+    expect(listed.hasHandler).toBe(false)
+    expect(listed.hasPrompt).toBe(false)
+    expect(skills.getSkillsManager().getSkill('escape-skill').handlerPath).toBeUndefined()
+    expect(skills.getSkillsManager().getSkill('escape-skill').promptContent).toBeUndefined()
+
+    const result = await skills.executeSkill('escape-skill', {})
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('没有有效的执行方式')
   })
 
   it('applies skill description overrides to tool definitions', async () => {
@@ -267,8 +318,23 @@ describe('skills service', () => {
     expect(result.success).toBe(true)
   })
 
-  it('drops the stored approval when the skill is uninstalled', async () => {
-    await skills.approveSkillHandler('script-skill')
+  it('fails closed when a skill handler cannot run in the sandbox', async () => {
+    await skills.approveSkillHandler('dep-skill')
+    const result = await skills.executeSkill('dep-skill', {})
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('沙箱')
+  })
+
+  it('allows inline execution only when the skill opts in explicitly', async () => {
+    await skills.approveSkillHandler('dep-skill')
+    skills.getSkillsManager().getSkill('dep-skill').sandbox = 'inline'
+
+    const result = await skills.executeSkill('dep-skill', {})
+    expect(result.success).toBe(true)
+    expect(result.content).toBe('dep-ok')
+  })
+
+  it('drops the stored approval when the skill is uninstalled', async () => {    await skills.approveSkillHandler('script-skill')
     const removed = await skills.uninstallSkill('script-skill')
     expect(removed.success).toBe(true)
     expect(skills.getSkillApproval('script-skill').required).toBe(false)

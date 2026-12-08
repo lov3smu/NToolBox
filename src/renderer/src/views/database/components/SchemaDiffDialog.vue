@@ -143,9 +143,7 @@
 import { t } from '@/i18n'
 import { computed, inject, watch } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
+import { AppIcon, AppButton, AppSelect } from '@/components'
 const databaseStore = inject('database')
 const {
   closeSchemaDiffDialog,

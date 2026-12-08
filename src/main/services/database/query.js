@@ -1,10 +1,10 @@
-import mysql from 'mysql2/promise'
 import { log } from '../../utils'
 import { t } from '../i18n.js'
 import { splitSqlStatements } from '../../../shared/sqlStatements.js'
 import { getConfig } from '../config.js'
+import { capResultRows } from '../../../shared/databaseClient.js'
+import { emitAutomationEvent } from '../automation/index.js'
 import { getEntry, transactions, runningQueries } from './state.js'
-import { buildPoolConfig } from './connection.js'
 import { engineOf, openEngineSession, queryEngineSession } from './engines/index.js'
 import { cancelPostgresQuery, explainPostgresQuery } from './engines/postgres.js'
 import { explainSqliteQuery, runSqliteScript } from './engines/sqlite.js'
@@ -50,10 +50,23 @@ const CONNECTION_LOST_CODES = new Set([
 
 function isConnectionLostError(error) {
   if (!error) return false
+  if (error.bridgeExited === true) return true
+  if (String(error.sqlState || '').startsWith('08')) return true
   if (CONNECTION_LOST_CODES.has(String(error.code || ''))) return true
   return /connection (lost|terminated|reset|closed|refused)|server closed the connection|terminating connection/i.test(
     String(error.message || '')
   )
+}
+
+function emitQueryEvent(name, database, sql, result, duration) {
+  if (result?.success === false || result?.canceled) return
+  void emitAutomationEvent('database.query', {
+    text: sql,
+    connection: name,
+    database: database || '',
+    rowCount: result?.rowCount ?? result?.affectedRows ?? 0,
+    size: duration
+  })
 }
 
 async function executeEngineQuery(entry, name, sql, params, options, startedAt) {
@@ -91,6 +104,7 @@ async function executeEngineQuery(entry, name, sql, params, options, startedAt) 
 
         const result = normalizeResult(raw, fields, duration)
         if (reconnected) result.reconnected = true
+        emitQueryEvent(name, options.database, sql, result, duration)
         return auditSqlResult(name, options.database, sql, result, duration, 'query')
       } catch (error) {
         if (tx || attempt > 0 || !autoReconnect || !isConnectionLostError(error)) throw error
@@ -182,6 +196,7 @@ export async function executeQuery(name, sql, params = [], options = {}) {
 
         const result = normalizeResult(rows, fields, duration)
         if (reconnected) result.reconnected = true
+        emitQueryEvent(name, options.database, sql, result, duration)
         return auditSqlResult(name, options.database, sql, result, duration, 'query')
       } catch (error) {
         if (tx || attempt > 0 || !autoReconnect || !isConnectionLostError(error)) throw error
@@ -231,12 +246,14 @@ async function executeEngineScript(entry, name, sql, options) {
 
   if (engine === 'sqlite') {
     const outcome = await runSqliteScript(entry, options.database, sql)
+    const capped = capResultRows(outcome.rows)
     return {
       results: outcome.results,
       statementCount: outcome.statementCount,
-      rows: outcome.rows,
+      rows: capped.rows,
       fields: outcome.fields,
-      affectedRows: outcome.affectedRows
+      affectedRows: outcome.affectedRows,
+      truncated: capped.truncated
     }
   }
 
@@ -259,11 +276,17 @@ async function executeEngineScript(entry, name, sql, options) {
     if (!tx) session.release()
   }
 
-  return { results, statementCount: statements.length, rows, fields, affectedRows }
+  return {
+    results,
+    statementCount: statements.length,
+    rows,
+    fields,
+    affectedRows,
+    truncated: results.some((result) => result.truncated === true)
+  }
 }
 
 export async function executeScript(name, sql, options = {}) {
-  let conn = null
   const startedAt = Date.now()
 
   try {
@@ -280,59 +303,19 @@ export async function executeScript(name, sql, options = {}) {
       )
     }
 
-    if (engineOf(entry) !== 'mysql') {
-      const outcome = await executeEngineScript(entry, name, sql, options)
-      const duration = Date.now() - startedAt
-      log.info(`执行脚本成功: ${name} (${entry.engine}), 语句: ${outcome.statementCount}, 耗时: ${duration}ms`)
-      const result = {
-        success: true,
-        duration,
-        statementCount: outcome.statementCount,
-        rows: outcome.rows,
-        fields: outcome.fields,
-        rowCount: outcome.rows.length,
-        affectedRows: outcome.affectedRows,
-        isSelect: outcome.rows.length > 0
-      }
-      return auditSqlResult(name, options.database, sql, result, duration, 'script')
-    }
-
-    const config = buildPoolConfig(entry.config)
-    delete config.waitForConnections
-    delete config.connectionLimit
-    delete config.queueLimit
-
-    conn = await mysql.createConnection({ ...config, multipleStatements: true })
-
-    if (options.database) {
-      await conn.query(`USE ${quoteIdentifier(options.database)}`)
-    }
-
-    const [results] = await conn.query(sql)
+    const outcome = await executeEngineScript(entry, name, sql, options)
     const duration = Date.now() - startedAt
-    const list = Array.isArray(results) ? results : [results]
-    let rows = []
-    let affectedRows = 0
-
-    for (const item of list) {
-      if (Array.isArray(item)) {
-        rows = item
-      } else {
-        affectedRows += item?.affectedRows ?? 0
-      }
-    }
-
-    log.info(`执行脚本成功: ${name}, 语句: ${list.length}, 耗时: ${duration}ms`)
-
+    log.info(`执行脚本成功: ${name} (${entry.engine}), 语句: ${outcome.statementCount}, 耗时: ${duration}ms`)
     const result = {
       success: true,
       duration,
-      statementCount: list.length,
-      rows,
-      fields: [],
-      rowCount: rows.length,
-      affectedRows,
-      isSelect: rows.length > 0
+      statementCount: outcome.statementCount,
+      rows: outcome.rows,
+      fields: outcome.fields,
+      rowCount: outcome.rows.length,
+      affectedRows: outcome.affectedRows,
+      isSelect: outcome.rows.length > 0,
+      ...(outcome.truncated ? { truncated: true } : {})
     }
     return auditSqlResult(name, options.database, sql, result, duration, 'script')
   } catch (error) {
@@ -345,14 +328,6 @@ export async function executeScript(name, sql, options = {}) {
       Date.now() - startedAt,
       'script'
     )
-  } finally {
-    if (conn) {
-      try {
-        await conn.end()
-      } catch {
-        // ignore
-      }
-    }
   }
 }
 
@@ -375,6 +350,10 @@ export async function cancelQuery(name, requestId) {
     }
 
     if (engineOf(entry) === 'sqlite') {
+      return { success: false, error: t('当前数据库引擎暂不支持该功能') }
+    }
+
+    if (engineOf(entry) !== 'mysql') {
       return { success: false, error: t('当前数据库引擎暂不支持该功能') }
     }
 
@@ -408,6 +387,9 @@ export async function explainQuery(name, database, sql) {
     }
     if (engineOf(entry) === 'sqlite') {
       return explainSqliteQuery(entry, database, trimmed)
+    }
+    if (engineOf(entry) !== 'mysql') {
+      return { success: false, error: t('当前数据库引擎暂不支持该功能') }
     }
 
     conn = await entry.pool.getConnection()

@@ -1,4 +1,10 @@
 import { t } from '@/i18n'
+import { configLastError, getLastIpcError } from '@/api'
+
+async function failureDetail() {
+  const detail = await configLastError()
+  return (typeof detail === 'string' && detail.trim()) || getLastIpcError()
+}
 
 const TEXT_INPUT_EXCLUDED_TYPES = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color']
 
@@ -61,7 +67,10 @@ export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSav
       try {
         const success = await save(payload)
         if (!success) {
-          if (force) showError(t('保存失败，请检查配置'))
+          if (force) {
+            const detail = await failureDetail()
+            showError(detail ? t('保存失败: {error}', { error: detail }) : t('保存失败，请检查配置'))
+          }
           return false
         }
         lastSavedStates[kind] = state

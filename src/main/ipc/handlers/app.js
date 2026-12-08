@@ -2,7 +2,17 @@ import { BrowserWindow, dialog, nativeTheme } from 'electron'
 import path from 'path'
 import { log, getProjectRoot } from '../../utils'
 import { t } from '../../services/i18n.js'
-import { getConfig, getPublicConfig, saveConfig, patchConfig, loadConfig } from '../../services/config.js'
+import {
+  getConfig,
+  getLastConfigError,
+  getPublicConfig,
+  saveConfig,
+  patchConfig,
+  loadConfig
+} from '../../services/config.js'
+import { buildCredentialOverview } from '../../../shared/credentialOverview.js'
+import { loadHttpClientState } from '../../services/sqlite/httpClientRepository.js'
+import { listScheduledTasks } from '../../services/scheduledTasks.js'
 import {
   applyConfigImport,
   defaultConfigExportFileName,
@@ -12,6 +22,7 @@ import {
 import {
   fetchManagedProfilePreview,
   getManagedProfileInfo,
+  parseVerifiedManagedProfile,
   readManagedProfileFile,
   readManagedProfileFilePreview,
   removeManagedProfileFile,
@@ -34,7 +45,6 @@ import {
   applyManagedSettings,
   deleteValueAtPath,
   getValueAtPath,
-  parseManagedProfile,
   setValueAtPath
 } from '../../../shared/managedProfile.js'
 import { generateSQLFile } from '../../services/templates/sqlScriptFile.js'
@@ -53,6 +63,7 @@ import { getMainWindow, getSettingsWindow, createSettingsWindow, refreshWindowTh
 import { createAppMenu, createTray } from '../../ui'
 import { syncLocaleFromConfig } from '../../services/i18n.js'
 import { reloadMcpFromConfig } from '../../services/extensions/mcp.js'
+import { applyMcpServerConfig } from '../../services/mcpServer.js'
 import { applyNetworkConfig } from '../../services/network.js'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
@@ -65,6 +76,27 @@ let autoSyncStarted = false
 
 export function registerAppHandlers(handle) {
   handle(IPC_CHANNELS.getConfig, async () => getPublicConfig())
+
+  handle(IPC_CHANNELS.credentialsOverview, async () => {
+    const config = getConfig()
+    let httpEnvironments = []
+    let scheduledTasks = []
+    try {
+      httpEnvironments = (await loadHttpClientState()).environments
+    } catch (error) {
+      log.warn('读取 HTTP 环境变量失败:', error.message)
+    }
+    try {
+      scheduledTasks = (await listScheduledTasks()).tasks || []
+    } catch (error) {
+      log.warn('读取计划任务失败:', error.message)
+    }
+    return buildCredentialOverview({
+      ...config,
+      http_environments: httpEnvironments,
+      scheduled_tasks: scheduledTasks
+    })
+  })
 
   handle(IPC_CHANNELS.getPackageInfo, async () => ({
     version: packageJson.version,
@@ -90,6 +122,7 @@ export function registerAppHandlers(handle) {
     if (JSON.stringify(getConfig().extensions?.mcp_servers || []) !== previousMcp) {
       reloadMcpFromConfig().catch((error) => log.warn('重载 MCP 服务失败:', error.message))
     }
+    applyMcpServerConfig(config).catch((error) => log.warn('应用 MCP Server 配置失败:', error.message))
     applyNetworkConfig(getConfig()).catch((error) => log.warn('应用网络配置失败:', error.message))
   }
 
@@ -106,6 +139,8 @@ export function registerAppHandlers(handle) {
     if (success) notifyConfigSaved(previousMcp)
     return success
   })
+
+  handle(IPC_CHANNELS.configLastError, async () => getLastConfigError())
 
   handle(IPC_CHANNELS.generateScript, async (_event, scriptInfo) => await generateSQLFile(scriptInfo))
 
@@ -223,7 +258,7 @@ export function registerAppHandlers(handle) {
   }
 
   async function applyManagedProfilePayload(raw, source) {
-    const parsed = parseManagedProfile(raw)
+    const parsed = parseVerifiedManagedProfile(raw)
     if (!parsed.ok) return { success: false, code: parsed.code }
 
     const sourceInfo =
@@ -240,6 +275,7 @@ export function registerAppHandlers(handle) {
       applied_at: new Date().toISOString(),
       source: sourceInfo,
       settings: parsed.profile.settings,
+      signature: parsed.profile.signature,
       restore: transition.restore
     })
     if (!written.success) return written

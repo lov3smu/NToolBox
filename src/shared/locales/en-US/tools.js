@@ -399,6 +399,7 @@ export default {
   清空: 'Clear',
   复制失败: 'Copy failed',
   已复制到剪贴板: 'Copied to clipboard',
+  '已复制密码，30 秒后自动清除': 'Password copied, clipboard clears in 30 seconds',
   未知错误: 'Unknown error',
 
   // Password manager
@@ -448,6 +449,8 @@ export default {
   分组已保存: 'Group saved',
   分组已删除: 'Group deleted',
   加载密码保险库失败: 'Failed to load the password vault',
+  '密码保险库数据无法解密，请检查密钥文件或从备份恢复':
+    'The password vault could not be decrypted. Check the key file or restore from a backup.',
   设置管理密码: 'Set master password',
   解锁密码保险库: 'Unlock password vault',
   '首次使用密码管理，需要先设置一个管理密码。': 'Set a master password to start using the password manager.',

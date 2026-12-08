@@ -113,7 +113,10 @@ export class SqliteClient {
   _handleFatal(error) {
     if (this.closed) return
     log.warn(`SQLite worker 异常：${trimDbError(error)}`)
-    this._resetWorker()
+    // 复位已打开状态，下一次请求会重新启动 worker（或回退到内联模式）
+    this.opened = false
+    this.mode = ''
+    void this._resetWorker()
   }
 
   _handleMessage(message) {
@@ -197,7 +200,19 @@ export class SqliteClient {
     for (let index = current; index < MIGRATIONS.length; index += 1) {
       const sql = MIGRATIONS[index]
       if (!sql) continue
-      await this._request({ type: 'exec', sql: `${sql}\nPRAGMA user_version = ${index + 1};`, params: [] }, false)
+      await this._request({ type: 'exec', sql: 'BEGIN IMMEDIATE', params: [] }, false)
+      try {
+        await this._request({ type: 'exec', sql, params: [] }, false)
+        await this._request({ type: 'exec', sql: `PRAGMA user_version = ${index + 1}`, params: [] }, false)
+        await this._request({ type: 'exec', sql: 'COMMIT', params: [] }, false)
+      } catch (error) {
+        try {
+          await this._request({ type: 'exec', sql: 'ROLLBACK', params: [] }, false)
+        } catch {
+          // 连接失效时事务已由 SQLite 回滚
+        }
+        throw error
+      }
     }
   }
 

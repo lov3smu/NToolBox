@@ -11,7 +11,8 @@ import {
   normalizeResult,
   toErrorResult
 } from '../helpers.js'
-import { engineOf, getDialect, openEngineSession, queryEngineSession, tableRefOf } from './index.js'
+import { dialectOf, engineOf, openEngineSession, queryEngineSession, tableRefOf } from './index.js'
+import { jdbcRequest, loadJdbcColumns, loadJdbcPrimaryKeys, queryJdbcTableInfoRow } from './jdbc.js'
 import { loadPostgresColumns, loadPostgresPrimaryKeys, queryPostgresTableInfoRow } from './postgres.js'
 import { loadSqliteColumns, loadSqlitePrimaryKeys, querySqliteTableInfoRow } from './sqlite.js'
 
@@ -58,24 +59,45 @@ function isViewInfo(tableInfo) {
 export async function loadEngineColumns(entry, database, tableName) {
   const engine = engineOf(entry)
   if (engine === 'postgres') return loadPostgresColumns(entry, database, tableName)
+  if (engine === 'jdbc') return loadJdbcColumns(entry, database, tableName)
   return loadSqliteColumns(entry, database, tableName)
 }
 
 export async function loadEnginePrimaryKeys(entry, database, tableName) {
   const engine = engineOf(entry)
   if (engine === 'postgres') return loadPostgresPrimaryKeys(entry, database, tableName)
+  if (engine === 'jdbc') return loadJdbcPrimaryKeys(entry, database, tableName)
   return loadSqlitePrimaryKeys(entry, database, tableName)
 }
 
 async function loadEngineTableInfoRow(entry, database, tableName) {
   const engine = engineOf(entry)
   if (engine === 'postgres') return queryPostgresTableInfoRow(entry, database, tableName)
+  if (engine === 'jdbc') return queryJdbcTableInfoRow(entry, database, tableName)
   return querySqliteTableInfoRow(entry, database, tableName)
+}
+
+async function beginSessionTransaction(engine, session) {
+  if (engine === 'postgres') await session.client.query('BEGIN')
+  else if (engine === 'jdbc') await jdbcRequest(session.entry, 'begin')
+  else session.entry.db.exec('BEGIN IMMEDIATE')
+}
+
+async function commitSessionTransaction(engine, session) {
+  if (engine === 'postgres') await session.client.query('COMMIT')
+  else if (engine === 'jdbc') await jdbcRequest(session.entry, 'commit')
+  else session.entry.db.exec('COMMIT')
+}
+
+async function rollbackSessionTransaction(engine, session) {
+  if (engine === 'postgres') await session.client.query('ROLLBACK')
+  else if (engine === 'jdbc') await jdbcRequest(session.entry, 'rollback')
+  else session.entry.db.exec('ROLLBACK')
 }
 
 export async function getEngineTableData(entry, database, tableName, options = {}) {
   const engine = engineOf(entry)
-  const dialect = getDialect(engine)
+  const dialect = dialectOf(entry)
   const name = entry.name
   const session = await openEngineSession(entry, database)
 
@@ -103,7 +125,7 @@ export async function getEngineTableData(entry, database, tableName, options = {
         return lazyColumnSet.has(column.name) ? `${lazyLengthExpression(engine, quoted)} AS ${quoted}` : quoted
       })
       .join(', ')
-    const countSql = `SELECT COUNT(*) AS total FROM ${tableRef}${whereSql}`
+    const countSql = `SELECT COUNT(*) AS ${dialect.quote('total')} FROM ${tableRef}${whereSql}`
     const pageSql = (offset) =>
       `SELECT ${selectList} FROM ${tableRef}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${offset}`
     const countCacheKey = `${name}|${database}|${tableName}|${whereSql}|${JSON.stringify(params)}`
@@ -176,8 +198,7 @@ export async function getEngineTableData(entry, database, tableName, options = {
 }
 
 export async function getEngineCellValue(entry, database, tableName, columnName, keys = {}, options = {}) {
-  const engine = engineOf(entry)
-  const dialect = getDialect(engine)
+  const dialect = dialectOf(entry)
   const session = await openEngineSession(entry, database)
 
   try {
@@ -222,7 +243,7 @@ export async function getEngineCellValue(entry, database, tableName, columnName,
 }
 
 function buildInsertSql(entry, database, tableName, rows, columns) {
-  const dialect = getDialect(engineOf(entry))
+  const dialect = dialectOf(entry)
   const columnNames = new Set(columns.map((column) => column.name))
   const keys = Array.from(
     rows.reduce((set, row) => {
@@ -294,8 +315,7 @@ export async function importEngineRows(entry, database, tableName, rows = [], op
     const columns = await loadEngineColumns(entry, database, tableName)
     let inserted = 0
     if (useTransaction) {
-      if (engine === 'postgres') await session.client.query('BEGIN')
-      else session.entry.db.exec('BEGIN IMMEDIATE')
+      await beginSessionTransaction(engine, session)
     }
     try {
       for (const chunk of chunkRows(rows)) {
@@ -304,14 +324,12 @@ export async function importEngineRows(entry, database, tableName, rows = [], op
         inserted += normalizeResult(raw, fields, 0).affectedRows ?? chunk.length
       }
       if (useTransaction) {
-        if (engine === 'postgres') await session.client.query('COMMIT')
-        else session.entry.db.exec('COMMIT')
+        await commitSessionTransaction(engine, session)
       }
     } catch (error) {
       if (useTransaction) {
         try {
-          if (engine === 'postgres') await session.client.query('ROLLBACK')
-          else session.entry.db.exec('ROLLBACK')
+          await rollbackSessionTransaction(engine, session)
         } catch {
           // ignore rollback failure
         }
@@ -354,7 +372,7 @@ function buildKeyClause(keys, columnNames, dialect) {
 
 export async function applyEngineTableChanges(entry, database, tableName, changes = {}) {
   const engine = engineOf(entry)
-  const dialect = getDialect(engine)
+  const dialect = dialectOf(entry)
   const name = entry.name
   const session = await openEngineSession(entry, database)
 
@@ -375,8 +393,7 @@ export async function applyEngineTableChanges(entry, database, tableName, change
     let deleted = 0
     let inserted = 0
 
-    if (engine === 'postgres') await session.client.query('BEGIN')
-    else session.entry.db.exec('BEGIN IMMEDIATE')
+    await beginSessionTransaction(engine, session)
 
     try {
       for (const item of updates) {
@@ -409,12 +426,10 @@ export async function applyEngineTableChanges(entry, database, tableName, change
         inserted += normalizeResult(raw, fields, 0).affectedRows ?? inserts.length
       }
 
-      if (engine === 'postgres') await session.client.query('COMMIT')
-      else session.entry.db.exec('COMMIT')
+      await commitSessionTransaction(engine, session)
     } catch (error) {
       try {
-        if (engine === 'postgres') await session.client.query('ROLLBACK')
-        else session.entry.db.exec('ROLLBACK')
+        await rollbackSessionTransaction(engine, session)
       } catch {
         // ignore rollback failure
       }

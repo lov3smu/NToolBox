@@ -1,0 +1,43 @@
+{
+  "name": "tool-search",
+  "version": "1.0.0",
+  "description": "按需检索并加载尚未发送到当前请求的工具或连接器（MCP）工具：用关键词描述你想做的事，返回匹配工具及用途摘要并自动加载，下一轮即可调用。当前请求只携带核心工具，需要数据库、文件、网页、邮件等扩展能力时先调用本工具，避免一次塞入全部工具定义。",
+  "author": "system",
+  "type": "builtin",
+  "category": "general",
+  "tags": ["工具检索", "按需加载", "工具目录", "上下文预算", "MCP"],
+  "icon": "search",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "要检索的能力关键词，例如「发送邮件」「网页搜索」「创建 issue」「读写文件」"
+      },
+      "max_results": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12,
+        "default": 8,
+        "description": "最多返回并加载的工具数量"
+      }
+    },
+    "required": ["query"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "query: 发送邮件",
+      "output": "返回匹配的邮件相关工具并加载，下一轮可直接调用"
+    },
+    {
+      "input": "query: 网页搜索",
+      "output": "加载 web-search 等联网工具"
+    },
+    {
+      "input": "query: github issue",
+      "output": "按连接器名与工具描述匹配 MCP 工具"
+    }
+  ]
+}

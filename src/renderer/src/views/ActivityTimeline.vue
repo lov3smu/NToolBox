@@ -104,8 +104,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import AppButton from '@/components/AppButton.vue'
-import PageLayout from '@/layouts/PageLayout.vue'
+import { AppButton, PageLayout } from '@/components'
 import { t } from '@/i18n'
 import { activityTimeline } from '@/api'
 import { useToast } from '@/composables'
@@ -131,7 +130,8 @@ const KIND_LABELS = {
   file_change: '文件改动',
   http: 'HTTP 请求',
   template: '模板应用',
-  chat: '对话'
+  chat: '对话',
+  clipboard: '剪贴板'
 }
 
 const STATUS_LABELS = {
@@ -156,7 +156,11 @@ const ICONS = {
     'M12 2c2.4 2.7 3.8 6.2 3.8 10s-1.4 7.3-3.8 10c-2.4-2.7-3.8-6.2-3.8-10S9.6 4.7 12 2z'
   ],
   template: ['M4 5h16', 'M4 12h16', 'M4 19h10'],
-  chat: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z']
+  chat: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+  clipboard: [
+    'M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z',
+    'M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2'
+  ]
 }
 
 const range = ref(ACTIVITY_DEFAULT_RANGE)
@@ -246,6 +250,9 @@ function titleFor(item) {
   if (item.kind === 'chat') {
     return t('对话：{p0}', { p0: truncate(item.title, 48) || t('新会话') })
   }
+  if (item.kind === 'clipboard') {
+    return item.title || t('剪贴板')
+  }
   return t('AI 写入文件：{p0} 个', { p0: item.fileCount })
 }
 
@@ -257,6 +264,7 @@ function detailFor(item) {
   if (item.kind === 'http') return truncate(item.body, 160)
   if (item.kind === 'template') return truncate(item.body ? t('发送到 {p0}', { p0: item.body }) : '', 160)
   if (item.kind === 'chat') return truncate(item.workspace, 160)
+  if (item.kind === 'clipboard') return t('内容不记录，30 秒后自动清除')
   return truncate(item.directory, 160)
 }
 

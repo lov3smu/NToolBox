@@ -12,16 +12,34 @@
     <div class="about-copyright">{{ year }} {{ author }}. All rights reserved.</div>
     <div class="about-buttons">
       <AppButton @click="checkUpdate">{{ t('检查更新') }}</AppButton>
+      <AppButton :disabled="exporting" @click="exportDiagnostics">{{ t('导出诊断信息') }}</AppButton>
     </div>
   </div>
 </template>
 
 <script setup>
-import { inject } from 'vue'
-import AppButton from '@/components/AppButton.vue'
+import { inject, ref } from 'vue'
+import { AppButton } from '@/components'
 import { t } from '@/i18n'
+import { diagnosticsExport } from '@/api'
+import { useToast } from '@/composables'
 import iconUrl from '@assets/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT)
+const toast = useToast()
+const exporting = ref(false)
+
+async function exportDiagnostics() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const result = await diagnosticsExport()
+    if (result?.canceled) return
+    if (result?.success) toast.success(t('诊断信息已导出'))
+    else toast.error(result?.error || t('导出诊断信息失败'))
+  } finally {
+    exporting.value = false
+  }
+}
 </script>
