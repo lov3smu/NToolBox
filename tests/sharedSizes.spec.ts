@@ -24,7 +24,7 @@ const COMPONENTS = [
   'src/renderer/src/components/business/PluginInstallDialog/PluginInstallDialog.vue',
   'src/renderer/src/components/base/EmptyState/EmptyState.vue',
   'src/renderer/src/components/base/CopyButton/CopyButton.vue',
-  'src/renderer/src/components/business/FilePropertiesDialog/FilePropertiesDialog.vue'
+  'src/renderer/src/components/business/FileExplorer/components/FilePropertiesDialog/FilePropertiesDialog.vue'
 ]
 
 const SIZE_RULE = /\.is-(xl|lg|sm|xs)\b/g

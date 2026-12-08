@@ -171,7 +171,8 @@
 <script setup lang="ts">
 defineOptions({ name: 'ImageViewer' })
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { PageLayout, SplitHandle, ImageThumb, SendToMenu, AppIcon, AppButton, EmptyState } from '@/components'
+import { PageLayout, SplitHandle, SendToMenu, AppIcon, AppButton, EmptyState } from '@/components'
+import ImageThumb from './components/ImageThumb/ImageThumb.vue'
 import { takeSendResource, usePaneResize, useToast } from '@/composables'
 import { formatBytes } from '@shared/format'
 import { formatDateTime } from '@/utils/format'

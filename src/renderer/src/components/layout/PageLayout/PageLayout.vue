@@ -13,7 +13,13 @@
       </div>
 
       <div v-if="canSplit || secondaryPane || $slots['header-extra']" :class="$style['page-extra']">
-        <SplitPicker v-if="canSplit" />
+        <SplitPicker
+          v-if="canSplit"
+          :current-path="props.toolPath"
+          :secondary-path="secondaryPath"
+          @open-split="openSplit"
+          @close-split="closeSplit"
+        />
         <slot name="header-extra" />
         <div v-if="secondaryPane" :class="$style['pane-actions']">
           <button
@@ -53,7 +59,7 @@ import type { PageLayoutProps } from './types'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { computed, inject } from 'vue'
 import { getToolByPath, isSplitTool } from '@shared/navTools'
-import { SPLIT_SECONDARY_KEY } from '@/composables'
+import { SPLIT_SECONDARY_KEY, useSplitView } from '@/composables'
 import { t } from '@/i18n'
 import SplitPicker from '@/components/layout/SplitPicker/SplitPicker.vue'
 
@@ -67,6 +73,7 @@ const props = withDefaults(defineProps<PageLayoutProps>(), {
 })
 
 const secondaryPane = inject(SPLIT_SECONDARY_KEY, null)
+const { secondaryPath, openSplit, closeSplit } = useSplitView()
 const tool = computed(() => (props.toolPath ? getToolByPath(props.toolPath) : null))
 const canSplit = computed(() => !secondaryPane && isSplitTool(props.toolPath))
 const resolvedTitle = computed(() => props.title || (tool.value ? t(tool.value.name) : ''))

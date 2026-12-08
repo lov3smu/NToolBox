@@ -170,7 +170,8 @@
 defineOptions({ name: 'Settings' })
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { WindowControls, SplitHandle, ExtensionsManager, AppIcon, AppInput } from '@/components'
+import { WindowControls, SplitHandle, AppIcon, AppInput } from '@/components'
+import ExtensionsManager from './components/ExtensionsManager/ExtensionsManager.vue'
 import { t } from '@/i18n'
 import { createSettingsState } from './settingsState'
 import { SETTINGS_CONTEXT } from './settingsContext'
