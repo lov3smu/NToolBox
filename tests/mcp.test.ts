@@ -29,8 +29,8 @@ import {
 import { buildMcpToolName, normalizeMcpServers, parseMcpToolName, splitCommandLine } from '../src/shared/mcp'
 
 const requireCjs = createRequire(import.meta.url)
-const fixtureServer = path.join(__dirname, 'fixtures', 'mcpEchoServer.cjs')
-const crashServer = path.join(__dirname, 'fixtures', 'mcpCrashServer.cjs')
+const fixtureServer = path.join(__dirname, 'fixtures', 'mcpEchoServer.ts')
+const crashServer = path.join(__dirname, 'fixtures', 'mcpCrashServer.ts')
 
 function fixtureConfig(overrides = {}) {
   return {
@@ -229,7 +229,7 @@ describe('MCP HTTP/SSE 传输', () => {
   let fixture
 
   beforeAll(async () => {
-    fixture = await requireCjs('./fixtures/mcpHttpServer.cjs').start()
+    fixture = await requireCjs('./fixtures/mcpHttpServer.ts').start()
   })
 
   afterAll(async () => {

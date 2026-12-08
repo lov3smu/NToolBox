@@ -4,7 +4,7 @@
 
 ## 1. 技术栈
 
-- Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main / tests / scripts 已全量 TS；`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
+- Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main / tests / scripts 已全量 TS；`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`；`bin/*.mjs` 为发布用 CLI 入口保留 `.mjs`；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
 - 样式：全局层纯 CSS + CSS 变量；工具层 SCSS（`_variables.scss` / `_mixins.scss`）；业务组件 `<style scoped lang="scss">`；base / layout 组件 CSS Modules（`.module.scss`）；构建期使用 Sass
 - 测试：vitest（node 环境，测试位于 `tests/`）
 - 包管理：npm；不引入 pnpm/yarn workspace

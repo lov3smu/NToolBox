@@ -1,6 +1,6 @@
 # AGENTS.md
 
-NToolBox - Electron + Vue 3 + TypeScript developer toolbox application (all layers TS; skill handlers are TS and transpiled to JS in `out/skills` at build time).
+NToolBox - Electron + Vue 3 + TypeScript developer toolbox application (all app/test/script/config sources TS; skill handlers are TS and transpiled to JS in `out/skills` at build time; published `bin/*.mjs` CLI launchers stay `.mjs`).
 
 **开发规范见 [PROJECT.md](./PROJECT.md)，两者冲突时以 PROJECT.md 为准。** 本文件只保留架构速览与实现要点。
 
