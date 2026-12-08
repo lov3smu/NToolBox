@@ -1,9 +1,9 @@
 import * as yaml from 'js-yaml'
-import { CODEC_MODES, transformCodec } from '../../../../shared/codec.js'
-import { TEXT_OPERATIONS, transformText } from '../../../../shared/textTools.js'
-import { runRegex } from '../../../../shared/regexTester.js'
-import { diffLines } from '../../../../shared/textDiff.js'
-import { BUILTIN_TEMPLATES, filterTemplates, getTemplateById } from '../../../../shared/templates.js'
+import { CODEC_MODES, transformCodec } from '../../../../shared/codec'
+import { TEXT_OPERATIONS, transformText } from '../../../../shared/textTools'
+import { runRegex } from '../../../../shared/regexTester'
+import { diffLines } from '../../../../shared/textDiff'
+import { BUILTIN_TEMPLATES, filterTemplates, getTemplateById } from '../../../../shared/templates'
 
 const MAX_TEXT_LENGTH = 200000
 const MAX_OUTPUT = 20000

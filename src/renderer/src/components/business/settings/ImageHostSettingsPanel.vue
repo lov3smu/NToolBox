@@ -120,7 +120,7 @@
                       <AppSelect
                         v-if="field.type === 'select'"
                         v-model="settings.providers[provider.id][field.key]"
-                        :options="field.options || []"
+                        :options="(field as any).options || []"
                       />
 
                       <label v-else-if="field.type === 'switch'" class="ihs-switch">

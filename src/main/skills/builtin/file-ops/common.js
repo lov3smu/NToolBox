@@ -1,4 +1,4 @@
-import { formatBytes } from '../../../../shared/format.js'
+import { formatBytes } from '../../../../shared/format'
 
 export function formatSize(size) {
   if (!Number.isFinite(size)) return ''

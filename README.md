@@ -282,7 +282,7 @@ NToolBox/
 │   │   ├── imageHosts.js   # 图床服务商与链接格式
 │   │   ├── mcpServer.js    # 对外 MCP 服务的工具目录与默认配置
 │   │   └── …               # i18n、pluginBundle、notifications 等
-│   ├── main/               # Electron 主进程（ESM）
+│   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler 保留 JS 资源）
 │   │   ├── ipc/            # IPC 注册（handlers/ 按域拆分）
 │   │   ├── services/
 │   │   │   ├── ai/         # Provider 注册、能力、重试、降级、用量
@@ -324,7 +324,7 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | 跨平台桌面应用框架        |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | 渐进式框架与路由          |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | 构建方案与构建工具        |
-| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（渲染层已迁移）   |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（全层已迁移）     |
 | [Sass](https://sass-lang.com/) / CSS Modules                                                                        | 四层样式体系              |
 | [electron-builder](https://www.electron.build/)                                                                     | 应用打包                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |

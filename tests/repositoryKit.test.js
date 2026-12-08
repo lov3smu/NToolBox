@@ -260,13 +260,13 @@ describe('sqlite 仓储复用约定', () => {
   const sqliteDir = path.join(__dirname, '..', 'src', 'main', 'services', 'sqlite')
   const repositoryFiles = fs
     .readdirSync(sqliteDir)
-    .filter((name) => name.endsWith('Repository.js'))
+    .filter((name) => name.endsWith('Repository.ts'))
     .map((name) => ({ name, source: fs.readFileSync(path.join(sqliteDir, name), 'utf8') }))
 
   it('仓储文件全部复用 repositoryKit', () => {
     expect(repositoryFiles.length).toBeGreaterThan(5)
     for (const { name, source } of repositoryFiles) {
-      expect(source, name).toContain("from './repositoryKit.js'")
+      expect(source, name).toContain("from './repositoryKit'")
       expect(source, name).not.toMatch(/let writeQueue/)
     }
   })

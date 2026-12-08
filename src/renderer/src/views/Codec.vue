@@ -138,7 +138,7 @@ const isChain = computed(() => editorMode.value === 'chain')
 const modeOptions = computed(() => CODEC_MODES.map((item) => ({ value: item.id, label: t(item.label) })))
 const directionOptions = computed(() => CODEC_DIRECTIONS.map((item) => ({ value: item.id, label: t(item.label) })))
 
-const result = computed(() =>
+const result = computed<any>(() =>
   isChain.value
     ? applyCodecChain(chainSteps.value, input.value)
     : transformCodec(mode.value, direction.value, input.value)
