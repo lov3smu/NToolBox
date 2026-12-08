@@ -36,7 +36,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => [] }
 }))
 
-vi.mock('../utils/index', () => ({
+vi.mock('../../utils/index', () => ({
   log: { info: () => {}, warn: () => {}, error: () => {} }
 }))
 

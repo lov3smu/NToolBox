@@ -32,7 +32,7 @@ let retentionSettings
 beforeAll(async () => {
   storage = await import('./index')
   chatRepository = await import('./chatRepository')
-  activityEvents = await import('../activityEvents')
+  activityEvents = await import('../activity')
   retention = await import('../retention')
   retentionSettings = await import('../../../shared/retention')
 })

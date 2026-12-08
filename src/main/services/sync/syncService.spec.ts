@@ -2,21 +2,21 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mergeConfig } from './configMigrations'
+import { mergeConfig } from '../config/configMigrations'
 
 let configDir = ''
 let syncDir = ''
 
-vi.mock('../utils/path', async (importOriginal) => {
+vi.mock('../../utils/path', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual, getConfigPath: () => path.join(configDir, 'config.json') }
 })
 
-vi.mock('../utils/logger', () => ({
+vi.mock('../../utils/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
-vi.mock('./config', () => ({
+vi.mock('../config', () => ({
   getConfig: () => globalThis.__syncConfig,
   saveConfig: (patch) => {
     globalThis.__syncConfig = mergeConfig(globalThis.__syncConfig, patch)
@@ -24,12 +24,12 @@ vi.mock('./config', () => ({
   }
 }))
 
-vi.mock('../utils/crypto', () => ({
+vi.mock('../../utils/crypto', () => ({
   encrypt: (value) => `enc:${Buffer.from(value, 'utf8').toString('base64')}`,
   decrypt: (value) => (value.startsWith('enc:') ? Buffer.from(value.slice(4), 'base64').toString('utf8') : '')
 }))
 
-vi.mock('./sqlite/httpClientRepository', () => ({
+vi.mock('../sqlite/httpClientRepository', () => ({
   loadHttpClientState: () => Promise.resolve(JSON.parse(JSON.stringify(globalThis.__syncHttpState))),
   saveHttpClientState: (state) => {
     globalThis.__syncHttpState = JSON.parse(JSON.stringify(state))
@@ -50,7 +50,7 @@ import {
   syncNow
 } from './syncService'
 import { encryptSnapshotText } from './syncCrypto'
-import { SYNC_FILE_NAME, SYNC_MAX_BYTES, buildSyncSnapshot, parseSyncSnapshot } from '../../shared/syncBundle'
+import { SYNC_FILE_NAME, SYNC_MAX_BYTES, buildSyncSnapshot, parseSyncSnapshot } from '../../../shared/syncBundle'
 
 function createConfig() {
   return {

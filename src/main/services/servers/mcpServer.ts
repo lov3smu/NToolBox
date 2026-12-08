@@ -9,13 +9,13 @@ import {
   getMcpServerTool,
   isMcpServerConnectionTool,
   normalizeMcpServerConfig
-} from '../../shared/mcpServer'
-import { log } from '../utils/index'
-import { getAppPaths } from '../utils/appPaths'
-import { getConfig } from './config'
-import { prepareConnectionSkillParams } from './database/readOnlyConnection'
-import { executeSkill } from './extensions/skills'
-import { t } from './i18n'
+} from '../../../shared/mcpServer'
+import { log } from '../../utils/index'
+import { getAppPaths } from '../../utils/appPaths'
+import { getConfig } from '.././config'
+import { prepareConnectionSkillParams } from '.././database/readOnlyConnection'
+import { executeSkill } from '.././extensions/skills'
+import { t } from '.././i18n'
 
 // 本机 MCP Server：外部客户端通过 http://127.0.0.1:<port>/mcp 调用内置只读工具。
 // 令牌首次启用时生成并保存在数据目录（0600），不进入 config.json 与配置导出。

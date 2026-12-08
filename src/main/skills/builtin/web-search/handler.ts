@@ -1,4 +1,4 @@
-import { netFetch } from '../../../services/network.js'
+import { netFetch } from '../../../services/network'
 import { t } from '../../../services/i18n.js'
 
 const REQUEST_TIMEOUT = 15000

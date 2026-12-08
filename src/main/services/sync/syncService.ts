@@ -2,13 +2,13 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import log from '../utils/logger'
-import { writeFileAtomic } from '../utils/atomicFile'
-import { getConfigPath } from '../utils/path'
-import { encrypt, decrypt } from '../utils/crypto'
-import { getConfig, saveConfig } from './config'
-import { loadHttpClientState, saveHttpClientState } from './sqlite/httpClientRepository'
-import { applyHttpSyncValues, buildHttpSyncValues } from '../../shared/httpCollections'
+import log from '../../utils/logger'
+import { writeFileAtomic } from '../../utils/atomicFile'
+import { getConfigPath } from '../../utils/path'
+import { encrypt, decrypt } from '../../utils/crypto'
+import { getConfig, saveConfig } from '.././config'
+import { loadHttpClientState, saveHttpClientState } from '.././sqlite/httpClientRepository'
+import { applyHttpSyncValues, buildHttpSyncValues } from '../../../shared/httpCollections'
 import { decryptSnapshotText, encryptSnapshotText, isEncryptedSnapshot } from './syncCrypto'
 import {
   SYNC_FILE_NAME,
@@ -23,7 +23,7 @@ import {
   mergeSyncSections,
   normalizeSyncDevice,
   parseSyncSnapshot
-} from '../../shared/syncBundle'
+} from '../../../shared/syncBundle'
 
 const STATE_VERSION = 2
 const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000

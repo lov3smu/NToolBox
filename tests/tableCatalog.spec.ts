@@ -139,7 +139,7 @@ describe('仓储复用表目录列名', () => {
       .readdirSync(sqliteDir)
       .filter((name) => name.endsWith('Repository.ts'))
       .map((name) => path.join(sqliteDir, name)),
-    path.join(sqliteDir, '..', 'activityEvents.ts'),
+    path.join(sqliteDir, '..', 'activity', 'activityEvents.ts'),
     path.join(sqliteDir, '..', 'templates', 'emailTemplates.ts'),
     path.join(sqliteDir, '..', 'templates', 'sqlTemplates.ts')
   ]

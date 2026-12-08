@@ -2,11 +2,11 @@ import { app, clipboard, nativeImage, BrowserWindow } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { createHash, randomUUID } from 'crypto'
-import { log } from '../utils'
-import { emitAutomationEvent } from './automation/index'
-import { IPC_EVENTS } from '../../shared/ipc'
-import { normalizeClipboardHistoryConfig } from '../../shared/clipboardSettings'
-import { getConfig } from './config'
+import { log } from '../../utils'
+import { emitAutomationEvent } from '.././automation/index'
+import { IPC_EVENTS } from '../../../shared/ipc'
+import { normalizeClipboardHistoryConfig } from '../../../shared/clipboardSettings'
+import { getConfig } from '.././config'
 import { imageFilePathsFromText } from './clipboardPaths'
 import { mergeHistoryEntry, normalizeStoredHistory, trimHistory } from './clipboardHistory'
 import {
@@ -19,7 +19,7 @@ import {
   replaceClipboardEntries,
   saveClipboardEntry,
   setClipboardPausedState
-} from './sqlite/clipboardRepository'
+} from '.././sqlite/clipboardRepository'
 
 const POLL_INTERVAL = 800
 const SAVE_DELAY = 500

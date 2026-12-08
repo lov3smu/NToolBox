@@ -4,7 +4,7 @@ import {
   listScheduledTasks,
   runScheduledTaskNow,
   saveScheduledTask
-} from '../../services/scheduledTasks'
+} from '../../services/automation/scheduledTasks'
 import { runRecipeWithAi } from '../../services/ai/recipeRunner'
 
 export function registerScheduledTaskHandlers(handle) {

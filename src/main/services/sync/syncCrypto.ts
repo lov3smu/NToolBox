@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { SYNC_FORMAT, SYNC_VERSION } from '../../shared/syncBundle'
+import { SYNC_FORMAT, SYNC_VERSION } from '../../../shared/syncBundle'
 
 const SALT_LENGTH = 16
 const IV_LENGTH = 12

@@ -1,14 +1,14 @@
-import { log } from '../utils'
-import { getConfig } from './config'
-import { getStorage } from './sqlite/index'
-import { parseJsonObject } from './sqlite/repositoryKit'
+import { log } from '../../utils'
+import { getConfig } from '.././config'
+import { getStorage } from '.././sqlite/index'
+import { parseJsonObject } from '.././sqlite/repositoryKit'
 import {
   ACTIVITY_EVENT_KINDS,
   ACTIVITY_MAX_LIMIT,
   normalizeActivityKinds,
   normalizeActivityLimit,
   sortActivityItems
-} from '../../shared/activity'
+} from '../../../shared/activity'
 
 const BACKUP_KIND = 'backup_done'
 const BACKUP_DEDUPE_WINDOW_MS = 90 * 1000

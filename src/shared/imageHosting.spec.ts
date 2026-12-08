@@ -10,7 +10,7 @@ import {
 } from './imageHosts'
 import { buildObjectKey, buildRemoteFilename, resolveJsonPath } from '../main/services/imageHost/utils'
 import { testProvider, uploadToProvider } from '../main/services/imageHost/providers'
-import { validateConfig } from '../main/services/configValidation'
+import { validateConfig } from '../main/services/config'
 
 const servers = []
 

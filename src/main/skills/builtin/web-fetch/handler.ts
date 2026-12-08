@@ -1,6 +1,6 @@
 import dns from 'node:dns/promises'
 import net from 'node:net'
-import { netFetchPinned } from '../../../services/network.js'
+import { netFetchPinned } from '../../../services/network'
 import { t } from '../../../services/i18n.js'
 
 const FETCH_TIMEOUT = 15000

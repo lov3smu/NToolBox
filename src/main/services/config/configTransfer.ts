@@ -1,6 +1,6 @@
 import fs from 'fs'
-import { log } from '../utils'
-import { writeFileAtomic } from '../utils/atomicFile'
+import { log } from '../../utils'
+import { writeFileAtomic } from '../../utils/atomicFile'
 import { getConfig, normalizeConfig, saveConfig } from './config'
 import { migrateConfig } from './configMigrations'
 import {
@@ -9,7 +9,7 @@ import {
   summarizeConfig,
   CONFIG_IMPORT_ERROR_CODES,
   CONFIG_IMPORT_MAX_BYTES
-} from '../../shared/configTransfer'
+} from '../../../shared/configTransfer'
 
 function pad(value) {
   return String(value).padStart(2, '0')

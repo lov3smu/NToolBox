@@ -1,7 +1,7 @@
 import { IPC_CHANNELS } from '../../../shared/ipc'
-import { sendHttpRequest } from '../../services/httpClient'
+import { sendHttpRequest } from '../../services/network'
 import { resolveRequestSecrets } from '../../services/profiles'
-import { recordActivityEvent } from '../../services/activityEvents'
+import { recordActivityEvent } from '../../services/activity'
 import { log } from '../../utils/index'
 import {
   loadHttpClientState,

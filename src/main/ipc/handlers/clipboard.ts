@@ -8,7 +8,7 @@ import {
   writeSensitiveClipboardText,
   setClipboardPaused
 } from '../../services/clipboard'
-import { recordActivityEvent } from '../../services/activityEvents'
+import { recordActivityEvent } from '../../services/activity'
 import { t } from '../../services/i18n'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 

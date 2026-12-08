@@ -8,26 +8,26 @@ import {
   VALID_BACKGROUND_SIZES,
   BACKGROUND_OPACITY_RANGE,
   BACKGROUND_BLUR_RANGE
-} from '../../shared/constants/app'
-import { t } from './i18n'
-import { LOCALE_VALUES } from '../../shared/i18n'
-import { ALL_SHORTCUT_KEYS } from '../../shared/shortcutActions'
+} from '../../../shared/constants/app'
+import { t } from '.././i18n'
+import { LOCALE_VALUES } from '../../../shared/i18n'
+import { ALL_SHORTCUT_KEYS } from '../../../shared/shortcutActions'
 import {
   DATABASE_EDITOR_THEMES,
   DATABASE_EDITOR_BOOLEAN_KEYS,
   DATABASE_EDITOR_FONT_SIZES,
   DATABASE_EDITOR_TAB_SIZES
-} from '../../shared/databaseEditor'
-import { normalizeMcpServer } from '../../shared/mcp'
-import { SQL_AUDIT_RULES } from '../../shared/sqlAudit'
-import { normalizeBackupTask } from '../../shared/backupTasks'
-import { normalizeDisabledSkills, normalizeSkillOverrides, isValidSkillName } from '../../shared/skillOverrides'
-import { PROXY_MODES, isHttpUrl, isProxyUrl } from '../../shared/network'
-import { NOTIFICATION_CHANNELS, NOTIFICATION_KEYS } from '../../shared/notifications'
-import { CLIPBOARD_HISTORY_LIMITS } from '../../shared/clipboardSettings'
-import { isCustomProviderId } from '../../shared/customProviders'
-import { AI_MONTHLY_BUDGET_MAX } from '../../shared/aiCost'
-import { LOG_LEVEL_VALUES } from '../../shared/logLevels'
+} from '../../../shared/databaseEditor'
+import { normalizeMcpServer } from '../../../shared/mcp'
+import { SQL_AUDIT_RULES } from '../../../shared/sqlAudit'
+import { normalizeBackupTask } from '../../../shared/backupTasks'
+import { normalizeDisabledSkills, normalizeSkillOverrides, isValidSkillName } from '../../../shared/skillOverrides'
+import { PROXY_MODES, isHttpUrl, isProxyUrl } from '../../../shared/network'
+import { NOTIFICATION_CHANNELS, NOTIFICATION_KEYS } from '../../../shared/notifications'
+import { CLIPBOARD_HISTORY_LIMITS } from '../../../shared/clipboardSettings'
+import { isCustomProviderId } from '../../../shared/customProviders'
+import { AI_MONTHLY_BUDGET_MAX } from '../../../shared/aiCost'
+import { LOG_LEVEL_VALUES } from '../../../shared/logLevels'
 import {
   AI_RETRY_ATTEMPTS_MAX,
   AI_RETRY_ATTEMPTS_MIN,
@@ -41,7 +41,7 @@ import {
   normalizeToolAllowlist,
   normalizeToolGrants,
   parseScenarioModel
-} from '../../shared/aiBehavior'
+} from '../../../shared/aiBehavior'
 import {
   DATABASE_AUDIT_MAX_MBS,
   DATABASE_DATE_FORMATS,
@@ -57,16 +57,16 @@ import {
   DATABASE_REFRESH_INTERVALS,
   DATABASE_ROW_DENSITIES,
   DATABASE_TRANSFER_BATCH_SIZES
-} from '../../shared/databaseClient'
+} from '../../../shared/databaseClient'
 import {
   getToolByPath,
   isPinnableTool,
   PINNED_TOOLS_MAX,
   RECENT_TOOLS_LIMIT_MAX,
   RECENT_TOOLS_LIMIT_MIN
-} from '../../shared/navTools'
-import { UPDATE_CHECK_INTERVALS } from '../../shared/updater'
-import { DATABASE_ENGINES } from '../../shared/databaseEngines'
+} from '../../../shared/navTools'
+import { UPDATE_CHECK_INTERVALS } from '../../../shared/updater'
+import { DATABASE_ENGINES } from '../../../shared/databaseEngines'
 
 export const VALID_SHORTCUT_KEYS = [...ALL_SHORTCUT_KEYS]
 

@@ -1,5 +1,5 @@
 import { listActivityTimeline } from '../../services/activity'
-import { recordActivityEvent } from '../../services/activityEvents'
+import { recordActivityEvent } from '../../services/activity'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 
 export function registerActivityHandlers(handle) {

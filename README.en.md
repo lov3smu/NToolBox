@@ -296,10 +296,14 @@ NToolBox/
 │   │   │   ├── agent/      # Agent loop, context compression, memory, workspaces, tool policy / preview / results, traces, snapshots
 │   │   │   ├── database/   # multi-engine drivers and dialects, JDBC bridge, connection / query / transfer / sessions, SSH tunnel, audit, backup scheduler
 │   │   │   ├── extensions/ # skills, plugin installer, ClawHub, MCP registry and connections
-│   │   │   ├── config.ts   # config read/write, normalization and migration
-│   │   │   ├── network.ts  # proxy application, netFetch / createRequest
-│   │   │   ├── mcpServer.ts / cliServer.ts  # outbound MCP server and CLI localhost interface
-│   │   │   └── …           # imageHost, templates, clipboard, updater, etc.
+│   │   │   ├── config/     # config read/write, normalization, validation, migration, transfer
+│   │   │   ├── network/    # proxy application, netFetch / createRequest, HTTP client
+│   │   │   ├── clipboard/  # clipboard capture, history and paths
+│   │   │   ├── sync/       # cross-device sync and snapshot crypto
+│   │   │   ├── servers/    # outbound MCP server and CLI localhost interface
+│   │   │   ├── activity/   # activity events
+│   │   │   ├── automation/ # automation engine and scheduled tasks
+│   │   │   └── …           # imageHost, templates, updater, etc.
 │   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.ts, built to handler.js)
 │   │   ├── utils/          # paths, storage layout, icons, logging, crypto
 │   │   ├── windows/        # window management

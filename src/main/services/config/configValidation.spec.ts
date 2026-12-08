@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { validateConfig, normalizeShortcuts, VALID_SHORTCUT_KEYS } from './configValidation'
-import { tools } from '../../shared/navTools'
-import { SHORTCUT_ACTION_KEYS } from '../../shared/shortcutActions'
+import { tools } from '../../../shared/navTools'
+import { SHORTCUT_ACTION_KEYS } from '../../../shared/shortcutActions'
 
 function createConfig(overrides = {}) {
   return {

@@ -3,25 +3,25 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { INLINE_AI_ACTIONS, INLINE_AI_MAX_CHARS } from '../../shared/inlineAi'
-import { IPC_EVENTS } from '../../shared/ipc'
-import { tools as navTools } from '../../shared/navTools'
+import { INLINE_AI_ACTIONS, INLINE_AI_MAX_CHARS } from '../../../shared/inlineAi'
+import { IPC_EVENTS } from '../../../shared/ipc'
+import { tools as navTools } from '../../../shared/navTools'
 import {
   RECIPE_ERROR_LABELS,
   RECIPE_LIMITS,
   normalizeRecipeSteps,
   normalizeRecipes,
   recipeStepLabel
-} from '../../shared/recipes'
-import { log } from '../utils/index'
-import { getMainWindow } from '../windows/index'
-import { runInlineAi } from './ai/inline'
-import { runRecipeWithAi } from './ai/recipeRunner'
-import { getConfig } from './config'
-import { exportTableData, exportTableToFile } from './database/export'
-import { ensureReadOnlyConnection, prepareConnectionSkillParams } from './database/readOnlyConnection'
-import { executeSkill } from './extensions/skills'
-import { t } from './i18n'
+} from '../../../shared/recipes'
+import { log } from '../../utils/index'
+import { getMainWindow } from '../../windows/index'
+import { runInlineAi } from '.././ai/inline'
+import { runRecipeWithAi } from '.././ai/recipeRunner'
+import { getConfig } from '.././config'
+import { exportTableData, exportTableToFile } from '.././database/export'
+import { ensureReadOnlyConnection, prepareConnectionSkillParams } from '.././database/readOnlyConnection'
+import { executeSkill } from '.././extensions/skills'
+import { t } from '.././i18n'
 
 // CLI 伴生：主进程内只监听 127.0.0.1 的窄接口，供 bin/ntb-cli.mjs 复用应用能力。
 // 协议：POST {rpcUrl} + Bearer token，body 为 { cmd, args }；服务文件（含端口与 token）
