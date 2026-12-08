@@ -55,7 +55,8 @@ export default async function handler(params, runtime: any = {}) {
       model: runtime.model || undefined,
       workspacePath: runtime.workspacePath,
       tools,
-      toolsEnabled: true
+      toolsEnabled: true,
+      maxIterations: 6
     })
 
     if (!result?.success) {

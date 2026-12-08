@@ -141,7 +141,11 @@ async function chatWithToolsInternal(messages, options: any = {}, iteration = 0)
     }
   }
 
-  const { maxIterations } = getAgentRuntime()
+  const configuredMaxIterations = Number(options.maxIterations)
+  const maxIterations =
+    Number.isFinite(configuredMaxIterations) && configuredMaxIterations > 0
+      ? Math.floor(configuredMaxIterations)
+      : getAgentRuntime().maxIterations
   if (iteration >= maxIterations) {
     return { success: false, error: `已达到最大执行轮次（${maxIterations}），已停止自动循环` }
   }
@@ -153,6 +157,10 @@ async function chatWithToolsInternal(messages, options: any = {}, iteration = 0)
   const toolContext = toolsEnabled ? options.toolContext || null : null
   const contextWindow = provider.getModelInfo?.(model)?.contextWindow || getContextWindow(providerType)
   const tools = resolveIterationTools(toolContext, contextWindow)
+  trimToolMessagesForBudget(messages, {
+    contextWindow,
+    toolsTokens: estimateToolsTokens(tools)
+  })
 
   const result = await provider.chat(sanitizeMessagesForModel(messages, provider, model), tools, {
     model,
@@ -311,7 +319,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const plannerShouldStop = () => userShouldStop() || Date.now() >= deadline
   const plannerRoute = toolsEnabled ? resolveScenarioRoute('planner') : null
   const planResult = toolsEnabled
-    ? await generatePlan(plannerRoute?.provider || provider, safeMessages, allTools, {
+    ? await generatePlan(plannerRoute?.provider || provider, safeMessages, promptTools, {
         model: plannerRoute?.model || model,
         shouldStop: plannerShouldStop,
         contextSummary: options.contextSummary,

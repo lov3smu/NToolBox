@@ -430,7 +430,7 @@ tests/                    # 跨模块集成测试与 fixtures
 - 可调运行参数：`ai.retry { attempts 0–5, base_delay_ms 200–5000 }` 由 `ai/retry.ts` 消费（配置层校验），`ai.usage.show` 控制聊天页用量显示；日志级别 `app.log_level` 经 `shared/logLevels.ts`（`LOG_LEVEL_VALUES` / `LOG_LEVEL_OPTIONS` / `normalizeLogLevel`）规范化，并由 `utils/logger.ts` 的 `applyLogLevel` 在配置加载与保存时应用
 - 工具风险分级与审批在 `services/agent/toolPolicy.ts`：新内置工具必须在 `classifyToolRisk` 中登记（未登记工具默认按写入处理并触发审批），按 `needsApprovalForPolicy` 门控；文件写入先出 dry-run 预览
 - 同一轮工具并行由 `services/agent/toolExecution.ts` 调度：全只读批次并行度翻倍（上限 8）；文件作用域取自 `toolWriteScope`，同一路径的读/写与写/写互斥，无法确定作用域的写工具（通配）独占运行；每次 file-ops 读取由 `services/agent/fileMap.ts` 记入会话文件地图（单文件与批量都记录，写入/移动/删除会失效对应条目），file-ops `map` 操作只返回常量大小的已读文件清单（最多 40 条，最多保留 60 个文件）
-- 工具加载方式 `ai.agent.tool_loading`（`core | all`，默认 `core`）定义在 `shared/aiBehavior.ts`：`core` 模式每轮只携带 `CORE_TOOL_NAMES` 与已激活工具（最多 12 个，预算为上下文窗口的 20%），其余工具与 MCP 连接器由内置 `tool-search` 技能按关键词检索激活，模型直接调用未加载工具时会自动晋升并提示重试；目录检索与裁剪逻辑在 `services/agent/toolCatalog.ts`，显式传入 `options.tools`（如子代理）时强制 `all`，并通过 `allowedTools` 在执行层再次拒绝越权工具。需要常驻的内置工具必须登记进 `CORE_TOOL_NAMES`
+- 工具加载方式 `ai.agent.tool_loading`（`core | all`，默认 `core`）定义在 `shared/aiBehavior.ts`：`core` 模式每轮只携带 `CORE_TOOL_NAMES` 与已激活工具（最多 12 个，预算为上下文窗口的 20%），其余工具与 MCP 连接器由内置 `tool-search` 技能按关键词检索激活，模型直接调用未加载工具时会自动晋升并提示重试；目录检索与裁剪逻辑在 `services/agent/toolCatalog.ts`，显式传入 `options.tools`（如子代理）时强制 `all`，并通过 `allowedTools` 在执行层再次拒绝越权工具；子代理内部最多 6 轮。需要常驻的内置工具必须登记进 `CORE_TOOL_NAMES`
 - 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.ts` 的 `notify(key)`，开关配置来自 `shared/notifications.ts`；`agent_done` 按终止原因给出 success / warning / error 级别，并携带 `/chat?session=…` 目标，通知中心与系统通知点击后都跳转到该会话
 
 ## 12. 网络与外部请求
