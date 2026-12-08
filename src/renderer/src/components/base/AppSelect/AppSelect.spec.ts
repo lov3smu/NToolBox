@@ -55,6 +55,35 @@ describe('AppSelect', () => {
     expect(trigger().attributes('aria-expanded')).toBe('true')
   })
 
+  it('positions the panel from the trigger on first open', async () => {
+    const original = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.classList?.contains('app-select')) {
+        return {
+          left: 200,
+          top: 100,
+          right: 360,
+          bottom: 132,
+          width: 160,
+          height: 32,
+          x: 200,
+          y: 100,
+          toJSON: () => ({})
+        }
+      }
+      if (this.getAttribute?.('role') === 'listbox') {
+        return { left: 200, top: 0, right: 360, bottom: 200, width: 160, height: 200, x: 200, y: 0, toJSON: () => ({}) }
+      }
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+    wrapper = mountSelect()
+    await trigger().trigger('click')
+    await nextTick()
+    expect(panel()?.getAttribute('style')).toContain('top: 138px')
+    expect(panel()?.getAttribute('style')).toContain('left: 200px')
+    Element.prototype.getBoundingClientRect = original
+  })
+
   it('emits update:modelValue and change when picking an enabled option', async () => {
     wrapper = mountSelect()
     await trigger().trigger('click')
