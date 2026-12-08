@@ -144,24 +144,7 @@ export function useChatWorkspace({
         }
   }
 
-  async function openBranchDialog(event?) {
-    const trigger = event?.currentTarget?.getBoundingClientRect?.()
-    if (trigger) {
-      const width = 300
-      const margin = 8
-      const left = Math.min(Math.max(margin, trigger.left), window.innerWidth - width - margin)
-      const estimatedHeight = 360
-      const below = trigger.bottom + 8
-      const top =
-        below + estimatedHeight > window.innerHeight - margin && trigger.top > estimatedHeight
-          ? Math.max(margin, trigger.top - estimatedHeight - 8)
-          : below
-      branchPopoverStyle.value = {
-        top: `${Math.round(top)}px`,
-        left: `${Math.round(left)}px`,
-        width: `${width}px`
-      }
-    }
+  async function openBranchDialog() {
     const workspace = currentSession.value?.workspace || ''
     if (!workspace) return
     branchDialogWorkspace.value = workspace
