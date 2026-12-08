@@ -178,12 +178,12 @@
                   </ul>
 
                   <div v-if="hasMoreHistory" class="update-load-more">
-                    <button type="button" class="update-load-more-btn" @click="loadMoreHistory">
+                    <AppButton size="xs" variant="ghost" @click="loadMoreHistory">
                       {{ t('加载更多') }}
                       <span class="update-load-more-count">{{
                         t('剩余 {count}', { count: historyReleases.length - visibleHistory.length })
                       }}</span>
-                    </button>
+                    </AppButton>
                   </div>
                 </template>
               </div>
@@ -222,12 +222,12 @@
             </article>
 
             <div v-if="hasMoreChangelog" class="update-load-more">
-              <button type="button" class="update-load-more-btn" @click="loadMoreChangelog">
+              <AppButton size="xs" variant="ghost" @click="loadMoreChangelog">
                 {{ t('加载更多') }}
                 <span class="update-load-more-count">{{
                   t('剩余 {count}', { count: changelogEntries.length - visibleChangelogEntries.length })
                 }}</span>
-              </button>
+              </AppButton>
             </div>
           </template>
 

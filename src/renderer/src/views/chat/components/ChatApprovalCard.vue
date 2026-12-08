@@ -81,24 +81,16 @@
       <div v-else-if="approval.preview.text" class="preview-note">{{ approval.preview.text }}</div>
     </div>
     <div v-if="approval.status === 'pending'" class="approval-actions">
-      <button type="button" class="ghost" @click="emit('respond', approval, 'deny')">{{ t('拒绝') }}</button>
-      <button
-        v-if="approval.allowRemember !== false"
-        type="button"
-        class="ghost"
-        @click="emit('respond', approval, 'allow_session')"
-      >
+      <AppButton size="xs" @click="emit('respond', approval, 'deny')">{{ t('拒绝') }}</AppButton>
+      <AppButton v-if="approval.allowRemember !== false" size="xs" @click="emit('respond', approval, 'allow_session')">
         {{ t('本会话允许') }}
-      </button>
-      <button
-        v-if="approval.allowPersistent"
-        type="button"
-        class="ghost"
-        @click="emit('respond', approval, 'allow_always')"
-      >
+      </AppButton>
+      <AppButton v-if="approval.allowPersistent" size="xs" @click="emit('respond', approval, 'allow_always')">
         {{ t('总是允许') }}
-      </button>
-      <button type="button" class="primary" @click="emit('respond', approval, 'allow_once')">{{ t('允许') }}</button>
+      </AppButton>
+      <AppButton size="xs" variant="primary" @click="emit('respond', approval, 'allow_once')">{{
+        t('允许')
+      }}</AppButton>
     </div>
   </div>
 </template>
@@ -108,7 +100,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 
-import { AppIcon } from '@/components'
+import { AppButton, AppIcon } from '@/components'
 const RISK_LABELS = {
   get read() {
     return t('只读')
@@ -514,34 +506,6 @@ function pretty(value) {
   gap: 8px;
   padding: 8px 11px 10px;
   border-top: 1px solid var(--border-color);
-}
-
-.approval-actions button {
-  padding: 4px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.approval-actions button:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.approval-actions button.primary {
-  border-color: var(--btn-primary-bg);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
-
-.approval-actions button.primary:hover {
-  background: var(--btn-primary-bg-hover);
-  border-color: var(--btn-primary-bg-hover);
-  color: var(--btn-primary-text);
 }
 
 @keyframes step-in {

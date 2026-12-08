@@ -435,27 +435,6 @@
   padding: 10px 0 2px;
 }
 
-.update-load-more-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: 550;
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.update-load-more-btn:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
 .update-load-more-count {
   color: var(--text-tertiary);
   font-variant-numeric: tabular-nums;
