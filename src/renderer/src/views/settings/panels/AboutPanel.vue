@@ -23,7 +23,7 @@ import { AppButton } from '@/components'
 import { t } from '@/i18n'
 import { diagnosticsExport } from '@/api'
 import { useToast } from '@/composables'
-import iconUrl from '@assets/icon.png'
+import iconUrl from '@resources/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT) as any

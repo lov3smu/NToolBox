@@ -1,5 +1,5 @@
 // NToolBox JDBC 桥：通过 stdin/stdout 的 JSON 行协议代理 JDBC 调用。
-// 由主进程以 JRE 8+ 启动，驱动 JAR 通过 -cp 传入；本文件随 assets/jdbc/NtbJdbcBridge.class 一起发布，
+// 由主进程以 JRE 8+ 启动，驱动 JAR 通过 -cp 传入；本文件随 resources/jdbc/NtbJdbcBridge.class 一起发布，
 // 修改后需执行 npm run build:jdbc 重新编译。
 import java.io.BufferedReader;
 import java.io.FileDescriptor;

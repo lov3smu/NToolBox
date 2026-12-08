@@ -10,7 +10,7 @@ const copySplashAssetsPlugin = () => {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url === '/assets/icon.png') {
-          const iconPath = resolve(__dirname, 'assets/icon.png')
+          const iconPath = resolve(__dirname, 'resources/icon.png')
           if (fs.existsSync(iconPath)) {
             const content = fs.readFileSync(iconPath)
             res.setHeader('Content-Type', 'image/png')
@@ -29,10 +29,10 @@ const copySplashAssetsPlugin = () => {
         fs.mkdirSync(outAssets, { recursive: true })
       }
 
-      const iconSrc = resolve(__dirname, 'assets/icon.png')
+      const iconSrc = resolve(__dirname, 'resources/icon.png')
       if (fs.existsSync(iconSrc)) {
         fs.copyFileSync(iconSrc, resolve(outAssets, 'icon.png'))
-        console.log('Copied assets/icon.png to out/renderer/assets/icon.png')
+        console.log('Copied resources/icon.png to out/renderer/assets/icon.png')
       }
 
       const splashSrc = resolve(__dirname, 'src/renderer/splash.html')
@@ -139,7 +139,7 @@ export default defineConfig(({ command }) => {
       resolve: {
         alias: {
           '@': resolve(__dirname, 'src/renderer/src'),
-          '@assets': resolve(__dirname, 'assets'),
+          '@resources': resolve(__dirname, 'resources'),
           '@shared': resolve(__dirname, 'src/shared'),
           'node-sql-parser': resolve(__dirname, 'node_modules/node-sql-parser/build/mysql.js')
         }

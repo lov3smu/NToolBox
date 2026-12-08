@@ -4,6 +4,37 @@
 
 ## 1. 技术栈
 
+### 1.1 目录结构标准（electron-vite）
+
+固定入口与分层如下，新增目录必须先证明现有分层无法承载，并同步更新本节与 `tests/projectStructure.test.ts`：
+
+```text
+src/
+├── main/                 # 主进程：index.ts、ipc/、services/、skills/、ui/、utils/、windows/、constants/
+├── preload/              # 预加载：index.ts
+├── renderer/             # 渲染进程：index.html、splash.html、src/{api,components/{base,layout,business,electron},composables,router,styles,utils,views}
+└── shared/               # 跨进程契约：ipc.ts、各类 normalize*、locales/
+resources/                # 应用图标、JDBC 桥接产物与 Java 源码
+scripts/                  # 构建 / e2e 脚本，全部 .ts
+bin/                      # 发布用 CLI 入口，保留 .mjs
+out/                      # electron-vite 构建产物（忽略）
+release/                  # electron-builder 产物（忽略）
+tests/                    # vitest 测试与 fixtures，全部 .ts
+```
+
+强制规则：
+
+- `src/` 下只允许 `main / preload / renderer / shared` 四个运行域；禁止新增第五个顶层运行域。
+- 主进程入口固定 `src/main/index.ts`，预加载固定 `src/preload/index.ts`，渲染入口固定 `src/renderer/index.html` + `src/renderer/src/main.ts`。
+- 依赖方向单向：`renderer -> shared`、`main/preload -> shared`；渲染层禁止导入 `src/main` / `src/preload`，`shared` 禁止导入 `electron` / `main` / `renderer`。
+- 渲染层组件按 `base / layout / business / electron` 分层，页面只放 `views/`，跨页面通用能力放 `composables/` 或 `api/`。
+- 源码、测试、脚本、配置文件全部使用 `.ts`；仅 `bin/*.mjs`（发布 CLI）保留 `.mjs`，`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`。
+- 运行资源统一放 `resources/`；`out/renderer/assets/` 只是构建输出，不作为源码目录。
+- 别名固定：`@/` → `src/renderer/src`，`@shared/` → `src/shared`，`@resources/` → `resources`；禁止新增未登记的全局别名。
+- 结构由 `tests/projectStructure.test.ts` 静态守卫；CI 依次执行 `typecheck`、`lint:check`、`test`。
+
+### 1.2 技术栈
+
 - Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main / tests / scripts 已全量 TS；`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`；`bin/*.mjs` 为发布用 CLI 入口保留 `.mjs`；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
 - 样式：全局层纯 CSS + CSS 变量；工具层 SCSS（`_variables.scss` / `_mixins.scss`）；业务组件 `<style scoped lang="scss">`；base / layout 组件 CSS Modules（`.module.scss`）；构建期使用 Sass
 - 测试：vitest（node 环境，测试位于 `tests/`）
@@ -13,7 +44,7 @@
 
 ### 2.1 格式化（Prettier）
 
-配置见 `.prettierrc`，作用于 `src/**/*.{js,vue,ts,json,css,scss,html}`：
+配置见 `.prettierrc`，作用于 `src/**/*.{js,vue,ts,json,css,scss,html}`、`tests/**/*.ts`、`scripts/**/*.ts` 与根级 `*.ts`：
 
 - 单引号、无分号、2 空格缩进、无尾逗号、行宽 120
 - Vue SFC 的 `<script>` / `<style>` 内容不做额外缩进（`vueIndentScriptAndStyle: false`）
@@ -23,7 +54,7 @@
 
 配置见 `eslint.config.ts`（TypeScript，经 jiti 加载），由 `@eslint/js` recommended、`eslint-plugin-vue` flat/recommended 与 `eslint-config-prettier` 组合：
 
-- 检查范围为 `src` 下的 `.vue` 文件（SFC 脚本块）；根级 `*.js` 在 ignores 中整体跳过，纯 JS 模块依赖 Prettier、单元测试与运行时验证兜底
+- 检查范围为 `src`、`tests`、`scripts` 下的 `.ts` 与 `.vue` 文件；`bin/*.mjs` 为发布入口，由 `node --check` 与运行时验证兜底
 - 基线规则均为 warn（不阻断构建，但新增代码不得留存量）：`no-unused-vars`、`prefer-const`、`no-var`、`eqeqeq`（`== null` 例外）、`no-multiple-empty-lines`（最多 1 行空行）
 - 项目豁免：允许单词组件名、允许 `v-html`（内容必须自行净化）、不强制 prop 默认值、允许保留组件名
 - 全局变量白名单仅含 browser / Node / Electron 常用项；使用新的全局对象前先登记，不依赖隐式全局
@@ -32,7 +63,7 @@
 ### 2.3 模块与导入
 
 - 主进程为 ESM；`electron.vite.config.ts` 同为 ESM，改动时不得混用 `import` / `require`
-- 主进程引用共享契约用相对路径（`../../shared/xxx.js`）；渲染层用别名 `@/`（`src/renderer/src`）与 `@shared`（`src/shared`），不写深层相对路径
+- 主进程引用共享契约用相对路径（`../../shared/xxx`，不带 `.js` 后缀）；渲染层用别名 `@/`（`src/renderer/src`）、`@shared`（`src/shared`）与 `@resources`（`resources`），不写深层相对路径
 - 渲染层禁止导入 `node:*` 模块；路径拼接用 `utils/path.ts` 的 `joinPath`
 - 组合式函数放 `composables/`，经 `composables/index.ts` 汇总导出（`useConfig`、`useToast` 等），页面按 barrel 导入
 - 跨进程共享的枚举、默认值、`normalizeXxx` 只放 `src/shared/`（见 §3），禁止主进程与渲染层各维护一份
@@ -56,10 +87,10 @@
 
 - 目标：`src/` 下代码文件（不含 `src/shared/locales/en-US/` 语言字典与测试）保持在 1000 行以内；模板占比极高的 SFC（如 Chat.vue，模板 1000+ 行）允许例外，但脚本必须抽净、模板逐字节不动
 - 零行为变化：拆分只移动代码不改逻辑；模板与 CSS 拆分前后 sha256 必须一致；迁移后核对模板绑定集合零缺失、导出/返回对象键名与顺序不变
-- Vue SFC：保留模板 + `defineProps/defineEmits` + 解构；逻辑迁入同名目录 `useXxx.js` 组合式与纯函数模块（`views/chat/composables/`、`components/business/sql-editor/`、`views/database/query/`）；scoped 样式外链为 `<style scoped lang="scss" src="./<dir>/styles/x.scss">`，base / layout 组件改用同名 `.module.scss` + `$style` 绑定；无 scoped 块就不要新建
+- Vue SFC：保留模板 + `defineProps/defineEmits` + 解构；逻辑迁入同名目录 `useXxx.ts` 组合式与纯函数模块（`views/chat/composables/`、`components/business/sql-editor/`、`views/database/query/`）；scoped 样式外链为 `<style scoped lang="scss" src="./<dir>/styles/x.scss">`，base / layout 组件改用同名 `.module.scss` + `$style` 绑定；无 scoped 块就不要新建
 - CSS 聚合器：聚合文件只含 `@import`；子文件按顶层注释边界切分，`@scope (…)` 在每块内各自重新包裹，顶层 `@keyframes` 与页宽规则留在聚合器
 - 巨型 JS 状态工厂：拆为域工厂 `createXxxState(deps)` 返回绑定对象、根文件解构；后声明的绑定用延迟 thunk 传入（规避 TDZ），跨域可变运行态用 `io` 对象注入（`views/settings/state/`、database `useTabs/`、`useTableOps/`）
-- 主进程超大服务：原文件变 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、`skills/builtin/file-ops/`）；`foo.js` 与 `foo/` 可共存，Node/Vite 文件解析优先于目录，importers 无需改动；依赖方向单向、禁止循环
+- 主进程超大服务：原文件变 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、`skills/builtin/file-ops/`）；`foo.ts` 与 `foo/` 可共存，Node/Vite 文件解析优先于目录，importers 无需改动；依赖方向单向、禁止循环
 - 拆分后必须通过 eslint、prettier、相关 vitest 套件与 `npx electron-vite build`（构建能捕获测试覆盖不到的渲染层导入错误）；收尾跑全量 `npm test`、`lint:check`、`format:check` 与隔离 UI 验证（见 §15）
 
 ## 3. 命名规范
@@ -67,7 +98,7 @@
 | 对象        | 规则                            | 示例                                           |
 | ----------- | ------------------------------- | ---------------------------------------------- |
 | 组件文件    | PascalCase.vue                  | `ImageHostSettingsPanel.vue`                   |
-| 组合式函数  | useXxx.js（经 barrel 导出）     | `useConnectionActions.ts`                      |
+| 组合式函数  | useXxx.ts（经 barrel 导出）     | `useConnectionActions.ts`                      |
 | 共享契约    | src/shared/小驼峰.js            | `aiBehavior.ts`、`pluginBundle.ts`             |
 | 共享常量    | SCREAMING_SNAKE                 | `IMAGE_HOST_PROVIDERS`、`AUTO_SAVE_KINDS`      |
 | 归一化函数  | normalizeXxx                    | `normalizeImageHostSettings`                   |
@@ -347,7 +378,7 @@
 - 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config.ts` 经 `normalizeLocale` 归一化，非法值回落默认语言
 - **键即中文原文**：渲染层 `src/renderer/src/i18n.ts` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.ts` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
 - 英文词条按域拆分在 `src/shared/locales/en-US/*.js`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.ts` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
-- 共享契约（`src/shared/*.js`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
+- 共享契约（`src/shared/*.ts`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
 - 主进程返回给渲染层的错误与原生对话框文案同样经 `services/i18n.ts` 的 `t()` 输出，不得硬编码中文字符串；`en-US` 下这些错误应为英文
 - 语言状态：渲染层为响应式 `locale` ref 并用 localStorage `ntb_locale` 兜底，`App.vue` 在配置变更时重新 `setLocale` 即时生效；主进程在启动时读取已加载配置同步语言
 - 新增语言 = `shared/i18n.ts` 的 `LOCALE_VALUES` / `LOCALE_OPTIONS` + 完整 `src/shared/locales/<locale>/` 目录 + 两套运行时同步 + 覆盖测试；不得只翻译部分界面
@@ -431,9 +462,9 @@
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 186 个测试文件 / 1574 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1595 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
-- 共享契约（`src/shared/*.js` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.ts`、注册由 `tests/ipcRegistration.test.ts` 兜底
+- 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.ts`、注册由 `tests/ipcRegistration.test.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.test.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
 - **UI 改动必须实测**：启动隔离实例（独立端口 + 独立 `XDG_CONFIG_HOME`），用 CDP 截图验证宽窗/窄窗/明暗主题；不得占用或干扰用户正在运行的开发实例（5173）与数据库容器（mysql57/redis）
 - 界面涉及语言的改动需在隔离实例中分别以 zh-CN / en-US 逐页巡检，确认无渲染异常与空白页
@@ -454,7 +485,7 @@
 
 - 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants/index.ts`），不得随版本变化
 - 必须全绿：`npm run test`、`npm run lint:check`、`npm run format:check`、`npm run test:e2e`（真实业务流：HTTP 请求、HTTP 工作区、计划任务、暂存架、文件管理器）
-- 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `assets/jdbc` 为最新
+- 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `resources/jdbc` 为最新
 - 发布说明必须覆盖：新功能、修复、安全/权限变化、配置或数据迁移、回滚须知；涉及配置键、SQLite schema、存储布局的改动必须单独列出
 - 安全修复未公开前不在发布说明中给出复现细节
 

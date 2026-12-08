@@ -2,7 +2,7 @@ import { BrowserWindow, dialog, app, nativeTheme, shell } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'node:url'
-import { log, getWindowIcon, getAssetsDir } from '../utils'
+import { log, getWindowIcon, getResourcesDir } from '../utils'
 import { getConfig, saveConfig } from '../services/config'
 import { t } from '../services/i18n'
 import { IPC_EVENTS } from '../../shared/ipc'
@@ -142,7 +142,7 @@ function createSplashWindow() {
 
     const iconDest = path.join(__dirname, '../renderer/assets/icon.png')
     if (!fs.existsSync(iconDest)) {
-      const iconSrc = path.join(getAssetsDir(), 'icon.png')
+      const iconSrc = path.join(getResourcesDir(), 'icon.png')
       if (fs.existsSync(iconSrc)) {
         fs.mkdirSync(path.dirname(iconDest), { recursive: true })
         fs.copyFileSync(iconSrc, iconDest)

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon.png" width="120" height="120" alt="NToolBox Logo">
+  <img src="resources/icon.png" width="120" height="120" alt="NToolBox Logo">
 </p>
 
 <p align="center">
@@ -253,7 +253,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (187 files / 1587 cases)
+npm run test          # run the full test suite (188 files / 1595 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -282,7 +282,7 @@ NToolBox/
 │   │   ├── imageHosts.ts   # image hosting providers and link formats
 │   │   ├── mcpServer.ts    # catalog and defaults of the outbound MCP server
 │   │   └── …               # i18n, pluginBundle, notifications, etc.
-│   ├── main/               # Electron main process (ESM / TypeScript; skill handlers stay JS assets)
+│   ├── main/               # Electron main process (ESM / TypeScript; skill handler.ts builds to handler.js)
 │   │   ├── ipc/            # IPC registration (handlers/ split by domain)
 │   │   ├── services/
 │   │   │   ├── ai/         # provider registry, capabilities, retry, fallback, usage
@@ -304,8 +304,8 @@ NToolBox/
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
-├── assets/jdbc/            # JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (187 files / 1587 cases)
+├── resources/              # app icons, JDBC bridge artifact and Java source
+├── tests/                  # vitest tests (188 files / 1595 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …
