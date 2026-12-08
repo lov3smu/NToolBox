@@ -25,7 +25,7 @@ function collectFiles(dir, out = []) {
 describe('empty state component', () => {
   it('supports the five shared sizes and defaults to md', () => {
     expect(COMPONENT_SOURCE).toContain("const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']")
-    expect(COMPONENT_SOURCE).toMatch(/size:\s*\{\s*type:\s*String,\s*default:\s*'md'\s*\}/)
+    expect(COMPONENT_SOURCE).toMatch(/size:\s*'md'/)
     expect(COMPONENT_SOURCE).toContain('src="./style.module.scss"')
     expect(COMPONENT_SOURCE).toContain('`is-${sizeClass}`')
   })

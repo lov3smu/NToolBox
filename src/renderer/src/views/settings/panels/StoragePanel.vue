@@ -312,9 +312,9 @@ import { t } from '@/i18n'
 import { formatBytes, formatRelativeTime } from '@/utils/format'
 import { RETENTION_DAY_OPTIONS, normalizeRetentionConfig } from '@shared/retention'
 import { APP_BACKUP_KEEP_OPTIONS, normalizeAppBackupConfig } from '@shared/appBackupSettings'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
-import AppSwitch from '@/components/base/AppSwitch.vue'
+import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import MessageDialog from '@/components/base/MessageDialog/MessageDialog.vue'
 
 const TABLE_LABELS = {

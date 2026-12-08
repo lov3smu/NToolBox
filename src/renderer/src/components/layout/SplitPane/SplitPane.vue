@@ -6,16 +6,17 @@
 </template>
 
 <script setup lang="ts">
+import type { SplitPaneProps, SplitPaneEmits } from './types'
 import { computed, defineAsyncComponent, provide, type AsyncComponentLoader } from 'vue'
 import { useRouter } from 'vue-router'
 import { SPLIT_SECONDARY_KEY } from '@/composables'
 import { t } from '@/i18n'
 
-const props = defineProps({
-  path: { type: String, default: '' }
+const props = withDefaults(defineProps<SplitPaneProps>(), {
+  path: ''
 })
 
-const emit = defineEmits(['close', 'swap'])
+const emit = defineEmits<SplitPaneEmits>()
 
 provide(SPLIT_SECONDARY_KEY, {
   swap: () => emit('swap'),

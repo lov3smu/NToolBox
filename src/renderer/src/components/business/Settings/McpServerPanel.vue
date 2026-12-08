@@ -84,9 +84,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { getConfig, mcpServerStatus, patchConfig } from '@/ipc'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
-import AppSwitch from '@/components/base/AppSwitch.vue'
+import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 import { copySensitiveToClipboard, copyToClipboard } from '@/utils/clipboard'

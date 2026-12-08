@@ -132,28 +132,26 @@
 </template>
 
 <script setup lang="ts">
+import type { SearchModalProps, SearchModalEmits } from './types'
 import { computed } from 'vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 
 import { useSearchModal } from './useSearchModal'
 
-const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false
-  },
-  size: { type: String, default: 'md' }
+const props = withDefaults(defineProps<SearchModalProps>(), {
+  visible: false,
+  size: 'md'
 })
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
 
-const emit = defineEmits(['close'])
+const emit = defineEmits<SearchModalEmits>()
 
 const {
   ACTION_GROUP_LABELS,

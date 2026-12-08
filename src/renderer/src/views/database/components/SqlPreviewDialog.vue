@@ -21,7 +21,7 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/business/SqlHighlight.vue'
+import SqlHighlight from '@/components/business/SqlHighlight/SqlHighlight.vue'
 
 import { AppIcon, AppButton } from '@/components'
 const databaseStore: any = inject('database')

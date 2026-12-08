@@ -353,7 +353,7 @@ import {
   InlineAiDialog,
   SplitHandle
 } from '@/components'
-import MarkdownEditor from '@/components/business/MarkdownEditor.vue'
+import MarkdownEditor from '@/components/business/MarkdownEditor/MarkdownEditor.vue'
 import '@/styles/markdown.css'
 import { t } from '@/i18n'
 import { useMarkdownDocument } from './useMarkdownDocument'

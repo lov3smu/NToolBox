@@ -19,23 +19,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch, type PropType } from 'vue'
+import type { TabBarProps, TabBarEmits } from './types'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-interface TabItem {
-  key: string
-  label: string
-}
-
-const props = defineProps({
-  modelValue: { type: String, required: true },
-  tabs: { type: Array as PropType<TabItem[]>, required: true },
-  size: { type: String, default: 'md' },
-  ariaLabel: { type: String, default: '' }
+const props = withDefaults(defineProps<TabBarProps>(), {
+  size: 'md',
+  ariaLabel: ''
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<TabBarEmits>()
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
 

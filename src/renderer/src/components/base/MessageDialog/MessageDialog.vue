@@ -40,51 +40,28 @@
 </template>
 
 <script setup lang="ts">
+import type { MessageDialogProps, MessageDialogEmits } from './types'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
-import ModalLayer from '@/components/base/ModalLayer.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
+import ModalLayer from '@/components/base/ModalLayer/ModalLayer.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false
-  },
-  size: {
-    type: String,
-    default: 'md'
-  },
-  type: {
-    type: String,
-    default: 'info'
-  },
-  title: {
-    type: String,
-    default: ''
-  },
-  message: {
-    type: String,
-    default: ''
-  },
-  prompt: {
-    type: Boolean,
-    default: false
-  },
-  inputValue: {
-    type: String,
-    default: ''
-  },
-  placeholder: {
-    type: String,
-    default: ''
-  }
+const props = withDefaults(defineProps<MessageDialogProps>(), {
+  visible: false,
+  size: 'md',
+  type: 'info',
+  title: '',
+  message: '',
+  prompt: false,
+  inputValue: '',
+  placeholder: ''
 })
 
-const emit = defineEmits(['close', 'confirm', 'cancel', 'update:inputValue'])
+const emit = defineEmits<MessageDialogEmits>()
 
 const inputRef = ref(null)
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

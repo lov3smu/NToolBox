@@ -467,7 +467,7 @@ import {
   AppCheckbox,
   SplitHandle
 } from '@/components'
-import MarkdownEditor from '@/components/business/MarkdownEditor.vue'
+import MarkdownEditor from '@/components/business/MarkdownEditor/MarkdownEditor.vue'
 import { t } from '@/i18n'
 import { useWechatFormatter } from './useWechatFormatter'
 

@@ -3,44 +3,21 @@
 </template>
 
 <script setup lang="ts">
+import type { SqlEditorProps, SqlEditorEmits } from './types'
 import { useSqlEditor } from './useSqlEditor'
 
-const props = defineProps({
-  modelValue: {
-    type: String,
-    default: ''
-  },
-  tables: {
-    type: Array as any,
-    default: () => []
-  },
-  databases: {
-    type: Array as any,
-    default: () => []
-  },
-  schema: {
-    type: Object as any,
-    default: null
-  },
-  placeholder: {
-    type: String,
-    default: ''
-  },
-  connectionName: {
-    type: String,
-    default: ''
-  },
-  database: {
-    type: String,
-    default: ''
-  },
-  settings: {
-    type: Object as any,
-    default: null
-  }
+const props = withDefaults(defineProps<SqlEditorProps>(), {
+  modelValue: '',
+  tables: () => [],
+  databases: () => [],
+  schema: null,
+  placeholder: '',
+  connectionName: '',
+  database: '',
+  settings: null
 })
 
-const emit = defineEmits(['update:modelValue', 'execute'])
+const emit = defineEmits<SqlEditorEmits>()
 
 const { editorContainer, editorApi } = useSqlEditor(props, emit)
 

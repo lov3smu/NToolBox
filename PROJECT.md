@@ -360,7 +360,8 @@ tests/                    # 跨模块集成测试与 fixtures
   - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
   - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
-  - 组件有独立 CSS Module、专属 composable、私有子组件或测试时，必须收敛为同名 PascalCase 文件夹（`AppInput/AppInput.vue` + `style.module.scss` + `index.ts`）；`electron/` 组件还必须带 `mock.ts` 与 `*.spec.ts`
+  - 组件 Props/Emits 必须使用类型声明（`defineProps<XxxProps>()` / `defineEmits<XxxEmits>()`），`types.ts` 只含类型且由文件夹 `index.ts` 导出；禁止运行时 `defineProps({...})` / `defineEmits([...])`
+- 组件有独立 CSS Module、专属 composable、私有子组件或测试时，必须收敛为同名 PascalCase 文件夹（`AppInput/AppInput.vue` + `style.module.scss` + `index.ts`）；`electron/` 组件还必须带 `mock.ts` 与 `*.spec.ts`
   - `tests/componentLayers.spec.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts`、文件夹入口与 electron mock/spec 一致
 - **常见反模式**：
 
@@ -464,7 +465,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 191 个测试文件 / 1604 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 191 个测试文件 / 1605 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条

@@ -310,7 +310,7 @@
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 
 import { useUpdateDialog } from './useUpdateDialog'
 

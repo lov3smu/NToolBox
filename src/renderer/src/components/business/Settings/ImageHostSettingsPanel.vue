@@ -217,9 +217,9 @@ import { t } from '@/i18n'
 import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
-import AppSwitch from '@/components/base/AppSwitch.vue'
+import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 const providers = IMAGE_HOST_PROVIDERS
 const historyLimitOptions = IMAGE_HOST_HISTORY_LIMIT_OPTIONS.map((option) => ({

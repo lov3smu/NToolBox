@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import type { SplitPickerProps } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'
@@ -57,8 +58,8 @@ import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  size: { type: String, default: 'md' }
+const props = withDefaults(defineProps<SplitPickerProps>(), {
+  size: 'md'
 })
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

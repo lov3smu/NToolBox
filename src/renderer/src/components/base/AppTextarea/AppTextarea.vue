@@ -16,25 +16,23 @@
 </template>
 
 <script setup lang="ts">
+import type { AppTextareaProps, AppTextareaEmits } from './types'
 import { computed, ref } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  modelValue: { type: [String, Number], default: undefined },
-  // 只读展示场景可直接传 value，无需绑定 update:modelValue
-  value: { type: [String, Number], default: undefined },
-  modelModifiers: { type: Object as any, default: () => ({}) },
-  size: { type: String, default: 'md' },
-  invalid: { type: Boolean, default: false },
-  plain: { type: Boolean, default: false },
-  mono: { type: Boolean, default: false },
-  autoGrow: { type: Boolean, default: false }
+const props = withDefaults(defineProps<AppTextareaProps>(), {
+  modelModifiers: () => ({}),
+  size: 'md',
+  invalid: false,
+  plain: false,
+  mono: false,
+  autoGrow: false
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<AppTextareaEmits>()
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
 const displayValue = computed(() => props.modelValue ?? props.value ?? '')
