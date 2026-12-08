@@ -17,7 +17,7 @@
   <AppDateTimePicker
     v-else-if="pickerMode"
     ref="rootEl"
-    class="cell-editor"
+    class="cell-editor cell-editor-date"
     :model-value="pickerValue"
     :mode="pickerMode"
     :seconds="true"

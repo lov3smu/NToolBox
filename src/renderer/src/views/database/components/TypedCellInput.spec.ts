@@ -15,6 +15,7 @@ async function open(wrapper) {
 describe('TypedCellInput date/time columns', () => {
   it('uses the date picker and commits a database date', async () => {
     const wrapper = mount(TypedCellInput, { props: { kind: 'date', value: '2026-12-08' } })
+    expect(wrapper.find('.cell-editor-date').exists()).toBe(true)
     await open(wrapper)
     const days = [...document.body.querySelectorAll('[data-date]')].filter((el) => !el.hasAttribute('disabled'))
     ;(days[0] as HTMLButtonElement).click()
