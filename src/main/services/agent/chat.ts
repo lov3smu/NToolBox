@@ -223,7 +223,8 @@ async function chatWithTools(messages, options: any = {}) {
   const promptTools = resolveIterationTools(toolContext, 0)
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(messages))
   const behavior = getAiBehavior()
-  const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
+  const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
+  const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
@@ -281,7 +282,8 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const promptTools = resolveIterationTools(toolContext, promptWindow)
   const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(safeMessages))
   const behavior = getAiBehavior()
-  const repoMap = toolsEnabled ? await buildRepoMap(options.workspacePath) : ''
+  const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
+  const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
