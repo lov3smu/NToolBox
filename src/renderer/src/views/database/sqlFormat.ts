@@ -11,6 +11,7 @@ const KEYWORDS = new Set(
 )
 
 const CLAUSE_KEYWORDS = new Set([
+  'ON DUPLICATE KEY UPDATE',
   'SELECT',
   'FROM',
   'WHERE',
@@ -54,6 +55,7 @@ const JOIN_KEYWORDS = new Set([
 ])
 
 const PHRASES = [
+  ['ON', 'DUPLICATE', 'KEY', 'UPDATE'],
   ['LEFT', 'OUTER', 'JOIN'],
   ['RIGHT', 'OUTER', 'JOIN'],
   ['GROUP', 'BY'],
@@ -119,6 +121,34 @@ function isWordPart(ch) {
   return /[A-Za-z0-9_$\u00a0-\uffff]/.test(ch)
 }
 
+function isUnarySign(tokens) {
+  const previous = tokens[tokens.length - 1]
+  if (!previous) return true
+  if (previous.type === 'operator' || previous.type === 'open' || previous.type === 'comma') return true
+  if (previous.type === 'punct' && [',', '=', '<', '>', '!', '+', '-', '*', '/', '%'].includes(previous.value))
+    return true
+  if (previous.type !== 'word') return false
+  return [
+    'SELECT',
+    'WHERE',
+    'AND',
+    'OR',
+    'NOT',
+    'THEN',
+    'ELSE',
+    'WHEN',
+    'VALUES',
+    'SET',
+    'LIMIT',
+    'OFFSET',
+    'IN',
+    'BETWEEN',
+    'AS',
+    'ON',
+    'HAVING'
+  ].includes(String(previous.value || '').toUpperCase())
+}
+
 function tokenize(sql) {
   const tokens: any[] = []
   const length = sql.length
@@ -164,8 +194,8 @@ function tokenize(sql) {
       i = Math.min(j, length)
       continue
     }
-    if (/[0-9]/.test(ch)) {
-      const match = /^(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(sql.slice(i))
+    if (/[0-9]/.test(ch) || ((ch === '-' || ch === '+') && /[0-9]/.test(sql[i + 1] || '') && isUnarySign(tokens))) {
+      const match = /^[+-]?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(sql.slice(i))
       const value = match ? match[0] : ch
       tokens.push({ type: 'literal', value })
       i += value.length
@@ -383,7 +413,8 @@ export function formatSql(sql) {
     const display = isKeyword ? upper : rawValue
 
     if (isKeyword) {
-      if (CLAUSE_KEYWORDS.has(upper)) {
+      const valuesAsFunction = upper === 'VALUES' && previousType === 'operator' && previousValue === '='
+      if (CLAUSE_KEYWORDS.has(upper) && !valuesAsFunction) {
         newline(context.baseIndent)
         emit(display, false)
         context = { ...context, clause: upper, clauseDepth: depth }
