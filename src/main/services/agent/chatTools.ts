@@ -110,6 +110,7 @@ function toolRuntimeOptions(toolContext, onChunk) {
   if (!toolContext) return {}
   return {
     toolLoadingMode: toolContext.mode,
+    listToolDefinitions: () => (Array.isArray(toolContext.definitions) ? toolContext.definitions : []),
     getActiveTools: () => [...toolContext.activeToolNames],
     activateTools: (names) => activateToolsForContext(toolContext, names, onChunk)
   }
@@ -122,6 +123,9 @@ function toolsHintForContext(toolContext) {
 
 async function executeToolCall(name, args, runtime: any = {}) {
   try {
+    if (runtime.allowedTools instanceof Set && !runtime.allowedTools.has(name)) {
+      return { success: false, error: `工具 ${name} 不在当前允许范围内` }
+    }
     const params = typeof args === 'string' ? JSON.parse(args) : args
     log.debug(`执行工具调用: ${name}`)
 
