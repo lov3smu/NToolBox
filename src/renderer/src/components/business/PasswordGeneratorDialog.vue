@@ -148,8 +148,8 @@ import { t } from '@/i18n'
 
 import AppCheckbox from '@/components/base/AppCheckbox.vue'
 import AppButton from '@/components/base/AppButton.vue'
-import AppIcon from '@/components/base/AppIcon.vue'
-import AppInput from '@/components/base/AppInput.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
+import AppInput from '@/components/base/AppInput/AppInput.vue'
 import AppRangeSlider from '@/components/base/AppRangeSlider.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },

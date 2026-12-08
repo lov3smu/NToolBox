@@ -46,7 +46,7 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { captureAccelerator, formatAccelerator } from '@/utils/shortcut'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },

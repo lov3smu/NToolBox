@@ -6,24 +6,24 @@ import { fileURLToPath } from 'url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const COMPONENTS = [
-  'src/renderer/src/components/base/MessageDialog.vue',
-  'src/renderer/src/components/business/settings/SettingModelPicker.vue',
-  'src/renderer/src/components/base/RadioOption.vue',
-  'src/renderer/src/components/base/AppSelect.vue',
-  'src/renderer/src/components/base/AppInput.vue',
-  'src/renderer/src/components/base/AppTextarea.vue',
-  'src/renderer/src/components/base/AppColorPicker.vue',
-  'src/renderer/src/components/base/TabBar.vue',
-  'src/renderer/src/components/base/OverflowMenu.vue',
-  'src/renderer/src/components/base/Toast.vue',
-  'src/renderer/src/components/base/HoverPopover.vue',
+  'src/renderer/src/components/base/MessageDialog/MessageDialog.vue',
+  'src/renderer/src/components/business/Settings/SettingModelPicker.vue',
+  'src/renderer/src/components/base/RadioOption/RadioOption.vue',
+  'src/renderer/src/components/base/AppSelect/AppSelect.vue',
+  'src/renderer/src/components/base/AppInput/AppInput.vue',
+  'src/renderer/src/components/base/AppTextarea/AppTextarea.vue',
+  'src/renderer/src/components/base/AppColorPicker/AppColorPicker.vue',
+  'src/renderer/src/components/base/TabBar/TabBar.vue',
+  'src/renderer/src/components/base/OverflowMenu/OverflowMenu.vue',
+  'src/renderer/src/components/base/Toast/Toast.vue',
+  'src/renderer/src/components/base/HoverPopover/HoverPopover.vue',
   'src/renderer/src/components/business/SendToMenu.vue',
-  'src/renderer/src/components/layout/SplitPicker.vue',
-  'src/renderer/src/components/electron/NotificationCenter.vue',
-  'src/renderer/src/components/business/SearchModal.vue',
+  'src/renderer/src/components/layout/SplitPicker/SplitPicker.vue',
+  'src/renderer/src/components/electron/NotificationCenter/NotificationCenter.vue',
+  'src/renderer/src/components/business/SearchModal/SearchModal.vue',
   'src/renderer/src/components/business/PluginInstallDialog.vue',
-  'src/renderer/src/components/base/EmptyState.vue',
-  'src/renderer/src/components/base/CopyButton.vue',
+  'src/renderer/src/components/base/EmptyState/EmptyState.vue',
+  'src/renderer/src/components/base/CopyButton/CopyButton.vue',
   'src/renderer/src/components/business/FilePropertiesDialog.vue'
 ]
 
@@ -43,7 +43,7 @@ describe('shared component sizes', () => {
   it.each(COMPONENTS)('%s exposes five sizes and defaults to md', (file) => {
     const source = fs.readFileSync(path.join(root, file), 'utf8')
     expect(source).toContain("['xl', 'lg', 'md', 'sm', 'xs']")
-    expect(source).toMatch(/default: 'md'/)
+    expect(source).toMatch(/default: 'md'|size: 'md'/)
     expect(source).toContain('sizeClass')
   })
 

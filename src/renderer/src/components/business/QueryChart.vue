@@ -120,7 +120,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import AppSelect from '@/components/base/AppSelect.vue'
+import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
 
 const props = defineProps({
   fields: { type: Array as any, default: () => [] },

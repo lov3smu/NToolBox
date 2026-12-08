@@ -84,10 +84,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '@/i18n'
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
-import AppSelect from '@/components/base/AppSelect.vue'
-import AppTextarea from '@/components/base/AppTextarea.vue'
+import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
+import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 import { CODEC_DIRECTIONS, CODEC_MODES } from '@shared/codec'
 import { TEXT_OPERATIONS } from '@shared/textTools'
 import { createRecipeStep, RECIPE_LIMITS, RECIPE_STEP_TYPES } from '@shared/recipes'

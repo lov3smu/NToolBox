@@ -155,11 +155,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { extensionsInstallSource, pluginsInstallSource } from '@/ipc'
 import { t } from '@/i18n'
-import RadioOption from '@/components/base/RadioOption.vue'
+import RadioOption from '@/components/base/RadioOption/RadioOption.vue'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
-import AppInput from '@/components/base/AppInput.vue'
+import AppInput from '@/components/base/AppInput/AppInput.vue'
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 const MIRROR_REGISTRY = 'https://registry.npmmirror.com'
 

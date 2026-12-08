@@ -25,7 +25,7 @@ const READ_ONLY_DIALOGS = new Set([
 
 // 文件级白名单：点外关闭仅作用于只读面板（搜索、筛选、属性、草稿箱）
 const OUTSIDE_CLICK_DIALOGS = new Set([
-  'src/renderer/src/components/business/SearchModal.vue',
+  'src/renderer/src/components/business/SearchModal/SearchModal.vue',
   'src/renderer/src/views/wechat-formatter/index.vue',
   'src/renderer/src/views/database/components/HistoryDialog.vue',
   'src/renderer/src/views/database/components/OperationLogDialog.vue',
@@ -80,7 +80,7 @@ describe('modal dismissal policy', () => {
   })
 
   it('disables outside-click dismissal for prompt dialogs', () => {
-    const source = fs.readFileSync(path.join(RENDERER_DIR, 'components/base/MessageDialog.vue'), 'utf8')
+    const source = fs.readFileSync(path.join(RENDERER_DIR, 'components/base/MessageDialog/MessageDialog.vue'), 'utf8')
     expect(source).toMatch(/:close-on-outside="!prompt"/)
   })
 })

@@ -251,7 +251,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 设置页禁止使用原生 `<select>`、`datalist`（系统弹层无法主题化，长列表卡顿）
 - 单选下拉统一用 `components/base/AppSelect.vue`（选项支持标题 + 副说明、图标与色调，当前项打勾，支持键盘方向键 / Enter / Esc；选项达到 8 项自动开启搜索，也可用 `searchable` 强制开关）
-- 模型选择用 `components/business/settings/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
+- 模型选择用 `components/business/Settings/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
 - 弹层统一 Teleport 到 `body`、`position: fixed`、z-index 1200，宽度跟随触发器，空间不足自动向上翻转；Esc / 点击外部 / 弹层滚动均关闭；弹层内容超出可用空间时内部滚动，不得超出窗口（见 §7.13）
 
 ### 7.9 主题与字体缩放
@@ -343,7 +343,7 @@ tests/                    # 跨模块集成测试与 fixtures
 | --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
 | `components/layout/`  | 应用壳层与页面骨架：标题栏、导航壳层、页面容器、分栏与拖拽把手；可依赖路由与壳层状态，不含业务领域知识       | `base`、`electron`                                         | `AppShell`、`AppTitleBar`、`PageLayout`、`SplitPane`、`SplitHandle`                                                   |
-| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/settings/SettingModelPicker` |
+| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/Settings/SettingModelPicker` |
 | `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
 
 - **`electron/` 单独隔离的原因**：
@@ -357,10 +357,11 @@ tests/                    # 跨模块集成测试与 fixtures
   - 就近放置优先于过早抽象：单页或单功能组件留在 `views/<page>/components` 或层内专用目录，出现第二个使用方后再上移
   - 页面子树专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`McpSettingsPanel` 仅同层内部使用；`SqlEditor`、`SqlHighlight`、`QueryChart`（数据库页）与 `MarkdownEditor`（CodeMirror 重型编辑器）按路径直引，避免把编辑器内核提升进公共包
 - **统一出口与命名**：
-  - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
+  - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
   - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
-  - `tests/componentLayers.spec.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts` 导出与文件一致
+  - 组件有独立 CSS Module、专属 composable、私有子组件或测试时，必须收敛为同名 PascalCase 文件夹（`AppInput/AppInput.vue` + `style.module.scss` + `index.ts`）；`electron/` 组件还必须带 `mock.ts` 与 `*.spec.ts`
+  - `tests/componentLayers.spec.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts`、文件夹入口与 electron mock/spec 一致
 - **常见反模式**：
 
 | 反模式                                                                 | 问题                                                                 | 修正                                                               |
@@ -463,7 +464,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1600 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 191 个测试文件 / 1604 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条

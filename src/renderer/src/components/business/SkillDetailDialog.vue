@@ -86,7 +86,7 @@ import { getSkillIcon } from '@/utils/skillIcons'
 import { formatExample, getCategoryLabel } from '@/utils/skillMeta'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },

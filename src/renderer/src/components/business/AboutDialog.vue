@@ -54,7 +54,7 @@ import { getPackageInfo, openExternal } from '@/ipc'
 import { t, getLocale } from '@/i18n'
 import iconUrl from '@resources/icon.png'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 const props = defineProps({
   visible: {

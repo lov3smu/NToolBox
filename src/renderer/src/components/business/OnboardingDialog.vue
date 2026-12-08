@@ -92,7 +92,7 @@ import { useRouter } from 'vue-router'
 import { aiDetectLocalModels, getConfig, patchConfig, platform } from '@/ipc'
 import { t } from '@/i18n'
 import { MARKET_PATH, normalizePinnedTools } from '@shared/navTools'
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 import iconUrl from '@resources/icon.png'
 

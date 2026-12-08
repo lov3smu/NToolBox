@@ -69,9 +69,38 @@ describe('component layers', () => {
     expect(offenders).toEqual([])
   })
 
+  it('folderizes components with private styles, tests or mocks', () => {
+    const offenders = []
+    for (const layer of LAYERS) {
+      const layerRoot = path.join(componentsRoot, layer)
+      for (const entry of fs.readdirSync(layerRoot, { withFileTypes: true })) {
+        if (!entry.isDirectory()) {
+          if (entry.name.endsWith('.module.scss'))
+            offenders.push(layer + '/' + entry.name + ': CSS Module 必须放进组件文件夹')
+          continue
+        }
+        if (entry.name === 'Settings') continue
+        const dir = path.join(layerRoot, entry.name)
+        const files = fs.readdirSync(dir)
+        const hasVue = files.some((file) => file.endsWith('.vue'))
+        if (!hasVue) continue
+        if (!files.includes(entry.name + '.vue')) offenders.push(layer + '/' + entry.name + ': 缺少同名入口')
+        if (!files.includes('index.ts')) offenders.push(layer + '/' + entry.name + ': 缺少 index.ts')
+        if (files.some((file) => file.endsWith('.module.scss')) && !files.includes('style.module.scss')) {
+          offenders.push(layer + '/' + entry.name + ': CSS Module 必须命名为 style.module.scss')
+        }
+        if (layer === 'electron') {
+          if (!files.includes('mock.ts')) offenders.push(layer + '/' + entry.name + ': electron 组件缺少 mock.ts')
+          if (!files.some((file) => file.endsWith('.spec.ts')))
+            offenders.push(layer + '/' + entry.name + ': electron 组件缺少 .spec.ts')
+        }
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('respects the layer dependency direction', () => {
     const offenders = []
-    const componentImport = /^(?:@\/components\/([^/]+)\/|(?:\.\.\/)+([^/]+)\/)/
 
     for (const file of layerFiles) {
       const source = fs.readFileSync(file.full, 'utf8')
@@ -80,10 +109,14 @@ describe('component layers', () => {
           offenders.push(`${file.rel}: 层内组件不得引用公共出口（循环依赖）`)
           continue
         }
-        const match = specifier.match(componentImport)
-        if (!match) continue
-        const target = match[1] || match[2]
-        if (target === file.layer) continue
+        let target = ''
+        if (specifier.startsWith('@/components/')) {
+          target = specifier.split('/')[2]
+        } else if (specifier.startsWith('.')) {
+          const resolved = path.resolve(path.dirname(file.full), specifier)
+          if (resolved.startsWith(componentsRoot)) target = path.relative(componentsRoot, resolved).split(path.sep)[0]
+        }
+        if (!target || target === file.layer) continue
         if (!ALLOWED_DEPENDENCIES[file.layer].includes(target)) {
           offenders.push(`${file.rel}: ${file.layer} 不得引用 ${target}（${specifier}）`)
         }

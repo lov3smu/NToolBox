@@ -24,7 +24,7 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (188 files, 1600 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (191 files, 1604 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 
@@ -77,13 +77,15 @@ src/
     │   ├── database/          # components/ state/ query/ table/ composables (useTabs/ useTableOps/ useTransfer/) styles/
     │   └── settings/          # panels/, settingsState.ts root factory, state/ domain factories (sync/provider/appearance/autosave/preferences/actions/navigation)
     ├── components/            # Layered shared components (see PROJECT.md §7.16)
-    │   ├── base/              # AppInput/AppButton/AppIcon… domain- and environment-free primitives
+    │   ├── base/              # AppInput/… folderized primitives + single-file AppButton
     │   ├── layout/            # AppShell, AppTitleBar, PageLayout, SplitPane/SplitHandle/SplitPicker
-    │   ├── business/          # Cross-page domain components + settings/ panels; heavy ones own dirs (sql-editor/ search-modal/ file-explorer/ extensions-manager/)
-    │   ├── electron/          # Desktop capability boundaries (WindowControls, NotificationCenter, UpdateDialog)
+    │   ├── business/          # Cross-page domain components; heavy ones own dirs (SqlEditor/ SearchModal/ FileExplorer/ ExtensionsManager/ Settings/)
+    │   ├── electron/          # Capability dirs with index/mock/spec (WindowControls/ NotificationCenter/ UpdateDialog/)
     │   └── index.ts           # Public entry: only cross-directory components
     ├── composables/           # useConfig, useSidebar, useToast, usePaneResize…
-    ├── api/                   # IPC API wrappers
+    ├── ipc/                   # preload IPC facade
+    ├── api/                   # HTTP client only
+    ├── stores/                # Pinia stores
     ├── styles/                # global.css 全局层（纯 CSS + 变量）、scss/ 工具层、按功能 CSS
     ├── utils/                 # theme.ts, path.ts (joinPath), markdown, format, clampViewport.ts
     ├── router/                # Vue Router config
