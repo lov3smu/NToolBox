@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { PLUGIN_NAME_PATTERN } from '../src/shared/pluginBundle.js'
+
+// 与 src/shared/pluginBundle.ts 保持一致；bin 不依赖 TS 源码，保证宿主 Node 直接执行
+const PLUGIN_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/
 
 const USAGE = '用法：ntb-plugin <目录> [--name 插件名] [--force] [--help]'
 
