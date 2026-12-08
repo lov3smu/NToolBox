@@ -219,6 +219,10 @@ function syncDraft(): void {
   cursor.value = { year: parsed.date.getFullYear(), month: parsed.date.getMonth() }
 }
 
+function focus(): void {
+  rootRef.value?.querySelector('[role="button"]')?.focus?.()
+}
+
 function toggle(): void {
   if (props.disabled) return
   if (open.value) close()
@@ -363,6 +367,8 @@ function confirm(): void {
   emitDraft()
   close()
 }
+
+defineExpose({ focus })
 
 onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onPointerDown, true)

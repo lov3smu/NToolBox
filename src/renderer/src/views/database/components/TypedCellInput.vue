@@ -14,6 +14,17 @@
     <option :value="trueValue">true</option>
     <option :value="falseValue">false</option>
   </select>
+  <AppDateTimePicker
+    v-else-if="pickerMode"
+    ref="rootEl"
+    class="cell-editor"
+    :model-value="pickerValue"
+    :mode="pickerMode"
+    size="xs"
+    :disabled="disabled"
+    @update:model-value="onPickerChange"
+    @keydown.esc.prevent.stop="emit('cancel')"
+  />
   <input
     v-else
     ref="rootEl"
@@ -36,6 +47,7 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { validateCellInput } from '../cellEditing'
+import AppDateTimePicker from '@/components/base/AppDateTimePicker/AppDateTimePicker.vue'
 
 const props = defineProps({
   kind: { type: String, default: 'text' },
@@ -63,6 +75,39 @@ watch(
   }
 )
 
+const pickerMode = computed(() => {
+  if (props.kind === 'date') return 'date'
+  if (props.kind === 'datetime') return 'datetime'
+  if (props.kind === 'time') return 'time'
+  return null
+})
+
+const pickerValue = computed(() => {
+  const text = String(model.value || '')
+  if (props.kind === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : ''
+  if (props.kind === 'datetime') {
+    const match = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/)
+    return match ? `${match[1]}T${match[2]}:${match[3]}` : ''
+  }
+  if (props.kind === 'time') {
+    const match = text.match(/^(\d{1,2}):(\d{2})/)
+    return match && Number(match[1]) < 24 ? `${match[1].padStart(2, '0')}:${match[2]}` : ''
+  }
+  return ''
+})
+
+function secondsSuffix(): string {
+  const match = String(props.value || '').match(/:(\d{2})(\.\d{1,6})?$/)
+  return match ? match[1] + (match[2] || '') : '00'
+}
+
+function fromPickerValue(value: string): string {
+  if (!value) return ''
+  if (props.kind === 'date') return value
+  const time = value.replace('T', ' ')
+  return props.kind === 'datetime' ? `${time}:${secondsSuffix()}` : `${value}:${secondsSuffix()}`
+}
+
 const trueValue = computed(() => (props.engine === 'postgres' ? 'true' : '1'))
 const falseValue = computed(() => (props.engine === 'postgres' ? 'false' : '0'))
 
@@ -77,6 +122,19 @@ const boolValue = computed(() => {
 
 function blurCell(event: Event) {
   ;(event.currentTarget as HTMLElement | null)?.blur()
+}
+
+function onPickerChange(value: string) {
+  model.value = fromPickerValue(value)
+  const message = validateCellInput(props.kind, model.value)
+  if (message) {
+    error.value = message
+    emit('invalid', message)
+    return
+  }
+  error.value = ''
+  if (model.value === props.value) return
+  emit('commit', model.value)
 }
 
 function onInput(event) {
