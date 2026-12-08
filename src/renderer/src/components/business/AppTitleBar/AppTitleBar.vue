@@ -1,6 +1,9 @@
 <template>
-  <header :class="[$style.appTitlebar, $style[styleKey('platform', platform)]]" @dblclick="onTitlebarDoubleClick">
-    <div :class="[$style.titlebarNav, $style.noDrag]" role="group" :aria-label="t('导航')">
+  <header
+    :class="[$style.appTitlebar, $style[styleKey('platform', platform)], 'app-drag']"
+    @dblclick="onTitlebarDoubleClick"
+  >
+    <div :class="[$style.titlebarNav, $style.noDrag, 'app-no-drag']" role="group" :aria-label="t('导航')">
       <button
         type="button"
         :class="$style.titlebarTool"
@@ -38,7 +41,7 @@
 
     <span :class="$style.titlebarDivider" aria-hidden="true" />
 
-    <div ref="menuRootRef" :class="[$style.titlebarMenus, $style.noDrag]" role="menubar">
+    <div ref="menuRootRef" :class="[$style.titlebarMenus, $style.noDrag, 'app-no-drag']" role="menubar">
       <div v-for="menu in menus" :key="menu.key" :class="$style.menuEntry" @mouseenter="onMenuHover(menu.key)">
         <button
           type="button"
@@ -76,7 +79,7 @@
     <button
       v-if="attention"
       type="button"
-      :class="[$style.attentionPill, $style.noDrag, $style[attention.tone]]"
+      :class="[$style.attentionPill, $style.noDrag, 'app-no-drag', $style[attention.tone]]"
       :title="attention.label"
       @click="gotoChat"
     >

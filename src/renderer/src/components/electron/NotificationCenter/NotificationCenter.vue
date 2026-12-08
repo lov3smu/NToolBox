@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootRef" class="titlebar-notifications" :class="`is-${sizeClass}`">
+  <div ref="rootRef" class="titlebar-notifications app-no-drag" :class="`is-${sizeClass}`">
     <button
       type="button"
       class="titlebar-tool"
@@ -163,7 +163,6 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  -webkit-app-region: no-drag;
 }
 
 .titlebar-tool {

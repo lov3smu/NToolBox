@@ -1,5 +1,5 @@
 <template>
-  <div class="window-controls" role="group" :aria-label="t('窗口控制')">
+  <div class="window-controls app-no-drag" role="group" :aria-label="t('窗口控制')">
     <button type="button" class="window-control" :aria-label="t('最小化')" @click="emit('minimize')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
         <path d="M6 12h12" />
@@ -107,7 +107,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   margin-left: auto;
   padding-right: 8px;
-  -webkit-app-region: no-drag;
 }
 
 .window-control {
