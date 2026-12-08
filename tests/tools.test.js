@@ -21,7 +21,7 @@ import {
   getRecentToolsLimit
 } from '../src/shared/navTools.js'
 
-const ROUTER_FILE = path.join(process.cwd(), 'src/renderer/src/router/index.js')
+const ROUTER_FILE = path.join(process.cwd(), 'src/renderer/src/router/index.ts')
 const routerSource = fs.readFileSync(ROUTER_FILE, 'utf8')
 const routerPaths = [...routerSource.matchAll(/path:\s*'([^']+)'/g)].map((match) => match[1])
 

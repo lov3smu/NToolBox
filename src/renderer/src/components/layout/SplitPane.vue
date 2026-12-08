@@ -5,8 +5,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed, defineAsyncComponent, provide } from 'vue'
+<script setup lang="ts">
+import { computed, defineAsyncComponent, provide, type AsyncComponentLoader } from 'vue'
 import { useRouter } from 'vue-router'
 import { SPLIT_SECONDARY_KEY } from '@/composables'
 import { t } from '@/i18n'
@@ -24,14 +24,14 @@ provide(SPLIT_SECONDARY_KEY, {
 
 const router = useRouter()
 
-const viewCache = new Map()
+const viewCache = new Map<string, ReturnType<typeof defineAsyncComponent>>()
 
-function resolveView(path) {
+function resolveView(path: string) {
   const record = router.resolve(path).matched.at(-1)
   const component = record?.components?.default
   if (!component) return null
   if (typeof component !== 'function') return component
-  if (!viewCache.has(path)) viewCache.set(path, defineAsyncComponent(component))
+  if (!viewCache.has(path)) viewCache.set(path, defineAsyncComponent(component as AsyncComponentLoader))
   return viewCache.get(path)
 }
 

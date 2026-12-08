@@ -9,7 +9,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 
 defineOptions({ inheritAttrs: false })

@@ -18,14 +18,19 @@
   </div>
 </template>
 
-<script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch, type PropType } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
+interface TabItem {
+  key: string
+  label: string
+}
+
 const props = defineProps({
   modelValue: { type: String, required: true },
-  tabs: { type: Array, required: true },
+  tabs: { type: Array as PropType<TabItem[]>, required: true },
   size: { type: String, default: 'md' },
   ariaLabel: { type: String, default: '' }
 })
@@ -34,13 +39,14 @@ const emit = defineEmits(['update:modelValue'])
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
 
+const css = useCssModule()
 const barRef = ref(null)
 const indicatorStyle = ref({ width: '0px', transform: 'translateX(0)', opacity: 0 })
 let observer = null
 
 function updateIndicator() {
   const bar = barRef.value
-  const active = bar?.querySelector('.tab-bar-item.active')
+  const active = bar?.querySelector(`.${css['tab-bar-item']}.${css.active}`)
   if (!bar || !active) return
   indicatorStyle.value = {
     width: `${active.offsetWidth}px`,
@@ -49,11 +55,11 @@ function updateIndicator() {
   }
 }
 
-function select(key) {
+function select(key: string) {
   if (key !== props.modelValue) emit('update:modelValue', key)
 }
 
-function onKeydown(event, key) {
+function onKeydown(event: KeyboardEvent, key: string) {
   const keys = props.tabs.map((tab) => tab.key)
   const index = keys.indexOf(key)
   let target = null
@@ -73,7 +79,7 @@ onMounted(() => {
   if (typeof ResizeObserverImpl === 'undefined' || !barRef.value) return
   observer = new ResizeObserverImpl(updateIndicator)
   observer.observe(barRef.value)
-  barRef.value.querySelectorAll('.tab-bar-item').forEach((item) => observer.observe(item))
+  barRef.value.querySelectorAll(`.${css['tab-bar-item']}`).forEach((item) => observer.observe(item))
 })
 
 onBeforeUnmount(() => {

@@ -29,7 +29,7 @@
 
 ## ✨ 简介
 
-NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
+NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
 
 - **一个窗口** — 数据库、AI、编码、正则、Markdown、图床、剪贴板等日常工具不再开一堆网页
 - **AI 贯穿全局** — 独立的 Agent 助手，同时可对 Markdown / SQL 选中内容就地润色与转换
@@ -302,7 +302,8 @@ NToolBox/
 │       ├── views/          # 页面组件（database/、settings/ 子目录拆分）
 │       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
-│       └── …               # api、styles、utils、router、i18n
+│       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
+│       └── …               # api、utils、router、i18n
 ├── tests/                  # vitest 测试（187 文件 / 1587 用例）
 ├── assets/jdbc/            # JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 架构速览与实现要点
@@ -323,6 +324,8 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | 跨平台桌面应用框架        |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | 渐进式框架与路由          |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | 构建方案与构建工具        |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（渲染层渐进迁移） |
+| [Sass](https://sass-lang.com/) / CSS Modules                                                                        | 四层样式体系              |
 | [electron-builder](https://www.electron.build/)                                                                     | 应用打包                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL 客户端              |

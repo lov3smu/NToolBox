@@ -80,10 +80,7 @@
       :title="attention.label"
       @click="gotoChat"
     >
-      <span
-        :class="[$style['attention-dot'], { [$style.spin]: attention.tone === 'running' }]"
-        aria-hidden="true"
-      />
+      <span :class="[$style['attention-dot'], { [$style.spin]: attention.tone === 'running' }]" aria-hidden="true" />
       {{ attention.text }}
     </button>
 
@@ -100,7 +97,7 @@
   </header>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppIcon from '@/components/base/AppIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule } from 'vue'
 import { useRouter } from 'vue-router'

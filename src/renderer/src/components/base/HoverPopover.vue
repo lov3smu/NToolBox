@@ -27,7 +27,7 @@
   </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
@@ -168,9 +168,9 @@ async function place() {
   cardStyle.value = { top: `${Math.round(top)}px`, left: `${Math.round(left)}px` }
 }
 
-const onScroll = (event) => {
-  const target = event.target
-  if (target && target.nodeType && cardRef.value?.contains(target)) return
+const onScroll = (event?: Event) => {
+  const target = event?.target instanceof Node ? event.target : null
+  if (target && cardRef.value?.contains(target)) return
   open.value = false
   cardStyle.value = {}
 }

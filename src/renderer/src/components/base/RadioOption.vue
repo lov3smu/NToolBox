@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
@@ -39,7 +39,7 @@ function handleChange(event) {
       :disabled="disabled"
       @change="handleChange"
     />
-    <span :class="$style['radio-option-body']"><slot /></span>
+    <span class="radio-option-body"><slot /></span>
   </label>
 </template>
 

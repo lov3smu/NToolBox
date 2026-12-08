@@ -2,9 +2,20 @@
   <span
     v-if="hasAffix"
     ref="wrapperRef"
-    :class="[$style['app-input'], 'app-input', $style[`is-${sizeClass}`], fieldClass, { [$style['has-prefix']]: showPrefix, [$style['has-suffix']]: showSuffix }]"
+    :class="[
+      $style['app-input'],
+      'app-input',
+      $style[`is-${sizeClass}`],
+      fieldClass,
+      { [$style['has-prefix']]: showPrefix, [$style['has-suffix']]: showSuffix }
+    ]"
   >
-    <span v-if="showPrefix" ref="prefixRef" :class="[$style['app-input-affix'], $style['is-prefix']]" aria-hidden="true">
+    <span
+      v-if="showPrefix"
+      ref="prefixRef"
+      :class="[$style['app-input-affix'], $style['is-prefix']]"
+      aria-hidden="true"
+    >
       <slot name="prefix">
         <AppIcon v-if="prefixIcon" :name="prefixIcon" :size="affixIconSize" />
       </slot>
@@ -12,7 +23,12 @@
     <input
       ref="inputRef"
       v-bind="$attrs"
-      :class="[plain ? '' : 'input-field', $style[`is-${sizeClass}`], $style[alignClass], { 'is-invalid': invalid, [$style['is-mono']]: mono }]"
+      :class="[
+        plain ? '' : 'input-field',
+        $style[`is-${sizeClass}`],
+        $style[alignClass],
+        { 'is-invalid': invalid, [$style['is-mono']]: mono }
+      ]"
       :aria-invalid="invalid || undefined"
       :value="displayValue"
       @input="onInput"
@@ -42,7 +58,12 @@
     v-else
     ref="inputRef"
     v-bind="$attrs"
-    :class="[plain ? '' : 'input-field', $style[`is-${sizeClass}`], $style[alignClass], { 'is-invalid': invalid, [$style['is-mono']]: mono }]"
+    :class="[
+      plain ? '' : 'input-field',
+      $style[`is-${sizeClass}`],
+      $style[alignClass],
+      { 'is-invalid': invalid, [$style['is-mono']]: mono }
+    ]"
     :aria-invalid="invalid || undefined"
     :value="displayValue"
     @input="onInput"
@@ -52,7 +73,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { t } from '@/i18n'
 

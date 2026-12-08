@@ -29,8 +29,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, ref, type PropType } from 'vue'
 
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 import AppIcon from './AppIcon.vue'
@@ -44,8 +44,16 @@ const SIZE_METRICS = {
   xs: { width: 144, height: 26 }
 }
 
+interface MenuItem {
+  key?: string | number
+  label: string
+  icon?: string
+  danger?: boolean
+  disabled?: boolean
+}
+
 const props = defineProps({
-  items: { type: Array, default: () => [] },
+  items: { type: Array as PropType<MenuItem[]>, default: () => [] },
   align: { type: String, default: 'end' },
   size: { type: String, default: 'md' }
 })
@@ -105,7 +113,7 @@ function onKeydown(event) {
   if (event.key === 'Escape') close()
 }
 
-function select(item) {
+function select(item: MenuItem) {
   if (item.disabled) return
   close()
   emit('select', item)

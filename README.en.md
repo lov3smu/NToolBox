@@ -29,7 +29,7 @@
 
 ## ✨ Overview
 
-NToolBox is an Electron + Vue 3 desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
+NToolBox is an Electron + Vue 3 + TypeScript desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
 
 - **One window** — database, AI, codec, regex, Markdown, image hosting, clipboard and other daily tools without a pile of browser tabs
 - **AI everywhere** — a standalone Agent assistant, plus in-place polishing and transformation of selected Markdown / SQL text
@@ -302,7 +302,8 @@ NToolBox/
 │       ├── views/          # page components (database/, settings/ split into subdirectories)
 │       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
-│       └── …               # api, styles, utils, router, i18n
+│       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
+│       └── …               # api, utils, router, i18n
 ├── assets/jdbc/            # JDBC bridge artifact and Java source
 ├── tests/                  # vitest tests (187 files / 1587 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
@@ -323,6 +324,8 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | Cross-platform desktop framework |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | Progressive framework and routing |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | Build setup and tooling        |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | Type system (renderer migrated incrementally) |
+| [Sass](https://sass-lang.com/) / CSS Modules                                                                        | Four-layer style system        |
 | [electron-builder](https://www.electron.build/)                                                                     | App packaging                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | Auto update                    |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL client                   |

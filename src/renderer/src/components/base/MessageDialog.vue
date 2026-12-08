@@ -39,7 +39,7 @@
   </ModalLayer>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 import ModalLayer from '@/components/base/ModalLayer.vue'

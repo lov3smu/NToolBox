@@ -1,6 +1,6 @@
 # AGENTS.md
 
-NToolBox - Electron + Vue 3 developer toolbox application.
+NToolBox - Electron + Vue 3 + TypeScript (incremental) developer toolbox application.
 
 **开发规范见 [PROJECT.md](./PROJECT.md)，两者冲突时以 PROJECT.md 为准。** 本文件只保留架构速览与实现要点。
 
@@ -12,6 +12,7 @@ npm run lint:check   # Check linting (no fix)
 npm run lint         # Lint with auto-fix
 npm run format:check # Check formatting (no fix)
 npm run format       # Format with Prettier
+npm run typecheck    # vue-tsc --noEmit (Vue SFC + TS)
 npm run test         # Run vitest suite once
 npm run test:watch   # Run vitest in watch mode
 npm run test:e2e     # CDP smoke: routing + 5 real business flows (out/ must be built)
@@ -82,7 +83,7 @@ src/
     │   └── index.js           # Public entry: only cross-directory components
     ├── composables/           # useConfig, useSidebar, useToast, usePaneResize…
     ├── api/                   # IPC API wrappers
-    ├── styles/                # base.css design tokens + per-feature css
+    ├── styles/                # global.css 全局层（纯 CSS + 变量）、scss/ 工具层、按功能 CSS
     ├── utils/                 # theme.js, path.js (joinPath), markdown, format, clampViewport.js
     ├── router/                # Vue Router config
     └── i18n.js                # t/getLocale/setLocale + localStorage fallback
@@ -94,7 +95,7 @@ src/
 - ESLint flat config (`eslint.config.js`) + Prettier (`.prettierrc`)
 - Vue single-word component names allowed
 - Shared enums/defaults/normalizers live in `src/shared/*.js` only; never duplicate them across processes
-- **大文件拆分约定**（零行为变化）：SFC 只留模板 + props/emits + 解构，逻辑入同名目录组合式（`views/chat/composables/`、`components/business/sql-editor/`），scoped CSS 外链为 `<style scoped src>`，大型 CSS 用纯 `@import` 聚合器按注释边界切分；巨型 JS 状态工厂拆域工厂 `createXxxState(deps)` 并在根解构（`views/settings/state/`）；主进程超大服务用 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、database composables）；`foo.js` 与 `foo/` 可共存，文件优先于目录解析，importers 无需改动。模板/CSS 拆分必须逐字节一致（sha256 校验）。
+- **大文件拆分约定**（零行为变化）：SFC 只留模板 + props/emits + 解构，逻辑入同名目录组合式（`views/chat/composables/`、`components/business/sql-editor/`），scoped SCSS 外链为 `<style scoped lang="scss" src>`，base/layout 组件样式放同名 `.module.scss`，大型 CSS 用纯 `@import` 聚合器按注释边界切分；巨型 JS 状态工厂拆域工厂 `createXxxState(deps)` 并在根解构（`views/settings/state/`）；主进程超大服务用 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、database composables）；`foo.js` 与 `foo/` 可共存，文件优先于目录解析，importers 无需改动。模板/CSS 拆分必须逐字节一致（sha256 校验）。
 
 ## Cross-platform Requirements
 
@@ -116,8 +117,8 @@ All code must work on Windows, Linux, and macOS. Platform-specific behavior need
 - First-launch onboarding (`components/business/OnboardingDialog.vue`) shows once per device and is gated by `app.onboarding_done`; any entry action or Esc/跳过 sets it. Config inference keeps existing profiles (derived from `first_launch_done === true`) from seeing it again.
 - Settings panels live in `views/settings/panels/*.vue` driven by the `settingsState.js` factory; their styles are plain CSS in `views/settings/styles/settings.css` scoped with `@scope (.settings-layout)` — do not add `<style scoped>` to panels.
 - Rows use the design system classes: `setting-section*`, `setting-row`, `setting-row-text/label/desc`, `setting-row-control`, `input-field`, `switch`.
-- Binary settings use `.switch`; multi-select uses the globally themed checkbox (`input[type='checkbox']:not(.switch)` in `base.css`). Never restyle it with `accent-color` or a custom indicator.
-- Radio choices use `components/base/RadioOption.vue` (`default | block | pill` variants) backed by the global `input[type='radio']` theme in `base.css`; never hand-roll a bare radio.
+- Binary settings use `.switch`; multi-select uses the globally themed checkbox (`input[type='checkbox']:not(.switch)` in `styles/global/controls.css`). Never restyle it with `accent-color` or a custom indicator.
+- Radio choices use `components/base/RadioOption.vue` (`default | block | pill` variants) backed by the global `input[type='radio']` theme in `styles/global/controls.css`; never hand-roll a bare radio.
 - **Never use native `<select>`/`datalist` in Settings.** Use `AppSelect` (label + hint/icon/tone options, auto search at ≥ 8 options) or `SettingModelPicker.vue` (`provider:model`, type-to-filter, free text allowed). Panels teleport to `body`, `position: fixed`, z-index 1200, flip upward near the viewport bottom, close on Esc / outside click / scroll.
 - **Floating layers stay inside the viewport.** Menus/dialogs get the global `v-clamp-viewport` directive (`utils/clampViewport.js`: 8px margin, `translate` + max width/height clamp, re-runs on resize and 120ms after mount; `is-clamped-x/y` classes drive directional flips like database submenus). Components that position themselves (`AppSelect` / `SettingModelPicker` / `HoverPopover`) must not double-apply it. Modal content scrolls internally via `max-height: calc(100vh - 32px)`.
 - **`HoverPopover` placement**: `top|bottom|left|right` plus `-start|-center|-end`, auto-flips near viewport edges. `boundary` (selector) pins the card outside that element with an `offset` gap and shrinks instead of flipping back — the session-rail workspace card uses `boundary=".chat-rail"` and must never cover the rail.
@@ -125,7 +126,8 @@ All code must work on Windows, Linux, and macOS. Platform-specific behavior need
 - z-index scale: in-page layer 1000, dropdown/popover/panel 1200, context menu 2000 (submenu 2001), modal overlay / MessageDialog 9999, Toast 10000. Reuse these; do not invent larger values.
 - Dialogs with input/edit fields never dismiss on overlay click or focus loss (`v-modal-shell="{ onClose, closeOnOutside: false }"`, no `@click.self`); they keep an explicit close button and Escape. Only read-only message/search dialogs close on outside click. Details in PROJECT.md §7.10.
 - Feature pages stay functional; configuration lives in Settings (e.g. 图床 page = upload + history, providers configured in Settings → 图床配置; callout links to `/settings?tab=image-hosting`).
-- Design tokens (`styles/base.css`): `--font-size-*`, `--font-mono`, `--control-height`(`-xl/-lg/-sm/-xs`), `--radius-xs/sm/md/lg/pill`, `--surface*`, `--text-*`, `--accent-color`, `--shadow-*`, `--motion-*`, `--spinner-*`; colors must come from theme tokens (no hardcoded light colors), honor `prefers-reduced-motion`.
+- Design tokens (`styles/global/tokens.css`): `--font-size-*`, `--font-mono`, `--control-height`(`-xl/-lg/-sm/-xs`), `--radius-xs/sm/md/lg/pill`, `--surface*`, `--text-*`, `--accent-color`, `--shadow-*`, `--motion-*`, `--spinner-*`; colors must come from theme tokens (no hardcoded light colors), honor `prefers-reduced-motion`.
+- **Style layers** (PROJECT.md §7.1): global CSS variables/reset in `styles/global/`; SCSS variables/mixins in `styles/scss/` (auto-injected by Vite); business SFCs use `<style scoped lang="scss">`; `components/base|layout` own styles live in sibling `.module.scss` bound through `$style` (stable public classes like `app-shell` / `page-layout` / `app-input` stay raw for global layout hooks).
 - **Component layers** (PROJECT.md §7.16): `components/` is split into `base | layout | business | electron` by coupling; place by consumer, not appearance. Pages and shell import cross-directory components from `@/components` (`index.js`); layer-internal imports use explicit paths (never the barrel). Business components never touch `window.electronAPI` — system capabilities live in `electron/` (or `@/api`). `tests/componentLayers.test.js` enforces the tree, dependency direction and barrel consistency.
 - **Shared components & sizes**: when two pages share the same structure/interaction/visual, extract one shared component (never copy markup/styles); every shared component takes a `size` prop with `xl | lg | md | sm | xs` (default `md`) and only scales height/font/padding/icon via tokens. When the existing component doesn't fit, you must consider and implement a generic extension first (optional props/slots/events with defaults, existing callers unchanged, reusable without page-specific flags, verified in an isolated instance) — never a one-off per-page variant, style override, or duplicate. Details in PROJECT.md §7.14.
 - **Native controls are banned in templates**: use `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker` / `RadioOption`, and `AppButton` for every `btn` / `btn-icon` button (only `views/database/components/TypedCellInput.vue` may render raw inputs — it depends on native focus/submit). `tests/sharedControls.test.js` enforces this statically; do not add allowlist entries without a documented reason.

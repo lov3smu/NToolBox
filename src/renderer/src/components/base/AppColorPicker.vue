@@ -3,7 +3,12 @@
     ref="triggerRef"
     v-bind="$attrs"
     type="button"
-    :class="[$style['app-color-trigger'], $style[`is-${sizeClass}`], { [$style['is-open']]: open }]"
+    :class="[
+      $style['app-color-trigger'],
+      'app-color-trigger',
+      $style[`is-${sizeClass}`],
+      { [$style['is-open']]: open }
+    ]"
     :style="{ '--swatch-color': currentColor }"
     :aria-label="t('选择颜色')"
     aria-haspopup="dialog"
@@ -68,7 +73,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 
@@ -270,17 +275,21 @@ async function openPanel() {
   hexRef.value?.focus()
   window.addEventListener('pointerdown', onWindowPointerdown, true)
   window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true })
-  window.addEventListener('resize', closePanel)
+  window.addEventListener('resize', onWindowResize)
 }
 
-function closePanel({ restoreFocus = false } = {}) {
+function onWindowResize() {
+  closePanel()
+}
+
+function closePanel({ restoreFocus = false }: { restoreFocus?: boolean } = {}) {
   if (!open.value) return
   open.value = false
   panelStyle.value = {}
   stopDrag?.()
   window.removeEventListener('pointerdown', onWindowPointerdown, true)
   window.removeEventListener('scroll', onWindowScroll, true)
-  window.removeEventListener('resize', closePanel)
+  window.removeEventListener('resize', onWindowResize)
   if (restoreFocus) triggerRef.value?.focus()
 }
 

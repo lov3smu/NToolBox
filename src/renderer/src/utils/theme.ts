@@ -11,8 +11,8 @@ export const THEME_STYLES = ['sapphire', 'forest', 'mint', 'bee', 'parchment']
 export const FONT_FAMILIES = ['sans', 'serif']
 export const CONTENT_WIDTHS = ['standard', 'wide']
 export const BACKGROUND_SIZES = ['cover', 'contain', 'stretch', 'center', 'tile']
-export const BACKGROUND_OPACITY_LIMIT = [0, 100]
-export const BACKGROUND_BLUR_LIMIT = [0, 20]
+export const BACKGROUND_OPACITY_LIMIT = [0, 100] as const
+export const BACKGROUND_BLUR_LIMIT = [0, 20] as const
 export const FONT_SIZE_SCALES = {
   small: 0.9,
   medium: 1,
@@ -57,7 +57,7 @@ function normalizeBackgroundSize(value) {
   return BACKGROUND_SIZES.includes(value) ? value : 'cover'
 }
 
-function clampNumber(value, [min, max], fallback) {
+function clampNumber(value: unknown, [min, max]: readonly [number, number], fallback: number): number {
   const num = Number(value)
   if (!Number.isFinite(num)) return fallback
   return Math.min(max, Math.max(min, Math.round(num)))
@@ -207,7 +207,16 @@ export function applyBackgroundImage(url) {
   }
 }
 
-export function applyBackgroundSettings({ size, opacity, blur } = {}, { persist = true } = {}) {
+interface BackgroundSettings {
+  size?: unknown
+  opacity?: unknown
+  blur?: unknown
+}
+
+export function applyBackgroundSettings(
+  { size, opacity, blur }: BackgroundSettings = {},
+  { persist = true }: { persist?: boolean } = {}
+) {
   const root = document.documentElement
   if (size !== undefined) backgroundSizePreference = normalizeBackgroundSize(size)
   if (opacity !== undefined) backgroundOpacityPreference = normalizeBackgroundOpacity(opacity)
@@ -280,7 +289,7 @@ export function syncContentWidthFromConfig(width) {
   }
 }
 
-export function syncBackgroundSettingsFromConfig({ size, opacity, blur } = {}) {
+export function syncBackgroundSettingsFromConfig({ size, opacity, blur }: BackgroundSettings = {}) {
   const nextSize = normalizeBackgroundSize(size)
   const nextOpacity = normalizeBackgroundOpacity(opacity)
   const nextBlur = normalizeBackgroundBlur(blur)

@@ -2,7 +2,7 @@
   <input ref="inputRef" v-bind="$attrs" type="file" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 
 defineOptions({ inheritAttrs: false })
