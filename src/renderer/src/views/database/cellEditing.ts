@@ -30,7 +30,8 @@ export function cellEditorKind(columnType) {
   if (base === 'datetime' || base === 'timestamp' || base === 'datetimeoffset' || base === 'smalldatetime') {
     return 'datetime'
   }
-  if (base === 'time' || base === 'timedelta') return 'time'
+  if (base === 'timedelta') return 'timedelta'
+  if (base === 'time') return 'time'
   if (base === 'json' || base === 'jsonb') return 'json'
   if (NUMERIC_TYPES.has(base)) return 'number'
   return 'text'
@@ -51,7 +52,7 @@ export function validateCellInput(kind, text) {
     if (!DATETIME_PATTERN.test(value)) return t('请输入有效的日期时间（YYYY-MM-DD HH:mm:ss）')
     return ''
   }
-  if (kind === 'time') {
+  if (kind === 'time' || kind === 'timedelta') {
     if (!TIME_PATTERN.test(value)) return t('请输入有效的时间（HH:mm:ss）')
     return ''
   }

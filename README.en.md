@@ -253,7 +253,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (230 files / 1656 cases)
+npm run test          # run the full test suite (231 files / 1659 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -317,7 +317,7 @@ NToolBox/
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
 ├── resources/              # app icons, JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (230 files / 1656 cases)
+├── tests/                  # vitest tests (231 files / 1659 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …
