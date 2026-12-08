@@ -85,7 +85,7 @@
                   min="5"
                   max="10080"
                 />
-                <AppInput v-else-if="form.mode === 'daily'" v-model="form.time" type="time" />
+                <AppDateTimePicker v-else-if="form.mode === 'daily'" v-model="form.time" mode="time" />
                 <AppInput
                   v-else
                   v-model="form.cronExpression"
@@ -223,6 +223,7 @@ import {
   AppButton,
   AppIcon,
   AppCheckbox,
+  AppDateTimePicker,
   AppInput,
   AppSelect,
   AppTextarea

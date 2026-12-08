@@ -124,7 +124,7 @@
                   max="10080"
                   class="input-field-inline"
                 />
-                <AppInput v-else v-model="backupDialog.form.time" type="time" class="input-field-inline" />
+                <AppDateTimePicker v-else v-model="backupDialog.form.time" mode="time" class="input-field-inline" />
               </div>
               <div class="backup-field">
                 <label>{{ t('单表最大行数') }}</label>
@@ -175,7 +175,7 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 import { BACKUP_FORMATS, BACKUP_SCHEDULE_MODES } from '@shared/backupTasks'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppButton, AppDateTimePicker, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore: any = inject('database')
 const {
   backupDialog,

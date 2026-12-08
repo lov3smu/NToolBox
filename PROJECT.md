@@ -199,7 +199,7 @@ tests/                    # 跨模块集成测试与 fixtures
 - 按钮一律用 `AppButton`（`variant` 取 `primary/secondary/ghost/warning/danger`，默认 secondary；`size` 五档；`icon` 渲染 `.btn-icon`），同区域高度一致，主操作每屏至多一个；渲染层不得再写 `<button class="btn …">`（见 §7.14）
 - 输入框统一用 `AppInput`（单行）/ `AppTextarea`（多行）：内置 `.input-field` / `.app-textarea` 基础样式与五档尺寸，可选前后缀、清除、等宽、对齐等能力（见 §7.14）；页面不得裸写基础输入样式或在页面覆盖高度 / 边框 / 焦点环，也不得直接写原生 `<input>` / `<textarea>`（唯一例外：数据库单元格编辑器 `TypedCellInput`）；密码类输入配「显示 / 隐藏」按钮
 - 下拉一律用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14），工具条等紧凑场景传 `size="sm"`，整行占满时传 `block`；渲染层不得再写原生 `<select>`（唯一例外：`TypedCellInput`）；设置页与业务页共用同一实现，模型选择另用 `SettingModelPicker`
-- 颜色、范围滑块、文件选择分别用 `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，不得在页面直接写对应原生输入
+- 颜色、范围滑块、文件选择、日期/时间分别用 `AppColorPicker` / `AppRangeSlider` / `AppFilePicker` / `AppDateTimePicker`，不得在页面直接写对应原生输入
 - 边框规则：卡片外框实线 `1px solid var(--border-color)`，卡片内部分隔线（分组头底部、行与行之间）用 `1px dashed var(--border-color)`
 - 交互元素必须有 `:focus-visible` 焦点样式；纯图标按钮必须带 `title` / `aria-label`
 - 通用控件的尺寸统一走 §7.14 的 `size` 五档（`xl/lg/md/sm/xs`），页面不得再写局部高度 / 字号覆盖
@@ -313,14 +313,15 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 同一工具条或表单区域使用同一档位；紧凑场景选 `sm`/`xs`，不得在页面里覆盖通用组件的 padding、高度、字号来「凑效果」
 - 五档共享同一套焦点态、禁用态、主题与可访问性行为（`:focus-visible`、`title` / `aria-label`），不得只为某一档另写交互
-- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.spec.ts` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
+- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择 / 日期时间分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker` / `AppDateTimePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.spec.ts` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
 - `AppButton` 能力：`variant`（`primary | secondary | ghost | warning | danger`，默认 secondary）、`size` 五档（默认 `md`）、`icon`（渲染 `.btn-icon`，配 `variant="danger"` 输出 `.btn-icon-danger`）、`type`（空字符串不渲染 `type` 属性）；根节点输出 `btn btn-<variant>` + `btn-<size>`（`icon` 时输出 `btn-icon`），布局类、`@click`、`:disabled`、`title`、`aria-*` 通过 class / attrs 透传；组件 ref 暴露 `focus` / `blur` / `el`，菜单复位焦点等场景直接用 `ref.value?.focus()`；页面只追加布局类，不再手写 `btn` 组合类
 - `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`plain`（不叠加 `.input-field`，由页面提供外壳 chrome）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
 - `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
 - `AppCheckbox` 能力：`modelValue` 支持 Boolean 与 Array（`value` 定位数组项），`indeterminate` 半选；`AppSwitch` 能力：Boolean `modelValue`，`class="switch"` 由组件内置，`disabled` 等属性透传；派生状态开关用 `:model-value` + `@update:model-value`
 - `AppSelect` 可选能力：`options` 支持字符串或 `{ value, label, description | hint, icon, tone, color, disabled }`；`description` / `hint` 渲染为选项副说明，`icon` 同时显示在触发器与选项前，`tone`（`danger|warning|success|accent|muted`）或 `color` 决定文字颜色；禁用项不可选中、键盘导航跳过，打开时高亮落到首个可用项并把当前项滚入可视区；`searchable` 支持 `true | false | 'auto'`（默认 `auto`，选项 ≥ 8 时开启搜索），搜索匹配标题、副说明与值；面板 Teleport 到 `body`（z-index 1200），空间不足自动上下翻转并限制在视口内，外部滚动仅在触发器实际移位时关闭；`block` 让控件占满父宽；支持方向键 / Enter / Space / Esc 与空态提示；模型选择用 `SettingModelPicker`
+- `AppDateTimePicker` 能力：`mode` 支持 `date | time | datetime`，输出分别为 `YYYY-MM-DD` / `HH:mm` / `YYYY-MM-DDTHH:mm`；五档 `size`、`min`/`max` 日期边界、`minuteStep` 分钟步长、`clearable`、`disabled`、`invalid`；浮层 Teleport 到 body，支持月份切换、今天/现在、清除、确定与 Esc/点外关闭，不打开系统原生选择器。
 - `AppColorPicker` 能力：`modelValue` 为十六进制颜色，`size` 五档（默认 `md`，触发器尺寸取 `--control-height*`）；点击打开 Teleport 到 `body` 的取色浮层（24 色预设 + HEX 输入 + 取消 / 确定），浮层按触发器位置自动上下翻转并夹在视口内，不使用系统取色弹窗；Esc、点外与滚动关闭，`class` 等属性透传到触发器
-- 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`RadioOption`、`MessageDialog`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
+- 现存通用组件（`AppIcon`、`AppButton`、`AppInput`、`AppTextarea`、`AppSelect`、`AppCheckbox`、`AppSwitch`、`AppColorPicker`、`AppRangeSlider`、`AppFilePicker`、`AppDateTimePicker`、`RadioOption`、`MessageDialog`、`SettingModelPicker`、`HoverPopover` 等）在被修改或复用时补齐 `size`；规范生效后新增的通用组件必须一次实现五档
 - 通用化能力落地时同步更新本节与 `AGENTS.md`，并补 props 默认值、修饰类输出与关键交互（清除、禁用项跳过、键盘选择）的测试；复用与尺寸改动必须在隔离实例中按五档 × 明暗主题截图验收（见 §15）
 
 ### 7.15 间距与高度基线
@@ -467,7 +468,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 228 个测试文件 / 1647 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 230 个测试文件 / 1654 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
