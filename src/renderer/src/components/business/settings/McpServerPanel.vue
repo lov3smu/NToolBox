@@ -81,7 +81,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { getConfig, mcpServerStatus, patchConfig } from '@/api'
 import AppButton from '@/components/base/AppButton.vue'
@@ -207,7 +207,7 @@ function toggleEnabled(next) {
   save()
 }
 
-async function copy(text, options = {}) {
+async function copy(text: string, options: any = {}) {
   if (!text) return
   const copied = options.sensitive ? await copySensitiveToClipboard(String(text)) : await copyToClipboard(String(text))
   if (copied) showSuccess(t('已复制到剪贴板'))

@@ -86,7 +86,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { aiDetectLocalModels, getConfig, patchConfig, platform } from '@/api'
@@ -143,7 +143,7 @@ async function useLocalProvider(provider) {
       const entry = config?.ai?.models?.[provider.type]
       const models = Array.isArray(entry?.models) ? [...entry.models] : []
       if (!models.some((item) => item?.id === model)) models.push({ id: model, name: model })
-      payload.ai.models = { [provider.type]: { default: model, models } }
+      ;(payload.ai as any).models = { [provider.type]: { default: model, models } }
     }
     const ok = await patchConfig(payload)
     if (!ok) localMessage.value = t('本地模型设置失败')

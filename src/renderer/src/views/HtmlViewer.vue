@@ -86,7 +86,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAutoDraft, usePaneResize, useSendReceiver, useToast } from '@/composables'
 import { SplitHandle, PageLayout, AppIcon, AppButton, AppSelect, AppTextarea, AppCheckbox } from '@/components'

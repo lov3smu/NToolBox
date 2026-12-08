@@ -170,13 +170,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 import { BACKUP_FORMATS, BACKUP_SCHEDULE_MODES } from '@shared/backupTasks'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   backupDialog,
   connections,

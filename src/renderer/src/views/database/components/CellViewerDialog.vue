@@ -33,14 +33,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue, toByteArray } from '../cellFormat'
 import { dbSaveBinaryFile } from '@/api'
 
 import { AppIcon, AppButton, CopyButton } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { cellViewer, closeCellViewer, showMessage } = databaseStore
 
 const isNull = computed(

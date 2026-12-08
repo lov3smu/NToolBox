@@ -17,7 +17,7 @@ module.exports = [
     rules: {
       'no-unused-vars': 'off',
       'no-undef': 'off',
-      '@typescript-eslint/no-unused-vars': 'warn'
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
     }
   },
   {
@@ -31,7 +31,7 @@ module.exports = [
     plugins: { '@typescript-eslint': tsPlugin },
     rules: {
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': 'warn'
+      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
     }
   },
   {
@@ -109,7 +109,7 @@ module.exports = [
       'vue/no-v-html': 'off',
       'vue/require-default-prop': 'off',
       'vue/no-reserved-component-names': 'off',
-      'no-unused-vars': 'warn',
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'no-console': 'off',
       'no-debugger': 'off',
       eqeqeq: ['warn', 'always', { null: 'ignore' }],

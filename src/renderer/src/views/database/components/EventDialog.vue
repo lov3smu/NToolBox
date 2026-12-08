@@ -129,13 +129,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 import SqlHighlight from '@/components/business/SqlHighlight.vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppTextarea } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore
 
 const tabs = [

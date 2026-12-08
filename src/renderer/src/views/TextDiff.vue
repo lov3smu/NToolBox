@@ -69,7 +69,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PageLayout, EmptyState, AppCheckbox, AppButton, AppTextarea } from '@/components'
 import { t } from '@/i18n'

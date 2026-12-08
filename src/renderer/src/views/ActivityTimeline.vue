@@ -101,7 +101,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AppButton, PageLayout } from '@/components'

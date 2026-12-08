@@ -2,7 +2,7 @@
   <div ref="editorContainer" class="markdown-editor-host" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import {
   EditorView,

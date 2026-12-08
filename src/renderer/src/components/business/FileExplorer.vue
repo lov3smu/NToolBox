@@ -239,7 +239,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { endResourceDrag } from '@/composables'
 import { t } from '@/i18n'
 import { formatDateTime } from '@shared/format'

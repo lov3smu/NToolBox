@@ -16,11 +16,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { activeTabId, closeTab, selectTab, showTabContextMenu, tabs } = databaseStore
 
 function tabLabel(tab) {

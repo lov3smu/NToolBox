@@ -30,7 +30,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { agentToolResult } from '@/api'

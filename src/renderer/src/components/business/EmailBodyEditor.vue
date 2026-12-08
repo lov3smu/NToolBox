@@ -181,7 +181,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppButton from '@/components/base/AppButton.vue'
 import AppFilePicker from '@/components/base/AppFilePicker.vue'
@@ -275,8 +275,8 @@ function refreshStates() {
   }
   const selection = window.getSelection()
   const node = selection?.anchorNode
-  const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null
-  const block = el?.closest?.('h1,h2,h3,h4,h5,h6,blockquote,p,div')
+  const el = node ? ((node.nodeType === 1 ? node : node.parentElement) as Element | null) : null
+  const block = el?.closest('h1,h2,h3,h4,h5,h6,blockquote,p,div')
   blockTag.value = block && editorRef.value?.contains(block) ? block.tagName : ''
 }
 
@@ -295,8 +295,8 @@ function runCommand(command) {
 function toggleBlock(tag) {
   const selection = window.getSelection()
   const node = selection?.anchorNode
-  const el = node ? (node.nodeType === 1 ? node : node.parentElement) : null
-  const block = el?.closest?.('h1,h2,h3,h4,h5,h6,blockquote')
+  const el = node ? ((node.nodeType === 1 ? node : node.parentElement) as Element | null) : null
+  const block = el?.closest('h1,h2,h3,h4,h5,h6,blockquote')
   exec('formatBlock', block?.tagName === tag ? 'P' : tag)
 }
 

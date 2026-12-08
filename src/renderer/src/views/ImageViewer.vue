@@ -168,7 +168,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { PageLayout, SplitHandle, ImageThumb, SendToMenu, AppIcon, AppButton, EmptyState } from '@/components'
 import { takeSendResource, usePaneResize, useToast } from '@/composables'
@@ -501,7 +501,7 @@ async function pickFolder() {
     showToast(res.error, 'error')
     return
   }
-  await openDirectory(res.dir || res.folderPath)
+  await openDirectory(res.dir || res.folderPath, '')
 }
 
 async function copyPath() {

@@ -14,10 +14,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 
 defineProps({
-  node: { type: Object, required: true }
+  node: { type: Object as any, required: true }
 })
 </script>

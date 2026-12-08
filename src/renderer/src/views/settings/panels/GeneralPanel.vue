@@ -470,7 +470,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
@@ -540,7 +540,7 @@ const {
   toggleSyncSection,
   updateCheckInterval,
   updateCheckIntervalOptions
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 
 const router = useRouter()
 

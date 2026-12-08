@@ -297,12 +297,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   closeSessionDialog,
   filteredSessions,

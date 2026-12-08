@@ -17,7 +17,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject, ref } from 'vue'
 import { AppButton } from '@/components'
 import { t } from '@/i18n'
@@ -26,7 +26,7 @@ import { useToast } from '@/composables'
 import iconUrl from '@assets/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
-const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT)
+const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT) as any
 const toast = useToast()
 const exporting = ref(false)
 
@@ -36,8 +36,8 @@ async function exportDiagnostics() {
   try {
     const result = await diagnosticsExport()
     if (result?.canceled) return
-    if (result?.success) toast.success(t('诊断信息已导出'))
-    else toast.error(result?.error || t('导出诊断信息失败'))
+    if (result?.success) toast.showSuccess(t('诊断信息已导出'))
+    else toast.showError(result?.error || t('导出诊断信息失败'))
   } finally {
     exporting.value = false
   }

@@ -135,7 +135,7 @@ type SelectOption = string | number | SelectOptionValue
 
 const props = defineProps({
   modelValue: { type: [String, Number] as PropType<string | number>, default: '' },
-  options: { type: Array as PropType<SelectOption[]>, default: () => [] },
+  options: { type: Array as PropType<ReadonlyArray<SelectOption>>, default: () => [] },
   placeholder: { type: String, default: '' },
   size: { type: String, default: 'md' },
   disabled: { type: Boolean, default: false },

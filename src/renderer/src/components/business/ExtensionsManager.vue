@@ -523,7 +523,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { getSkillIcon } from '@/utils/skillIcons'
 import { getCategoryLabel } from '@/utils/skillMeta'

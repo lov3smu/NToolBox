@@ -2,7 +2,7 @@
   <div ref="editorContainer" class="sql-editor-container" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { useSqlEditor } from './sql-editor/useSqlEditor'
 
 const props = defineProps({
@@ -11,15 +11,15 @@ const props = defineProps({
     default: ''
   },
   tables: {
-    type: Array,
+    type: Array as any,
     default: () => []
   },
   databases: {
-    type: Array,
+    type: Array as any,
     default: () => []
   },
   schema: {
-    type: Object,
+    type: Object as any,
     default: null
   },
   placeholder: {
@@ -35,7 +35,7 @@ const props = defineProps({
     default: ''
   },
   settings: {
-    type: Object,
+    type: Object as any,
     default: null
   }
 })

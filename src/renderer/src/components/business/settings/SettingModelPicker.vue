@@ -36,7 +36,7 @@
           role="option"
           :aria-selected="option.value === modelValue"
           @click="pick(option)"
-          @mousemove="highlighted = index"
+          @mousemove="highlighted = Number(index)"
         >
           <span class="setting-combo-option-label">{{ t(option.label) }}</span>
           <AppIcon v-if="option.value === modelValue" name="check" :stroke-width="2.4" class="setting-combo-check" />
@@ -49,7 +49,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 
@@ -59,7 +59,7 @@ const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
-  options: { type: Array, default: () => [] },
+  options: { type: Array as any, default: () => [] },
   placeholder: { type: String, default: '' },
   size: { type: String, default: 'md' },
   displayValue: { type: String, default: '' }

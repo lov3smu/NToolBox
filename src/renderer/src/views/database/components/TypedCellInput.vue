@@ -27,12 +27,12 @@
     @input="onInput"
     @change="onChange"
     @blur="emit('blur')"
-    @keydown.enter.prevent="$event.currentTarget.blur()"
+    @keydown.enter.prevent="blurCell($event)"
     @keydown.esc.prevent="emit('cancel')"
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { validateCellInput } from '../cellEditing'
@@ -74,6 +74,10 @@ const boolValue = computed(() => {
   if (['0', 'false', 'f', 'n', 'no'].includes(text)) return falseValue.value
   return ''
 })
+
+function blurCell(event: Event) {
+  ;(event.currentTarget as HTMLElement | null)?.blur()
+}
 
 function onInput(event) {
   model.value = event.target.value

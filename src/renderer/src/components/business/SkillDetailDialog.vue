@@ -80,7 +80,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { getSkillIcon } from '@/utils/skillIcons'
 import { formatExample, getCategoryLabel } from '@/utils/skillMeta'
@@ -90,14 +90,14 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
-  skill: { type: Object, default: null },
+  skill: { type: Object as any, default: null },
   badgeText: { type: String, default: '' },
   badgeTone: { type: String, default: 'info' }
 })
 
 defineEmits(['close'])
 
-const parameterEntries = computed(() => Object.entries(props.skill?.parameters?.properties || {}))
+const parameterEntries = computed<Array<[string, any]>>(() => Object.entries(props.skill?.parameters?.properties || {}))
 const requiredParams = computed(() => new Set(props.skill?.parameters?.required || []))
 
 function sourceLabel(skill) {

@@ -2,6 +2,6 @@
   <ImageHostSettingsPanel />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ImageHostSettingsPanel } from '@/components'
 </script>

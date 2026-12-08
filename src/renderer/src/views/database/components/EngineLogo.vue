@@ -9,7 +9,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { normalizeDatabaseEngine } from '@shared/databaseEngines'
 import { ENGINE_LOGOS } from '@/icons/engineLogos'

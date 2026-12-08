@@ -46,11 +46,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
 import { AppIcon, AppButton, AppTextarea } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { aiDialog, applyAiResultToTab, closeAiDialog, copySql, generateSqlForTab } = databaseStore
 </script>

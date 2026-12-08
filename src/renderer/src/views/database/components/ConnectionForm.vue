@@ -449,7 +449,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { dbSelectJdbcDriverFiles, dbSelectSqliteFile } from '@/api'
@@ -464,12 +464,12 @@ defineProps({
   title: { type: String, required: true },
   mode: { type: String, default: 'create' },
   busy: { type: Boolean, default: false },
-  groups: { type: Array, default: () => [] }
+  groups: { type: Array as any, default: () => [] }
 })
 
 defineEmits(['close', 'back', 'change-engine', 'test', 'submit'])
 
-const connection = defineModel({ type: Object, required: true })
+const connection = defineModel<Record<string, any>>({ type: Object as any, required: true })
 
 const COLOR_OPTIONS = ['', '#22c55e', '#eab308', '#f97316', '#ef4444', '#8b5cf6', '#3b82f6']
 const CHARSET_HINT =

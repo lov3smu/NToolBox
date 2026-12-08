@@ -102,7 +102,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/api'
 import { useConfig, useToast } from '@/composables'

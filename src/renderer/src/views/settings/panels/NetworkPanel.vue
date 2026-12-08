@@ -107,7 +107,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { AppButton, AppSelect, AppInput } from '@/components'
 import { t } from '@/i18n'
@@ -125,5 +125,5 @@ const {
   proxyModeOptions,
   proxyUrl,
   runNetworkTest
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 </script>

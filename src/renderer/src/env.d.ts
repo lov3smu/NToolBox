@@ -15,3 +15,8 @@ declare module '*.scss' {
   const content: string
   export default content
 }
+
+interface Window {
+  // preload 通过 contextBridge 注入；渲染层只在 api/index.ts 中统一访问
+  electronAPI?: Record<string, any>
+}

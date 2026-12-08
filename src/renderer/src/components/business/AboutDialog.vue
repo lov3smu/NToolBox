@@ -48,7 +48,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getPackageInfo, openExternal } from '@/api'
 import { t, getLocale } from '@/i18n'

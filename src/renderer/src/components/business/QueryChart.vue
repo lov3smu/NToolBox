@@ -117,14 +117,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import AppSelect from '@/components/base/AppSelect.vue'
 
 const props = defineProps({
-  fields: { type: Array, default: () => [] },
-  rows: { type: Array, default: () => [] }
+  fields: { type: Array as any, default: () => [] },
+  rows: { type: Array as any, default: () => [] }
 })
 
 const MAX_POINTS = 100

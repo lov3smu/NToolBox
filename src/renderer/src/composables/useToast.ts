@@ -5,7 +5,7 @@ const toastMessage = ref('')
 const toastType = ref('success')
 
 const TOAST_QUEUE_LIMIT = 5
-const toastQueue = []
+const toastQueue: any[] = []
 
 let toastTimer = null
 

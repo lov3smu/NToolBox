@@ -100,7 +100,7 @@
           <div
             class="provider-collapse"
             :class="{ open: isExpanded(provider.id) }"
-            :inert="isExpanded(provider.id) ? null : ''"
+            :inert="isExpanded(provider.id) ? undefined : true"
             :aria-hidden="isExpanded(provider.id) ? 'false' : 'true'"
           >
             <div class="provider-collapse-inner">
@@ -200,7 +200,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { imageHostSaveSettings, imageHostState, imageHostTest, openExternal } from '@/api'
 import { useToast } from '@/composables'

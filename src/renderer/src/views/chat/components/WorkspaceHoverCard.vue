@@ -41,7 +41,7 @@
   </HoverPopover>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { HoverPopover } from '@/components'
 import { t } from '@/i18n'

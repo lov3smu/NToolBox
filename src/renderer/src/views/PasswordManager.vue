@@ -555,7 +555,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { formatDateTime } from '@/utils/format'
 import {
   PageLayout,

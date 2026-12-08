@@ -134,7 +134,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { getConfig, mcpReload, mcpStatus, mcpTest, patchConfig } from '@/api'
 import AppIcon from '@/components/base/AppIcon.vue'
@@ -188,7 +188,7 @@ const PRESETS = {
   }
 }
 
-function createServer(server = {}) {
+function createServer(server: any = {}) {
   keySeed += 1
   return {
     key: `mcp-${keySeed}`,
@@ -362,7 +362,7 @@ function serializeServer(server) {
     server.argsText = args.join('\n')
   }
 
-  const value = { name, type: 'stdio', command, args, env, enabled: server.enabled }
+  const value: any = { name, type: 'stdio', command, args, env, enabled: server.enabled }
   const cwd = typeof server.cwd === 'string' ? server.cwd.trim() : ''
   if (cwd) value.cwd = cwd
   return { value }
