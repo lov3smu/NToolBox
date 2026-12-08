@@ -433,11 +433,11 @@
                     <path :d="workspaceIconPath(currentSession.workspace)" />
                   </svg>
                   <span class="composer-workspace-name">{{ workspaceLabel(currentSession.workspace) }}</span>
+                  <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
                   <span v-if="workspaceInfo?.isGit" class="composer-workspace-branch">
                     <AppIcon name="branch" :size="12" />
                     <span>{{ workspaceInfo.branch || 'detached' }}</span>
                   </span>
-                  <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
                 </span>
               </WorkspaceHoverCard>
             </div>
