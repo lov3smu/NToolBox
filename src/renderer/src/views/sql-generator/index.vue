@@ -214,6 +214,7 @@ import {
   PageLayout,
   FileExplorer,
   CopyButton,
+  AppIcon,
   AppButton,
   AppInput,
   AppSelect,
