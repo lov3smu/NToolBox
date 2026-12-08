@@ -266,6 +266,12 @@ npm run build:mac     # 构建 macOS (x64)
 npm run build:jdbc    # 重新编译 JDBC 桥接（目标 Java 8）
 ```
 
+### 常量管理
+
+- 跨进程应用常量（应用标识、更新间隔、配置枚举/范围）统一放在 `src/shared/constants/app.ts`。
+- 渲染层 UI 尺寸、图标尺寸与 `normalizeComponentSize` 统一放在 `src/renderer/src/constants/`。
+- 领域常量与对应 `normalizeXxx` 保持在领域模块内，不建立巨型常量 barrel。
+
 ### 项目结构
 
 ```
@@ -274,6 +280,7 @@ NToolBox/
 ├── scripts/                # e2e 冒烟与 JDBC 桥接构建脚本
 ├── src/
 │   ├── shared/             # 主进程与渲染进程共享契约
+│   │   ├── constants/app.ts    # 应用标识、更新间隔、配置枚举/范围
 │   │   ├── ipc.ts          # IPC 通道与方法定义
 │   │   ├── navTools.ts     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
 │   │   ├── databaseEngines.ts  # 数据库引擎与能力矩阵
@@ -300,6 +307,7 @@ NToolBox/
 │   ├── preload/            # 预加载脚本（由 shared/ipc.ts 生成桥接）
 │   └── renderer/src/
 │       ├── views/          # 页面组件（<domain>/index.vue；database/、settings/ 等域内拆分）
+│       ├── constants/      # UI 尺寸/图标常量与 normalizeComponentSize
 │       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS

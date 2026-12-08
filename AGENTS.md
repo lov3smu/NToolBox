@@ -75,13 +75,14 @@ src/
     ├── views/<domain>/index.vue # Page entry per route; heavyweight pages own composables/pure utils/styles beside it
     │   ├── chat/              # composables/ (useChat* 7 modules), chatWorkspace.ts, styles/ (chat.css aggregator)
     │   ├── database/          # components/ state/ query/ table/ composables (useTabs/ useTableOps/ useTransfer/) styles/
-    │   └── settings/          # panels/, settingsState.ts root factory, state/ domain factories (sync/provider/appearance/autosave/preferences/actions/navigation)
+    │   └── settings/          # panels/, components/ (ImageHost/MCP/ExtensionsManager/ShortcutRecorder), settingsState.ts root factory, state/ domain factories
     ├── components/            # Layered shared components (see PROJECT.md §7.16)
-    │   ├── base/              # AppInput/… folderized primitives + single-file AppButton
+    │   ├── base/              # AppInput/… folderized primitives, all with colocated specs
     │   ├── layout/            # PageLayout, SplitHandle, SplitPicker (pure layout)
     │   ├── business/          # AppShell/AppTitleBar/SplitPane + cross-page components; page-specific ones live in views/*/components
     │   ├── electron/          # Capability dirs with index/mock/spec (WindowControls/ NotificationCenter/ UpdateDialog/)
     │   └── index.ts           # Public entry: only cross-directory components
+    ├── constants/             # UI size/icon constants + normalizeComponentSize
     ├── composables/           # useConfig, useSidebar, useToast, usePaneResize…
     ├── ipc/                   # preload IPC facade
     ├── api/                   # HTTP client only
@@ -97,7 +98,7 @@ src/
 - Single quotes, no semicolons, 2-space indent, no trailing commas, print width 120
 - ESLint flat config (`eslint.config.ts`, jiti) + Prettier (`.prettierrc`)
 - Vue single-word component names allowed
-- Shared enums/defaults/normalizers live in `src/shared/*.ts` only; never duplicate them across processes
+- App-wide enums/defaults/ranges live in `src/shared/constants/app.ts`; renderer UI sizes/icons live in `src/renderer/src/constants/`; domain constants stay with their domain module and normalizers. Never duplicate a shared constant across processes.
 - **大文件拆分约定**（零行为变化）：SFC 只留模板 + props/emits + 解构，逻辑入同名目录组合式（`views/chat/composables/`、`components/business/sql-editor/`），scoped SCSS 外链为 `<style scoped lang="scss" src>`，base/layout 组件样式放同名 `.module.scss`，大型 CSS 用纯 `@import` 聚合器按注释边界切分；巨型 JS 状态工厂拆域工厂 `createXxxState(deps)` 并在根解构（`views/settings/state/`）；主进程超大服务用 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、database composables）；`foo.ts` 与 `foo/` 可共存，文件优先于目录解析，importers 无需改动。模板/CSS 拆分必须逐字节一致（sha256 校验）。
 
 ## Cross-platform Requirements

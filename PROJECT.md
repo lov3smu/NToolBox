@@ -356,7 +356,7 @@ tests/                    # 跨模块集成测试与 fixtures
   - `base` 严格控制膨胀：先在单个页面验证，至少两个以上场景复用后再下沉；新增 `base` 组件前先评估扩展已有组件
   - Electron 能力必须经 `electron/` 层（或 `@/ipc`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一 IPC 桥接点是 `src/renderer/src/ipc/index.ts`；`api/` 仅承载 HTTP 请求
   - 就近放置优先于过早抽象：单页或单功能组件留在 `views/<page>/components` 或层内专用目录，出现第二个使用方后再上移
-  - 页面子树专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`McpSettingsPanel` 仅同层内部使用；`SqlEditor`、`SqlHighlight`、`QueryChart`（数据库页）与 `MarkdownEditor`（CodeMirror 重型编辑器）按路径直引，避免把编辑器内核提升进公共包
+  - 页面子树/层内专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`MarkdownEditor` 仅层内或按路径直引；`SqlEditor`、`SqlHighlight`、`QueryChart` 位于数据库页面子树；设置页私有面板位于 `views/settings/components/`，避免把页面专用件提升进公共包
 - **统一出口与命名**：
   - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
