@@ -245,7 +245,7 @@ import { endResourceDrag } from '@/composables'
 import { t } from '@/i18n'
 import { formatDateTime } from '@shared/format'
 import { isImagePath } from '@shared/sendTo'
-import FilePropertiesDialog from '@/components/business/FilePropertiesDialog/FilePropertiesDialog.vue'
+import FilePropertiesDialog from './components/FilePropertiesDialog/FilePropertiesDialog.vue'
 import SendToMenu from '@/components/business/SendToMenu/SendToMenu.vue'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'

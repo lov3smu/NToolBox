@@ -38,7 +38,7 @@
               </button>
             </template>
           </div>
-          <button v-if="splitActive" type="button" :class="$style['split-menu-close']" @click="closeSplit">
+          <button v-if="splitActive" type="button" :class="$style['split-menu-close']" @click="emit('close-split')">
             {{ t('关闭分屏') }}
           </button>
         </div>
@@ -48,11 +48,9 @@
 </template>
 
 <script setup lang="ts">
-import type { SplitPickerProps } from './types'
+import type { SplitPickerEmits, SplitPickerProps } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'
-import { useSplitView } from '@/composables'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -70,8 +68,9 @@ const MENU_WIDTH = 248
 const MENU_GAP = 6
 const VIEWPORT_MARGIN = 8
 
-const route = useRoute()
-const { secondaryPath, splitActive, openSplit, closeSplit } = useSplitView()
+const secondaryPath = computed(() => props.secondaryPath || '')
+const splitActive = computed(() => Boolean(secondaryPath.value))
+const emit = defineEmits<SplitPickerEmits>()
 
 const rootRef = ref(null)
 const menuRef = ref(null)
@@ -79,7 +78,7 @@ const menuOpen = ref(false)
 const menuStyle = ref({})
 
 const groups = computed(() => {
-  const items = splitTools.filter((tool) => tool.path !== route.path)
+  const items = splitTools.filter((tool) => tool.path !== props.currentPath)
   return GROUP_ORDER.map((id) => ({
     id,
     label: GROUP_LABELS[id],
@@ -118,8 +117,8 @@ function toggleMenu() {
 
 function choose(tool) {
   menuOpen.value = false
-  if (tool.path === route.path) return
-  openSplit(tool.path)
+  if (tool.path === props.currentPath) return
+  emit('open-split', tool.path)
 }
 
 function closeMenu() {

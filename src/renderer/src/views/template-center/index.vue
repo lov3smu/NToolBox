@@ -641,7 +641,6 @@ import {
   AppSelect,
   AppTextarea,
   CopyButton,
-  EmailBodyEditor,
   EmptyState,
   MessageDialog,
   ModalLayer,
