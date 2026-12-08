@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+// 复用全局 .btn* 控件设计系统，因此不单独建 CSS Module
 import { computed, ref } from 'vue'
 import type { AppButtonProps } from './types'
 

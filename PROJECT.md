@@ -146,7 +146,7 @@ tests/                    # 跨模块集成测试与 fixtures
 | 全局层 | 纯 CSS + CSS 变量 | 桌面端重置、字体、滚动条、主题变量 | `styles/global/*.css`，入口 `styles/global.css` |
 | 工具层 | SCSS | 编译期变量、mixin（窗口拖拽、省略号、焦点环、断点、滚动条） | `styles/scss/_variables.scss`、`_mixins.scss`、`_index.scss` |
 | 组件层 | `<style scoped lang="scss">` | 大多数业务组件的默认样式 | 各 SFC 内联或同目录 `styles/*.scss` |
-| 隔离层 | CSS Modules（`.module.scss`） | 需要硬隔离的基础组件与布局（标题栏、侧边栏、页面壳） | `components/base/*.module.scss`、`components/layout/*.module.scss` |
+| 隔离层 | CSS Modules（`.module.scss`） | 需要硬隔离的基础组件与布局；壳层/标题栏已上移 `business/`，AppButton/AppSwitch 复用全局 `.btn*`/`.switch` 设计系统为例外 | `components/base/*.module.scss`、`components/layout/*.module.scss` |
 
 - 全局层只放跨页面、与组件无关的规则；颜色必须走 CSS 变量，不写死浅色/深色
 - 工具层变量与 mixin 由 Vite `additionalData` 自动注入，组件 SCSS 无需手动 `@use`
@@ -298,7 +298,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 两个及以上页面出现相同或近似的结构、交互或视觉（列表行、卡片、工具条、表单行、选择器、空态、步骤向导、弹窗等），必须抽成通用组件，页面只传数据与事件；禁止复制模板与样式。已有通用组件优先扩展，不为同一效果再写一套
 - **现有组件不满足需求时，必须考虑并优先实现更通用的解决方案**：先评估为该组件补充可选 props / slots / 事件（新增能力必须有默认值，现有调用行为与渲染保持不变），在隔离实例中验证可行后再落地；通用性的判断标准是其他页面无需页面专属参数即可直接复用。禁止为该页面写一次性变体、复制一份组件、在页面覆盖基础样式或加页面专属特判。只有当通用化会破坏既有语义、显著增加维护成本或引入不可控耦合时，才允许新增独立组件，并在提交说明中写明取舍理由
-- 组件放置：跨页面复用按 §7.16 四层放入 `components/base|layout|business|electron`，设置页面板在 `components/business/settings/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
+- 组件放置：跨页面复用按 §7.16 四层放入 `components/base|layout|business|electron`，设置页面板在 `components/business/Settings/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
 - 所有通用组件统一通过 `size` prop 支持五档：`xl` 特大 / `lg` 大 / `md` 中（默认）/ `sm` 小 / `xs` 特小；根节点输出对应 `is-xl` / `is-lg` / `is-md` / `is-sm` / `is-xs` 修饰类，未传 `size` 时保持 `md`，向后兼容
 - 档位只影响高度、字号、内边距与图标大小，不改变结构、配色与交互；尺寸取自 token，禁止组件内硬编码：
 

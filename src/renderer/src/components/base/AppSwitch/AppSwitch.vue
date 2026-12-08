@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+// 复用全局 .switch 控件设计系统，因此不单独建 CSS Module
 import type { AppSwitchProps, AppSwitchEmits } from './types'
 import { ref } from 'vue'
 
