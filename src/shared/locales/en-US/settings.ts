@@ -94,6 +94,8 @@ export default {
   选择数量: 'Select count',
   对话设置: 'Chat settings',
   添加模型服务商: 'Add model provider',
+  '管理已添加的模型服务商，或添加内置服务商与自定义 OpenAI 兼容服务':
+    'Manage added model providers, or add a built-in provider or a custom OpenAI-compatible service',
   '添加内置模型服务商，或接入任意兼容 OpenAI 协议的自定义服务':
     'Add a built-in model provider or connect any custom OpenAI-compatible service',
   '尚未添加模型服务商，可通过顶部按钮添加': 'No model providers yet. Add one from the block above',
