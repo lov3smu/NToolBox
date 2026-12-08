@@ -24,7 +24,7 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (239 files, 1683 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (241 files, 1695 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 
@@ -216,7 +216,7 @@ All code must work on Windows, Linux, and macOS. Platform-specific behavior need
 
 ## Shortcuts
 
-- No global tool accelerators (project policy). Only Settings exposes a configurable shortcut (`shortcuts.settings`, default `CmdOrCtrl+,`); global search is `Ctrl/Cmd+K` in `App.vue`; `Ctrl+Enter` runs a query in the database view.
+- No global (system-wide) accelerators (project policy). In-app shortcuts are recorded in Settings → 快捷键: `shortcuts.settings` (default `CmdOrCtrl+,`), plus the action keys in `src/shared/shortcutActions.ts` — `chat_send` (default `Enter`), `database_run` (default `CmdOrCtrl+Enter`), `global_search` (default `CmdOrCtrl+K`, matched in `App.vue` via `matchesAccelerator`). `ALL_SHORTCUT_KEYS` also carries per-tool navigation shortcuts from `navTools.ts`.
 
 ## Development
 

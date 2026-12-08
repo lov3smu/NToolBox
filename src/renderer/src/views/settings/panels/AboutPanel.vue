@@ -14,14 +14,17 @@
       <AppButton @click="checkUpdate">{{ t('检查更新') }}</AppButton>
       <AppButton :disabled="exporting" @click="exportDiagnostics">{{ t('导出诊断信息') }}</AppButton>
     </div>
+    <div v-if="lastIpcError" class="about-ipc-error" role="status">
+      {{ t('最近 IPC 错误：{message}', { message: lastIpcError }) }}
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { inject, ref } from 'vue'
+import { inject, onMounted, ref } from 'vue'
 import { AppButton } from '@/components'
 import { t } from '@/i18n'
-import { diagnosticsExport } from '@/ipc'
+import { diagnosticsExport, getLastIpcError } from '@/ipc'
 import { useToast } from '@/composables'
 import iconUrl from '@resources/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'
@@ -29,6 +32,11 @@ import { SETTINGS_CONTEXT } from '../settingsContext'
 const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT) as any
 const toast = useToast()
 const exporting = ref(false)
+const lastIpcError = ref(getLastIpcError())
+
+onMounted(() => {
+  lastIpcError.value = getLastIpcError()
+})
 
 async function exportDiagnostics() {
   if (exporting.value) return

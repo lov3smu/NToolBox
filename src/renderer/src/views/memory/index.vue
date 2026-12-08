@@ -5,6 +5,12 @@
         <div class="panel-header">
           <span class="panel-title">{{ t('知识来源与检索') }}</span>
           <div class="panel-actions">
+            <span v-if="indexStatus" class="knowledge-count">
+              {{
+                t('索引 {indexed}/{total} 个文件', { indexed: indexStatus.indexedFiles, total: indexStatus.fileCount })
+              }}
+            </span>
+            <span v-if="indexStatus?.partial" class="knowledge-badge knowledge-badge-warn">{{ t('索引不完整') }}</span>
             <span class="knowledge-count">{{ t('{count} 个来源', { count: sources.length }) }}</span>
             <AppButton size="sm" @click="addDirectory">{{ t('添加目录') }}</AppButton>
             <AppButton size="sm" @click="addFiles">{{ t('添加文件') }}</AppButton>
@@ -95,6 +101,7 @@
 
           <ul class="knowledge-note-list">
             <li>{{ t('单个文件不超过 512 KB，自动跳过二进制文件') }}</li>
+            <li>{{ t('首次检索会建立本地索引，文件较多时可能稍慢') }}</li>
             <li>{{ t('知识内容仅在本机建立索引，检索结果会作为上下文发送给所选 AI 服务商') }}</li>
             <li>{{ t('全局与项目记忆在 AI 助手的「记忆」标签中管理') }}</li>
           </ul>
@@ -141,6 +148,17 @@ const searching = ref(false)
 const pendingSource = ref(null)
 
 const sources = computed(() => overview.value?.knowledge || [])
+const indexStatus = computed(() => {
+  const index = searchMeta.value?.index || overview.value?.knowledgeIndex
+  if (!index) return null
+  const fileCount = Number(index.fileCount) || 0
+  if (!fileCount) return null
+  return {
+    indexedFiles: Number(index.indexedFiles ?? index.indexedCount) || 0,
+    fileCount,
+    partial: index.partial === true
+  }
+})
 const confirmVisible = computed(() => Boolean(pendingSource.value))
 const confirmMessage = computed(() => pendingSource.value?.message || '')
 
@@ -375,6 +393,11 @@ onMounted(loadOverview)
   color: var(--text-tertiary);
   font-size: var(--font-size-xs);
   flex-shrink: 0;
+}
+
+.knowledge-badge-warn {
+  background: rgba(var(--warning-rgb), 0.14);
+  color: var(--warning-dark);
 }
 
 .knowledge-missing {

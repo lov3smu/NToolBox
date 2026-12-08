@@ -391,6 +391,10 @@ export default {
   检索中: 'Searching',
   检索: 'Search',
   '扫描 {count} 个文件': 'Scanned {count} files',
+  '索引 {indexed}/{total} 个文件': 'Indexed {indexed}/{total} files',
+  索引不完整: 'Index incomplete',
+  '首次检索会建立本地索引，文件较多时可能稍慢':
+    'The first search builds the local index; it may be slow with many files',
   '{count} 个来源路径不存在': '{count} source paths not found',
   暂无知识来源: 'No knowledge sources yet',
   '从左侧添加目录或文件，AI 就能引用这些资料': 'Add folders or files on the left and AI can reference them',

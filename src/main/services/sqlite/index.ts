@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { app } from 'electron'
 import { SqliteClient } from './client'
@@ -10,8 +11,10 @@ let generation = 0
 export function getDatabasePath() {
   const override = String(process.env.NTB_SQLITE_PATH || '').trim()
   if (override) return override
-  const base = typeof app?.getPath === 'function' ? app.getPath('userData') : process.cwd()
-  return path.join(base, 'ntoolbox.db')
+  // 无 Electron app（vitest 等）时禁止落到 cwd，避免测试读写仓库内的真实开发库
+  const base = typeof app?.getPath === 'function' ? app.getPath('userData') : os.tmpdir()
+  const fileName = typeof app?.getPath === 'function' ? 'ntoolbox.db' : `ntoolbox-test-${process.pid}.db`
+  return path.join(base, fileName)
 }
 
 function restrictDatabasePermissions(dbPath) {

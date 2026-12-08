@@ -5,6 +5,7 @@ export interface AppSelectProps {
   size?: string
   disabled?: boolean
   block?: boolean
+  invalid?: boolean
   searchable?: boolean | string
 }
 

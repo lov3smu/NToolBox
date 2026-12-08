@@ -5,6 +5,7 @@ import { log } from '../../../utils'
 import { t } from '../../i18n'
 import { getConfig } from '../../config'
 import { replaceMemoryEntries } from '../../sqlite/dbToolsRepository'
+import { getKnowledgeIndexState } from '../../sqlite/knowledgeRepository'
 import { KNOWLEDGE_FILE, MAX_ENTRIES, MEMORY_SEARCH_DEFAULT_LIMIT, MEMORY_SIMILARITY_THRESHOLD } from './constants'
 import { getGlobalMemoryDir, getProjectMemoryDir, isDirectory, pathAvailable, removeDirIfEmpty } from './paths'
 import {
@@ -24,9 +25,10 @@ import { contentSimilarity, countOccurrences, tokenize, validateContent } from '
 
 export async function getMemoryOverview(workspacePath = '') {
   await ensureMigrated()
-  const [globalEntries, knowledgeStore] = await Promise.all([
+  const [globalEntries, knowledgeStore, indexState] = await Promise.all([
     readEntryFiles(getGlobalMemoryDir()),
-    readStore(KNOWLEDGE_FILE)
+    readStore(KNOWLEDGE_FILE),
+    getKnowledgeIndexState().catch(() => null)
   ])
   const projectDir = getProjectMemoryDir(workspacePath)
   const projectEntries = projectDir ? await readEntryFiles(projectDir) : []
@@ -48,6 +50,14 @@ export async function getMemoryOverview(workspacePath = '') {
     projectDir,
     knowledge,
     knowledgeEnabled: knowledge.filter((source) => source.enabled).length,
+    knowledgeIndex: indexState
+      ? {
+          indexedCount: Number(indexState.indexedCount) || 0,
+          fileCount: Number(indexState.fileCount) || 0,
+          partial: indexState.partial === true,
+          updatedAt: Number(indexState.updatedAt) || 0
+        }
+      : null,
     autoCapture: config?.memory?.auto_capture !== false
   }
 }
