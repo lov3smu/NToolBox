@@ -80,6 +80,17 @@
               type="button"
               role="tab"
               class="chat-view-tab"
+              :class="{ active: chatTab === 'tasks' }"
+              :aria-selected="chatTab === 'tasks'"
+              :tabindex="chatTab === 'tasks' ? 0 : -1"
+              @click="switchChatTab('tasks')"
+            >
+              {{ t('任务') }}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="chat-view-tab"
               :class="{ active: chatTab === 'traces' }"
               :aria-selected="chatTab === 'traces'"
               :tabindex="chatTab === 'traces' ? 0 : -1"
@@ -174,6 +185,18 @@
             </button>
           </aside>
         </div>
+        <TaskPanel
+          v-if="chatTab === 'tasks'"
+          :conversation-id="currentSession?.id || ''"
+          :workspace="currentSession?.workspace || ''"
+          :title="currentSession?.title || ''"
+          :running="loading"
+          :messages="currentMessages"
+          :rollback-busy="rollbackBusy"
+          @open-trace="openRunTrace"
+          @retry="handleRetryRun"
+          @rollback="requestRollback"
+        />
         <RunTracePanel
           v-if="chatTab === 'traces'"
           :key="tracePanelKey"
@@ -1243,6 +1266,7 @@ import ChatApprovalCard from './components/ChatApprovalCard.vue'
 import WorkspaceHoverCard from './components/WorkspaceHoverCard.vue'
 import RunTracePanel from './components/RunTracePanel.vue'
 import MemoryPanel from './components/MemoryPanel.vue'
+import TaskPanel from './components/TaskPanel.vue'
 import CostPanel from './components/CostPanel.vue'
 import SessionRail from './SessionRail.vue'
 import MessageList from './MessageList.vue'

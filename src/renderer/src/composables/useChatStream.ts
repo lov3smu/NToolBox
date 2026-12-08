@@ -273,7 +273,7 @@ export function useChatStream({
   }
 
   function switchChatTab(tab) {
-    chatTab.value = tab === 'traces' || tab === 'memory' || tab === 'cost' ? tab : 'chat'
+    chatTab.value = ['tasks', 'traces', 'memory', 'cost'].includes(tab) ? tab : 'chat'
     if (chatTab.value !== 'chat' && contextPanelOpen.value) toggleContextPanel()
   }
 

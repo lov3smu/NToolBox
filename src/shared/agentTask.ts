@@ -1,0 +1,60 @@
+export const AGENT_TASK_STATUSES = ['draft', 'ready', 'running', 'completed', 'failed', 'cancelled']
+
+export function normalizeAgentTaskStatus(value) {
+  return AGENT_TASK_STATUSES.includes(value) ? value : 'draft'
+}
+
+function statusFromTermination(termination) {
+  if (termination === 'goal_reached') return 'completed'
+  if (termination === 'cancelled') return 'cancelled'
+  if (termination === 'timeout' || termination === 'max_steps' || termination === 'error') return 'failed'
+  return ''
+}
+
+// 任务视图只做投影：会话负责持久化，运行轨迹负责执行事实，消息负责产物。
+export function deriveAgentTask({ session = null, messages = [], running = false, trace = null, runTotal = 0 } = {}) {
+  const list = Array.isArray(messages) ? messages : []
+  const lastAssistant = [...list].reverse().find((message) => message?.role === 'assistant') || null
+  const termination = trace?.termination || ''
+  let status = 'draft'
+  if (running) status = 'running'
+  else if (statusFromTermination(termination)) status = statusFromTermination(termination)
+  else if (lastAssistant) status = 'ready'
+
+  const changedFiles = []
+  const seen = new Set()
+  for (const message of list) {
+    for (const change of Array.isArray(message?.fileChanges) ? message.fileChanges : []) {
+      const path = typeof change === 'string' ? change : String(change?.path || '')
+      if (!path || seen.has(path)) continue
+      seen.add(path)
+      changedFiles.push(typeof change === 'string' ? { path } : change)
+    }
+  }
+
+  const plan = trace?.plan && typeof trace.plan === 'object' ? trace.plan : null
+  const steps = Array.isArray(plan?.steps) ? plan.steps : []
+  const goal = String(plan?.goal || trace?.goal || trace?.summary?.goal || session?.title || '').trim()
+  const lastMessageAt = Number(lastAssistant?.createdAt) || 0
+
+  return {
+    id: String(session?.id || ''),
+    title: String(session?.title || '').trim(),
+    goal,
+    status,
+    workspace: String(session?.workspace || trace?.meta?.workspacePath || ''),
+    createdAt: Number(session?.createdAt) || 0,
+    updatedAt: Number(session?.updatedAt) || lastMessageAt || 0,
+    runTotal: Number(runTotal) || 0,
+    lastRunId: String(trace?.id || ''),
+    termination,
+    steps: steps.map((step) => ({
+      id: String(step?.id || ''),
+      title: String(step?.title || step?.description || step?.text || ''),
+      status: ['pending', 'running', 'done', 'failed', 'skipped'].includes(step?.status) ? step.status : 'pending'
+    })),
+    artifacts: changedFiles,
+    lastRun: trace || null,
+    lastAssistant
+  }
+}

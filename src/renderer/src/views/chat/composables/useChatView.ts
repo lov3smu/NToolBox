@@ -19,7 +19,7 @@ import { useChatContextPanel } from './useChatContextPanel'
 import { useChatWorkspace } from './useChatWorkspace'
 import { useChatRail } from './useChatRail'
 
-const CHAT_VIEW_TABS = ['chat', 'traces', 'cost', 'memory']
+const CHAT_VIEW_TABS = ['chat', 'tasks', 'traces', 'cost', 'memory']
 
 // Chat 视图编排：按单向依赖顺序组装会话/流/输入/侧栏/上下文面板，并注册路由、快捷键与生命周期
 export function useChatView() {
