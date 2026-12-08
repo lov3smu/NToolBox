@@ -82,6 +82,21 @@ WHERE name = 'it''s'
     expect(formatSql('select 1;select 2;')).toBe('SELECT 1;\nSELECT 2;')
   })
 
+  it('keeps unary signs attached to numbers', () => {
+    expect(formatSql('select -1, +2, a-1 from t where x = -1')).toBe(`SELECT -1,
+  +2,
+  a - 1
+FROM t
+WHERE x = -1`)
+  })
+
+  it('keeps ON DUPLICATE KEY UPDATE in one clause', () => {
+    expect(formatSql("insert into t (a,b) values (1,'x') on duplicate key update a=values(a)"))
+      .toBe(`INSERT INTO t (a, b)
+VALUES (1, 'x')
+ON DUPLICATE KEY UPDATE a = VALUES (a)`)
+  })
+
   it('is idempotent', () => {
     const once = formatSql('select a,b from t where x=1 and y=2 union all select a,b from u')
     expect(formatSql(once)).toBe(once)
