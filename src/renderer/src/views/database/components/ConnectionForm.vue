@@ -562,7 +562,7 @@ function removeJdbcDriver(index) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .dialog-conn-form {
   width: 680px;
   height: min(780px, calc(100vh - 64px));

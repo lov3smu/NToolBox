@@ -111,7 +111,7 @@ onMounted(() => {
 onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .about-overlay {
   position: fixed;
   inset: 0;

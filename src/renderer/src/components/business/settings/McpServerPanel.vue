@@ -217,7 +217,7 @@ async function copy(text, options = {}) {
 onMounted(load)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .mcp-out-panel {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 <template>
-  <div class="split-pane">
+  <div :class="$style['split-pane']">
     <component :is="viewComponent" v-if="viewComponent" />
-    <div v-else class="split-pane-empty">{{ t('该工具不支持分屏') }}</div>
+    <div v-else :class="$style['split-pane-empty']">{{ t('该工具不支持分屏') }}</div>
   </div>
 </template>
 
@@ -38,22 +38,4 @@ function resolveView(path) {
 const viewComponent = computed(() => resolveView(props.path))
 </script>
 
-<style scoped>
-.split-pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--app-bg);
-}
-
-.split-pane-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-size-sm);
-  color: var(--text-tertiary);
-}
-</style>
+<style module lang="scss" src="./SplitPane.module.scss"></style>

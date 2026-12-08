@@ -1,7 +1,7 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
-import './styles/base.css'
+import './styles/global.css'
 import './styles/main.css'
 import './styles/password.css'
 import { initTheme } from './utils/theme'

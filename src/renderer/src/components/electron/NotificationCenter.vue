@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .titlebar-notifications {
   position: relative;
   display: inline-flex;

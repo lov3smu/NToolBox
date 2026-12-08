@@ -32,14 +32,14 @@ describe('AppInput', () => {
       props: { modelValue: 'abc', clearable: true },
       attachTo: document.body
     })
-    const clear = wrapper.find('.app-input-clear')
+    const clear = wrapper.find('[aria-label="清除"]')
     expect(clear.exists()).toBe(true)
     await clear.trigger('click')
     expect(wrapper.emitted('update:modelValue')[0]).toEqual([''])
     expect(wrapper.emitted('clear')).toHaveLength(1)
 
     const empty = mount(AppInput, { props: { modelValue: '', clearable: true } })
-    expect(empty.find('.app-input-clear').exists()).toBe(false)
+    expect(empty.find('[aria-label="清除"]').exists()).toBe(false)
     empty.unmount()
   })
 

@@ -29,27 +29,35 @@ function mountSelect(props = {}) {
   })
 }
 
+function panel() {
+  return document.querySelector('[role="listbox"]')
+}
+
 function panelOptions() {
-  return [...document.querySelectorAll('.app-select-panel .app-select-option')]
+  return [...document.querySelectorAll('[role="listbox"] [role="option"]')]
+}
+
+function trigger() {
+  return wrapper.find('[aria-haspopup="listbox"]')
 }
 
 describe('AppSelect', () => {
   it('opens the teleported panel and marks the selected option', async () => {
     wrapper = mountSelect()
-    expect(document.querySelector('.app-select-panel')).toBeNull()
+    expect(panel()).toBeNull()
 
-    await wrapper.find('.app-select-trigger').trigger('click')
+    await trigger().trigger('click')
     await nextTick()
 
     const options = panelOptions()
     expect(options).toHaveLength(3)
-    expect(options[0].classList.contains('is-active')).toBe(true)
-    expect(wrapper.find('.app-select-trigger').attributes('aria-expanded')).toBe('true')
+    expect(options[0].getAttribute('aria-selected')).toBe('true')
+    expect(trigger().attributes('aria-expanded')).toBe('true')
   })
 
   it('emits update:modelValue and change when picking an enabled option', async () => {
     wrapper = mountSelect()
-    await wrapper.find('.app-select-trigger').trigger('click')
+    await trigger().trigger('click')
     await nextTick()
 
     panelOptions()[1].click()
@@ -57,12 +65,12 @@ describe('AppSelect', () => {
 
     expect(wrapper.emitted('update:modelValue')[0]).toEqual(['beta'])
     expect(wrapper.emitted('change')[0]).toEqual(['beta'])
-    expect(document.querySelector('.app-select-panel')).toBeNull()
+    expect(panel()).toBeNull()
   })
 
   it('ignores disabled options', async () => {
     wrapper = mountSelect()
-    await wrapper.find('.app-select-trigger').trigger('click')
+    await trigger().trigger('click')
     await nextTick()
 
     panelOptions()[2].click()
@@ -73,39 +81,39 @@ describe('AppSelect', () => {
 
   it('does not open while disabled', async () => {
     wrapper = mountSelect({ disabled: true })
-    await wrapper.find('.app-select-trigger').trigger('click')
-    expect(document.querySelector('.app-select-panel')).toBeNull()
+    await trigger().trigger('click')
+    expect(panel()).toBeNull()
   })
 
   it('supports keyboard open, navigation and escape', async () => {
     wrapper = mountSelect({ modelValue: 'alpha' })
-    const trigger = wrapper.find('.app-select-trigger')
+    const triggerEl = trigger()
 
-    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await triggerEl.trigger('keydown', { key: 'ArrowDown' })
     await nextTick()
-    expect(document.querySelector('.app-select-panel')).not.toBeNull()
+    expect(panel()).not.toBeNull()
 
-    await trigger.trigger('keydown', { key: 'ArrowDown' })
-    await trigger.trigger('keydown', { key: 'Enter' })
+    await triggerEl.trigger('keydown', { key: 'ArrowDown' })
+    await triggerEl.trigger('keydown', { key: 'Enter' })
     await nextTick()
     expect(wrapper.emitted('update:modelValue')[0]).toEqual(['beta'])
 
-    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await triggerEl.trigger('keydown', { key: 'ArrowDown' })
     await nextTick()
-    expect(document.querySelector('.app-select-panel')).not.toBeNull()
-    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(panel()).not.toBeNull()
+    await triggerEl.trigger('keydown', { key: 'Escape' })
     await nextTick()
-    expect(document.querySelector('.app-select-panel')).toBeNull()
+    expect(panel()).toBeNull()
   })
 
   it('closes when the window is scrolled away from the trigger', async () => {
     wrapper = mountSelect()
-    await wrapper.find('.app-select-trigger').trigger('click')
+    await trigger().trigger('click')
     await nextTick()
-    expect(document.querySelector('.app-select-panel')).not.toBeNull()
+    expect(panel()).not.toBeNull()
 
     window.dispatchEvent(new Event('resize'))
     await nextTick()
-    expect(document.querySelector('.app-select-panel')).toBeNull()
+    expect(panel()).toBeNull()
   })
 })

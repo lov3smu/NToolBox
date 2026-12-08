@@ -257,7 +257,7 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .memory-panel {
   flex: 1;
   min-height: 0;

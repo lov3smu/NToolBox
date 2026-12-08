@@ -225,7 +225,7 @@ function pretty(value) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .approval-card {
   border: 1px solid rgba(var(--warning-rgb), 0.35);
   border-radius: var(--radius-lg);

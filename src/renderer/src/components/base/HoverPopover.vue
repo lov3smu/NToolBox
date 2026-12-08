@@ -1,8 +1,7 @@
 <template>
   <span
     ref="anchorRef"
-    class="hover-popover-anchor"
-    :class="{ 'is-inline': inline }"
+    :class="[$style['hover-popover-anchor'], { [$style['is-inline']]: inline }]"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
     @focusin="onFocusIn"
@@ -14,9 +13,9 @@
         <div
           v-if="open"
           ref="cardRef"
-          class="hover-popover"
-          :class="`is-${sizeClass}`"
+          :class="[$style['hover-popover'], $style[`is-${sizeClass}`]]"
           role="tooltip"
+          data-floating-layer
           :style="cardStyle"
           @mouseenter="cancelHide"
           @mouseleave="onLeave"
@@ -212,73 +211,4 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.hover-popover-anchor {
-  display: block;
-  min-width: 0;
-}
-
-.hover-popover-anchor.is-inline {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-}
-
-.hover-popover {
-  position: fixed;
-  z-index: 1200;
-  width: max-content;
-  max-width: 320px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.hover-popover.is-xl {
-  max-width: 384px;
-  padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-sm);
-}
-
-.hover-popover.is-lg {
-  max-width: 352px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  font-size: var(--font-size-sm);
-}
-
-.hover-popover.is-sm {
-  max-width: 288px;
-  padding: 8px 10px;
-}
-
-.hover-popover.is-xs {
-  max-width: 240px;
-  padding: 6px 8px;
-}
-
-.hover-popover-enter-active,
-.hover-popover-leave-active {
-  transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
-}
-
-.hover-popover-enter-from,
-.hover-popover-leave-to {
-  opacity: 0;
-  transform: translateY(4px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hover-popover-enter-active,
-  .hover-popover-leave-active {
-    transition: none;
-  }
-}
-</style>
+<style module lang="scss" src="./HoverPopover.module.scss"></style>

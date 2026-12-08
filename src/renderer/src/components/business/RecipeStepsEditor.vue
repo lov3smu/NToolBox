@@ -144,7 +144,7 @@ function moveStep(index, delta) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .recipe-steps {
   display: flex;
   flex-direction: column;

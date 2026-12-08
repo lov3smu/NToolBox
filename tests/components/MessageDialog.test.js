@@ -20,7 +20,7 @@ function mountDialog(props = {}) {
 }
 
 function actionButtons() {
-  return [...document.querySelectorAll('.message-actions button')]
+  return [...document.querySelectorAll('[data-testid="message-actions"] button')]
 }
 
 describe('MessageDialog', () => {
@@ -28,8 +28,8 @@ describe('MessageDialog', () => {
     wrapper = mountDialog()
     await nextTick()
 
-    expect(document.querySelector('.message-title').textContent).toContain('标题')
-    expect(document.querySelector('.message-text').textContent).toContain('内容')
+    expect(document.querySelector('[data-testid="message-title"]').textContent).toContain('标题')
+    expect(document.querySelector('[data-testid="message-text"]').textContent).toContain('内容')
 
     const buttons = actionButtons()
     expect(buttons).toHaveLength(1)
@@ -58,7 +58,7 @@ describe('MessageDialog', () => {
     wrapper = mountDialog({ prompt: true, inputValue: '' })
     await nextTick()
 
-    const input = document.querySelector('input.message-input')
+    const input = document.querySelector('input[data-testid="message-input"]')
     expect(input).not.toBeNull()
     input.value = '任务名'
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -91,6 +91,6 @@ describe('MessageDialog', () => {
   it('stays hidden when visible is false', async () => {
     wrapper = mountDialog({ visible: false })
     await nextTick()
-    expect(document.querySelector('.message-dialog')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 })

@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .thumb-item {
   display: flex;
   flex-direction: column;

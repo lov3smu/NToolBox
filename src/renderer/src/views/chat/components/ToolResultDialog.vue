@@ -92,7 +92,7 @@ watch(
 )
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .tool-result-overlay {
   position: fixed;
   inset: 0;

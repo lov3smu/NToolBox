@@ -440,7 +440,7 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .page-body {
   flex: 1;
   min-height: 0;

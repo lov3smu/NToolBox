@@ -3,42 +3,40 @@
     ref="triggerRef"
     v-bind="$attrs"
     type="button"
-    class="app-color-trigger"
-    :class="[`is-${sizeClass}`, { 'is-open': open }]"
+    :class="[$style['app-color-trigger'], $style[`is-${sizeClass}`], { [$style['is-open']]: open }]"
     :style="{ '--swatch-color': currentColor }"
     :aria-label="t('选择颜色')"
     aria-haspopup="dialog"
     :aria-expanded="open"
     @click="toggle"
   >
-    <span class="app-color-swatch" aria-hidden="true" />
+    <span :class="$style['app-color-swatch']" aria-hidden="true" />
   </button>
   <Teleport to="body">
     <div
       v-if="open"
       ref="panelRef"
-      class="app-color-panel"
+      :class="$style['app-color-panel']"
       :style="panelStyle"
       role="dialog"
       :aria-label="t('选择颜色')"
       data-floating-layer
       @keydown="onPanelKeydown"
     >
-      <div v-if="fullMode" class="app-color-spectrum">
-        <div ref="svRef" class="app-color-sv" :style="{ '--hue': hue }" @pointerdown="onSvPointerDown">
-          <span class="app-color-sv-cursor" :style="{ left: `${sat * 100}%`, top: `${(1 - val) * 100}%` }" />
+      <div v-if="fullMode" :class="$style['app-color-spectrum']">
+        <div ref="svRef" :class="$style['app-color-sv']" :style="{ '--hue': hue }" @pointerdown="onSvPointerDown">
+          <span :class="$style['app-color-sv-cursor']" :style="{ left: `${sat * 100}%`, top: `${(1 - val) * 100}%` }" />
         </div>
-        <div ref="hueRef" class="app-color-hue" @pointerdown="onHuePointerDown">
-          <span class="app-color-hue-cursor" :style="{ left: `${(hue / 360) * 100}%` }" />
+        <div ref="hueRef" :class="$style['app-color-hue']" @pointerdown="onHuePointerDown">
+          <span :class="$style['app-color-hue-cursor']" :style="{ left: `${(hue / 360) * 100}%` }" />
         </div>
       </div>
-      <div v-else class="app-color-grid">
+      <div v-else :class="$style['app-color-grid']">
         <button
           v-for="color in PRESET_COLORS"
           :key="color"
           type="button"
-          class="app-color-chip"
-          :class="{ 'is-active': color === currentColor }"
+          :class="[$style['app-color-chip'], { [$style['is-active']]: color === currentColor }]"
           :style="{ '--chip-color': color }"
           :title="color"
           :aria-label="color"
@@ -46,11 +44,11 @@
           @click="pick(color)"
         />
       </div>
-      <div class="app-color-custom">
-        <span class="app-color-preview" :style="{ '--preview-color': draftColor }" aria-hidden="true" />
+      <div :class="$style['app-color-custom']">
+        <span :class="$style['app-color-preview']" :style="{ '--preview-color': draftColor }" aria-hidden="true" />
         <AppInput
           ref="hexRef"
-          class="app-color-hex"
+          :class="$style['app-color-hex']"
           :model-value="hexValue"
           size="xs"
           mono
@@ -60,7 +58,7 @@
           @keydown.enter.prevent="applyHex"
         />
       </div>
-      <div class="app-color-actions">
+      <div :class="$style['app-color-actions']">
         <AppButton size="xs" @click="closePanel()">{{ t('取消') }}</AppButton>
         <AppButton size="xs" variant="primary" :disabled="!fullMode && !hexValid" @click="applyHex">
           {{ t('确定') }}
@@ -332,166 +330,4 @@ defineExpose({
 })
 </script>
 
-<style scoped>
-.app-color-trigger {
-  --color-size: var(--control-height);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--color-size);
-  height: var(--color-size);
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: none;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.app-color-trigger:hover {
-  border-color: var(--border-strong);
-}
-
-.app-color-trigger.is-open,
-.app-color-trigger:focus-visible {
-  outline: none;
-  border-color: var(--accent-color);
-  box-shadow: var(--shadow-glow);
-}
-
-.app-color-trigger.is-xl {
-  --color-size: var(--control-height-xl);
-}
-
-.app-color-trigger.is-lg {
-  --color-size: var(--control-height-lg);
-}
-
-.app-color-trigger.is-sm {
-  --color-size: var(--control-height-sm);
-}
-
-.app-color-trigger.is-xs {
-  --color-size: var(--control-height-xs);
-}
-
-.app-color-swatch {
-  width: calc(100% - 8px);
-  height: calc(100% - 8px);
-  border-radius: calc(var(--radius-sm) - 1px);
-  background: var(--swatch-color);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
-}
-
-.app-color-panel {
-  position: fixed;
-  z-index: 1200;
-  overflow-y: auto;
-  width: 240px;
-  padding: 8px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  overscroll-behavior: contain;
-}
-
-.app-color-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-
-.app-color-spectrum {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.app-color-sv {
-  position: relative;
-  height: 140px;
-  border-radius: var(--radius-sm);
-  background-color: hsl(var(--hue, 0), 100%, 50%);
-  background-image:
-    linear-gradient(to top, #000, rgb(0 0 0 / 0)), linear-gradient(to right, #fff, rgb(255 255 255 / 0));
-  cursor: crosshair;
-  touch-action: none;
-}
-
-.app-color-sv-cursor {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
-  pointer-events: none;
-}
-
-.app-color-hue {
-  position: relative;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
-  cursor: pointer;
-  touch-action: none;
-}
-
-.app-color-hue-cursor {
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
-  pointer-events: none;
-}
-
-.app-color-chip {
-  aspect-ratio: 1;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xs);
-  background: var(--chip-color);
-  cursor: pointer;
-}
-
-.app-color-chip.is-active {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3px var(--accent-color);
-}
-
-.app-color-custom {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.app-color-preview {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xs);
-  background: var(--preview-color);
-}
-
-.app-color-hex {
-  flex: 1;
-  min-width: 0;
-}
-
-.app-color-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 10px;
-}
-</style>
+<style module lang="scss" src="./AppColorPicker.module.scss"></style>

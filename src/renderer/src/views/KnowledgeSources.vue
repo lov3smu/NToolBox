@@ -241,7 +241,7 @@ async function runSearch() {
 onMounted(loadOverview)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .knowledge-page {
   min-height: 0;
 }

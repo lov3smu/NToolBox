@@ -549,4 +549,4 @@ const {
 } = useWechatFormatter()
 </script>
 
-<style scoped src="./wechat-formatter/styles/wechat-formatter.css"></style>
+<style scoped lang="scss" src="./wechat-formatter/styles/wechat-formatter.scss"></style>

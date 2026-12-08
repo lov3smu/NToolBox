@@ -23,7 +23,7 @@ const normalizedEngine = computed(() => normalizeDatabaseEngine(props.engine))
 const markup = computed(() => ENGINE_LOGOS[normalizedEngine.value])
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .engine-logo {
   display: block;
   flex-shrink: 0;

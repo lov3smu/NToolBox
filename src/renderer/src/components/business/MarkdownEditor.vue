@@ -361,7 +361,7 @@ defineExpose({
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .markdown-editor-host {
   width: 100%;
   height: 100%;

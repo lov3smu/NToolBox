@@ -391,7 +391,7 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .page-body {
   width: 100%;
 }

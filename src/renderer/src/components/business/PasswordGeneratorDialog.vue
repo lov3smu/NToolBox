@@ -379,7 +379,7 @@ watch(
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .generator-overlay {
   position: fixed;
   inset: 0;

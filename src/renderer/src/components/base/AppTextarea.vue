@@ -4,8 +4,8 @@
     v-bind="$attrs"
     :class="[
       plain ? '' : 'app-textarea',
-      `is-${sizeClass}`,
-      { 'is-invalid': invalid, 'is-mono': mono, 'is-auto-grow': autoGrow }
+      $style[`is-${sizeClass}`],
+      { 'is-invalid': invalid, [$style['is-mono']]: mono, [$style['is-auto-grow']]: autoGrow }
     ]"
     :aria-invalid="invalid || undefined"
     :value="displayValue"
@@ -67,37 +67,4 @@ defineExpose({
 })
 </script>
 
-<style scoped>
-.app-textarea.is-xl {
-  min-height: 120px;
-  padding: 10px 12px;
-  font-size: var(--font-size-base);
-}
-
-.app-textarea.is-lg {
-  min-height: 104px;
-  padding: 9px 11px;
-  font-size: var(--font-size-base);
-}
-
-.app-textarea.is-sm {
-  min-height: 72px;
-  padding: 6px 8px;
-  font-size: var(--font-size-sm);
-}
-
-.app-textarea.is-xs {
-  min-height: 60px;
-  padding: 6px 8px;
-  font-size: var(--font-size-xs);
-}
-
-.app-textarea.is-mono {
-  font-family: var(--font-mono);
-}
-
-.app-textarea.is-auto-grow {
-  field-sizing: content;
-  resize: none;
-}
-</style>
+<style module lang="scss" src="./AppTextarea.module.scss"></style>

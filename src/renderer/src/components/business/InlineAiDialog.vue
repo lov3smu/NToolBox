@@ -208,7 +208,7 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .inline-ai-overlay {
   position: fixed;
   inset: 0;

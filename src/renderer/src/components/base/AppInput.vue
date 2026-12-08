@@ -2,10 +2,9 @@
   <span
     v-if="hasAffix"
     ref="wrapperRef"
-    class="app-input"
-    :class="[`is-${sizeClass}`, fieldClass, { 'has-prefix': showPrefix, 'has-suffix': showSuffix }]"
+    :class="[$style['app-input'], 'app-input', $style[`is-${sizeClass}`], fieldClass, { [$style['has-prefix']]: showPrefix, [$style['has-suffix']]: showSuffix }]"
   >
-    <span v-if="showPrefix" ref="prefixRef" class="app-input-affix is-prefix" aria-hidden="true">
+    <span v-if="showPrefix" ref="prefixRef" :class="[$style['app-input-affix'], $style['is-prefix']]" aria-hidden="true">
       <slot name="prefix">
         <AppIcon v-if="prefixIcon" :name="prefixIcon" :size="affixIconSize" />
       </slot>
@@ -13,7 +12,7 @@
     <input
       ref="inputRef"
       v-bind="$attrs"
-      :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
+      :class="[plain ? '' : 'input-field', $style[`is-${sizeClass}`], $style[alignClass], { 'is-invalid': invalid, [$style['is-mono']]: mono }]"
       :aria-invalid="invalid || undefined"
       :value="displayValue"
       @input="onInput"
@@ -21,11 +20,11 @@
       @compositionstart="onCompositionStart"
       @compositionend="onCompositionEnd"
     />
-    <span v-if="showSuffix" ref="suffixRef" class="app-input-affix is-suffix">
+    <span v-if="showSuffix" ref="suffixRef" :class="[$style['app-input-affix'], $style['is-suffix']]">
       <button
         v-if="showClear"
         type="button"
-        class="app-input-clear"
+        :class="$style['app-input-clear']"
         tabindex="-1"
         :title="t('清除')"
         :aria-label="t('清除')"
@@ -43,7 +42,7 @@
     v-else
     ref="inputRef"
     v-bind="$attrs"
-    :class="[plain ? '' : 'input-field', `is-${sizeClass}`, alignClass, { 'is-invalid': invalid, 'is-mono': mono }]"
+    :class="[plain ? '' : 'input-field', $style[`is-${sizeClass}`], $style[alignClass], { 'is-invalid': invalid, [$style['is-mono']]: mono }]"
     :aria-invalid="invalid || undefined"
     :value="displayValue"
     @input="onInput"
@@ -168,128 +167,4 @@ defineExpose({
 })
 </script>
 
-<style scoped>
-.app-input {
-  --app-input-pad-x: 10px;
-  --app-input-affix-size: 16px;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-}
-
-.app-input > input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.app-input.is-xl {
-  --app-input-pad-x: 12px;
-  --app-input-affix-size: 20px;
-}
-
-.app-input.is-lg {
-  --app-input-pad-x: 11px;
-  --app-input-affix-size: 20px;
-}
-
-.app-input.is-sm {
-  --app-input-pad-x: 8px;
-  --app-input-affix-size: 16px;
-}
-
-.app-input.is-xs {
-  --app-input-pad-x: 7px;
-  --app-input-affix-size: 14px;
-}
-
-.app-input.has-prefix > input {
-  padding-left: calc(var(--app-input-pad-x) + var(--app-input-prefix-size, var(--app-input-affix-size)) + 4px);
-}
-
-.app-input.has-suffix > input {
-  padding-right: calc(var(--app-input-pad-x) + var(--app-input-suffix-size, var(--app-input-affix-size)) + 4px);
-}
-
-.app-input-affix {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  color: var(--text-tertiary);
-}
-
-.app-input-affix.is-prefix {
-  left: var(--app-input-pad-x);
-  pointer-events: none;
-}
-
-.app-input-affix.is-suffix {
-  right: var(--app-input-pad-x);
-}
-
-.app-input-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.app-input-clear:hover {
-  color: var(--text-primary);
-  background: var(--surface-hover);
-}
-
-.app-input-clear:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.35);
-}
-
-.input-field.is-xl {
-  height: var(--control-height-xl);
-  padding: 0 12px;
-  font-size: var(--font-size-base);
-}
-
-.input-field.is-lg {
-  height: var(--control-height-lg);
-  padding: 0 11px;
-  font-size: var(--font-size-base);
-}
-
-.input-field.is-sm {
-  height: var(--control-height-sm);
-  padding: 0 8px;
-  font-size: var(--font-size-sm);
-}
-
-.input-field.is-xs {
-  height: var(--control-height-xs);
-  padding: 0 7px;
-  font-size: var(--font-size-xs);
-}
-
-.input-field.is-mono {
-  font-family: var(--font-mono);
-}
-
-.input-field.is-center {
-  text-align: center;
-}
-
-.input-field.is-right {
-  text-align: right;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-input-clear {
-    transition: none;
-  }
-}
-</style>
+<style module lang="scss" src="./AppInput.module.scss"></style>

@@ -244,7 +244,7 @@ const {
 } = useJsonParser()
 </script>
 
-<style scoped src="./json-parser/styles/json-parser.css"></style>
+<style scoped lang="scss" src="./json-parser/styles/json-parser.scss"></style>
 
 <style>
 .json-editor .hl-key {

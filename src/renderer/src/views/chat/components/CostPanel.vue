@@ -232,7 +232,7 @@ watch(range, load)
 onMounted(load)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .cost-panel {
   flex: 1;
   min-height: 0;

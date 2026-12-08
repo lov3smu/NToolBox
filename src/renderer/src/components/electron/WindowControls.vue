@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .window-controls {
   display: flex;
   align-items: center;

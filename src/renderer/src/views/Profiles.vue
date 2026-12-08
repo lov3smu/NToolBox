@@ -554,7 +554,7 @@ function goPasswordManager() {
 onMounted(reload)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .profiles-page {
   flex: 1;
   min-height: 0;

@@ -355,7 +355,7 @@ onMounted(() => document.addEventListener('keydown', onDocumentKeyDown))
 onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .plugin-dialog-overlay {
   position: fixed;
   inset: 0;

@@ -255,7 +255,7 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 /* 图片灯箱固定使用深色方案，与主题无关 */
 .image-preview-overlay {
   --preview-scrim: rgba(8, 9, 12, 0.78);

@@ -1,32 +1,11 @@
-/* ---------- 基础重置 ---------- */
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html {
-  background: var(--app-bg);
-}
-
-html,
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  color: var(--text-primary);
-  position: relative;
-}
-
-html[data-font-family='serif'] body {
-  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', SimSun, serif;
-}
-
-body {
-  background: transparent;
-}
+/* ============================================================
+   NToolBox · 全局层 / Elements
+   应用背景、内容宽度与装饰层；元素默认样式来自 reset.css
+   ============================================================ */
 
 #app {
-  background: var(--app-bg);
   position: relative;
+  background: var(--app-bg);
 }
 
 /* 内容宽度：标准模式在超宽窗口下居中收敛，宽模式铺满 */

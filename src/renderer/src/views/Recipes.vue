@@ -464,7 +464,7 @@ onMounted(async () => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .recipe-page {
   flex: 1;
   min-height: 0;

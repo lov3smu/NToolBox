@@ -341,4 +341,4 @@ const { togglePause } = useClipboardSettings({ paused })
 const { sendMenu, sendResource, entryResource, snippetResource, openSendMenu, onSendDone } = useClipboardSend()
 </script>
 
-<style scoped src="./clipboard/styles/clipboard.css"></style>
+<style scoped lang="scss" src="./clipboard/styles/clipboard.scss"></style>
