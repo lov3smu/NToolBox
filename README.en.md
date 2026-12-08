@@ -266,6 +266,12 @@ npm run build:mac     # build macOS (x64)
 npm run build:jdbc    # rebuild the JDBC bridge (target Java 8)
 ```
 
+### Constants
+
+- App-wide constants (identity, update interval, config enums/ranges) live in `src/shared/constants/app.ts`.
+- Renderer UI sizes, icon sizes and `normalizeComponentSize` live in `src/renderer/src/constants/`.
+- Domain constants stay beside their domain module and normalizers; do not create a giant constants barrel.
+
 ### Project Structure
 
 ```
@@ -274,6 +280,7 @@ NToolBox/
 ├── scripts/                # e2e smoke and JDBC bridge build scripts
 ├── src/
 │   ├── shared/             # contracts shared by main and renderer
+│   │   ├── constants/app.ts    # app identity, update interval, config enums/ranges
 │   │   ├── ipc.ts          # IPC channels and method definitions
 │   │   ├── navTools.ts     # navigation registry (sidebar / menu / tray / search)
 │   │   ├── databaseEngines.ts  # database engines and capability matrix
@@ -300,6 +307,7 @@ NToolBox/
 │   ├── preload/            # preload scripts (bridge generated from shared/ipc.ts)
 │   └── renderer/src/
 │       ├── views/          # page components (<domain>/index.vue; database/, settings/ split by domain)
+│       ├── constants/      # UI size/icon constants and normalizeComponentSize
 │       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
