@@ -1,5 +1,5 @@
 <template>
-  <div class="empty-state" :class="[$style[`is-${sizeClass}`], { [$style['is-bordered']]: bordered }]">
+  <div class="empty-state" :class="[$style[styleKey('is', sizeClass)], { [$style.isBordered]: bordered }]">
     <span v-if="icon" class="empty-state-icon">
       <AppIcon :name="icon" :stroke-width="1.6" />
     </span>
@@ -12,6 +12,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { EmptyStateProps } from './types'
 import { computed } from 'vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'

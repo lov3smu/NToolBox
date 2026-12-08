@@ -1,7 +1,7 @@
 <template>
   <span
     ref="anchorRef"
-    :class="[$style['hover-popover-anchor'], { [$style['is-inline']]: inline }]"
+    :class="[$style.hoverPopoverAnchor, { [$style.isInline]: inline }]"
     @mouseenter="onEnter"
     @mouseleave="onLeave"
     @focusin="onFocusIn"
@@ -13,7 +13,7 @@
         <div
           v-if="open"
           ref="cardRef"
-          :class="[$style['hover-popover'], $style[`is-${sizeClass}`]]"
+          :class="[$style.hoverPopover, $style[styleKey('is', sizeClass)]]"
           role="tooltip"
           data-floating-layer
           :style="cardStyle"
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { HoverPopoverProps } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 

@@ -22,7 +22,7 @@
   box-shadow: 0 4px 20px rgba(var(--success-rgb), 0.35);
 }
 
-.toast.is-xl {
+.toast.isXl {
   --toast-pad-y: 14px;
   --toast-pad-x: 28px;
   --toast-font: var(--font-size-md);
@@ -30,20 +30,20 @@
   --toast-spinner-size: var(--spinner-md);
 }
 
-.toast.is-lg {
+.toast.isLg {
   --toast-pad-y: 13px;
   --toast-pad-x: 26px;
   --toast-icon-font: var(--font-size-lg);
 }
 
-.toast.is-sm {
+.toast.isSm {
   --toast-pad-y: 10px;
   --toast-pad-x: 18px;
   --toast-font: var(--font-size-sm);
   --toast-icon-font: var(--font-size-base);
 }
 
-.toast.is-xs {
+.toast.isXs {
   --toast-pad-y: 8px;
   --toast-pad-x: 14px;
   --toast-font: var(--font-size-xs);
@@ -71,7 +71,7 @@
   box-shadow: 0 4px 20px rgba(var(--neutral-rgb), 0.35);
 }
 
-.toast-spinner {
+.toastSpinner {
   width: var(--toast-spinner-size);
   height: var(--toast-spinner-size);
   flex-shrink: 0;
@@ -87,11 +87,11 @@
   }
 }
 
-.toast-icon {
+.toastIcon {
   font-size: var(--toast-icon-font);
 }
 
-.toast-message {
+.toastMessage {
   font-weight: 500;
 }
 

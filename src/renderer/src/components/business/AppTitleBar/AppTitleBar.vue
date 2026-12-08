@@ -1,22 +1,22 @@
 <template>
-  <header :class="[$style['app-titlebar'], $style[`platform-${platform}`]]" @dblclick="onTitlebarDoubleClick">
-    <div :class="[$style['titlebar-nav'], $style['no-drag']]" role="group" :aria-label="t('导航')">
+  <header :class="[$style.appTitlebar, $style[styleKey('platform', platform)]]" @dblclick="onTitlebarDoubleClick">
+    <div :class="[$style.titlebarNav, $style.noDrag]" role="group" :aria-label="t('导航')">
       <button
         type="button"
-        :class="$style['titlebar-tool']"
+        :class="$style.titlebarTool"
         :title="collapsed ? t('展开侧边栏') : t('收起侧边栏')"
         :aria-label="collapsed ? t('展开侧边栏') : t('收起侧边栏')"
         @click="toggleSidebar"
       >
         <AppIcon
           name="panel-left"
-          :class="[$style['titlebar-collapse-icon'], { [$style.collapsed]: collapsed }]"
+          :class="[$style.titlebarCollapseIcon, { [$style.collapsed]: collapsed }]"
           :stroke-width="2.2"
         />
       </button>
       <button
         type="button"
-        :class="$style['titlebar-tool']"
+        :class="$style.titlebarTool"
         :title="t('返回上一页')"
         :aria-label="t('返回上一页')"
         :disabled="!canGoBack"
@@ -26,7 +26,7 @@
       </button>
       <button
         type="button"
-        :class="$style['titlebar-tool']"
+        :class="$style.titlebarTool"
         :title="t('前进下一页')"
         :aria-label="t('前进下一页')"
         :disabled="!canGoForward"
@@ -36,13 +36,13 @@
       </button>
     </div>
 
-    <span :class="$style['titlebar-divider']" aria-hidden="true" />
+    <span :class="$style.titlebarDivider" aria-hidden="true" />
 
-    <div ref="menuRootRef" :class="[$style['titlebar-menus'], $style['no-drag']]" role="menubar">
-      <div v-for="menu in menus" :key="menu.key" :class="$style['menu-entry']" @mouseenter="onMenuHover(menu.key)">
+    <div ref="menuRootRef" :class="[$style.titlebarMenus, $style.noDrag]" role="menubar">
+      <div v-for="menu in menus" :key="menu.key" :class="$style.menuEntry" @mouseenter="onMenuHover(menu.key)">
         <button
           type="button"
-          :class="[$style['menu-trigger'], { [$style.open]: openMenu === menu.key }]"
+          :class="[$style.menuTrigger, { [$style.open]: openMenu === menu.key }]"
           :aria-expanded="openMenu === menu.key"
           aria-haspopup="menu"
           @click="toggleMenu(menu.key)"
@@ -51,19 +51,19 @@
         </button>
 
         <Transition name="menu-pop">
-          <div v-if="openMenu === menu.key" v-clamp-viewport :class="$style['menu-popup']" role="menu">
+          <div v-if="openMenu === menu.key" v-clamp-viewport :class="$style.menuPopup" role="menu">
             <template v-for="(item, index) in menu.items" :key="index">
-              <div v-if="item.type === 'separator'" :class="$style['menu-separator']" role="separator" />
+              <div v-if="item.type === 'separator'" :class="$style.menuSeparator" role="separator" />
               <button
                 v-else
                 type="button"
-                :class="[$style['menu-option'], { [$style.active]: activeMenuIndex === index }]"
+                :class="[$style.menuOption, { [$style.active]: activeMenuIndex === index }]"
                 role="menuitem"
                 @mouseenter="activeMenuIndex = index"
                 @click="selectItem(item)"
               >
-                <span :class="$style['menu-option-label']">{{ item.label }}</span>
-                <span v-if="item.shortcut" :class="$style['menu-option-shortcut']">{{ item.shortcut }}</span>
+                <span :class="$style.menuOptionLabel">{{ item.label }}</span>
+                <span v-if="item.shortcut" :class="$style.menuOptionShortcut">{{ item.shortcut }}</span>
               </button>
             </template>
           </div>
@@ -71,16 +71,16 @@
       </div>
     </div>
 
-    <span :class="$style['titlebar-spacer']" aria-hidden="true" />
+    <span :class="$style.titlebarSpacer" aria-hidden="true" />
 
     <button
       v-if="attention"
       type="button"
-      :class="[$style['attention-pill'], $style['no-drag'], $style[attention.tone]]"
+      :class="[$style.attentionPill, $style.noDrag, $style[attention.tone]]"
       :title="attention.label"
       @click="gotoChat"
     >
-      <span :class="[$style['attention-dot'], { [$style.spin]: attention.tone === 'running' }]" aria-hidden="true" />
+      <span :class="[$style.attentionDot, { [$style.spin]: attention.tone === 'running' }]" aria-hidden="true" />
       {{ attention.text }}
     </button>
 
@@ -98,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule } from 'vue'
 import { useRouter } from 'vue-router'
@@ -215,7 +216,7 @@ function onDocumentPointerDown(event) {
 
 function onTitlebarDoubleClick(event) {
   if (isFullscreen.value) return
-  if (event.target.closest(`button, .${css['menu-entry']}`)) return
+  if (event.target.closest(`button, .${css.menuEntry}`)) return
   windowToggleMaximize()
 }
 
@@ -233,7 +234,7 @@ function onDocumentKeyDown(event) {
     return
   }
 
-  if (event.key === 'Enter' && activeMenuIndex.value >= 0 && !event.target.closest?.(`.${css['menu-option']}`)) {
+  if (event.key === 'Enter' && activeMenuIndex.value >= 0 && !event.target.closest?.(`.${css.menuOption}`)) {
     const menu = menus.value.find((entry) => entry.key === openMenu.value)
     const item = menu?.items[activeMenuIndex.value]
     if (item && item.type !== 'separator') {
@@ -260,8 +261,8 @@ function moveActive(delta) {
 
 function scrollActiveMenuIntoView() {
   nextTick(() => {
-    const container = menuRootRef.value?.querySelector(`.${css['menu-popup']}`)
-    const active = container?.querySelector(`.${css['menu-option']}.${css.active}`)
+    const container = menuRootRef.value?.querySelector(`.${css.menuPopup}`)
+    const active = container?.querySelector(`.${css.menuOption}.${css.active}`)
     if (!container || !active) return
 
     const containerRect = container.getBoundingClientRect()

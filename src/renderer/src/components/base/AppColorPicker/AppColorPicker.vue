@@ -3,45 +3,40 @@
     ref="triggerRef"
     v-bind="$attrs"
     type="button"
-    :class="[
-      $style['app-color-trigger'],
-      'app-color-trigger',
-      $style[`is-${sizeClass}`],
-      { [$style['is-open']]: open }
-    ]"
+    :class="[$style.appColorTrigger, 'app-color-trigger', $style[styleKey('is', sizeClass)], { [$style.isOpen]: open }]"
     :style="{ '--swatch-color': currentColor }"
     :aria-label="t('选择颜色')"
     aria-haspopup="dialog"
     :aria-expanded="open"
     @click="toggle"
   >
-    <span :class="$style['app-color-swatch']" aria-hidden="true" />
+    <span :class="$style.appColorSwatch" aria-hidden="true" />
   </button>
   <Teleport to="body">
     <div
       v-if="open"
       ref="panelRef"
-      :class="$style['app-color-panel']"
+      :class="$style.appColorPanel"
       :style="panelStyle"
       role="dialog"
       :aria-label="t('选择颜色')"
       data-floating-layer
       @keydown="onPanelKeydown"
     >
-      <div v-if="fullMode" :class="$style['app-color-spectrum']">
-        <div ref="svRef" :class="$style['app-color-sv']" :style="{ '--hue': hue }" @pointerdown="onSvPointerDown">
-          <span :class="$style['app-color-sv-cursor']" :style="{ left: `${sat * 100}%`, top: `${(1 - val) * 100}%` }" />
+      <div v-if="fullMode" :class="$style.appColorSpectrum">
+        <div ref="svRef" :class="$style.appColorSv" :style="{ '--hue': hue }" @pointerdown="onSvPointerDown">
+          <span :class="$style.appColorSvCursor" :style="{ left: `${sat * 100}%`, top: `${(1 - val) * 100}%` }" />
         </div>
-        <div ref="hueRef" :class="$style['app-color-hue']" @pointerdown="onHuePointerDown">
-          <span :class="$style['app-color-hue-cursor']" :style="{ left: `${(hue / 360) * 100}%` }" />
+        <div ref="hueRef" :class="$style.appColorHue" @pointerdown="onHuePointerDown">
+          <span :class="$style.appColorHueCursor" :style="{ left: `${(hue / 360) * 100}%` }" />
         </div>
       </div>
-      <div v-else :class="$style['app-color-grid']">
+      <div v-else :class="$style.appColorGrid">
         <button
           v-for="color in PRESET_COLORS"
           :key="color"
           type="button"
-          :class="[$style['app-color-chip'], { [$style['is-active']]: color === currentColor }]"
+          :class="[$style.appColorChip, { [$style.isActive]: color === currentColor }]"
           :style="{ '--chip-color': color }"
           :title="color"
           :aria-label="color"
@@ -49,11 +44,11 @@
           @click="pick(color)"
         />
       </div>
-      <div :class="$style['app-color-custom']">
-        <span :class="$style['app-color-preview']" :style="{ '--preview-color': draftColor }" aria-hidden="true" />
+      <div :class="$style.appColorCustom">
+        <span :class="$style.appColorPreview" :style="{ '--preview-color': draftColor }" aria-hidden="true" />
         <AppInput
           ref="hexRef"
-          :class="$style['app-color-hex']"
+          :class="$style.appColorHex"
           :model-value="hexValue"
           size="xs"
           mono
@@ -63,7 +58,7 @@
           @keydown.enter.prevent="applyHex"
         />
       </div>
-      <div :class="$style['app-color-actions']">
+      <div :class="$style.appColorActions">
         <AppButton size="xs" @click="closePanel()">{{ t('取消') }}</AppButton>
         <AppButton size="xs" variant="primary" :disabled="!fullMode && !hexValid" @click="applyHex">
           {{ t('确定') }}
@@ -74,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { AppColorPickerProps, AppColorPickerEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'

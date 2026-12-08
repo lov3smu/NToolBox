@@ -1,42 +1,38 @@
 <template>
   <div
     ref="shellRef"
-    :class="[
-      $style['app-shell'],
-      'app-shell',
-      { [$style.collapsed]: collapsed, [$style['is-resizing']]: sidebarResizing }
-    ]"
+    :class="[$style.appShell, 'app-shell', { [$style.collapsed]: collapsed, [$style.isResizing]: sidebarResizing }]"
     :style="sidebarStyle"
   >
     <AppTitleBar />
 
-    <div :class="$style['app-body']">
-      <aside :class="$style['app-sidebar']">
-        <div :class="$style['sidebar-brand']">
-          <img :src="iconUrl" alt="NToolBox" :class="$style['sidebar-brand-logo']" />
-          <span :class="$style['sidebar-brand-name']">NToolBox</span>
+    <div :class="$style.appBody">
+      <aside :class="$style.appSidebar">
+        <div :class="$style.sidebarBrand">
+          <img :src="iconUrl" alt="NToolBox" :class="$style.sidebarBrandLogo" />
+          <span :class="$style.sidebarBrandName">NToolBox</span>
         </div>
 
-        <nav :class="$style['nav-scroll']">
-          <div v-for="section in sections" :key="section.title" :class="$style['nav-section']">
-            <div :class="$style['nav-section-title']">
+        <nav :class="$style.navScroll">
+          <div v-for="section in sections" :key="section.title" :class="$style.navSection">
+            <div :class="$style.navSectionTitle">
               {{ section.title }}
             </div>
-            <div v-for="tool in section.tools" :key="tool.path" :class="$style['nav-row']">
+            <div v-for="tool in section.tools" :key="tool.path" :class="$style.navRow">
               <button
                 type="button"
-                :class="[$style['nav-item'], navItemClass(tool)]"
+                :class="[$style.navItem, navItemClass(tool)]"
                 :title="toolTitle(tool)"
                 @click="navigate(tool)"
                 @dragover="onToolDragOver($event, tool)"
                 @dragleave="onToolDragLeave(tool)"
                 @drop="onToolDrop($event, tool)"
               >
-                <span :class="$style['nav-icon']" v-html="tool.icon" />
-                <span :class="$style['nav-label']">{{ t(tool.name) }}</span>
+                <span :class="$style.navIcon" v-html="tool.icon" />
+                <span :class="$style.navLabel">{{ t(tool.name) }}</span>
                 <span
                   v-if="navBadge(tool)"
-                  :class="[$style['nav-badge'], $style[navBadge(tool).tone]]"
+                  :class="[$style.navBadge, $style[navBadge(tool).tone]]"
                   :title="navBadge(tool).label"
                   :aria-label="navBadge(tool).label"
                 >
@@ -46,7 +42,7 @@
               <button
                 v-if="canPin(tool)"
                 type="button"
-                :class="[$style['nav-pin'], { [$style['is-pinned']]: isPinned(tool) }]"
+                :class="[$style.navPin, { [$style.isPinned]: isPinned(tool) }]"
                 :title="isPinned(tool) ? t('取消置顶') : t('置顶')"
                 :aria-label="isPinned(tool) ? t('取消置顶') : t('置顶')"
                 :aria-pressed="isPinned(tool)"
@@ -58,24 +54,24 @@
           </div>
         </nav>
 
-        <div :class="$style['sidebar-footer']">
+        <div :class="$style.sidebarFooter">
           <button
             v-for="tool in footerTools"
             :key="tool.path"
             type="button"
-            :class="[$style['nav-item'], navItemClass(tool)]"
+            :class="[$style.navItem, navItemClass(tool)]"
             :title="t(tool.name)"
             @click="navigate(tool)"
             @dragover="onToolDragOver($event, tool)"
             @dragleave="onToolDragLeave(tool)"
             @drop="onToolDrop($event, tool)"
           >
-            <span :class="$style['nav-icon']" v-html="tool.icon" />
-            <span :class="$style['nav-label']">{{ t(tool.name) }}</span>
+            <span :class="$style.navIcon" v-html="tool.icon" />
+            <span :class="$style.navLabel">{{ t(tool.name) }}</span>
           </button>
-          <button type="button" :class="$style['nav-item']" :title="t('设置')" @click="openSettings">
-            <span :class="$style['nav-icon']" v-html="settingsTool?.icon" />
-            <span :class="$style['nav-label']">{{ t('设置') }}</span>
+          <button type="button" :class="$style.navItem" :title="t('设置')" @click="openSettings">
+            <span :class="$style.navIcon" v-html="settingsTool?.icon" />
+            <span :class="$style.navLabel">{{ t('设置') }}</span>
           </button>
         </div>
       </aside>
@@ -88,7 +84,7 @@
         @keydown="onSidebarKeydown"
       />
 
-      <div :class="[$style['shell-main'], 'shell-main']">
+      <div :class="[$style.shellMain, 'shell-main']">
         <slot />
       </div>
     </div>
@@ -238,8 +234,8 @@ function canDropOn(tool) {
 function navItemClass(tool) {
   return {
     [css.active]: isActive(tool),
-    [css['can-drop']]: canDropOn(tool),
-    [css['drop-hover']]: dropTargetPath.value === tool.path
+    [css.canDrop]: canDropOn(tool),
+    [css.dropHover]: dropTargetPath.value === tool.path
   }
 }
 

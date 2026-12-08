@@ -1,9 +1,9 @@
-.split-picker {
+.splitPicker {
   display: inline-flex;
   flex-shrink: 0;
 }
 
-.split-trigger {
+.splitTrigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -19,71 +19,71 @@
   transition: var(--transition-fast);
 }
 
-.split-trigger:hover {
+.splitTrigger:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
 
-.split-trigger:focus-visible {
+.splitTrigger:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
 
-.split-trigger.is-active {
+.splitTrigger.isActive {
   border-color: var(--accent-color);
   background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent-color);
 }
 
-.split-trigger svg {
+.splitTrigger svg {
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
 }
 
-.split-picker.is-xl .split-trigger {
+.splitPicker.isXl .splitTrigger {
   height: var(--control-height-xl);
   padding: 0 14px;
   font-size: var(--font-size-base);
 }
 
-.split-picker.is-xl .split-trigger svg {
+.splitPicker.isXl .splitTrigger svg {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
 
-.split-picker.is-lg .split-trigger {
+.splitPicker.isLg .splitTrigger {
   height: var(--control-height-lg);
   padding: 0 12px;
   font-size: var(--font-size-base);
 }
 
-.split-picker.is-lg .split-trigger svg {
+.splitPicker.isLg .splitTrigger svg {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
 
-.split-picker.is-sm .split-trigger {
+.splitPicker.isSm .splitTrigger {
   height: var(--control-height-sm);
   padding: 0 9px;
 }
 
-.split-picker.is-xs .split-trigger {
+.splitPicker.isXs .splitTrigger {
   height: var(--control-height-xs);
   padding: 0 8px;
   font-size: var(--font-size-xs);
 }
 
-.split-picker.is-xs .split-trigger svg {
+.splitPicker.isXs .splitTrigger svg {
   width: var(--icon-size-2xs);
   height: var(--icon-size-2xs);
 }
 
-.split-picker.is-xs .split-menu-item {
+.splitPicker.isXs .splitMenuItem {
   padding: 4px 6px;
   font-size: var(--font-size-xs);
 }
 
-.split-menu {
+.splitMenu {
   position: fixed;
   z-index: 1200;
   width: 248px;
@@ -96,7 +96,7 @@
   overflow: hidden;
 }
 
-.split-menu-title {
+.splitMenuTitle {
   padding: 8px 12px 6px;
   font-size: var(--font-size-xs);
   font-weight: 600;
@@ -104,7 +104,7 @@
   letter-spacing: 0.4px;
 }
 
-.split-menu-list {
+.splitMenuList {
   flex: 1;
   min-height: 0;
   max-height: 320px;
@@ -112,13 +112,13 @@
   padding: 0 6px 6px;
 }
 
-.split-menu-group {
+.splitMenuGroup {
   padding: 6px 6px 2px;
   font-size: var(--font-size-xs);
   color: var(--text-tertiary);
 }
 
-.split-menu-item {
+.splitMenuItem {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -135,15 +135,15 @@
   transition: var(--transition-fast);
 }
 
-.split-menu-item:hover {
+.splitMenuItem:hover {
   background: var(--surface-hover);
 }
 
-.split-menu-item.is-current {
+.splitMenuItem.isCurrent {
   color: var(--accent-color);
 }
 
-.split-menu-icon {
+.splitMenuIcon {
   display: inline-flex;
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
@@ -151,16 +151,16 @@
   color: var(--text-tertiary);
 }
 
-.split-menu-item.is-current .split-menu-icon {
+.splitMenuItem.isCurrent .splitMenuIcon {
   color: var(--accent-color);
 }
 
-.split-menu-icon svg {
+.splitMenuIcon svg {
   width: 100%;
   height: 100%;
 }
 
-.split-menu-label {
+.splitMenuLabel {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -168,13 +168,13 @@
   white-space: nowrap;
 }
 
-.split-menu-check {
+.splitMenuCheck {
   width: var(--icon-size-xs);
   height: var(--icon-size-xs);
   flex-shrink: 0;
 }
 
-.split-menu-close {
+.splitMenuClose {
   padding: 8px 12px;
   border: none;
   border-top: 1px solid var(--border-color);
@@ -187,7 +187,7 @@
   transition: var(--transition-fast);
 }
 
-.split-menu-close:hover {
+.splitMenuClose:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }

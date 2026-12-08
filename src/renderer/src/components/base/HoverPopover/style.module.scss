@@ -1,15 +1,15 @@
-.hover-popover-anchor {
+.hoverPopoverAnchor {
   display: block;
   min-width: 0;
 }
 
-.hover-popover-anchor.is-inline {
+.hoverPopoverAnchor.isInline {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
 }
 
-.hover-popover {
+.hoverPopover {
   position: fixed;
   z-index: 1200;
   width: max-content;
@@ -23,26 +23,26 @@
   color: var(--text-secondary);
 }
 
-.hover-popover.is-xl {
+.hoverPopover.isXl {
   max-width: 384px;
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   font-size: var(--font-size-sm);
 }
 
-.hover-popover.is-lg {
+.hoverPopover.isLg {
   max-width: 352px;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
   font-size: var(--font-size-sm);
 }
 
-.hover-popover.is-sm {
+.hoverPopover.isSm {
   max-width: 288px;
   padding: 8px 10px;
 }
 
-.hover-popover.is-xs {
+.hoverPopover.isXs {
   max-width: 240px;
   padding: 6px 8px;
 }

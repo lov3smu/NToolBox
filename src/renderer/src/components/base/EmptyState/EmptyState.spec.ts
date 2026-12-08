@@ -27,16 +27,20 @@ describe('empty state component', () => {
     expect(COMPONENT_SOURCE).toContain("const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']")
     expect(COMPONENT_SOURCE).toMatch(/size:\s*'md'/)
     expect(COMPONENT_SOURCE).toContain('src="./style.module.scss"')
-    expect(COMPONENT_SOURCE).toContain('`is-${sizeClass}`')
+    expect(COMPONENT_SOURCE).toContain("styleKey('is', sizeClass)")
   })
 
   it('scales padding and icon size through design tokens', () => {
     for (const size of ['xl', 'lg', 'sm', 'xs']) {
-      const rule = MODULE_SOURCE.match(new RegExp(`:global\\(\\.empty-state\\)\\.is-${size} \\{[^}]*\\}`))
+      const rule = MODULE_SOURCE.match(
+        new RegExp(`:global\\(\\.empty-state\\)\\.is${size[0].toUpperCase()}${size.slice(1)} \\{[^}]*\\}`)
+      )
       expect(rule, size).toBeTruthy()
       expect(rule[0]).toContain('padding:')
       const iconRule = MODULE_SOURCE.match(
-        new RegExp(`:global\\(\\.empty-state\\)\\.is-${size} :global\\(\\.empty-state-icon\\) \\{[^}]*\\}`)
+        new RegExp(
+          `:global\\(\\.empty-state\\)\\.is${size[0].toUpperCase()}${size.slice(1)} :global\\(\\.empty-state-icon\\) \\{[^}]*\\}`
+        )
       )
       expect(iconRule, `icon ${size}`).toBeTruthy()
       expect(iconRule[0]).toContain('width:')

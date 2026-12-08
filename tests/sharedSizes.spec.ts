@@ -27,7 +27,7 @@ const COMPONENTS = [
   'src/renderer/src/components/business/FileExplorer/components/FilePropertiesDialog/FilePropertiesDialog.vue'
 ]
 
-const SIZE_RULE = /\.is-(xl|lg|sm|xs)\b/g
+const SIZE_RULE = /\.is-?(Xl|Lg|Sm|Xs)\b/gi
 
 // 样式可内联或抽到外部文件（<style scoped src="...">），两种形式都要检查到
 function readStyle(file) {
@@ -49,7 +49,7 @@ describe('shared component sizes', () => {
 
   it.each(COMPONENTS)('%s styles every non-default size via tokens', (file) => {
     const style = readStyle(file)
-    const sizes = [...style.matchAll(SIZE_RULE)].map((match) => match[1])
+    const sizes = [...style.matchAll(SIZE_RULE)].map((match) => match[1].toLowerCase())
     expect(new Set(sizes)).toEqual(new Set(['xl', 'lg', 'sm', 'xs']))
     expect(style).toMatch(/var\(--(control-height|font-size|icon-size)/)
   })

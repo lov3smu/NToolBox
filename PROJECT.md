@@ -105,7 +105,7 @@ tests/                    # 跨模块集成测试与 fixtures
 | 归一化函数  | normalizeXxx                    | `normalizeImageHostSettings`                   |
 | IPC 通道    | 小写冒号域分隔                  | `db:query`（见 `shared/ipc.ts`）               |
 | i18n 文案键 | 中文原文整句（占位符 `{name}`） | `t('备份完成')`、`t('{name} 已备份到 {file}')` |
-| CSS 类      | kebab-case，页面级加命名空间    | `.ihs-field`、`.setting-row`                   |
+| CSS 类      | 全局类 kebab-case；CSS Module camelCase | `.ihs-field`、`.setting-row` / `styles.titleBar` |
 | 设计 token  | `--域-名称`                     | `--accent-color`、`--surface-muted`            |
 | 测试文件    | 被测域名.spec.ts                | `ipcContract.spec.ts`、`config.spec.ts`        |
 
@@ -150,7 +150,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 全局层只放跨页面、与组件无关的规则；颜色必须走 CSS 变量，不写死浅色/深色
 - 工具层变量与 mixin 由 Vite `additionalData` 自动注入，组件 SCSS 无需手动 `@use`
-- 隔离层模板通过 `$style['kebab-class']` 绑定；需要被全局布局或页面组合命中的根类（`app-shell`、`shell-main`、`page-layout`、`app-input`、`app-select`、`app-color-trigger`、`split-handle`、`empty-state`）同时保留稳定原始类
+- 隔离层模板通过 `$style.camelClass` 绑定；需要被全局布局或页面组合命中的根类（`app-shell`、`shell-main`、`page-layout`、`app-input`、`app-select`、`app-color-trigger`、`split-handle`、`empty-state`）同时保留稳定原始类
 - 基础控件（`AppButton` 的 `.btn`、`AppSwitch` 的 `.switch`、`input-field`、`radio-option`）属于全局设计系统，保持全局类，不得在页面里复制或覆盖
 - CSS Modules 内部类不得再被外部 CSS / `querySelector` 直接依赖；组件内部查询须使用 `useCssModule()` 返回的类名
 
@@ -360,7 +360,8 @@ tests/                    # 跨模块集成测试与 fixtures
   - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
   - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
-  - 组件 Props/Emits 必须使用类型声明（`defineProps<XxxProps>()` / `defineEmits<XxxEmits>()`），`types.ts` 只含类型且由文件夹 `index.ts` 导出；禁止运行时 `defineProps({...})` / `defineEmits([...])`
+  - CSS Module 类名必须 camelCase（`styles.titleBar`）；`:global(...)` 仅保留稳定的跨组件公共钩子
+- 组件 Props/Emits 必须使用类型声明（`defineProps<XxxProps>()` / `defineEmits<XxxEmits>()`），`types.ts` 只含类型且由文件夹 `index.ts` 导出；禁止运行时 `defineProps({...})` / `defineEmits([...])`
 - 组件有独立 CSS Module、专属 composable、私有子组件或测试时，必须收敛为同名 PascalCase 文件夹（`AppInput/AppInput.vue` + `style.module.scss` + `index.ts`）；`electron/` 组件还必须带 `mock.ts` 与 `*.spec.ts`
   - `tests/componentLayers.spec.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts`、文件夹入口与 electron mock/spec 一致
 - **常见反模式**：

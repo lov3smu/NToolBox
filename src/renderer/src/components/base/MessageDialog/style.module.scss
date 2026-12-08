@@ -1,4 +1,4 @@
-.message-overlay {
+.messageOverlay {
   position: fixed;
   top: 0;
   left: 0;
@@ -13,7 +13,7 @@
   z-index: 9999;
 }
 
-.message-dialog {
+.messageDialog {
   --dialog-width: 420px;
   --dialog-padding: 24px;
   --dialog-gap: 16px;
@@ -37,7 +37,7 @@
   animation: message-dialog-in var(--motion-panel) var(--motion-ease);
 }
 
-.message-dialog.is-xl {
+.messageDialog.isXl {
   --dialog-width: 480px;
   --dialog-padding: 28px;
   --dialog-gap: 18px;
@@ -47,14 +47,14 @@
   --dialog-text-size: var(--font-size-md);
 }
 
-.message-dialog.is-lg {
+.messageDialog.isLg {
   --dialog-width: 450px;
   --dialog-padding: 26px;
   --dialog-icon-box: 54px;
   --dialog-icon-glyph: var(--icon-size-lg);
 }
 
-.message-dialog.is-sm {
+.messageDialog.isSm {
   --dialog-width: 380px;
   --dialog-padding: 20px;
   --dialog-gap: 14px;
@@ -64,7 +64,7 @@
   --dialog-text-size: var(--font-size-sm);
 }
 
-.message-dialog.is-xs {
+.messageDialog.isXs {
   --dialog-width: 340px;
   --dialog-padding: 16px;
   --dialog-gap: 12px;
@@ -74,7 +74,7 @@
   --dialog-text-size: var(--font-size-xs);
 }
 
-.message-icon {
+.messageIcon {
   width: var(--dialog-icon-box);
   height: var(--dialog-icon-box);
   display: flex;
@@ -83,62 +83,62 @@
   border-radius: 50%;
 }
 
-.message-icon svg {
+.messageIcon svg {
   width: var(--dialog-icon-glyph);
   height: var(--dialog-icon-glyph);
 }
 
-.message-dialog.success .message-icon {
+.messageDialog.success .messageIcon {
   background: rgba(var(--success-rgb), 0.15);
   color: var(--success-dark);
 }
 
-.message-dialog.error .message-icon {
+.messageDialog.error .messageIcon {
   background: rgba(var(--error-rgb), 0.15);
   color: var(--error-dark);
 }
 
-.message-dialog.warning .message-icon {
+.messageDialog.warning .messageIcon {
   background: rgba(var(--warning-rgb), 0.15);
   color: var(--warning-darker);
 }
 
-.message-dialog.confirm .message-icon {
+.messageDialog.confirm .messageIcon {
   background: rgba(var(--warning-rgb), 0.15);
   color: var(--warning-darker);
 }
 
-.message-dialog.info .message-icon {
+.messageDialog.info .messageIcon {
   background: rgba(var(--accent-rgb), 0.15);
   color: var(--accent-color);
 }
 
-.message-content {
+.messageContent {
   width: 100%;
   text-align: center;
 }
 
-.message-title {
+.messageTitle {
   font-size: var(--dialog-title-size);
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 8px;
 }
 
-.message-text {
+.messageText {
   font-size: var(--dialog-text-size);
   color: var(--text-secondary);
   line-height: 1.5;
   white-space: pre-line;
 }
 
-.message-input {
+.messageInput {
   width: 100%;
   margin-top: 12px;
   text-align: left;
 }
 
-.message-actions {
+.messageActions {
   display: flex;
   gap: 8px;
   justify-content: center;
@@ -146,7 +146,7 @@
   margin-top: 4px;
 }
 
-.message-actions :global(.btn) {
+.messageActions :global(.btn) {
   min-width: 88px;
 }
 
@@ -159,7 +159,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .message-dialog {
+  .messageDialog {
     animation: none;
   }
 }

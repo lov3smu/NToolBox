@@ -558,14 +558,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'PasswordManager' })
 import { formatDateTime } from '@/utils/format'
-import {
-  PageLayout,
-  MessageDialog,
-  AppButton,
-  AppIcon,
-  AppInput,
-  AppTextarea
-} from '@/components'
+import { PageLayout, MessageDialog, AppButton, AppIcon, AppInput, AppTextarea } from '@/components'
 import { t } from '@/i18n'
 import { MAX_MASTER_PASSWORD_LENGTH } from '@shared/passwordVault'
 import { useVaultManager } from './useVaultManager'

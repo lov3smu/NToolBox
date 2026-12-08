@@ -3,18 +3,19 @@
     <Transition name="toast">
       <div
         v-if="visible"
-        :class="[$style.toast, $style[type], $style[`is-${sizeClass}`]]"
+        :class="[$style.toast, $style[type], $style[styleKey('is', sizeClass)]]"
         :role="type === 'error' ? 'alert' : 'status'"
       >
-        <span v-if="type === 'loading'" :class="$style['toast-spinner']" aria-hidden="true"></span>
-        <span v-else :class="$style['toast-icon']" aria-hidden="true">{{ icon }}</span>
-        <span :class="$style['toast-message']">{{ message }}</span>
+        <span v-if="type === 'loading'" :class="$style.toastSpinner" aria-hidden="true"></span>
+        <span v-else :class="$style.toastIcon" aria-hidden="true">{{ icon }}</span>
+        <span :class="$style.toastMessage">{{ message }}</span>
       </div>
     </Transition>
   </Teleport>
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { ToastProps } from './types'
 import { computed } from 'vue'
 

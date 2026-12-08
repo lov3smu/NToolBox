@@ -4,8 +4,8 @@
     v-bind="$attrs"
     :class="[
       plain ? '' : 'app-textarea',
-      $style[`is-${sizeClass}`],
-      { 'is-invalid': invalid, [$style['is-mono']]: mono, [$style['is-auto-grow']]: autoGrow }
+      $style[styleKey('is', sizeClass)],
+      { 'is-invalid': invalid, [$style.isMono]: mono, [$style.isAutoGrow]: autoGrow }
     ]"
     :aria-invalid="invalid || undefined"
     :value="displayValue"
@@ -16,6 +16,7 @@
 </template>
 
 <script setup lang="ts">
+import { styleKey } from '@/utils/css'
 import type { AppTextareaProps, AppTextareaEmits } from './types'
 import { computed, ref } from 'vue'
 

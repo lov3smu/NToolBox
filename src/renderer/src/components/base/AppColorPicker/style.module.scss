@@ -1,4 +1,4 @@
-.app-color-trigger {
+.appColorTrigger {
   --color-size: var(--control-height);
   display: inline-flex;
   align-items: center;
@@ -15,34 +15,34 @@
     box-shadow 0.15s ease;
 }
 
-.app-color-trigger:hover {
+.appColorTrigger:hover {
   border-color: var(--border-strong);
 }
 
-.app-color-trigger.is-open,
-.app-color-trigger:focus-visible {
+.appColorTrigger.isOpen,
+.appColorTrigger:focus-visible {
   outline: none;
   border-color: var(--accent-color);
   box-shadow: var(--shadow-glow);
 }
 
-.app-color-trigger.is-xl {
+.appColorTrigger.isXl {
   --color-size: var(--control-height-xl);
 }
 
-.app-color-trigger.is-lg {
+.appColorTrigger.isLg {
   --color-size: var(--control-height-lg);
 }
 
-.app-color-trigger.is-sm {
+.appColorTrigger.isSm {
   --color-size: var(--control-height-sm);
 }
 
-.app-color-trigger.is-xs {
+.appColorTrigger.isXs {
   --color-size: var(--control-height-xs);
 }
 
-.app-color-swatch {
+.appColorSwatch {
   width: calc(100% - 8px);
   height: calc(100% - 8px);
   border-radius: calc(var(--radius-sm) - 1px);
@@ -50,7 +50,7 @@
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
 }
 
-.app-color-panel {
+.appColorPanel {
   position: fixed;
   z-index: 1200;
   overflow-y: auto;
@@ -63,19 +63,19 @@
   overscroll-behavior: contain;
 }
 
-.app-color-grid {
+.appColorGrid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 6px;
 }
 
-.app-color-spectrum {
+.appColorSpectrum {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.app-color-sv {
+.appColorSv {
   position: relative;
   height: 140px;
   border-radius: var(--radius-sm);
@@ -86,7 +86,7 @@
   touch-action: none;
 }
 
-.app-color-sv-cursor {
+.appColorSvCursor {
   position: absolute;
   width: 12px;
   height: 12px;
@@ -97,7 +97,7 @@
   pointer-events: none;
 }
 
-.app-color-hue {
+.appColorHue {
   position: relative;
   height: 10px;
   border-radius: var(--radius-pill);
@@ -106,7 +106,7 @@
   touch-action: none;
 }
 
-.app-color-hue-cursor {
+.appColorHueCursor {
   position: absolute;
   top: 50%;
   width: 12px;
@@ -118,7 +118,7 @@
   pointer-events: none;
 }
 
-.app-color-chip {
+.appColorChip {
   aspect-ratio: 1;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xs);
@@ -126,20 +126,20 @@
   cursor: pointer;
 }
 
-.app-color-chip.is-active {
+.appColorChip.isActive {
   box-shadow:
     0 0 0 2px var(--surface),
     0 0 0 3px var(--accent-color);
 }
 
-.app-color-custom {
+.appColorCustom {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 10px;
 }
 
-.app-color-preview {
+.appColorPreview {
   flex-shrink: 0;
   width: 24px;
   height: 24px;
@@ -148,12 +148,12 @@
   background: var(--preview-color);
 }
 
-.app-color-hex {
+.appColorHex {
   flex: 1;
   min-width: 0;
 }
 
-.app-color-actions {
+.appColorActions {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
