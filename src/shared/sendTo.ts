@@ -68,7 +68,7 @@ function extensionOf(filePath) {
   return dot === -1 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
-export function normalizeSendResource(raw) {
+export function normalizeSendResource(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
 
   if (raw.kind === SEND_KINDS.IMAGE) {

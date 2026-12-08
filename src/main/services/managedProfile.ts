@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
@@ -139,7 +138,7 @@ export function getManagedProfileInfo() {
 }
 
 export function parseVerifiedManagedProfile(raw) {
-  const parsed = parseManagedProfile(raw)
+  const parsed: any = parseManagedProfile(raw)
   if (!parsed.ok) return parsed
   const verification = verifyManagedProfile(parsed.profile)
   if (!verification.ok) return { ok: false, code: verification.code }
@@ -147,7 +146,7 @@ export function parseVerifiedManagedProfile(raw) {
 }
 
 function toActiveProfile(stored) {
-  const parsed = parseVerifiedManagedProfile(stored)
+  const parsed: any = parseVerifiedManagedProfile(stored)
   if (!parsed.ok) return null
   return {
     ...parsed.profile,
@@ -211,7 +210,7 @@ export async function writeManagedProfileFile(stored) {
     signature: stored?.signature,
     restore: isPlainObject(stored?.restore) ? cloneValue(stored.restore) : {}
   }
-  const parsed = parseManagedProfile(payload)
+  const parsed: any = parseManagedProfile(payload)
   if (!parsed.ok) return { success: false, code: parsed.code }
   if (parsed.profile.signature) {
     const verification = verifyManagedProfile(parsed.profile)
@@ -255,7 +254,7 @@ export async function readManagedProfileFilePreview(filePath) {
     if (!stat.isFile()) return { success: false, code: 'read' }
     if (stat.size > MANAGED_PROFILE_MAX_BYTES) return { success: false, code: 'size' }
     const text = await fs.promises.readFile(filePath, 'utf8')
-    const parsed = parseVerifiedManagedProfile(text)
+    const parsed: any = parseVerifiedManagedProfile(text)
     if (!parsed.ok) return { success: false, code: parsed.code }
     return {
       success: true,
@@ -318,7 +317,7 @@ export async function fetchManagedProfilePreview(url) {
   const target = typeof url === 'string' ? url.trim() : ''
   const fetched = await fetchManagedProfileText(target)
   if (!fetched.success) return fetched
-  const parsed = parseVerifiedManagedProfile(fetched.text)
+  const parsed: any = parseVerifiedManagedProfile(fetched.text)
   if (!parsed.ok) return { success: false, code: parsed.code }
   return {
     success: true,

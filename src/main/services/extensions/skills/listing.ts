@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getConfig } from '../../config'
 import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../../../shared/skillOverrides'
 import { getSkillApprovalStatus } from '../skillApproval'
@@ -11,7 +10,7 @@ export const listingMethods = {
     const disabled = new Set(normalizeDisabledSkills(config.extensions?.disabled_skills))
     const overrides = normalizeSkillOverrides(config.extensions?.skill_overrides)
 
-    return Array.from(this.skills.values()).map((skill) => {
+    return Array.from(this.skills.values()).map((skill: any) => {
       const override = overrides[skill.name]
       const approval = getSkillApprovalStatus(skill)
       return {
@@ -50,8 +49,8 @@ export const listingMethods = {
     const disabled = new Set(normalizeDisabledSkills(extensions.disabled_skills))
     const overrides = normalizeSkillOverrides(extensions.skill_overrides)
     const definitions = Array.from(this.skills.values())
-      .filter((skill) => !disabled.has(skill.name))
-      .map((skill) => ({
+      .filter((skill: any) => !disabled.has(skill.name))
+      .map((skill: any) => ({
         type: 'function',
         function: {
           name: skill.name,

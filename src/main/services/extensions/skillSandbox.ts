@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { fork } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -182,7 +181,7 @@ function buildChildEnv(sandboxTmp) {
   return env
 }
 
-export async function runSkillInSandbox({ skill, params, runtime = {}, timeoutMs = 120000 }) {
+export async function runSkillInSandbox({ skill, params, runtime = {}, timeoutMs = 120000 }: any) {
   if (!isSkillSandboxAvailable() || !skill?.handlerPath) {
     return { supported: false, reason: 'runtime' }
   }
@@ -245,9 +244,10 @@ export async function runSkillInSandbox({ skill, params, runtime = {}, timeoutMs
 
     child.on('message', (message) => {
       if (!message || typeof message !== 'object') return
-      if (message.type === 'log') {
-        const line = `[skill:${skill.name}] ${message.text}`
-        const writer = log[message.level] || log.debug
+      const msg: any = message
+      if (msg.type === 'log') {
+        const line = `[skill:${skill.name}] ${msg.text}`
+        const writer = log[msg.level] || log.debug
         try {
           writer.call(log, line)
         } catch {
@@ -255,13 +255,13 @@ export async function runSkillInSandbox({ skill, params, runtime = {}, timeoutMs
         }
         return
       }
-      if (message.type === 'unsupported') {
-        finish({ supported: false, reason: message.reason || 'unsupported' })
+      if (msg.type === 'unsupported') {
+        finish({ supported: false, reason: msg.reason || 'unsupported' })
         return
       }
-      if (message.type === 'result') {
-        if (message.ok) {
-          const value = message.result
+      if (msg.type === 'result') {
+        if (msg.ok) {
+          const value = msg.result
           finish({
             supported: true,
             success: true,
@@ -271,7 +271,7 @@ export async function runSkillInSandbox({ skill, params, runtime = {}, timeoutMs
                 : { success: true, content: String(value === undefined ? '' : value) }
           })
         } else {
-          finish({ supported: true, success: false, error: message.error || 'Skill 执行失败' })
+          finish({ supported: true, success: false, error: msg.error || 'Skill 执行失败' })
         }
       }
     })

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import mysql from 'mysql2/promise'
 import { normalizeDatabaseEngine } from '../../../shared/databaseEngines'
@@ -33,7 +32,7 @@ import {
 
 function buildSslOptions(config) {
   if (!config.ssl?.enabled) return null
-  const options = { rejectUnauthorized: config.ssl.verify !== false }
+  const options: any = { rejectUnauthorized: config.ssl.verify !== false }
   const caPath = String(config.ssl.caPath || '').trim()
   if (caPath) {
     try {
@@ -46,7 +45,7 @@ function buildSslOptions(config) {
 }
 
 export function buildPoolConfig(config) {
-  const poolConfig = {
+  const poolConfig: any = {
     host: config.host || 'localhost',
     port: Number(config.port) || 3306,
     user: config.user,
@@ -92,7 +91,7 @@ export async function testConnection(config) {
       port = tunnel.localPort
     }
 
-    const connConfig = {
+    const connConfig: any = {
       host,
       port,
       user: config.user,
@@ -149,7 +148,7 @@ async function openMySqlConnection(name, config) {
 
     if (config.readOnly) {
       pool.on('connection', (rawConn) => {
-        rawConn.query('SET SESSION TRANSACTION READ ONLY', (error) => {
+        ;(rawConn as any).query('SET SESSION TRANSACTION READ ONLY', (error) => {
           if (error) log.warn(`只读连接设置会话只读失败: ${name}:`, error.message)
         })
       })
@@ -309,7 +308,7 @@ export async function closeAllConnections() {
   const errors: any[] = []
 
   for (const name of names) {
-    const result = await closeConnection(name)
+    const result: any = await closeConnection(name)
     if (!result.success) {
       errors.push({ name, error: result.error })
     }

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { app, clipboard, nativeImage, BrowserWindow } from 'electron'
 import path from 'path'
 import fs from 'fs'
@@ -429,7 +428,7 @@ async function pollClipboard() {
           continue
         }
       }
-      const entry = toHistoryEntry(resolved, now)
+      const entry: any = toHistoryEntry(resolved, now)
       if (entry.type === 'image') {
         try {
           entry.imagePath = await writeImageFile(entry.id, resolved.pngBuffer)

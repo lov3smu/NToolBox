@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import {
   PROVIDER_REGISTRY,
   PROVIDER_TYPES,
@@ -57,7 +56,7 @@ export function resolveProviderRuntimeConfig(type, config: any = {}) {
   const endpointId = type === PROVIDER_TYPES.VOLCENGINE ? apiKeys.volcengine_endpoint_id || '' : ''
   const storedKey = typeof apiKeys[type] === 'string' ? apiKeys[type].trim() : ''
   const retry = normalizeAiRetryConfig(config.ai?.retry)
-  const runtime = {
+  const runtime: any = {
     apiKey: storedKey || getProviderEnvApiKey(type),
     baseUrl: typeof baseUrls[type] === 'string' ? baseUrls[type].trim() : '',
     timeout: config.ai?.timeout ? config.ai?.timeout * 1000 : 60000,
@@ -91,7 +90,7 @@ function normalizeModelOptions(models) {
       const id = typeof model.id === 'string' ? model.id.trim() : ''
       if (!id) return null
       const name = typeof model.name === 'string' && model.name.trim() ? model.name.trim() : id
-      const normalized = { id, name }
+      const normalized: any = { id, name }
       const contextWindow = Number(model.contextWindow)
       if (Number.isFinite(contextWindow) && contextWindow > 0) {
         normalized.contextWindow = Math.floor(contextWindow)

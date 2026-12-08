@@ -9,6 +9,6 @@ export const LOG_LEVEL_OPTIONS = Object.freeze([
   { value: 'debug', label: '调试', hint: '记录完整请求细节，仅排查问题时使用', icon: 'code' }
 ])
 
-export function normalizeLogLevel(value) {
+export function normalizeLogLevel(value = undefined) {
   return LOG_LEVEL_VALUES.includes(value) ? value : LOG_LEVEL_DEFAULT
 }

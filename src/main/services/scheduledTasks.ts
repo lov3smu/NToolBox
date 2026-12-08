@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { log } from '../utils'
@@ -105,17 +104,17 @@ function formatBytes(size) {
 function resolveOutputDirectory(directory) {
   const fallback = defaultOutputDirectory()
   const value = String(directory || '').trim() || fallback
-  if (!path.isAbsolute(value)) throw new Error(t('输出目录必须是绝对路径'))
+  if (!path.isAbsolute(value)) throw new (globalThis as any).Error(t('输出目录必须是绝对路径'))
   const resolved = path.resolve(value)
-  if (path.dirname(resolved) === resolved) throw new Error(t('输出目录不能是磁盘根目录'))
+  if (path.dirname(resolved) === resolved) throw new (globalThis as any).Error(t('输出目录不能是磁盘根目录'))
   return resolved
 }
 
 async function executeHttp(task) {
   const parsed = parseHeaderLines(task.headers)
-  if (!parsed.ok) throw new Error(t('请求头格式无效，应为「名称: 值」'))
+  if (!parsed.ok) throw new (globalThis as any).Error(t('请求头格式无效，应为「名称: 值」'))
   const resolved = await resolveRequestSecrets({ url: task.url, headers: parsed.headers, body: task.body })
-  if (!resolved.ok) throw new Error(resolved.error)
+  if (!resolved.ok) throw new (globalThis as any).Error(resolved.error)
   const response = await sendHttpRequest({
     method: task.method,
     url: resolved.request.url,
@@ -125,20 +124,20 @@ async function executeHttp(task) {
   const summary = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''} · ${formatBytes(
     response.size
   )} · ${response.elapsedMs} ms`
-  if (!response.success) throw new Error(response.error || t('请求失败'))
+  if (!response.success) throw new (globalThis as any).Error(response.error || t('请求失败'))
   if (!response.ok) {
-    const error = new Error(summary)
-    error.summary = summary
+    const error = new (globalThis as any).Error(summary)
+    ;(error as any).summary = summary
     throw error
   }
   return summary
 }
 
 async function executeRecipe(task) {
-  const result = await runRecipeWithAi(task.steps, task.input, { source: 'scheduled' })
+  const result: any = await runRecipeWithAi(task.steps, task.input, { source: 'scheduled' })
   if (!result.ok) {
     const label = t(RECIPE_ERROR_LABELS[result.error] || '执行失败')
-    throw new Error(result.errorText ? `${label}：${result.errorText}` : label)
+    throw new (globalThis as any).Error(result.errorText ? `${label}：${result.errorText}` : label)
   }
   const directory = resolveOutputDirectory(task.directory)
   await fs.promises.mkdir(directory, { recursive: true })
@@ -152,7 +151,7 @@ async function executeAi(task) {
   await fs.promises.mkdir(directory, { recursive: true })
   const prompt = task.prompt.trim()
   const content = task.input.trim() ? `${prompt}\n\n---\n\n${task.input}` : prompt
-  const result = await runOneShotAi({
+  const result: any = await runOneShotAi({
     messages: [
       { role: 'system', content: '你是 NToolBox 的定时任务助手，只输出任务结果本身，不要附加客套或解释。' },
       { role: 'user', content }
@@ -161,7 +160,7 @@ async function executeAi(task) {
     temperature: 0.3,
     source: 'scheduled'
   })
-  if (!result.success) throw new Error(result.error || t('AI 请求失败'))
+  if (!result.success) throw new (globalThis as any).Error(result.error || t('AI 请求失败'))
   const file = path.join(directory, `${sanitizeFileSegment(task.name || 'ai-task')}_${formatTimestamp()}.md`)
   await fs.promises.writeFile(file, result.content, 'utf8')
   return t('已写入 {p0} 字符到 {p1}', { p0: result.content.length, p1: file })
@@ -179,7 +178,7 @@ async function executeTask(task, notifyOnFinish = true) {
       await clearClipboardHistory()
       summary = t('已清空剪贴板历史')
     } else {
-      throw new Error(t('不支持的任务动作'))
+      throw new (globalThis as any).Error(t('不支持的任务动作'))
     }
     await updateTaskStatus(task.id, { lastStatus: 'success', lastError: '', lastSummary: summary })
     log.info(`计划任务执行成功: ${task.name || task.id}`)
@@ -270,7 +269,7 @@ export async function saveScheduledTask(raw) {
     if (!task.url) return { success: false, error: t('请填写请求地址') }
     try {
       const parsed = new URL(task.url)
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('invalid')
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new (globalThis as any).Error('invalid')
     } catch {
       return { success: false, error: t('请输入有效的 http(s) 请求地址') }
     }
@@ -307,6 +306,6 @@ export async function deleteScheduledTask(id) {
 export async function runScheduledTaskNow(id) {
   const task = (await loadTasks()).find((item) => item.id === id)
   if (!task) return { success: false, error: t('任务不存在') }
-  const result = await executeTask(task, false)
+  const result: any = await executeTask(task, false)
   return { ...result, tasks }
 }

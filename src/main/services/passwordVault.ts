@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'path'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { app } from 'electron'
@@ -92,8 +91,8 @@ function decryptVaultWithKey(ciphertext, key) {
 }
 
 function vaultUnavailableError(cause) {
-  const error = new Error(PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE, { cause })
-  error.code = PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE
+  const error = new (globalThis as any).Error(PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE, { cause })
+  ;(error as any).code = PASSWORD_VAULT_ERRORS.VAULT_UNAVAILABLE
   return error
 }
 
@@ -175,7 +174,7 @@ async function readVaultEnvelope() {
     if (recovered) log.warn('密码保险库从备份文件恢复')
     return { data, recovered }
   } catch (error) {
-    if (error.code === 'ENOENT') return { data: null, recovered: false }
+    if ((error as any).code === 'ENOENT') return { data: null, recovered: false }
     log.error('读取密码保险库失败:', error)
     throw error
   }
@@ -187,14 +186,14 @@ async function loadVaultData() {
   if (!data) return { vault: emptyVault(), auth: null, legacy: false }
 
   if (isV2Envelope(data)) {
-    if (!vaultKey) throw vaultUnavailableError(new Error('密码保险库尚未解锁'))
+    if (!vaultKey) throw vaultUnavailableError(new (globalThis as any).Error('密码保险库尚未解锁'))
     let plaintext
     try {
       plaintext = decryptVaultWithKey(data.cipher, vaultKey)
     } catch (error) {
       throw vaultUnavailableError(error)
     }
-    if (!plaintext) throw vaultUnavailableError(new Error('密码保险库解密失败'))
+    if (!plaintext) throw vaultUnavailableError(new (globalThis as any).Error('密码保险库解密失败'))
     try {
       return { vault: normalizePasswordVault(JSON.parse(plaintext)), auth, legacy: false }
     } catch (error) {
@@ -204,7 +203,7 @@ async function loadVaultData() {
 
   if (typeof data.cipher === 'string') {
     const plaintext = decrypt(data.cipher)
-    if (!plaintext) throw vaultUnavailableError(new Error('密码保险库解密失败'))
+    if (!plaintext) throw vaultUnavailableError(new (globalThis as any).Error('密码保险库解密失败'))
     try {
       return { vault: normalizePasswordVault(JSON.parse(plaintext)), auth, legacy: true }
     } catch (error) {
@@ -216,7 +215,7 @@ async function loadVaultData() {
 }
 
 async function persistVault(vault, auth) {
-  if (!vaultKey) throw vaultUnavailableError(new Error('密码保险库尚未解锁'))
+  if (!vaultKey) throw vaultUnavailableError(new (globalThis as any).Error('密码保险库尚未解锁'))
   const envelope = {
     envelopeVersion: ENVELOPE_VERSION,
     kdf: { algorithm: 'scrypt', salt: auth.salt },
@@ -319,7 +318,7 @@ export async function unlockPasswordVault(password) {
   }
   const plaintext = typeof data.cipher === 'string' ? decrypt(data.cipher) : ''
   if (typeof data.cipher === 'string' && !plaintext) {
-    throw vaultUnavailableError(new Error('密码保险库解密失败'))
+    throw vaultUnavailableError(new (globalThis as any).Error('密码保险库解密失败'))
   }
   let vault
   try {

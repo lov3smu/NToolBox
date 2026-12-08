@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'node:path'
 import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -100,10 +99,11 @@ function readProjects(store) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return projects
   for (const [key, value] of Object.entries(raw)) {
     if (!value || typeof value !== 'object') continue
+    const item: any = value
     projects[key] = {
-      path: typeof value.path === 'string' && value.path ? value.path : key,
-      entries: normalizeEntries(value.entries),
-      updatedAt: Number(value.updatedAt) || 0
+      path: typeof item.path === 'string' && item.path ? item.path : key,
+      entries: normalizeEntries(item.entries),
+      updatedAt: Number(item.updatedAt) || 0
     }
   }
   return projects
@@ -326,7 +326,7 @@ async function migrateLegacyStores(root) {
   if (projectsStore) {
     const projects = readProjects(projectsStore)
     let failed = false
-    for (const project of Object.values(projects)) {
+    for (const project of Object.values(projects) as any[]) {
       if (!project.path || project.entries.length === 0) continue
       const dir = getProjectMemoryDir(project.path)
       if (!dir || !(await isDirectory(project.path))) {

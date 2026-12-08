@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'node:fs'
 import path from 'node:path'
 import { log } from '../utils'
@@ -43,7 +42,7 @@ async function pruneAgentArtifacts(cutoff) {
 
 export async function applyRetentionPolicy({ now = Date.now() } = {}) {
   const retention = normalizeRetentionConfig(getConfig().app?.retention)
-  const report = {
+  const report: any = {
     chatSessions: 0,
     activityEvents: 0,
     usageEvents: 0,

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'node:path'
 import fs from 'node:fs'
 import { app } from 'electron'
@@ -124,7 +123,7 @@ export function createToolResultStore(runId, options: any = {}) {
     let headChars = Math.max(0, Math.floor((previewChars - markerReserve) * 0.6))
     let tailChars = Math.max(0, previewChars - markerReserve - headChars)
 
-    const wrapper = {
+    const wrapper: any = {
       truncated: true,
       resultId: resultId || undefined,
       originalChars,

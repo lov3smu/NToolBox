@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'node:path'
 import fs from 'node:fs'
 import { t } from '../i18n'
@@ -85,7 +84,7 @@ async function cleanupOldTraces() {
 export function createRunTrace(runId, meta: any = {}) {
   const id = normalizeRunId(runId) || `run-${Date.now()}`
   const file = path.join(tracesRoot(), `${id}.json`)
-  const trace = {
+  const trace: any = {
     id,
     startedAt: Date.now(),
     endedAt: null,

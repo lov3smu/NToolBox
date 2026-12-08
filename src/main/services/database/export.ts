@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import { log } from '../../utils'
 import { t } from '../i18n'
@@ -144,7 +143,7 @@ function buildExportSqlParts(columns, options, dialect) {
   return { whereSql, params, sortSql: buildOrderBy(columns, options.sort, dialect) }
 }
 
-async function* iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts = {}) {
+async function* iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts: any = {}) {
   const dialect = dialectOf(entry)
   const primaryKeys = await loadSessionPrimaryKeys(session, entry, database, tableName)
   // 无主键且无排序时按全部字段排序，尽量避免 LIMIT/OFFSET 分页跨页重复或漏行
@@ -174,7 +173,7 @@ async function* iterateRowBatches(session, entry, database, tableName, maxRows, 
   }
 }
 
-async function collectRows(session, entry, database, tableName, maxRows, sqlParts) {
+async function collectRows(session, entry, database, tableName, maxRows, sqlParts: any = {}) {
   const rows: any[] = []
   let truncated = false
   for await (const batch of iterateRowBatches(session, entry, database, tableName, maxRows, sqlParts)) {
@@ -381,7 +380,7 @@ export async function exportDatabaseData(name, database, options: any = {}) {
     if (format === 'json') {
       const data = { database, exportedAt: new Date().toISOString(), tables: {} }
       for (const table of tables) {
-        const result = await collectRows(session, entry, database, table, maxRows)
+        const result: any = await collectRows(session, entry, database, table, maxRows)
         nextRowCount(result)
         data.tables[table] = maskRows(result.rows)
       }
@@ -394,7 +393,7 @@ export async function exportDatabaseData(name, database, options: any = {}) {
         const ddl = await loadTableDdl(session, entry, database, table)
         lines.push(`DROP TABLE IF EXISTS ${tableRef(table)};`)
         if (ddl) lines.push(`${ddl}${ddl.trimEnd().endsWith(';') ? '' : ';'}`)
-        const result = await collectRows(session, entry, database, table, maxRows)
+        const result: any = await collectRows(session, entry, database, table, maxRows)
         const maskedRows = maskRows(result.rows)
         const columnNames = maskedRows.length ? Object.keys(maskedRows[0]) : []
         for (const row of maskedRows) {
@@ -415,7 +414,7 @@ export async function exportDatabaseData(name, database, options: any = {}) {
     for (const table of tables) {
       const columns = await loadSessionColumns(session, entry, database, table)
       const columnNames = columns.map((column) => column.name)
-      const result = await collectRows(session, entry, database, table, maxRows)
+      const result: any = await collectRows(session, entry, database, table, maxRows)
       nextRowCount(result)
       const lines = [columnNames.map((column) => formatCsvCell(column)).join(',')]
       for (const row of maskRows(result.rows)) {

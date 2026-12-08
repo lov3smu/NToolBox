@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import mysql from 'mysql2/promise'
 import { log } from '../../utils'
 import { t } from '../i18n'
@@ -230,7 +229,7 @@ export async function getTableCellValue(name, database, tableName, columnName, k
 
 function buildInsertSql(database, tableName, rows, columns) {
   const columnNames = new Set(columns.map((column) => column.name))
-  const keys = Array.from(
+  const keys: any[] = Array.from(
     rows.reduce((set, row) => {
       Object.keys(row || {}).forEach((key) => set.add(key))
       return set
@@ -416,7 +415,7 @@ export async function applyTableChanges(name, database, tableName, changes: any 
 
     log.info(`保存表数据: ${name}.${database}.${tableName}, 更新: ${updated}, 删除: ${deleted}, 新增: ${inserted}`)
 
-    const result = { success: true, updated, deleted, inserted }
+    const result: any = { success: true, updated, deleted, inserted }
     auditWrite(name, database, 'DATA', '', result, {
       rows: updated + deleted + inserted,
       table: tableName,
@@ -620,7 +619,7 @@ export async function alterTable(name, database, tableName, operations: any = {}
       await runPostgresStatements(entry, database, statements)
       log.info(`表结构变更完成: ${name}.${database}.${tableName}`)
       const sql = statements.join(';\n')
-      const result = { success: true, statements, sql, renamedTo: '' }
+      const result: any = { success: true, statements, sql, renamedTo: '' }
       auditWrite(name, database, 'ALTER', sql, result, { table: tableName, source: 'designer' })
       return result
     }
@@ -648,7 +647,7 @@ export async function alterTable(name, database, tableName, operations: any = {}
     await conn.query(sql)
     log.info(`表结构变更完成: ${name}.${database}.${tableName}`)
 
-    const result = { success: true, statements: clauses, sql, renamedTo: operations.renameTable || '' }
+    const result: any = { success: true, statements: clauses, sql, renamedTo: operations.renameTable || '' }
     auditWrite(name, database, 'ALTER', sql, result, { table: tableName, source: 'designer' })
     return result
   } catch (error) {
@@ -773,7 +772,7 @@ export async function createTable(name, database, tableName, options: any = {}) 
     await conn.query(sql)
     log.info(`创建表成功: ${name}.${database}.${table}`)
 
-    const result = { success: true, sql }
+    const result: any = { success: true, sql }
     auditWrite(name, database, 'CREATE', sql, result, { table, source: 'designer' })
     return result
   } catch (error) {

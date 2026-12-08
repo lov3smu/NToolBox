@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'path'
 import crypto from 'crypto'
 
@@ -59,7 +58,7 @@ function formatTimestamp(date) {
   ].join('')
 }
 
-export function buildRemoteFilename(filePath, { rename = true, now = new Date(), unique } = {}) {
+export function buildRemoteFilename(filePath, { rename = true, now = new Date(), unique }: any = {}) {
   const ext = path.extname(filePath || '').toLowerCase()
   const baseName = sanitizeSegment(path.basename(filePath || '', ext)) || 'image'
   if (!rename) return `${baseName}${ext}`

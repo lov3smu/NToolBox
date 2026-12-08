@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { clipboard, dialog, Notification, shell } from 'electron'
 import fs from 'fs'
 import { log } from '../../utils'
@@ -135,7 +134,7 @@ export function registerExtensionHandlers(handle) {
     const bundle = exportSkillBundle(name)
     if (!bundle.success) return bundle
 
-    const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showSaveDialog(getDialogParentWindow(), {
       title: t('导出技能'),
       defaultPath: bundle.fileName,
       filters: [{ name: t('NToolBox 技能包'), extensions: ['json'] }]
@@ -152,7 +151,7 @@ export function registerExtensionHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.skillsImport, async () => {
-    const result = await dialog.showOpenDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
       title: t('导入技能'),
       filters: [{ name: t('NToolBox 技能包'), extensions: ['json'] }],
       properties: ['openFile']
@@ -188,7 +187,7 @@ export function registerExtensionHandlers(handle) {
         '该技能的 handler 脚本将以应用权限运行在本机，仅在信任技能来源时授权。脚本更新后会再次要求授权。\n\n脚本文件：{p0}\n内容指纹：{p1}',
         {
           p0: skill?.handlerPath || '',
-          p1: String(status.hash || '').slice(0, 16)
+          p1: String((status as any).hash || '').slice(0, 16)
         }
       ),
       buttons: [t('授权运行'), t('取消')],
@@ -244,7 +243,7 @@ export function registerExtensionHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.extensionsInstallFromFolder, async () => {
-    const result = await dialog.showOpenDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
       title: t('选择技能扩展目录'),
       properties: ['openDirectory']
     })
@@ -283,7 +282,7 @@ export function registerExtensionHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.pluginsInstallFromFolder, async () => {
-    const result = await dialog.showOpenDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
       title: t('选择插件目录（需包含 plugin.json）'),
       properties: ['openDirectory']
     })
@@ -328,7 +327,7 @@ export function registerExtensionHandlers(handle) {
     if (!(await ensureSandboxApproval(record, action))) return { success: false, canceled: true }
 
     const text = action.input === 'clipboard' ? clipboard.readText() : ''
-    const result = await executeSandboxAction(record.name, action, { text })
+    const result: any = await executeSandboxAction(record.name, action, { text })
     if (!result.success) return result
 
     const output = String(result.output || '').slice(0, SANDBOX_OUTPUT_MAX)

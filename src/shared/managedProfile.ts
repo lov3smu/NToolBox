@@ -75,7 +75,7 @@ export function buildManagedProfileSignaturePayload(profile) {
   })
 }
 
-export function normalizeManagedSignature(raw) {
+export function normalizeManagedSignature(raw = undefined) {
   if (raw === undefined || raw === null) return null
   if (typeof raw === 'string') {
     const value = raw.trim().slice(0, 4096)

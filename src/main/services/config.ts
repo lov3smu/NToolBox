@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { app, dialog } from 'electron'
 import path from 'path'
 import fs from 'fs'
@@ -196,15 +195,16 @@ function normalizeAiModels(raw) {
   const result: any = {}
   for (const [type, entry] of Object.entries(raw)) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item: any = entry
     const seen = new Set<any>()
     const models: any[] = []
-    if (Array.isArray(entry.models)) {
-      for (const model of entry.models) {
+    if (Array.isArray(item.models)) {
+      for (const model of item.models) {
         if (!model || typeof model !== 'object' || typeof model.id !== 'string') continue
         const id = model.id.trim()
         if (!id || seen.has(id)) continue
         seen.add(id)
-        const normalized = {
+        const normalized: any = {
           id,
           name: normalizeModelName(type, id, model.name)
         }
@@ -221,7 +221,7 @@ function normalizeAiModels(raw) {
         models.push(normalized)
       }
     }
-    const defaultModel = typeof entry.default === 'string' ? entry.default.trim() : ''
+    const defaultModel = typeof item.default === 'string' ? item.default.trim() : ''
     if (models.length === 0 && !defaultModel) continue
     result[type] = { default: defaultModel, models }
   }
@@ -608,7 +608,7 @@ function normalizeAiConfig(raw, defaults) {
   }
 }
 
-function clampRange(value, [min, max], fallback) {
+function clampRange(value, [min, max]: readonly [number, number], fallback) {
   const num = Number(value)
   if (!Number.isFinite(num)) return fallback
   return Math.min(max, Math.max(min, Math.round(num)))
@@ -620,7 +620,7 @@ export function normalizeConfig(raw) {
   const rawApp = isPlainObject(raw) && isPlainObject(raw.app) ? raw.app : {}
   const appearance = isPlainObject(merged.appearance) ? merged.appearance : {}
   const update = isPlainObject(merged.update) ? merged.update : {}
-  const network = normalizeNetworkConfig(merged.network)
+  const network: any = normalizeNetworkConfig(merged.network)
   network.market_sources = normalizeMarketSources(merged.network?.market_sources ?? defaults.network.market_sources)
   const memory = isPlainObject(merged.memory) ? merged.memory : {}
   const extensions = isPlainObject(merged.extensions) ? merged.extensions : {}
@@ -796,7 +796,7 @@ export async function loadConfig() {
       log.error('加载配置文件失败:', error)
       dialog.showErrorBox(t('配置错误'), t('无法加载配置文件 config.json：\n{error}', { error: error.message }))
     }
-    app.isQuitting = true
+    ;(app as any).isQuitting = true
     app.quit()
     return null
   }
@@ -841,7 +841,7 @@ async function saveConfigNow(newConfig) {
   }
 }
 
-let saveChain = Promise.resolve()
+let saveChain: Promise<any> = Promise.resolve()
 
 export function saveConfig(newConfig) {
   const task = saveChain.then(() => saveConfigNow(newConfig))

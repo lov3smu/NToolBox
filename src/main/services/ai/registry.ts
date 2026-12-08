@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import BailianProvider from './providers/BailianProvider'
 import MoonshotProvider from './providers/MoonshotProvider'
 import ZhipuProvider from './providers/ZhipuProvider'
@@ -200,7 +199,7 @@ export const PROVIDER_INFO = Object.freeze(
         description: entry.description,
         requiresGroupId: entry.requiresGroupId,
         requiresEndpointId: entry.requiresEndpointId,
-        requiresApiKey: entry.requiresApiKey !== false,
+        requiresApiKey: (entry as any).requiresApiKey !== false,
         docsUrl: entry.docsUrl,
         envKey: entry.envKey,
         defaultBaseUrl: entry.defaultBaseUrl

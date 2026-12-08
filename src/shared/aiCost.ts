@@ -1,6 +1,6 @@
 export const AI_MONTHLY_BUDGET_MAX = 100000
 
-export function normalizeMonthlyBudget(value) {
+export function normalizeMonthlyBudget(value = undefined) {
   const amount = Number(value)
   if (!Number.isFinite(amount) || amount <= 0) return 0
   return Math.min(AI_MONTHLY_BUDGET_MAX, Math.round(amount * 100) / 100)

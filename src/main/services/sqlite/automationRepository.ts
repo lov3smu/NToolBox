@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   clampLimit,
@@ -40,7 +39,7 @@ export async function insertAutomationRun(run) {
   return enqueue(async () => {
     const db = await getStorage()
     const now = Date.now()
-    const row = {
+    const row: any = {
       id: String(run.id || ''),
       ruleId: String(run.ruleId || ''),
       ruleName: String(run.ruleName || ''),
@@ -81,7 +80,7 @@ export async function claimNextAutomationRun() {
       const row = await db.get(`SELECT * FROM automation_runs WHERE status = 'pending' ORDER BY created_at ASC LIMIT 1`)
       if (!row) return null
       const now = Date.now()
-      const result = await db.run(
+      const result: any = await db.run(
         `UPDATE automation_runs SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'`,
         [now, now, row.id]
       )
@@ -99,7 +98,7 @@ export async function claimNextAutomationRun() {
   })
 }
 
-export async function finishAutomationRun(id, { status, result = '', error = '', durationMs = 0 } = {}) {
+export async function finishAutomationRun(id, { status, result = '', error = '', durationMs = 0 }: any = {}) {
   return enqueue(async () => {
     const db = await getStorage()
     const now = Date.now()
@@ -111,7 +110,7 @@ export async function finishAutomationRun(id, { status, result = '', error = '',
   })
 }
 
-export async function listAutomationRuns({ limit } = {}) {
+export async function listAutomationRuns({ limit }: any = {}) {
   const db = await getStorage()
   const rows = await db.all(`SELECT * FROM automation_runs ORDER BY created_at DESC LIMIT ?`, [
     clampLimit(limit, DEFAULT_LIMIT, MAX_LIMIT)
@@ -127,12 +126,12 @@ export async function countPendingAutomationRuns() {
 export async function clearAutomationRuns() {
   return enqueue(async () => {
     const db = await getStorage()
-    const result = await db.run(`DELETE FROM automation_runs WHERE status IN ('success', 'error')`)
+    const result: any = await db.run(`DELETE FROM automation_runs WHERE status IN ('success', 'error')`)
     return Number(result?.changes) || 0
   })
 }
 
-export async function pruneAutomationRuns({ keep = 500 } = {}) {
+export async function pruneAutomationRuns({ keep = 500 }: any = {}) {
   return enqueue(async () => {
     const db = await getStorage()
     const limit = Math.max(1, Math.floor(Number(keep)) || 500)
@@ -142,7 +141,7 @@ export async function pruneAutomationRuns({ keep = 500 } = {}) {
       filter: "status IN ('success', 'error')",
       innerFilter: ''
     })
-    const result = await db.run(statement.sql, statement.params)
+    const result: any = await db.run(statement.sql, statement.params)
     return Number(result?.changes) || 0
   })
 }

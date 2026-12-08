@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import pg from 'pg'
 import { log } from '../../../utils'
@@ -21,7 +20,7 @@ function schemaOf(config) {
 
 function buildSslOptions(config) {
   if (!config.ssl?.enabled) return false
-  const options = { rejectUnauthorized: config.ssl.verify !== false }
+  const options: any = { rejectUnauthorized: config.ssl.verify !== false }
   const caPath = String(config.ssl.caPath || '').trim()
   if (caPath) {
     try {
@@ -51,7 +50,7 @@ function toMillis(seconds) {
 }
 
 function buildPoolConfig(config, host, port, database) {
-  const poolConfig = {
+  const poolConfig: any = {
     host,
     port,
     user: config.user || undefined,
@@ -81,7 +80,7 @@ function createPool(poolConfig) {
   return pool
 }
 
-export function getPgPool(entry, database) {
+export function getPgPool(entry, database = undefined) {
   const name = database || entry.config.database || 'postgres'
   const existing = entry.pools.get(name)
   if (existing) return existing
@@ -179,14 +178,14 @@ export async function closePostgresConnection(entry) {
 }
 
 function buildCallConfig(sql, params, timeout) {
-  const config = { text: sql, values: normalizeParams(params) }
+  const config: any = { text: sql, values: normalizeParams(params) }
   const millis = toMillis(timeout)
   if (millis) config.query_timeout = millis
   return config
 }
 
 export async function runPostgresQuery(pool, sql, params: any[] = [], timeout) {
-  const result = await pool.query(buildCallConfig(sql, params, timeout))
+  const result: any = await pool.query(buildCallConfig(sql, params, timeout))
   const rows = Array.isArray(result.rows) ? result.rows : []
   const isSelect = result.command === 'SELECT' || result.command === 'SHOW' || rows.length > 0
   return {
@@ -202,7 +201,7 @@ export async function runPostgresQuery(pool, sql, params: any[] = [], timeout) {
 }
 
 export async function runPostgresClientQuery(client, sql, params: any[] = [], timeout) {
-  const result = await client.query(buildCallConfig(sql, params, timeout))
+  const result: any = await client.query(buildCallConfig(sql, params, timeout))
   const rows = Array.isArray(result.rows) ? result.rows : []
   const isSelect = result.command === 'SELECT' || result.command === 'SHOW' || rows.length > 0
   return {
@@ -222,7 +221,7 @@ export async function acquirePostgresClient(entry, database) {
   const client = await pool.connect()
   let pid = 0
   try {
-    const result = await client.query('SELECT pg_backend_pid() AS pid')
+    const result: any = await client.query('SELECT pg_backend_pid() AS pid')
     pid = Number(result.rows[0]?.pid) || 0
   } catch {
     // 取不到后端 PID 时取消查询会回退到失败提示
@@ -249,7 +248,7 @@ const IDENT = getDialect('postgres')
 
 export async function listPostgresDatabases(entry) {
   const pool = getPgPool(entry)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT datname AS name FROM pg_database WHERE datistemplate = false AND datallowconn ORDER BY datname`
   )
   return result.rows.map((row) => row.name)
@@ -258,7 +257,7 @@ export async function listPostgresDatabases(entry) {
 export async function listPostgresTables(entry, database) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT c.relname AS name,
             CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'VIEW' ELSE 'BASE TABLE' END AS type,
             CASE WHEN c.reltuples < 0 THEN 0 ELSE c.reltuples::bigint END AS "rowCount",
@@ -290,7 +289,7 @@ export async function listPostgresTables(entry, database) {
 export async function loadPostgresColumns(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT a.attname AS name,
             format_type(a.atttypid, a.atttypmod) AS "columnType",
             tp.typname AS "dataType",
@@ -331,7 +330,7 @@ export async function loadPostgresColumns(entry, database, tableName) {
 export async function loadPostgresPrimaryKeys(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT kcu.column_name AS name
      FROM information_schema.table_constraints tc
      JOIN information_schema.key_column_usage kcu
@@ -358,7 +357,7 @@ function mapFkAction(code) {
 async function loadPostgresIndexes(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT ic.relname AS name, i.indisunique AS unique, i.indisprimary AS primary,
             a.attname AS "columnName", k.ord
      FROM pg_index i
@@ -391,7 +390,7 @@ async function loadPostgresIndexes(entry, database, tableName) {
 async function loadPostgresForeignKeys(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT con.conname AS name, a.attname AS "columnName",
             rt.relname AS "refTable", rn.nspname AS "refSchema", ra.attname AS "refColumn",
             con.confupdtype AS "updateRule", con.confdeltype AS "deleteRule"
@@ -428,7 +427,7 @@ async function loadPostgresForeignKeys(entry, database, tableName) {
 async function loadPostgresTriggers(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT trigger_name AS name, event_manipulation AS event, action_timing AS timing,
             action_statement AS statement, action_order AS "sortOrder"
      FROM information_schema.triggers
@@ -442,7 +441,7 @@ async function loadPostgresTriggers(entry, database, tableName) {
 async function getPostgresTableInfo(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT c.relname AS name,
             CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'VIEW' ELSE 'BASE TABLE' END AS type,
             CASE WHEN c.reltuples < 0 THEN 0 ELSE c.reltuples::bigint END AS "rowCount",
@@ -536,7 +535,7 @@ export async function getPostgresTableMeta(entry, database, tableName) {
 async function getPostgresViewDefinition(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query('SELECT pg_get_viewdef(?::regclass, true) AS ddl', [
+  const result: any = await pool.query('SELECT pg_get_viewdef(?::regclass, true) AS ddl', [
     `${IDENT.quote(schema)}.${IDENT.quote(tableName)}`
   ])
   return result.rows[0]?.ddl || ''
@@ -553,7 +552,7 @@ export async function getPostgresObjectDefinition(entry, database, type, objectN
     return { success: true, type, name: objectName, ddl: meta.ddl }
   }
   if (type === 'function' || type === 'procedure') {
-    const result = await pool.query(
+    const result: any = await pool.query(
       `SELECT pg_get_functiondef(p.oid) AS ddl
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = ? AND p.proname = ?
@@ -563,7 +562,7 @@ export async function getPostgresObjectDefinition(entry, database, type, objectN
     return { success: true, type, name: objectName, ddl: result.rows[0]?.ddl || '' }
   }
   if (type === 'trigger') {
-    const result = await pool.query(
+    const result: any = await pool.query(
       `SELECT pg_get_triggerdef(tg.oid) AS ddl
        FROM pg_trigger tg
        JOIN pg_class c ON c.oid = tg.tgrelid
@@ -654,7 +653,7 @@ export async function queryPostgresObjects(entry, database, keyword = '') {
 export async function getPostgresErData(entry, database, limit = 200) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const tableLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 200, 1), 1000)
+  const tableLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000)
   const tables = await pool.query(
     `SELECT c.relname AS name, obj_description(c.oid) AS comment
      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -731,7 +730,7 @@ export async function explainPostgresQuery(entry, database, sql) {
 async function loadPostgresPrimaryKeyName(entry, database, tableName) {
   const pool = getPgPool(entry, database)
   const schema = schemaOf(entry.config)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT con.conname AS name
      FROM pg_constraint con
      JOIN pg_class c ON c.oid = con.conrelid
@@ -777,13 +776,13 @@ export async function runPostgresStatements(entry, database, statements) {
 
 export async function cancelPostgresQuery(entry, backendPid) {
   const pool = getPgPool(entry)
-  const result = await pool.query('SELECT pg_cancel_backend(?) AS canceled', [Number(backendPid)])
+  const result: any = await pool.query('SELECT pg_cancel_backend(?) AS canceled', [Number(backendPid)])
   return result.rows[0]?.canceled === true
 }
 
 export async function queryPostgresConnectionInfo(entry) {
   const pool = getPgPool(entry)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT version() AS version, current_database() AS database,
             current_user AS "user", current_setting('server_encoding') AS encoding`
   )
@@ -792,7 +791,7 @@ export async function queryPostgresConnectionInfo(entry) {
 
 export async function queryPostgresDatabaseInfo(entry, database) {
   const pool = getPgPool(entry)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT datname AS name, pg_encoding_to_char(encoding) AS charset,
             datcollate AS collation, pg_size_pretty(pg_database_size(datname)) AS size
      FROM pg_database WHERE datname = ?`,
@@ -833,7 +832,7 @@ export async function queryPostgresTableInfoRow(entry, database, tableName) {
 
 export async function listPostgresSessions(entry) {
   const pool = getPgPool(entry)
-  const result = await pool.query(
+  const result: any = await pool.query(
     `SELECT pid, usename, application_name, client_addr, state,
             COALESCE(query, '') AS query, backend_start, state_change, query_start
      FROM pg_stat_activity
@@ -854,6 +853,6 @@ export async function listPostgresSessions(entry) {
 
 export async function killPostgresSession(entry, pid) {
   const pool = getPgPool(entry)
-  const result = await pool.query('SELECT pg_terminate_backend(?) AS killed', [Number(pid)])
+  const result: any = await pool.query('SELECT pg_terminate_backend(?) AS killed', [Number(pid)])
   return result.rows[0]?.killed === true
 }

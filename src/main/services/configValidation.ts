@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import {
   VALID_CLOSE_ACTIONS,
   VALID_THEMES,
@@ -77,7 +76,7 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
-function inRange(value, [min, max]) {
+function inRange(value, [min, max]: readonly [number, number]) {
   return Number.isFinite(value) && value >= min && value <= max
 }
 
@@ -395,12 +394,13 @@ function validateAiModels(models) {
   if (!isPlainObject(models)) return t('ai.models 必须是对象')
   for (const [type, entry] of Object.entries(models)) {
     if (!isPlainObject(entry)) return t('ai.models.{p0} 必须是对象', { p0: type })
-    if (entry.default !== undefined && typeof entry.default !== 'string') {
+    const item: any = entry
+    if (item.default !== undefined && typeof item.default !== 'string') {
       return t('ai.models.{p0}.default 必须是字符串', { p0: type })
     }
-    if (entry.models !== undefined) {
-      if (!Array.isArray(entry.models)) return t('ai.models.{p0}.models 必须是数组', { p0: type })
-      for (const model of entry.models) {
+    if (item.models !== undefined) {
+      if (!Array.isArray(item.models)) return t('ai.models.{p0}.models 必须是数组', { p0: type })
+      for (const model of item.models) {
         if (!isPlainObject(model)) return t('ai.models.{p0}.models 中的每项必须是对象', { p0: type })
         if (typeof model.id !== 'string' || !model.id.trim())
           return t('ai.models.{p0}.models.id 必须是非空字符串', { p0: type })
@@ -633,7 +633,8 @@ function validateExtensions(extensions) {
     for (const [name, value] of Object.entries(overrides)) {
       if (!isValidSkillName(name)) return t('extensions.skill_overrides.{p0} 不是有效的技能名', { p0: name })
       if (!isPlainObject(value)) return t('extensions.skill_overrides.{p0} 必须是对象', { p0: name })
-      if (value.description !== undefined && typeof value.description !== 'string') {
+      const meta: any = value
+      if (meta.description !== undefined && typeof meta.description !== 'string') {
         return t('extensions.skill_overrides.{p0}.description 必须是字符串', { p0: name })
       }
     }
@@ -648,7 +649,7 @@ function validateNotifications(notifications) {
   if (!isPlainObject(notifications)) return t('notifications 必须是对象')
   for (const [key, value] of Object.entries(notifications)) {
     if (!NOTIFICATION_KEYS.includes(key)) return t('notifications.{p0} 不是有效的通知项', { p0: key })
-    if (typeof value !== 'boolean' && !NOTIFICATION_CHANNELS.includes(value)) {
+    if (typeof value !== 'boolean' && !NOTIFICATION_CHANNELS.includes(value as string)) {
       return t('notifications.{p0} 必须是布尔值或通知方式', { p0: key })
     }
   }

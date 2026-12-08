@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'node:fs'
 import { BrowserWindow, dialog } from 'electron'
 import { log } from '../../utils'
@@ -98,9 +97,9 @@ export function registerChatHandlers(handle) {
     const persistentToolGrants = new Set(normalizeToolGrants(getConfig().ai.agent.tool_grants))
     const isPersistableGrant = (key) => Boolean(key) && !String(key).startsWith('run-command')
     const approvalsForRequest = new Set<any>()
-    let approvalNotified = false
+    let approvalNotifiedFlag: any = false
 
-    controller.settleApprovals = () => {
+    ;(controller as any).settleApprovals = () => {
       for (const approvalId of [...approvalsForRequest]) {
         const settle = pendingApprovals.get(approvalId)
         if (settle) settle({ approved: false, reason: 'cancelled' })
@@ -183,10 +182,10 @@ export function registerChatHandlers(handle) {
         }
 
         // 同一次运行只提醒一次；窗口在前台时卡片可见，无需额外打扰
-        if (!approvalNotified) {
+        if (!approvalNotifiedFlag) {
           const win = BrowserWindow.fromWebContents(event.sender)
           if (!win || !win.isFocused()) {
-            approvalNotified = true
+            approvalNotifiedFlag = true
             void notify('approval_needed', {
               title: t('AI 等待你的授权'),
               body: t('{tool} 操作需要确认后才能继续', { tool: request?.tool || t('工具') }),
@@ -199,7 +198,7 @@ export function registerChatHandlers(handle) {
     }
 
     try {
-      const result = await chatStream(
+      const result: any = await chatStream(
         messages,
         {
           ...options,
@@ -256,7 +255,7 @@ export function registerChatHandlers(handle) {
     if (!controller) return false
     controller.cancelled = true
     controller.paused = false
-    if (typeof controller.settleApprovals === 'function') controller.settleApprovals()
+    if (typeof (controller as any).settleApprovals === 'function') controller.settleApprovals()
     return true
   })
 
@@ -327,7 +326,7 @@ export function registerChatHandlers(handle) {
     if (!trace.success) {
       return { canceled: false, success: false, error: trace.error }
     }
-    const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showSaveDialog(getDialogParentWindow(), {
       title: t('导出运行轨迹'),
       defaultPath: `agent-run-${runId}.json`,
       filters: [
@@ -367,7 +366,7 @@ export function registerChatHandlers(handle) {
     const markdown = typeof payload?.markdown === 'string' ? payload.markdown : ''
     if (!markdown.trim()) return { canceled: false, success: false, error: t('没有可导出的内容') }
     const name = sanitizeFileSegment(payload?.fileName || payload?.title || 'chat')
-    const result = await dialog.showSaveDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showSaveDialog(getDialogParentWindow(), {
       title: t('导出会话为 Markdown'),
       defaultPath: `${name}.md`,
       filters: [
@@ -417,10 +416,10 @@ export function registerChatHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.memorySelectFiles, async () => {
-    const result = await dialog.showOpenDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: t('文本与文档'), extensions: KNOWLEDGE_FILE_EXTENSIONS },
+        { name: t('文本与文档'), extensions: [...KNOWLEDGE_FILE_EXTENSIONS] },
         { name: t('所有文件'), extensions: ['*'] }
       ]
     })

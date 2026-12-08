@@ -93,7 +93,7 @@ export const ENGINE_CAPABILITIES = {
   jdbc: JDBC_CAPABILITIES
 }
 
-export function normalizeDatabaseEngine(value) {
+export function normalizeDatabaseEngine(value = undefined) {
   return DATABASE_ENGINES.includes(value) ? value : DEFAULT_DATABASE_ENGINE
 }
 

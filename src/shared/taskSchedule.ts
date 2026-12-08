@@ -250,7 +250,7 @@ export function scheduleActionLabel(task) {
   return SCHEDULE_ACTIONS.find((item) => item.value === task?.action)?.label || ''
 }
 
-export function normalizeScheduledTask(raw) {
+export function normalizeScheduledTask(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const action = ACTION_VALUES.includes(source.action) ? source.action : 'http'
   const mode = source.mode === 'daily' || source.mode === 'cron' ? source.mode : 'interval'
@@ -293,7 +293,7 @@ export function normalizeScheduledTask(raw) {
   }
 }
 
-export function normalizeScheduledTasks(raw) {
+export function normalizeScheduledTasks(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const tasks: any[] = []
   const seen = new Set()

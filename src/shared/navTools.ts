@@ -449,7 +449,7 @@ export function isSplitTool(path) {
   return splitTools.some((tool) => tool.path === path)
 }
 
-export function normalizeSplitPath(value) {
+export function normalizeSplitPath(value = undefined) {
   return typeof value === 'string' && isSplitTool(value) ? value : ''
 }
 
@@ -479,7 +479,7 @@ export function isPinnableTool(tool) {
   )
 }
 
-export function normalizePinnedTools(raw) {
+export function normalizePinnedTools(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const result: any[] = []
   for (const path of raw) {
@@ -492,7 +492,7 @@ export function normalizePinnedTools(raw) {
   return result
 }
 
-export function normalizeRecentToolsLimit(value) {
+export function normalizeRecentToolsLimit(value = undefined) {
   if (value === null || value === undefined || value === '') return MAX_RECENT
   const num = Number(value)
   if (!Number.isFinite(num)) return MAX_RECENT

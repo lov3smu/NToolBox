@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { dialog } from 'electron'
@@ -262,7 +261,7 @@ export async function clearMarkdownRecents() {
 }
 
 export async function openMarkdownDocument(parentWindow) {
-  const result = await dialog.showOpenDialog(parentWindow, {
+  const result: any = await dialog.showOpenDialog(parentWindow, {
     title: t('打开 Markdown 文件'),
     properties: ['openFile'],
     filters: [
@@ -280,7 +279,7 @@ export async function openMarkdownDocument(parentWindow) {
 }
 
 export async function openMarkdownDirectory(parentWindow) {
-  const result = await dialog.showOpenDialog(parentWindow, {
+  const result: any = await dialog.showOpenDialog(parentWindow, {
     title: t('打开 Markdown 文件夹'),
     properties: ['openDirectory']
   })
@@ -316,12 +315,12 @@ export async function saveMarkdownDocument(payload: any = {}) {
   return writeDocument(filePath, payload.content)
 }
 
-export async function saveMarkdownDocumentAs({ defaultPath, content, parentWindow } = {}) {
+export async function saveMarkdownDocumentAs({ defaultPath, content, parentWindow }: any = {}) {
   if (typeof content !== 'string') {
     return { success: false, error: t('保存失败') }
   }
   const fallback = typeof defaultPath === 'string' && defaultPath.trim() ? path.resolve(defaultPath.trim()) : ''
-  const result = await dialog.showSaveDialog(parentWindow, {
+  const result: any = await dialog.showSaveDialog(parentWindow, {
     title: t('保存 Markdown 文件'),
     defaultPath: fallback || 'untitled.md',
     filters: [{ name: t('Markdown 文件'), extensions: ['md'] }]

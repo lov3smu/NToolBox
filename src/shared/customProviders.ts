@@ -10,7 +10,7 @@ export function isCustomProviderId(value) {
   )
 }
 
-export function normalizeCustomProviders(raw) {
+export function normalizeCustomProviders(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const seen = new Set()
   const result: any[] = []

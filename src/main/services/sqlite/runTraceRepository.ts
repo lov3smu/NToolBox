@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import { countRows, createWriteQueue, insertStatement, queryPage, resolvePage } from './repositoryKit'
 import { TABLE_COLUMNS } from './tableCatalog'
@@ -82,7 +81,7 @@ export async function upsertRunTraces(rows) {
   })
 }
 
-export async function listRunTraces({ limit, offset, keyword, status, conversationId, since } = {}) {
+export async function listRunTraces({ limit, offset, keyword, status, conversationId, since }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, DEFAULT_LIMIT, MAX_LIMIT)
   const filters: any[] = []
@@ -119,7 +118,7 @@ export async function listRunTraces({ limit, offset, keyword, status, conversati
   })
 }
 
-export async function runTraceStats({ since } = {}) {
+export async function runTraceStats({ since }: any = {}) {
   const db = await getStorage()
   const filters: any[] = []
   const params: any[] = []
@@ -145,7 +144,7 @@ export async function pruneRunTraces(cutoff) {
   if (!Number.isFinite(value)) return 0
   return enqueue(async () => {
     const db = await getStorage()
-    const result = await db.run('DELETE FROM run_traces WHERE started_at < ?', [value])
+    const result: any = await db.run('DELETE FROM run_traces WHERE started_at < ?', [value])
     return Number(result?.changes) || 0
   })
 }

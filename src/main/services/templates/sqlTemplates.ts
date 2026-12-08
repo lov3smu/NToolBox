@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from '../sqlite/index'
 import { createWriteQueue, insertStatement, parseJsonObject } from '../sqlite/repositoryKit'
 import { TABLE_COLUMNS } from '../sqlite/tableCatalog'
@@ -240,7 +239,7 @@ export async function touchSqlTemplateUsage(id) {
   })
 }
 
-export async function generateSqlTemplate({ id, values = {}, allowDraft = false } = {}) {
+export async function generateSqlTemplate({ id, values = {}, allowDraft = false }: any = {}) {
   const template = await getSqlTemplate(id)
   if (!template) return { success: false, error: t('模板不存在') }
   if (template.status !== 'active' && !allowDraft) {
@@ -272,7 +271,7 @@ export async function importSqlTemplates(payload) {
   let skipped = 0
   const failures: any[] = []
   for (const template of parsed.templates) {
-    const result = await saveSqlTemplate(template, { allowDuplicate: false })
+    const result: any = await saveSqlTemplate(template, { allowDuplicate: false })
     if (result.success) imported += 1
     else if (result.code === 'duplicate') skipped += 1
     else failures.push({ name: template.name, error: result.error })

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { log } from '../../utils'
@@ -80,7 +79,7 @@ function rewriteFile() {
   }).catch((error) => log.warn(`MCP 审计日志写入失败: ${error.message}`))
 }
 
-export function recordMcpToolCall({ server, tool, status, durationMs, args, error } = {}) {
+export function recordMcpToolCall({ server, tool, status, durationMs, args, error }: any = {}) {
   const list = loadEntries()
   const item = normalizeEntry({
     time: new Date().toISOString(),

@@ -145,73 +145,73 @@ export const DATABASE_IMPORT_ENCODING_OPTIONS = Object.freeze([
 export const DATABASE_IMPORT_ENCODINGS = DATABASE_IMPORT_ENCODING_OPTIONS.map((option) => option.value)
 export const DEFAULT_DATABASE_IMPORT_ENCODING = 'auto'
 
-export function normalizeDatabasePageSize(value) {
+export function normalizeDatabasePageSize(value = undefined) {
   const num = Number(value)
   return DATABASE_PAGE_SIZES.includes(num) ? num : DEFAULT_DATABASE_PAGE_SIZE
 }
 
-export function normalizeDatabaseNullText(value) {
+export function normalizeDatabaseNullText(value = undefined) {
   return DATABASE_NULL_TEXTS.includes(value) ? value : DEFAULT_DATABASE_NULL_TEXT
 }
 
-export function normalizeDatabaseDateFormat(value) {
+export function normalizeDatabaseDateFormat(value = undefined) {
   return DATABASE_DATE_FORMATS.includes(value) ? value : DEFAULT_DATABASE_DATE_FORMAT
 }
 
-export function normalizeDatabaseRowDensity(value) {
+export function normalizeDatabaseRowDensity(value = undefined) {
   return DATABASE_ROW_DENSITIES.includes(value) ? value : DEFAULT_DATABASE_ROW_DENSITY
 }
 
-export function normalizeDatabaseExportDelimiter(value) {
+export function normalizeDatabaseExportDelimiter(value = undefined) {
   return DATABASE_EXPORT_DELIMITERS.includes(value) ? value : DEFAULT_DATABASE_EXPORT_DELIMITER
 }
 
-export function normalizeDatabaseExportEncoding(value) {
+export function normalizeDatabaseExportEncoding(value = undefined) {
   return DATABASE_EXPORT_ENCODINGS.includes(value) ? value : DEFAULT_DATABASE_EXPORT_ENCODING
 }
 
-export function normalizeDatabaseImportEncoding(value) {
+export function normalizeDatabaseImportEncoding(value = undefined) {
   return DATABASE_IMPORT_ENCODINGS.includes(value) ? value : DEFAULT_DATABASE_IMPORT_ENCODING
 }
 
-export function normalizeDatabaseRefreshInterval(value) {
+export function normalizeDatabaseRefreshInterval(value = undefined) {
   if (value === null || value === undefined || value === '') return DEFAULT_DATABASE_REFRESH_INTERVAL
   const num = Number(value)
   return DATABASE_REFRESH_INTERVALS.includes(num) ? num : DEFAULT_DATABASE_REFRESH_INTERVAL
 }
 
-export function normalizeDatabaseTransferBatchSize(value) {
+export function normalizeDatabaseTransferBatchSize(value = undefined) {
   const num = Number(value)
   return DATABASE_TRANSFER_BATCH_SIZES.includes(num) ? num : DEFAULT_DATABASE_TRANSFER_BATCH_SIZE
 }
 
-export function normalizeDatabaseHistoryLimit(value) {
+export function normalizeDatabaseHistoryLimit(value = undefined) {
   const num = Number(value)
   return DATABASE_HISTORY_LIMITS.includes(num) ? num : DEFAULT_DATABASE_HISTORY_LIMIT
 }
 
-export function normalizeDatabaseQueryTimeout(value) {
+export function normalizeDatabaseQueryTimeout(value = undefined) {
   if (value === null || value === undefined || value === '') return DEFAULT_DATABASE_QUERY_TIMEOUT
   const num = Number(value)
   return DATABASE_QUERY_TIMEOUTS.includes(num) ? num : DEFAULT_DATABASE_QUERY_TIMEOUT
 }
 
-export function normalizeDatabaseQueryLimit(value) {
+export function normalizeDatabaseQueryLimit(value = undefined) {
   const num = Number(value)
   return DATABASE_QUERY_LIMITS.includes(num) ? num : DEFAULT_DATABASE_QUERY_LIMIT
 }
 
-export function normalizeDatabaseExportRows(value) {
+export function normalizeDatabaseExportRows(value = undefined) {
   const num = Number(value)
   return DATABASE_EXPORT_ROWS.includes(num) ? num : DEFAULT_DATABASE_EXPORT_ROWS
 }
 
-export function normalizeDatabaseAuditMaxMb(value) {
+export function normalizeDatabaseAuditMaxMb(value = undefined) {
   const num = Number(value)
   return DATABASE_AUDIT_MAX_MBS.includes(num) ? num : DEFAULT_DATABASE_AUDIT_MAX_MB
 }
 
-export function normalizeDatabaseClientSettings(raw) {
+export function normalizeDatabaseClientSettings(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     pageSize: normalizeDatabasePageSize(source.pageSize),

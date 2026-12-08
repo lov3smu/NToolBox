@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import BaseProvider from './BaseProvider'
 import { t } from '../../i18n'
 
@@ -126,7 +125,7 @@ function toOpenAiUsage(usage) {
   const input = Number(usage.input_tokens) || 0
   const output = Number(usage.output_tokens) || 0
   const cached = Number(usage.cache_read_input_tokens) || 0
-  const normalized = {
+  const normalized: any = {
     prompt_tokens: input,
     completion_tokens: output,
     total_tokens: input + output
@@ -144,7 +143,7 @@ function resolveMaxTokens(requested, modelMaxOutput) {
 
 class AnthropicProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout } = {}) {
+  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
     super({
       name: 'Anthropic',
       apiKey,
@@ -204,7 +203,7 @@ class AnthropicProvider extends BaseProvider {
     return ok
   }
 
-  getHeaders(extra = {}, apiKey = this.apiKey) {
+  getHeaders(extra: any = {}, apiKey = this.apiKey) {
     const headers = { 'Content-Type': 'application/json', ...extra }
     const key = typeof apiKey === 'string' ? apiKey.trim() : ''
     if (key) headers['x-api-key'] = key
@@ -212,12 +211,12 @@ class AnthropicProvider extends BaseProvider {
     return headers
   }
 
-  buildRequestBody(messages, tools, options = {}) {
+  buildRequestBody(messages, tools, options: any = {}) {
     const model = options.model || this.defaultModel
     const { system, messages: converted } = toAnthropicMessages(messages)
     const maxTokens = resolveMaxTokens(options.max_tokens, this.getModelInfo(model)?.maxOutput)
 
-    const body = {
+    const body: any = {
       model,
       max_tokens: maxTokens,
       messages: converted,

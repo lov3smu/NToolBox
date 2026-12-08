@@ -12,11 +12,11 @@ function basenameOf(filePath) {
   return parts[parts.length - 1] || ''
 }
 
-export function normalizeRecentDocuments(input) {
+export function normalizeRecentDocuments(input = undefined) {
   return normalizeRecentPaths(input, MARKDOWN_DOCUMENT_LIMITS.recentLimit)
 }
 
-export function normalizeRecentFolders(input) {
+export function normalizeRecentFolders(input = undefined) {
   return normalizeRecentPaths(input, MARKDOWN_DOCUMENT_LIMITS.folderLimit)
 }
 

@@ -36,7 +36,7 @@ export function isProxyUrl(value) {
   }
 }
 
-export function normalizeNetworkProxy(raw) {
+export function normalizeNetworkProxy(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const proxy = { mode: 'system', url: '', bypass: DEFAULT_PROXY_BYPASS }
   if (PROXY_MODES.includes(source.mode)) proxy.mode = source.mode
@@ -51,12 +51,12 @@ export function normalizeNetworkProxy(raw) {
   return proxy
 }
 
-export function normalizeNetworkConfig(raw) {
+export function normalizeNetworkConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return { proxy: normalizeNetworkProxy(source.proxy) }
 }
 
-export function normalizeMarketSources(raw) {
+export function normalizeMarketSources(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const result = { ...DEFAULT_MARKET_SOURCES }
   for (const key of ['clawhub', 'mcp_registry']) {
@@ -78,7 +78,7 @@ export function getClawhubBase(marketSources) {
   return marketSources?.clawhub || CLAWHUB_DEFAULT_BASE
 }
 
-export function getMcpRegistryBase(marketSources) {
+export function getMcpRegistryBase(marketSources = undefined) {
   return marketSources?.mcp_registry || MCP_REGISTRY_DEFAULT_BASE
 }
 

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -435,7 +434,7 @@ async function executeDbExport(params) {
   }
 
   if (params.out === '-') {
-    const result = await exportTableData(name, database, params.table_name, options)
+    const result: any = await exportTableData(name, database, params.table_name, options)
     if (!result.success) return { ok: false, error: result.error || t('导出表数据失败') }
     return {
       ok: true,
@@ -448,7 +447,7 @@ async function executeDbExport(params) {
   if (!params.overwrite && fs.existsSync(filePath)) {
     return { ok: false, error: t('文件已存在：{p0}（使用 --force 覆盖）', { p0: filePath }) }
   }
-  const result = await exportTableToFile(name, database, params.table_name, filePath, options)
+  const result: any = await exportTableToFile(name, database, params.table_name, filePath, options)
   if (!result.success) return { ok: false, error: result.error || t('导出表数据失败') }
   return {
     ok: true,
@@ -488,7 +487,7 @@ function listRecipes() {
 }
 
 async function executeRecipe(recipe, text) {
-  const result = await runRecipeWithAi(recipe.steps, text)
+  const result: any = await runRecipeWithAi(recipe.steps, text)
   if (!result.ok) {
     const failed = result.steps[result.steps.length - 1]
     const label = t(RECIPE_ERROR_LABELS[result.error] || result.error)
@@ -535,7 +534,7 @@ async function executeCommand(command) {
     return toResponse(await executeSkill(command.skill, command.params))
   }
   if (command.kind === 'ai') {
-    const result = await runInlineAi({ action: command.action, text: command.text })
+    const result: any = await runInlineAi({ action: command.action, text: command.text })
     if (!result || typeof result !== 'object') return { ok: false, error: t('工具执行失败') }
     if (result.success === false) return { ok: false, error: String(result.error || t('工具执行失败')) }
     return {
@@ -579,8 +578,8 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        const error = new Error(t('请求体过大'))
-        error.status = 413
+        const error = new (globalThis as any).Error(t('请求体过大'))
+        ;(error as any).status = 413
         req.destroy()
         reject(error)
         return
@@ -591,8 +590,8 @@ function readJsonBody(req) {
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
       } catch {
-        const error = new Error(t('请求格式错误'))
-        error.status = 400
+        const error = new (globalThis as any).Error(t('请求格式错误'))
+        ;(error as any).status = 400
         reject(error)
       }
     })
@@ -628,13 +627,13 @@ async function handleRequest(req, res) {
   try {
     payload = await readJsonBody(req)
   } catch (error) {
-    sendJson(res, error.status || 400, { ok: false, error: error.message || t('请求格式错误') })
+    sendJson(res, (error as any).status || 400, { ok: false, error: error.message || t('请求格式错误') })
     return
   }
 
   const command = normalizeCliCommand(payload?.cmd, payload?.args)
   if (!command.ok) {
-    sendJson(res, 400, { ok: false, error: command.error })
+    sendJson(res, 400, { ok: false, error: (command as any).error })
     return
   }
 
@@ -714,7 +713,7 @@ export async function startCliServer(options: any = {}) {
     })
   })
 
-  await new Promise((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const onError = (error) => {
       server = null
       reject(error)

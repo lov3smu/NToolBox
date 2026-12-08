@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import { createWriteQueue, insertStatement, queryPage, resolvePage, retentionStatement } from './repositoryKit'
 import { TABLE_COLUMNS } from './tableCatalog'
@@ -44,7 +43,7 @@ function pruneStatement(kind, limit) {
   })
 }
 
-export async function listDrafts(kind, { limit, offset } = {}) {
+export async function listDrafts(kind, { limit, offset }: any = {}) {
   if (!isDraftKind(kind)) return { items: [], total: 0, hasMore: false }
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, 50, MAX_PAGE_SIZE)
@@ -94,7 +93,7 @@ export async function importDrafts(kind, drafts, retentionLimit) {
     const statements = list.map((draft) => {
       const now = Date.now()
       const createdAt = Number(draft.createdAt) || now
-      const row = {
+      const row: any = {
         kind,
         id: String(draft.id),
         title: String(draft.title || '').slice(0, 120),

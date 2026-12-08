@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { clipboard, dialog } from 'electron'
 import path from 'path'
 import fs from 'fs'
@@ -259,7 +258,7 @@ export function registerFileHandlers(handle) {
       const stat = await fs.promises.stat(itemPath)
       const isDirectory = stat.isDirectory()
 
-      const info = {
+      const info: any = {
         name: path.basename(itemPath),
         type: isDirectory ? '文件夹' : '文件',
         location: itemPath,
@@ -317,7 +316,7 @@ export function registerFileHandlers(handle) {
     const mainWindow = getMainWindow()
     const settingsWindow = getSettingsWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showOpenDialog(parentWindow, {
+    const result: any = await dialog.showOpenDialog(parentWindow, {
       title: t('选择SQL文件'),
       filters: [{ name: t('SQL文件'), extensions: ['sql'] }],
       properties: ['openFile']
@@ -346,7 +345,7 @@ export function registerFileHandlers(handle) {
     const mainWindow = getMainWindow()
     const settingsWindow = getSettingsWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showSaveDialog(parentWindow, {
+    const result: any = await dialog.showSaveDialog(parentWindow, {
       title: t('保存SQL转储文件'),
       defaultPath: defaultPath || 'dump.sql',
       filters: [{ name: t('SQL文件'), extensions: ['sql'] }]

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   createWriteQueue,
@@ -77,7 +76,7 @@ function pruneStatement(keep) {
   })
 }
 
-export async function listClipboardEntries({ limit, offset } = {}) {
+export async function listClipboardEntries({ limit, offset }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, MAX_PAGE_SIZE, MAX_PAGE_SIZE)
   return queryPage(db, {
@@ -140,7 +139,7 @@ export async function pruneClipboardEntriesBefore(cutoff) {
   if (!Number.isFinite(threshold)) return 0
   return enqueue(async () => {
     const db = await getStorage()
-    const result = await db.run('DELETE FROM clipboard_history WHERE pinned = 0 AND updated_at < ?', [threshold])
+    const result: any = await db.run('DELETE FROM clipboard_history WHERE pinned = 0 AND updated_at < ?', [threshold])
     return Number(result?.changes) || 0
   })
 }

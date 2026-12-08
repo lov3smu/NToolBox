@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import crypto from 'node:crypto'
@@ -125,7 +124,7 @@ async function backupPlugin(record) {
   const installed = new Map(getSkills().map((skill) => [skill.name, skill]))
   const skillsDir = path.join(backupDir, 'skills')
   for (const skillName of record.skills) {
-    const skill = installed.get(skillName)
+    const skill: any = installed.get(skillName)
     if (skill?.path && isPathWithinBase(skill.path, getUserSkillsDirectory())) {
       await copyDirectory(skill.path, path.join(skillsDir, skillName))
     }
@@ -332,7 +331,7 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       return { success: false, error: t('插件内技能名称重复：{p0}', { p0: skill.name }) }
     }
     skillNameSet.add(skill.name)
-    const existing = existingSkills.get(skill.name)
+    const existing: any = existingSkills.get(skill.name)
     if (existing && !ownSkills.has(skill.name)) {
       return {
         success: false,

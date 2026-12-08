@@ -54,7 +54,7 @@ export function buildShareBundle({ recipes = [], sqlTemplates = [], emailTemplat
   }
 }
 
-export function normalizeShareBundle(raw) {
+export function normalizeShareBundle(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: '导入内容不是有效的团队资源文件' }
   }

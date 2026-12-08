@@ -19,7 +19,7 @@ export function sanitizeFileSegment(value) {
   return cleaned.slice(0, 64) || 'backup'
 }
 
-export function normalizeBackupTask(raw) {
+export function normalizeBackupTask(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const mode = source.mode === 'daily' ? 'daily' : 'interval'
   const intervalMinutes = Math.min(10080, Math.max(5, Math.floor(Number(source.intervalMinutes) || 1440)))

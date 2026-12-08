@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'node:fs'
 import path from 'node:path'
 import { getConfig } from '../config'
@@ -89,7 +88,7 @@ async function resolveSourceText({ text, filePath, history }) {
 }
 
 export async function learnSqlTemplate(input: any = {}) {
-  const source = await resolveSourceText(input)
+  const source: any = await resolveSourceText(input)
   if (!source.ok) return { success: false, error: source.error }
 
   const stripped = stripSqlScriptScaffold(source.text)
@@ -119,10 +118,10 @@ export async function learnSqlTemplate(input: any = {}) {
     }
   ]
 
-  const result = await runOneShotAi({ messages, maxTokens: 4096, temperature: 0.2, source: 'sql' })
+  const result: any = await runOneShotAi({ messages, maxTokens: 4096, temperature: 0.2, source: 'sql' })
   if (!result.success) return { success: false, error: result.error, category: result.category, hint: result.hint }
 
-  const parsed = parseSqlTemplateDraft(result.content)
+  const parsed: any = parseSqlTemplateDraft(result.content)
   if (!parsed.ok) return { success: false, error: parsed.error }
 
   const template = {
@@ -138,7 +137,7 @@ export async function learnSqlTemplate(input: any = {}) {
   const validation = validateSqlTemplate(normalized)
   if (!validation.ok) return { success: false, error: validation.errors.join('；') }
 
-  const saved = await saveSqlTemplate(normalized, { allowDuplicate: false })
+  const saved: any = await saveSqlTemplate(normalized, { allowDuplicate: false })
   if (!saved.success) return saved
   log.info(`已学习 SQL 模板：${saved.template.name}（${saved.template.id}）`)
   return { success: true, template: saved.template, model: result.model }
@@ -175,7 +174,7 @@ export async function inferSqlTemplateValues({
   connection = '',
   database = '',
   table = ''
-} = {}) {
+}: any = {}) {
   const template = await getSqlTemplate(templateId)
   if (!template) return { success: false, error: t('模板不存在') }
   if (!template.variables.length) return { success: true, values: {} }
@@ -205,7 +204,7 @@ export async function inferSqlTemplateValues({
     }
   ]
 
-  const result = await runOneShotAi({ messages, maxTokens: 1024, temperature: 0.2, source: 'sql' })
+  const result: any = await runOneShotAi({ messages, maxTokens: 1024, temperature: 0.2, source: 'sql' })
   if (!result.success) return { success: false, error: result.error, category: result.category, hint: result.hint }
 
   const json = extractJsonObject(result.content)

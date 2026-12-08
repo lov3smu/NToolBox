@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
@@ -101,7 +100,7 @@ async function executeRecipeAction(rule, input) {
   if (!recipe) throw new Error(t('自动化引用的 Recipe 不存在'))
   const steps = normalizeRecipeSteps(recipe.steps)
   if (!steps.length) throw new Error(t('自动化引用的 Recipe 没有可用步骤'))
-  const result = await runRecipeWithAi(steps, input, { source: 'automation' })
+  const result: any = await runRecipeWithAi(steps, input, { source: 'automation' })
   if (!result.ok) {
     const label = t(RECIPE_ERROR_LABELS[result.error] || '执行失败')
     throw new Error(result.errorText ? `${label}：${result.errorText}` : label)
@@ -112,7 +111,7 @@ async function executeRecipeAction(rule, input) {
 async function executeAiAction(rule, input) {
   const prompt = rule.config.prompt
   const content = input.trim() ? input : t('（事件未包含文本）')
-  const result = await runOneShotAi({
+  const result: any = await runOneShotAi({
     messages: [
       { role: 'system', content: prompt },
       { role: 'user', content }
@@ -179,7 +178,7 @@ async function processQueue() {
   processing = true
   try {
     for (;;) {
-      const run = await claimNextAutomationRun()
+      const run: any = await claimNextAutomationRun()
       if (!run) break
       await executeAutomationRun(run)
     }

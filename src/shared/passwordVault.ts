@@ -58,7 +58,7 @@ function normalizeTimestamp(value, fallback) {
   return fallback
 }
 
-export function normalizeTags(value) {
+export function normalizeTags(value = undefined) {
   const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[,，、;；\n\r]+/) : []
   const seen = new Set()
   const tags: any[] = []
@@ -107,7 +107,7 @@ export function normalizePasswordEntry(input: any = {}, now = new Date().toISOSt
   }
 }
 
-export function normalizePasswordVault(raw) {
+export function normalizePasswordVault(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const now = new Date().toISOString()
   const groups: any[] = []

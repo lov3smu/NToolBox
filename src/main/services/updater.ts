@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { app } from 'electron'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { log } from '../utils'
@@ -11,8 +10,8 @@ import { notify } from './notifications'
 import { t } from './i18n'
 
 autoUpdater.logger = log
-autoUpdater.logger.transports.file.level = 'info'
-autoUpdater.logger.transports.console.level = 'debug'
+;(autoUpdater.logger as any).transports.file.level = 'info'
+;(autoUpdater.logger as any).transports.console.level = 'debug'
 autoUpdater.autoDownload = false
 autoUpdater.allowPrerelease = false
 
@@ -245,7 +244,7 @@ export async function checkForUpdates(manual = true, win = null) {
   )
 
   try {
-    const result = await autoUpdater.checkForUpdates()
+    const result: any = await autoUpdater.checkForUpdates()
     return { status: updateState.phase, info: result?.updateInfo }
   } catch (err) {
     log.error('检查更新失败:', err)

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { spawn } from 'child_process'
 import fs from 'fs'
 import net from 'net'
@@ -13,7 +12,8 @@ function getFreePort() {
     server.unref()
     server.on('error', reject)
     server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : 0
       server.close(() => resolve(port))
     })
   })
@@ -108,10 +108,10 @@ export async function createSshTunnel(key, config) {
   const ready = await Promise.race([waitForPort(localPort, 12000).then((ok) => (ok ? null : '隧道连接超时')), exited])
   if (ready) {
     killProcess(child)
-    if (ready instanceof Error && ready.code === 'ENOENT') {
+    if (ready instanceof Error && (ready as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new Error('未找到 ssh 命令，请先安装 OpenSSH 客户端')
     }
-    const detail = typeof ready === 'string' ? ready : ready.message
+    const detail = typeof ready === 'string' ? ready : (ready as Error).message
     throw new Error(`SSH 隧道建立失败: ${detail}${stderr ? ` (${stderr.trim()})` : ''}`)
   }
 

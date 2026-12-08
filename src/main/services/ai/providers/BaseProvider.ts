@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { TextDecoder } from 'util'
 import { log } from '../../../utils'
 import { t } from '../../i18n'
@@ -24,7 +23,7 @@ function decorateError(result) {
 class BaseProvider {
   [key: string]: any
 
-  constructor(config) {
+  constructor(config: any) {
     this.apiKey = config.apiKey
     this.name = config.name
     this.models = config.models || []
@@ -111,16 +110,16 @@ class BaseProvider {
   }
 
   // 子类可扩展 options（如会话 id）覆盖请求头
-  getHeaders(extra = {}, apiKey = this.apiKey) {
-    const headers = { 'Content-Type': 'application/json', ...extra }
+  getHeaders(extra: any = {}, apiKey = this.apiKey, _options?: any) {
+    const headers: any = { 'Content-Type': 'application/json', ...extra }
     const key = typeof apiKey === 'string' ? apiKey.trim() : ''
     if (key) headers.Authorization = `Bearer ${key}`
     return headers
   }
 
-  buildRequestBody(messages, tools, options) {
+  buildRequestBody(messages, tools, options: any = {}) {
     const model = options.model || this.defaultModel
-    const body = {
+    const body: any = {
       model,
       messages,
       stream: Boolean(options.stream)
@@ -259,7 +258,7 @@ class BaseProvider {
     }
   }
 
-  async chat(messages, tools, options = {}) {
+  async chat(messages, tools, options: any = {}) {
     const requestBody = this.buildRequestBody(messages, tools, options)
 
     log.debug(`[${this.name}] chat 请求，消息数: ${messages.length}`)
@@ -281,7 +280,7 @@ class BaseProvider {
     return this.parseResponse(responseData)
   }
 
-  async chatStream(messages, tools, options = {}, onChunk) {
+  async chatStream(messages, tools, options: any = {}, onChunk) {
     const shouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
     const retries = Number.isInteger(options.retries) ? Math.max(0, options.retries) : this.maxRetries
 
@@ -338,7 +337,7 @@ class BaseProvider {
     }
   }
 
-  chatStreamOnce(messages, tools, options = {}, onChunk) {
+  chatStreamOnce(messages, tools, options: any = {}, onChunk) {
     return new Promise((resolve, reject) => {
       const shouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
 
@@ -513,7 +512,7 @@ class BaseProvider {
 
   async validateApiKey() {
     if (!this.validateWithChat && this.modelsPath) {
-      const result = await this.requestModels()
+      const result: any = await this.requestModels()
       if (result.success) return { valid: true, status: 200, error: '' }
       if (result.status !== 404 && result.status !== 405) {
         return { valid: false, status: result.status || 0, error: result.error || '' }
@@ -548,7 +547,7 @@ class BaseProvider {
       return { success: false, models: [], error: t('{p0} 不支持在线获取模型列表', { p0: this.name }) }
     }
 
-    const result = await this.requestModels(apiKey.trim())
+    const result: any = await this.requestModels(apiKey.trim())
     if (!result.success) return { ...result, models: [] }
 
     const models = parseModelList(result.data)
@@ -618,7 +617,7 @@ class BaseProvider {
     })
   }
 
-  async makeRequest(hostname, port, path, requestBody, retryOptions = {}) {
+  async makeRequest(hostname, port, path, requestBody, retryOptions: any = {}) {
     return withRetry(() => this.makeRequestOnce(hostname, port, path, requestBody, retryOptions), {
       retries: Number.isInteger(retryOptions.retries) ? retryOptions.retries : this.maxRetries,
       baseDelay: retryOptions.baseDelay ?? this.retryBaseDelay,
@@ -628,7 +627,7 @@ class BaseProvider {
     })
   }
 
-  async makeRequestOnce(hostname, port, path, requestBody, options = {}) {
+  async makeRequestOnce(hostname, port, path, requestBody, options: any = {}) {
     return new Promise((resolve) => {
       const req = createRequest(
         this.protocol,
@@ -731,7 +730,7 @@ function normalizeModelItem(item) {
   if (!id || NON_CHAT_MODEL_PATTERN.test(id)) return null
 
   const name = String(item.name || item.display_name || item.displayName || '').trim()
-  const model = { id, name: name && name !== id ? name : id }
+  const model: any = { id, name: name && name !== id ? name : id }
 
   const contextWindow = Number(item.limit?.context ?? item.max_input_tokens)
   if (Number.isFinite(contextWindow) && contextWindow > 0) model.contextWindow = Math.floor(contextWindow)

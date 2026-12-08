@@ -19,14 +19,14 @@ export const IMAGE_HOST_MAX_FILE_MB_OPTIONS = Object.freeze(
 
 export const IMAGE_HOST_MAX_FILE_MB = Math.round(IMAGE_HOST_MAX_FILE_SIZE / 1024 / 1024)
 
-export function normalizeImageHostHistoryLimit(value) {
+export function normalizeImageHostHistoryLimit(value = undefined) {
   if (value === null || value === undefined || value === '') return IMAGE_HOST_HISTORY_LIMIT
   const num = Number(value)
   if (!Number.isFinite(num)) return IMAGE_HOST_HISTORY_LIMIT
   return Math.min(2000, Math.max(10, Math.round(num)))
 }
 
-export function normalizeImageHostMaxFileMb(value) {
+export function normalizeImageHostMaxFileMb(value = undefined) {
   if (value === null || value === undefined || value === '') return IMAGE_HOST_MAX_FILE_MB
   const num = Number(value)
   if (!Number.isFinite(num)) return IMAGE_HOST_MAX_FILE_MB
@@ -420,7 +420,7 @@ function toSafeString(value, maxLength = 4096) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
 }
 
-export function normalizeProviderSettings(providerId, raw) {
+export function normalizeProviderSettings(providerId = undefined, raw) {
   const settings = createDefaultProviderSettings(providerId)
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return settings
 
@@ -440,7 +440,7 @@ export function normalizeProviderSettings(providerId, raw) {
   return settings
 }
 
-export function normalizeImageHostSettings(raw) {
+export function normalizeImageHostSettings(raw = undefined) {
   const defaults = createDefaultImageHostSettings()
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults
 
@@ -460,7 +460,7 @@ export function normalizeImageHostSettings(raw) {
   }
 }
 
-export function normalizeImageHostHistory(raw, limit = IMAGE_HOST_HISTORY_LIMIT) {
+export function normalizeImageHostHistory(raw = undefined, limit = IMAGE_HOST_HISTORY_LIMIT) {
   if (!Array.isArray(raw)) return []
   const result: any[] = []
   const seen = new Set()
@@ -488,7 +488,7 @@ export function normalizeImageHostHistory(raw, limit = IMAGE_HOST_HISTORY_LIMIT)
   return result
 }
 
-export function normalizeImageHostConfig(raw) {
+export function normalizeImageHostConfig(raw = undefined) {
   const settings = normalizeImageHostSettings(raw)
   return {
     ...settings,

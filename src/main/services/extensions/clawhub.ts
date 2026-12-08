@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { CLAWHUB_DEFAULT_BASE } from '../../../shared/network'
 import { netFetch } from '../network'
 import { t } from '../i18n'
@@ -149,7 +148,7 @@ function resolveRoot(base) {
   return (String(base || '').trim() || CLAWHUB_DEFAULT_BASE).replace(/\/+$/, '')
 }
 
-export async function fetchClawHubMarket({ limit = 60, base } = {}) {
+export async function fetchClawHubMarket({ limit = 60, base }: { limit?: number; base?: string } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || 60, 1), MAX_LIST_LIMIT)
   const root = resolveRoot(base)
   const payload = await requestJson(`${root}/api/v1/skills?limit=${safeLimit}`)
@@ -157,7 +156,7 @@ export async function fetchClawHubMarket({ limit = 60, base } = {}) {
   return items.map((item) => normalizeListSkill(item, { webBase: root })).filter(Boolean)
 }
 
-export async function searchClawHubSkills(query, { limit = 10, base } = {}) {
+export async function searchClawHubSkills(query, { limit = 10, base }: { limit?: number; base?: string } = {}) {
   const keyword = String(query || '').trim()
   if (!keyword) return []
 

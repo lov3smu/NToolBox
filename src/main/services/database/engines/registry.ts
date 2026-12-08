@@ -30,7 +30,7 @@ async function openPostgresSession(entry, database) {
   const client = await pool.connect()
   let pid = 0
   try {
-    const result = await client.query('SELECT pg_backend_pid() AS pid')
+    const result: any = await client.query('SELECT pg_backend_pid() AS pid')
     pid = Number(result.rows[0]?.pid) || 0
   } catch {
     // 取不到后端 PID 时取消查询会回退到失败提示
@@ -47,7 +47,7 @@ async function openPostgresSession(entry, database) {
 async function queryPostgresSession(session, sql, params: any[] = [], timeout) {
   // 无参数时保持原样，避免把 JSONB 的 `?` 运算符误判为占位符
   const text = params.length ? getDialect('postgres').convertPlaceholders(sql) : sql
-  const result = await runPostgresClientQuery(session.client, text, params, timeout)
+  const result: any = await runPostgresClientQuery(session.client, text, params, timeout)
   return {
     raw: result.isSelect
       ? result.rows
@@ -66,7 +66,7 @@ async function openSqliteSession(entry, database) {
 }
 
 async function querySqliteSession(session, sql, params: any[] = []) {
-  const result = await runSqliteQuery(session.entry, session.database, sql, params)
+  const result: any = await runSqliteQuery(session.entry, session.database, sql, params)
   return {
     raw: result.isSelect
       ? result.rows

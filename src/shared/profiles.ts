@@ -23,7 +23,7 @@ export function isSecretVariableName(name) {
   return typeof name === 'string' && name.trim().toLowerCase().startsWith(SECRET_VARIABLE_PREFIX)
 }
 
-export function normalizeSecretAlias(raw) {
+export function normalizeSecretAlias(raw = undefined) {
   const alias = String(raw ?? '')
     .trim()
     .slice(0, PROFILE_LIMITS.aliasLength)
@@ -56,7 +56,7 @@ export function replaceSecretMarkers(text, resolve) {
   return { value, missing: [...missing] }
 }
 
-export function normalizeProfile(raw) {
+export function normalizeProfile(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const name = String(raw.name ?? '')
     .trim()
@@ -86,7 +86,7 @@ export function normalizeProfile(raw) {
   }
 }
 
-export function normalizeProfiles(raw) {
+export function normalizeProfiles(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const projects: any[] = []
   const seen = new Set()
@@ -118,7 +118,7 @@ export function resolveActiveEnvironment(projects, activeProjectId) {
   return { project, environment }
 }
 
-export function normalizeCredential(raw) {
+export function normalizeCredential(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const alias = normalizeSecretAlias(raw.alias)
   const entryId = typeof raw.entryId === 'string' ? raw.entryId.trim() : ''
@@ -133,7 +133,7 @@ export function normalizeCredential(raw) {
   }
 }
 
-export function normalizeCredentials(raw) {
+export function normalizeCredentials(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const credentials: any[] = []
   const seen = new Set()

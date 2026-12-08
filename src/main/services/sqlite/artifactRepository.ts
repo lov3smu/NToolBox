@@ -10,7 +10,7 @@ const enqueue = createWriteQueue()
 export async function recordToolResult(record) {
   if (!record || !record.id) return false
   const createdAt = Number(record.createdAt) || Date.now()
-  const row = {
+  const row: any = {
     id: String(record.id),
     request_id: String(record.requestId || ''),
     conversation_id: String(record.conversationId || ''),
@@ -32,7 +32,7 @@ export async function recordToolResult(record) {
 export async function recordSnapshot(record) {
   if (!record || !record.requestId) return false
   const createdAt = Number(record.createdAt) || Date.now()
-  const row = {
+  const row: any = {
     id: String(record.id || record.requestId),
     request_id: String(record.requestId),
     conversation_id: String(record.conversationId || ''),

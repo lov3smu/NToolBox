@@ -18,7 +18,7 @@ export function parsePortAddress(value) {
   return { address, port }
 }
 
-export function normalizePortEntry(raw) {
+export function normalizePortEntry(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const protocol = raw.protocol === 'udp' ? 'udp' : raw.protocol === 'tcp' ? 'tcp' : ''
   if (!protocol) return null
@@ -31,7 +31,7 @@ export function normalizePortEntry(raw) {
   return { protocol, address, port, pid, process }
 }
 
-export function normalizePortList(raw) {
+export function normalizePortList(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const seen = new Set()
   const items: any[] = []
@@ -159,7 +159,7 @@ export function parseListeningPorts(text, source) {
   return normalizePortList(items)
 }
 
-export function normalizeSslTarget(raw) {
+export function normalizeSslTarget(raw = undefined) {
   let host = ''
   let port = SSL_DEFAULT_PORT
   let servername = ''
@@ -200,7 +200,7 @@ export function normalizeSslTarget(raw) {
   return { host, port, servername }
 }
 
-export function normalizeCertificateInfo(raw) {
+export function normalizeCertificateInfo(raw = undefined) {
   if (!raw || typeof raw !== 'object') return { success: false, error: 'invalid-input' }
   if (!raw.success) {
     return {

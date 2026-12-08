@@ -57,7 +57,7 @@ function normalizeConfig(action, raw) {
   }
 }
 
-export function normalizeAutomationRule(raw) {
+export function normalizeAutomationRule(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const event = EVENT_VALUES.has(source.event) ? source.event : ''
   const action = ACTION_VALUES.has(source.action) ? source.action : ''
@@ -75,7 +75,7 @@ export function normalizeAutomationRule(raw) {
   }
 }
 
-export function normalizeAutomationRules(raw) {
+export function normalizeAutomationRules(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const seen = new Set()
   const result: any[] = []

@@ -1,10 +1,9 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import BaseProvider from './BaseProvider'
 import { getThinkingStyle } from '../thinking'
 
 class ZhipuProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout } = {}) {
+  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
     super({
       name: '智谱AI',
       apiKey,

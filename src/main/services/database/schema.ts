@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { t } from '../i18n'
 import { getEntry } from './state'
@@ -73,7 +72,7 @@ export async function queryTables(name, database) {
   try {
     const entry = getEntry(name)
     if (engineOf(entry) === 'postgres') {
-      const result = await listPostgresTables(entry, database)
+      const result: any = await listPostgresTables(entry, database)
       return { success: true, tables: result.tables, details: result.details }
     }
     if (engineOf(entry) === 'sqlite') {
@@ -81,7 +80,7 @@ export async function queryTables(name, database) {
       return { success: true, tables: result.tables, details: result.details }
     }
     if (engineOf(entry) === 'jdbc') {
-      const result = await listJdbcTables(entry, database)
+      const result: any = await listJdbcTables(entry, database)
       return { success: true, tables: result.tables, details: result.details }
     }
     conn = await entry.pool.getConnection()
@@ -628,7 +627,7 @@ export async function getObjectDefinition(name, database, type, objectName) {
     const entry = getEntry(name)
     if (engineOf(entry) === 'postgres') return await getPostgresObjectDefinition(entry, database, type, objectName)
     if (engineOf(entry) === 'sqlite') return await getSqliteObjectDefinition(entry, database, type, objectName)
-    if (engineOf(entry) === 'jdbc') return getJdbcObjectDefinition(type, objectName)
+    if (engineOf(entry) === 'jdbc') return getJdbcObjectDefinition(type)
 
     const statement = OBJECT_DDL_STATEMENTS[type]
     if (!statement) {
@@ -665,7 +664,7 @@ export async function getErData(name, database, limit = 200) {
     if (engineOf(entry) !== 'mysql') return capabilityError()
     conn = await entry.pool.getConnection()
 
-    const tableLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 200, 1), 1000)
+    const tableLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000)
     const [tables] = await conn.query(
       `SELECT TABLE_NAME AS name, TABLE_COMMENT AS comment
        FROM information_schema.TABLES

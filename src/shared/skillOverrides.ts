@@ -9,7 +9,7 @@ export function isValidSkillName(name) {
   return typeof name === 'string' && SKILL_NAME_PATTERN.test(name)
 }
 
-export function normalizeDisabledSkills(raw) {
+export function normalizeDisabledSkills(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const result: any[] = []
   const seen = new Set()
@@ -24,7 +24,7 @@ export function normalizeDisabledSkills(raw) {
   return result
 }
 
-export function normalizeSkillOverrides(raw) {
+export function normalizeSkillOverrides(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const result: any = {}
   let count = 0

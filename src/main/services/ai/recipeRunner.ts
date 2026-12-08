@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { RECIPE_LIMITS, normalizeRecipeSteps, recipeStepLabel, runRecipeSteps } from '../../../shared/recipes'
 import { runOneShotAi } from './inline'
 
@@ -27,7 +26,7 @@ export async function runRecipeWithAi(steps, input, options: any = {}) {
         trace.push({ index, ok: false, label, error: 'empty-ai-input', value: '' })
         return { ok: false, error: 'empty-ai-input', stepIndex: index, steps: trace, value }
       }
-      const result = await runOneShotAi({
+      const result: any = await runOneShotAi({
         messages: [
           { role: 'system', content: step.prompt },
           { role: 'user', content: value }

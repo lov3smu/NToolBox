@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -13,7 +12,7 @@ const STDERR_TAIL_LINES = 40
 
 export class JdbcBridgeError extends Error {
   [key: string]: any
-  constructor(message, options = {}) {
+  constructor(message, options: any = {}) {
     super(message)
     this.name = 'JdbcBridgeError'
     this.sqlState = options.sqlState || ''
@@ -66,7 +65,6 @@ export function validateJdbcDriverPaths(driverPaths) {
 }
 
 class BridgeProcess {
-  [key: string]: any
   [key: string]: any
 
   constructor(key, config) {
@@ -156,7 +154,7 @@ class BridgeProcess {
     )
   }
 
-  request(action, payload = {}, options = {}) {
+  request(action, payload: any = {}, options: any = {}) {
     if (!this.child) {
       return Promise.reject(new JdbcBridgeError(t('JDBC 连接未建立或已关闭')))
     }

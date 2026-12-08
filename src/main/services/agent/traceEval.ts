@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'node:fs'
 import path from 'node:path'
 import { dialog } from 'electron'
@@ -42,7 +41,7 @@ export async function evaluateRunTraceFile(targetPath) {
 }
 
 export async function pickAndEvaluateRunTrace(parentWindow = null) {
-  const options = {
+  const options: any = {
     title: t('导入运行轨迹 JSON 评测'),
     properties: ['openFile'],
     filters: [{ name: t('运行轨迹 JSON'), extensions: ['json'] }]

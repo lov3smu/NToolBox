@@ -51,7 +51,7 @@ export async function replaceUserSnippets(kind, items) {
     const now = Date.now()
     for (const item of list) {
       const createdAt = Number(item.createdAt) > 0 ? Number(item.createdAt) : now
-      const row = {
+      const row: any = {
         kind,
         id: item.id.slice(0, 120),
         title: String(item.title || '').slice(0, 120),

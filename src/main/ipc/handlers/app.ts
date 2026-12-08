@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { BrowserWindow, dialog, nativeTheme } from 'electron'
 import path from 'path'
 import { log, getProjectRoot } from '../../utils'
@@ -169,7 +168,7 @@ export function registerAppHandlers(handle) {
     const mainWindow = getMainWindow()
     const settingsWindow = getSettingsWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showOpenDialog(parentWindow, { properties: ['openDirectory'] })
+    const result: any = await dialog.showOpenDialog(parentWindow, { properties: ['openDirectory'] })
     return result.filePaths[0] || ''
   })
 
@@ -193,7 +192,7 @@ export function registerAppHandlers(handle) {
       filters.push({ name: t('所有文件'), extensions: ['*'] })
     }
 
-    const result = await dialog.showOpenDialog(parentWindow, {
+    const result: any = await dialog.showOpenDialog(parentWindow, {
       properties: ['openFile'],
       filters
     })
@@ -206,7 +205,7 @@ export function registerAppHandlers(handle) {
     const settingsWindow = getSettingsWindow()
     const mainWindow = getMainWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showSaveDialog(parentWindow, {
+    const result: any = await dialog.showSaveDialog(parentWindow, {
       title: t('导出配置'),
       defaultPath: defaultConfigExportFileName(),
       filters: [{ name: t('配置文件'), extensions: ['json'] }]
@@ -219,7 +218,7 @@ export function registerAppHandlers(handle) {
     const settingsWindow = getSettingsWindow()
     const mainWindow = getMainWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showOpenDialog(parentWindow, {
+    const result: any = await dialog.showOpenDialog(parentWindow, {
       title: t('导入配置'),
       properties: ['openFile'],
       filters: [{ name: t('配置文件'), extensions: ['json'] }]
@@ -259,7 +258,7 @@ export function registerAppHandlers(handle) {
   }
 
   async function applyManagedProfilePayload(raw, source) {
-    const parsed = parseVerifiedManagedProfile(raw)
+    const parsed: any = parseVerifiedManagedProfile(raw)
     if (!parsed.ok) return { success: false, code: parsed.code }
 
     const sourceInfo =
@@ -313,7 +312,7 @@ export function registerAppHandlers(handle) {
     const settingsWindow = getSettingsWindow()
     const mainWindow = getMainWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showOpenDialog(parentWindow, {
+    const result: any = await dialog.showOpenDialog(parentWindow, {
       title: t('导入团队托管配置'),
       properties: ['openFile'],
       filters: [{ name: t('JSON 文件'), extensions: ['json'] }]
@@ -334,7 +333,7 @@ export function registerAppHandlers(handle) {
     }
     const preview = await fetchManagedProfilePreview(source.value)
     if (!preview.success) return preview
-    return await applyManagedProfilePayload(preview.raw, preview.source)
+    return await applyManagedProfilePayload((preview as any).raw, (preview as any).source)
   })
 
   handle(IPC_CHANNELS.managedProfileClear, async () => await clearManagedProfile())
@@ -345,7 +344,7 @@ export function registerAppHandlers(handle) {
     const settingsWindow = getSettingsWindow()
     const mainWindow = getMainWindow()
     const parentWindow = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : mainWindow
-    const result = await dialog.showOpenDialog(parentWindow, {
+    const result: any = await dialog.showOpenDialog(parentWindow, {
       title: t('选择同步文件夹'),
       properties: ['openDirectory', 'createDirectory']
     })
@@ -355,7 +354,7 @@ export function registerAppHandlers(handle) {
 
   handle(IPC_CHANNELS.syncNow, async (_event, options) => {
     const previousMcp = JSON.stringify(getConfig().extensions?.mcp_servers || [])
-    const result = await syncNow({ force: options?.force === true })
+    const result: any = await syncNow({ force: options?.force === true })
     if (result?.success) notifyConfigSaved(previousMcp)
     return result
   })
@@ -440,8 +439,9 @@ export function registerAppHandlers(handle) {
     if (!mainWindow.isVisible()) mainWindow.show()
     mainWindow.focus()
 
-    const payload = { path: targetPath }
-    if (typeof target.prompt === 'string' && target.prompt.trim()) payload.prompt = target.prompt
+    const payload: any = { path: targetPath }
+    const prompt = (target as any).prompt
+    if (typeof prompt === 'string' && prompt.trim()) payload.prompt = prompt
     mainWindow.webContents.send(IPC_EVENTS.navigateTo, payload)
     return true
   })

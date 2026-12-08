@@ -58,7 +58,7 @@ export function formatEmailRecipients(recipients) {
     : ''
 }
 
-export function normalizeEmailTemplate(input) {
+export function normalizeEmailTemplate(input = undefined) {
   const source = input && typeof input === 'object' ? input : {}
   const subject = trimText(source.subject, EMAIL_TEMPLATE_LIMITS.subject)
   return {

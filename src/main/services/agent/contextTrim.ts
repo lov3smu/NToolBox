@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { estimateMessagesTokens, estimateTextTokens } from '../ai/tokens'
 
 const DEFAULT_TRIGGER_RATIO = 0.85
@@ -29,7 +28,7 @@ function extractError(content) {
 }
 
 export function buildOmittedToolStub(content) {
-  const stub = { omitted: true, truncated: true, note: OMIT_NOTE }
+  const stub: any = { omitted: true, truncated: true, note: OMIT_NOTE }
   const resultId = extractResultId(content)
   if (resultId) stub.result_id = resultId
   const error = extractError(content)
