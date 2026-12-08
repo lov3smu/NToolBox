@@ -3,6 +3,8 @@ import { t } from '@/i18n'
 import {
   memoryClearProject,
   selectDirectory,
+  workspaceBranches as fetchWorkspaceBranches,
+  workspaceCheckoutBranch as checkoutWorkspaceBranch,
   workspaceInfo as fetchWorkspaceInfo,
   workspaceOpen as openWorkspacePath
 } from '@/ipc'
@@ -62,6 +64,15 @@ export function useChatWorkspace({
   const workspaceFormError = ref('')
   const workspaceInfo = ref(null)
   const workspaceInfoLoading = ref(false)
+  const branchDialogOpen = ref(false)
+  const branchDialogLoading = ref(false)
+  const branchDialogWorkspace = ref('')
+  const branchDialogBranches = ref([])
+  const branchDialogCurrent = ref('')
+  const branchDialogDirty = ref(false)
+  const branchDialogChanges = ref(0)
+  const branchDialogError = ref('')
+  const branchDialogSwitching = ref('')
   let workspaceRequest = 0
 
   const workspaceMenuMeta = computed(() =>
@@ -119,6 +130,59 @@ export function useChatWorkspace({
           name: workspaceName(workspace),
           error: info?.error || t('无法读取工作区信息')
         }
+  }
+
+  async function openBranchDialog() {
+    const workspace = currentSession.value?.workspace || ''
+    if (!workspace) return
+    branchDialogWorkspace.value = workspace
+    branchDialogOpen.value = true
+    branchDialogError.value = ''
+    await loadBranches()
+  }
+
+  async function loadBranches() {
+    const workspace = branchDialogWorkspace.value
+    if (!workspace) return
+    branchDialogLoading.value = true
+    branchDialogError.value = ''
+    const result = await fetchWorkspaceBranches(workspace)
+    branchDialogLoading.value = false
+    if (!result?.success) {
+      branchDialogBranches.value = []
+      branchDialogError.value = result?.error || t('无法读取 Git 分支')
+      return
+    }
+    branchDialogBranches.value = Array.isArray(result.branches) ? result.branches : []
+    branchDialogCurrent.value = result.current || ''
+    branchDialogDirty.value = Boolean(result.dirty)
+    branchDialogChanges.value = Number(result.changes) || 0
+  }
+
+  function closeBranchDialog() {
+    branchDialogOpen.value = false
+    branchDialogError.value = ''
+    branchDialogSwitching.value = ''
+  }
+
+  async function switchBranch(branch) {
+    if (!branch || branch === branchDialogCurrent.value) return
+    if (branchDialogDirty.value || workspaceInfo.value?.changes) {
+      branchDialogError.value = t('工作区存在未提交改动，无法切换分支。请先提交或暂存后再试。')
+      return
+    }
+    branchDialogSwitching.value = branch
+    branchDialogError.value = ''
+    const result = await checkoutWorkspaceBranch(branchDialogWorkspace.value, branch)
+    branchDialogSwitching.value = ''
+    if (!result?.success) {
+      branchDialogError.value = result?.error || t('切换分支失败')
+      if (result?.code === 'dirty') branchDialogDirty.value = true
+      return
+    }
+    await refreshWorkspaceInfo()
+    branchDialogOpen.value = false
+    showSuccess(t('已切换到分支 {branch}', { branch }))
   }
 
   function loadWorkspaceMeta() {
@@ -391,6 +455,18 @@ export function useChatWorkspace({
     workspaceFormError,
     workspaceInfo,
     workspaceInfoLoading,
+    branchDialogOpen,
+    branchDialogLoading,
+    branchDialogBranches,
+    branchDialogCurrent,
+    branchDialogDirty,
+    branchDialogChanges,
+    branchDialogError,
+    branchDialogSwitching,
+    openBranchDialog,
+    closeBranchDialog,
+    loadBranches,
+    switchBranch,
     workspaceMenuMeta,
     workspaceName,
     workspaceMetaOf,

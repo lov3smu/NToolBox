@@ -14,7 +14,7 @@ import {
   searchChatMessages,
   saveChatSession
 } from '../../services/sqlite/chatRepository'
-import { getWorkspaceInfo, openWorkspaceItem } from '../../services/agent/workspace'
+import { checkoutGitBranch, getWorkspaceInfo, listGitBranches, openWorkspaceItem } from '../../services/agent/workspace'
 import {
   KNOWLEDGE_FILE_EXTENSIONS,
   getMemoryOverview,
@@ -413,6 +413,14 @@ export function registerChatHandlers(handle) {
 
   handle(IPC_CHANNELS.workspaceOpen, async (_event, workspacePath, targetPath) => {
     return await openWorkspaceItem(workspacePath, targetPath)
+  })
+
+  handle(IPC_CHANNELS.workspaceBranches, async (_event, workspacePath) => {
+    return await listGitBranches(workspacePath)
+  })
+
+  handle(IPC_CHANNELS.workspaceCheckoutBranch, async (_event, workspacePath, branch) => {
+    return await checkoutGitBranch(workspacePath, branch)
   })
 
   handle(IPC_CHANNELS.memorySelectFiles, async () => {

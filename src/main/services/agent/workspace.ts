@@ -10,6 +10,25 @@ const execFileAsync = promisify(execFile)
 const GIT_TIMEOUT = 5000
 const GIT_MAX_BUFFER = 1024 * 1024
 
+async function runGitCommand(cwd, args, timeout = GIT_TIMEOUT) {
+  try {
+    const { stdout, stderr } = await execFileAsync('git', args, {
+      cwd,
+      timeout,
+      maxBuffer: GIT_MAX_BUFFER,
+      windowsHide: true
+    })
+    return { ok: true, stdout: stdout || '', stderr: stderr || '' }
+  } catch (error) {
+    return {
+      ok: false,
+      stdout: error?.stdout || '',
+      stderr: error?.stderr || '',
+      error: error?.message || String(error)
+    }
+  }
+}
+
 async function runGit(cwd, args) {
   try {
     const { stdout } = await execFileAsync('git', args, {
@@ -22,6 +41,83 @@ async function runGit(cwd, args) {
   } catch {
     return ''
   }
+}
+
+function normalizeBranchName(value) {
+  const branch = String(value || '').trim()
+  if (!branch || branch.startsWith('-')) return ''
+  const invalid = ['~', '^', ':', '?', '*', '[', ']', '\\']
+  if ([...branch].some((ch) => invalid.includes(ch))) return ''
+  if (branch.includes('..') || branch.includes('@{') || branch.endsWith('.') || branch.endsWith('/')) return ''
+  return branch
+}
+
+async function resolveWorkspaceRoot(input) {
+  if (typeof input !== 'string' || !input.trim()) return { error: '未选择工作区' }
+  const root = path.resolve(input.trim())
+  try {
+    const stat = await fs.promises.stat(root)
+    if (!stat.isDirectory()) return { error: '工作区路径不是目录', root }
+    return { root }
+  } catch {
+    return { error: '工作区目录不存在', root }
+  }
+}
+
+export async function listGitBranches(input) {
+  const resolved = await resolveWorkspaceRoot(input)
+  if (resolved.error) return { success: false, error: resolved.error }
+  const root = resolved.root
+
+  const [refs, status, branchResult] = await Promise.all([
+    runGitCommand(root, ['for-each-ref', '--format=%(refname:short)%00%(HEAD)', 'refs/heads']),
+    runGitCommand(root, ['status', '--porcelain']),
+    runGitCommand(root, ['rev-parse', '--abbrev-ref', 'HEAD'])
+  ])
+  if (!refs.ok) return { success: false, error: refs.error || '不是 Git 仓库' }
+  if (!status.ok) return { success: false, error: status.error || '无法读取工作区状态' }
+
+  const currentRaw = branchResult.ok ? branchResult.stdout.trim() : ''
+  const current = currentRaw === 'HEAD' ? 'detached' : currentRaw
+  const lines = status.stdout.replace(/\s+$/, '')
+  const changes = lines ? lines.split('\n').filter(Boolean).length : 0
+  const branches = refs.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [name, head] = line.split('\0')
+      return { name, current: head === '*' || (current !== 'detached' && name === current) }
+    })
+    .filter((item) => item.name)
+
+  return { success: true, path: root, current, dirty: changes > 0, changes, branches }
+}
+
+export async function checkoutGitBranch(input, branchInput) {
+  const resolved = await resolveWorkspaceRoot(input)
+  if (resolved.error) return { success: false, error: resolved.error }
+  const root = resolved.root
+  const branch = normalizeBranchName(branchInput)
+  if (!branch) return { success: false, error: '分支名称无效' }
+
+  const status = await runGitCommand(root, ['status', '--porcelain'])
+  if (!status.ok) return { success: false, error: status.error || '无法读取工作区状态' }
+  const dirtyLines = status.stdout.split('\n').filter(Boolean)
+  if (dirtyLines.length > 0) {
+    return {
+      success: false,
+      code: 'dirty',
+      changes: dirtyLines.length,
+      error: '工作区存在未提交改动，无法切换分支。请先提交或暂存后再试。'
+    }
+  }
+
+  const exists = await runGitCommand(root, ['rev-parse', '--verify', 'refs/heads/' + branch])
+  if (!exists.ok) return { success: false, error: '本地分支不存在' }
+
+  const checkout = await runGitCommand(root, ['checkout', branch], 15000)
+  if (!checkout.ok) return { success: false, error: checkout.stderr || checkout.error || '切换分支失败' }
+  return { success: true, branch }
 }
 
 async function readGitInfo(root) {

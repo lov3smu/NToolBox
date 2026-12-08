@@ -326,6 +326,11 @@
 
 .composer-workspace-branch {
   display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
   align-items: center;
   gap: 4px;
   max-width: 140px;
