@@ -1,0 +1,49 @@
+{
+  "name": "git-worktree",
+  "version": "1.0.0",
+  "description": "管理 Git worktree：列出、创建隔离工作树、移除工作树。适合在独立目录中并行处理任务，不污染当前工作区。",
+  "author": "system",
+  "type": "builtin",
+  "category": "code",
+  "tags": ["Git", "worktree", "工作树", "分支"],
+  "icon": "git",
+  "parameters": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["list", "create", "remove"],
+        "description": "操作类型"
+      },
+      "worktree_path": {
+        "type": "string",
+        "description": "create/remove 的目录，绝对路径或相对仓库父目录的路径"
+      },
+      "branch": {
+        "type": "string",
+        "description": "create 时创建并关联的新分支名"
+      },
+      "base_ref": {
+        "type": "string",
+        "description": "create 时的基准 ref，默认 HEAD"
+      },
+      "force": {
+        "type": "boolean",
+        "description": "remove 时强制移除有改动的工作树"
+      }
+    },
+    "required": ["action"]
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "action: list",
+      "output": "列出当前仓库的 worktree"
+    },
+    {
+      "input": "action: create, worktree_path: ../feature-x, branch: feature/x",
+      "output": "创建独立工作树"
+    }
+  ]
+}

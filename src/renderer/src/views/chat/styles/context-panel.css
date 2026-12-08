@@ -362,6 +362,14 @@ button.ctx-section-head:hover .ctx-section-title {
   font-weight: 500;
 }
 
+.env-worktree {
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
 .env-ahead {
   margin-left: 4px;
   color: var(--success-dark);

@@ -20,6 +20,7 @@ import webSearch from './web-search/handler.js'
 import word from './word/handler.js'
 import ppt from './ppt/handler.js'
 import excel from './excel/handler.js'
+import gitWorktree from './git-worktree/handler.js'
 
 // 内置技能 handler 随主进程打包，保证与 services 共享同一模块实例；
 // 目录名与 skill.json 的 name 一致。
@@ -44,7 +45,8 @@ export const builtinHandlers = {
   'web-search': webSearch,
   word,
   ppt,
-  excel
+  excel,
+  'git-worktree': gitWorktree
 }
 
 export function getBuiltinHandler(skillPath) {
