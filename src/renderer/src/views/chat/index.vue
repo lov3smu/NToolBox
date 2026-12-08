@@ -676,6 +676,7 @@
                   <span class="env-value">
                     <template v-if="workspaceInfo?.isGit">
                       <span class="env-branch">{{ workspaceInfo.branch || 'detached' }}</span>
+                      <span v-if="workspaceInfo.isWorktree" class="env-worktree">worktree</span>
                       <span v-if="workspaceInfo.ahead" class="env-ahead">↑{{ workspaceInfo.ahead }}</span>
                       <span v-if="workspaceInfo.behind" class="env-behind">↓{{ workspaceInfo.behind }}</span>
                     </template>

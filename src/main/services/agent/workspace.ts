@@ -28,16 +28,22 @@ async function readGitInfo(root) {
   const topLevel = (await runGit(root, ['rev-parse', '--show-toplevel'])).trim()
   if (!topLevel) return null
 
-  const [branchOutput, statusOutput, lastCommitOutput, trackingOutput] = await Promise.all([
-    runGit(root, ['rev-parse', '--abbrev-ref', 'HEAD']),
-    runGit(root, ['status', '--porcelain']),
-    runGit(root, ['log', '-1', '--format=%s%x00%ct']),
-    runGit(root, ['rev-list', '--left-right', '--count', '@{upstream}...HEAD'])
-  ])
+  const [branchOutput, statusOutput, lastCommitOutput, trackingOutput, gitDirOutput, commonDirOutput] =
+    await Promise.all([
+      runGit(root, ['rev-parse', '--abbrev-ref', 'HEAD']),
+      runGit(root, ['status', '--porcelain']),
+      runGit(root, ['log', '-1', '--format=%s%x00%ct']),
+      runGit(root, ['rev-list', '--left-right', '--count', '@{upstream}...HEAD']),
+      runGit(root, ['rev-parse', '--git-dir']),
+      runGit(root, ['rev-parse', '--git-common-dir'])
+    ])
   const branch = branchOutput.trim()
   const status = statusOutput.replace(/\s+$/, '')
   const lastCommit = lastCommitOutput.trim()
   const tracking = trackingOutput.trim()
+  const gitDir = gitDirOutput.trim()
+  const commonGitDir = commonDirOutput.trim()
+  const isWorktree = Boolean(gitDir && commonGitDir && path.resolve(root, gitDir) !== path.resolve(root, commonGitDir))
 
   const lines = status ? status.split('\n').filter(Boolean) : []
   const untracked = lines.filter((line) => line.startsWith('??')).length
@@ -55,6 +61,9 @@ async function readGitInfo(root) {
   const [subject = '', timestamp = ''] = lastCommit.split('\u0000')
   return {
     isGit: true,
+    isWorktree,
+    gitDir,
+    commonGitDir,
     repositoryRoot: topLevel,
     branch: branch === 'HEAD' ? 'detached' : branch,
     changes: lines.length,
@@ -94,6 +103,9 @@ export async function getWorkspaceInfo(input) {
     updatedAt: stat.mtimeMs,
     isGit: Boolean(git),
     ...(git || {
+      isWorktree: false,
+      gitDir: '',
+      commonGitDir: '',
       repositoryRoot: '',
       branch: '',
       changes: 0,

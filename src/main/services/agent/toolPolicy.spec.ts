@@ -75,6 +75,12 @@ describe('classifyToolRisk', () => {
     expect(learn.key).toBe('sql-script:template:learn')
   })
 
+  it('classifies git worktree operations by action', () => {
+    expect(classifyToolRisk('git-worktree', { action: 'list' }).level).toBe('read')
+    expect(classifyToolRisk('git-worktree', { action: 'create' }).level).toBe('write')
+    expect(classifyToolRisk('git-worktree', { action: 'remove' }).level).toBe('destructive')
+  })
+
   it('requires approval for MCP tools', () => {
     const result = classifyToolRisk('mcp__filesystem__write_file', {})
     expect(result.level).toBe('write')

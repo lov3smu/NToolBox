@@ -87,6 +87,12 @@ export function classifyToolRisk(name, args: any = {}) {
     return buildResult('read', 'web-search:*', `联网搜索 ${String(args?.query || '').trim()}`.trim())
   }
 
+  if (tool === 'git-worktree') {
+    if (action === 'create') return buildResult('write', 'git-worktree:create', '创建 Git worktree', { action })
+    if (action === 'remove') return buildResult('destructive', 'git-worktree:remove', '移除 Git worktree', { action })
+    return buildResult('read', 'git-worktree:list', '列出 Git worktree', { action })
+  }
+
   if (tool === 'code-exec') {
     return buildResult('destructive', 'code-exec:*', '执行用户代码（沙箱）')
   }
