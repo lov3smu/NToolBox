@@ -20,7 +20,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { imageRead, imageThumbnail } from '@/ipc'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 const props = defineProps({
   file: { type: Object as any, required: true },
   active: Boolean

@@ -1,0 +1,285 @@
+<template>
+  <div
+    ref="shellRef"
+    :class="[
+      $style['app-shell'],
+      'app-shell',
+      { [$style.collapsed]: collapsed, [$style['is-resizing']]: sidebarResizing }
+    ]"
+    :style="sidebarStyle"
+  >
+    <AppTitleBar />
+
+    <div :class="$style['app-body']">
+      <aside :class="$style['app-sidebar']">
+        <div :class="$style['sidebar-brand']">
+          <img :src="iconUrl" alt="NToolBox" :class="$style['sidebar-brand-logo']" />
+          <span :class="$style['sidebar-brand-name']">NToolBox</span>
+        </div>
+
+        <nav :class="$style['nav-scroll']">
+          <div v-for="section in sections" :key="section.title" :class="$style['nav-section']">
+            <div :class="$style['nav-section-title']">
+              {{ section.title }}
+            </div>
+            <div v-for="tool in section.tools" :key="tool.path" :class="$style['nav-row']">
+              <button
+                type="button"
+                :class="[$style['nav-item'], navItemClass(tool)]"
+                :title="toolTitle(tool)"
+                @click="navigate(tool)"
+                @dragover="onToolDragOver($event, tool)"
+                @dragleave="onToolDragLeave(tool)"
+                @drop="onToolDrop($event, tool)"
+              >
+                <span :class="$style['nav-icon']" v-html="tool.icon" />
+                <span :class="$style['nav-label']">{{ t(tool.name) }}</span>
+                <span
+                  v-if="navBadge(tool)"
+                  :class="[$style['nav-badge'], $style[navBadge(tool).tone]]"
+                  :title="navBadge(tool).label"
+                  :aria-label="navBadge(tool).label"
+                >
+                  {{ navBadge(tool).count || '' }}
+                </span>
+              </button>
+              <button
+                v-if="canPin(tool)"
+                type="button"
+                :class="[$style['nav-pin'], { [$style['is-pinned']]: isPinned(tool) }]"
+                :title="isPinned(tool) ? t('取消置顶') : t('置顶')"
+                :aria-label="isPinned(tool) ? t('取消置顶') : t('置顶')"
+                :aria-pressed="isPinned(tool)"
+                @click.stop="togglePin(tool)"
+              >
+                <AppIcon name="pin" :size="13" />
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <div :class="$style['sidebar-footer']">
+          <button
+            v-for="tool in footerTools"
+            :key="tool.path"
+            type="button"
+            :class="[$style['nav-item'], navItemClass(tool)]"
+            :title="t(tool.name)"
+            @click="navigate(tool)"
+            @dragover="onToolDragOver($event, tool)"
+            @dragleave="onToolDragLeave(tool)"
+            @drop="onToolDrop($event, tool)"
+          >
+            <span :class="$style['nav-icon']" v-html="tool.icon" />
+            <span :class="$style['nav-label']">{{ t(tool.name) }}</span>
+          </button>
+          <button type="button" :class="$style['nav-item']" :title="t('设置')" @click="openSettings">
+            <span :class="$style['nav-icon']" v-html="settingsTool?.icon" />
+            <span :class="$style['nav-label']">{{ t('设置') }}</span>
+          </button>
+        </div>
+      </aside>
+      <SplitHandle
+        v-if="!collapsed && !isNarrow"
+        orientation="vertical"
+        :resizing="sidebarResizing"
+        :label="t('拖动调整导航栏宽度')"
+        @pointerdown="startSidebarResize"
+        @keydown="onSidebarKeydown"
+      />
+
+      <div :class="[$style['shell-main'], 'shell-main']">
+        <slot />
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, useCssModule, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { openSettings as openSettingsWindow, patchConfig, platform } from '@/ipc'
+import {
+  SETTINGS_PATH,
+  addToRecent,
+  getToolByPath,
+  getToolsByMenuGroup,
+  isPinnableTool,
+  normalizePinnedTools,
+  PINNED_TOOLS_MAX,
+  tools
+} from '@shared/navTools'
+import { canSendResourceTo, parseSendResource, SEND_TRANSFER_TYPE } from '@shared/sendTo'
+import { draggingKind, sendResourceTo, useChatAttention, useConfig, usePaneResize, useSidebar } from '@/composables'
+import { t } from '@/i18n'
+import SplitHandle from '@/components/layout/SplitHandle/SplitHandle.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
+import AppTitleBar from '../AppTitleBar/AppTitleBar.vue'
+import iconUrl from '@resources/icon.png'
+
+const isMac = platform === 'darwin'
+
+const css = useCssModule()
+const route = useRoute()
+const router = useRouter()
+const { collapsed } = useSidebar()
+
+const shellRef = ref(null)
+const narrowQuery = window.matchMedia('(max-width: 1000px)')
+const isNarrow = ref(narrowQuery.matches)
+const {
+  size: sidebarWidth,
+  resizing: sidebarResizing,
+  startResize: startSidebarResize,
+  onKeydown: onSidebarKeydown
+} = usePaneResize({
+  key: 'appSidebarWidth',
+  initial: 232,
+  min: 200,
+  max: 360,
+  direction: 'horizontal',
+  container: () => shellRef.value
+})
+const sidebarStyle = computed(() => {
+  if (collapsed.value || isNarrow.value) return null
+  return { '--sidebar-width': `${sidebarWidth.value}px` }
+})
+const syncNarrow = () => {
+  isNarrow.value = narrowQuery.matches
+}
+
+onMounted(() => narrowQuery.addEventListener('change', syncNarrow))
+onUnmounted(() => narrowQuery.removeEventListener('change', syncNarrow))
+
+const homeTool = tools.find((tool) => tool.path === '/')
+const settingsTool = tools.find((tool) => tool.path === SETTINGS_PATH)
+const footerTools = getToolsByMenuGroup('extensions')
+
+const { config } = useConfig()
+const pinnedPaths = ref([])
+watch(
+  () => config.value?.app?.pinned_tools,
+  (value) => {
+    if (!Array.isArray(value)) return
+    const normalized = normalizePinnedTools(value)
+    if (normalized.join('\n') !== pinnedPaths.value.join('\n')) pinnedPaths.value = normalized
+  },
+  { immediate: true }
+)
+
+const pinnedTools = computed(() =>
+  pinnedPaths.value.map((path) => getToolByPath(path)).filter((tool) => isPinnableTool(tool))
+)
+
+const sections = computed(() => {
+  const home = homeTool ? [homeTool] : []
+  const fileTools = getToolsByMenuGroup('file').filter((tool) => tool.path !== '/')
+  return [
+    ...(pinnedTools.value.length ? [{ title: t('已置顶'), tools: pinnedTools.value }] : []),
+    { title: t('概览'), tools: home },
+    { title: t('核心'), tools: getToolsByMenuGroup('primary') },
+    ...(fileTools.length ? [{ title: t('文件'), tools: fileTools }] : []),
+    { title: t('开发工具'), tools: getToolsByMenuGroup('dev') },
+    { title: t('文本与内容'), tools: getToolsByMenuGroup('content') },
+    { title: t('系统与资源'), tools: getToolsByMenuGroup('system') }
+  ].filter((section) => section.tools.length > 0)
+})
+
+function canPin(tool) {
+  return !collapsed.value && !isNarrow.value && isPinnableTool(tool)
+}
+
+function isPinned(tool) {
+  return pinnedPaths.value.includes(tool.path)
+}
+
+async function togglePin(tool) {
+  const next = isPinned(tool)
+    ? pinnedPaths.value.filter((path) => path !== tool.path)
+    : [...pinnedPaths.value, tool.path].slice(0, PINNED_TOOLS_MAX)
+  const previous = pinnedPaths.value
+  pinnedPaths.value = next
+  const saved = await patchConfig({ app: { pinned_tools: next } })
+  if (!saved) pinnedPaths.value = previous
+}
+
+function isActive(tool) {
+  return route.path === tool.path
+}
+
+const chatAttention = useChatAttention()
+
+function navBadge(tool) {
+  if (tool.path !== '/chat') return null
+  if (chatAttention.approvals > 0) {
+    return {
+      count: chatAttention.approvals,
+      tone: 'warning',
+      label: t('{count} 个操作待授权', { count: chatAttention.approvals })
+    }
+  }
+  if (chatAttention.running) return { count: 0, tone: 'running', label: t('AI 正在运行') }
+  if (chatAttention.unread > 0) {
+    return {
+      count: chatAttention.unread,
+      tone: 'unread',
+      label: t('{count} 个会话未读', { count: chatAttention.unread })
+    }
+  }
+  return null
+}
+
+const dropTargetPath = ref('')
+
+function canDropOn(tool) {
+  return Boolean(draggingKind.value && canSendResourceTo(tool.path, draggingKind.value))
+}
+
+function navItemClass(tool) {
+  return {
+    [css.active]: isActive(tool),
+    [css['can-drop']]: canDropOn(tool),
+    [css['drop-hover']]: dropTargetPath.value === tool.path
+  }
+}
+
+function onToolDragOver(event, tool) {
+  if (!canDropOn(tool)) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'copy'
+  dropTargetPath.value = tool.path
+}
+
+function onToolDragLeave(tool) {
+  if (dropTargetPath.value === tool.path) dropTargetPath.value = ''
+}
+
+function onToolDrop(event, tool) {
+  if (!canDropOn(tool)) return
+  event.preventDefault()
+  const serialized = event.dataTransfer.getData(SEND_TRANSFER_TYPE) || event.dataTransfer.getData('text/plain')
+  dropTargetPath.value = ''
+  const resource = parseSendResource(serialized)
+  if (resource && sendResourceTo(resource, tool.path)) addToRecent(tool)
+}
+
+function toolTitle(tool) {
+  const name = t(tool.name)
+  if (!tool.accelerator) return name
+  const label = isMac
+    ? tool.accelerator.replace('CmdOrCtrl+', '⌘').replace('Shift+', '⇧').replace('Alt+', '⌥').replaceAll('+', '')
+    : tool.accelerator.replace('CmdOrCtrl+', 'Ctrl+')
+  return `${name} · ${label}`
+}
+
+function navigate(tool) {
+  addToRecent(tool)
+  router.push(tool.path)
+}
+
+function openSettings() {
+  openSettingsWindow()
+}
+</script>
+
+<style module lang="scss" src="./style.module.scss"></style>

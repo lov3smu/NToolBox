@@ -757,7 +757,7 @@
 <script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import SqlEditor from '@/components/business/SqlEditor.vue'
+import SqlEditor from '@/components/business/SqlEditor/SqlEditor.vue'
 import QueryChart from '@/components/business/QueryChart.vue'
 import { SendToMenu, InlineAiDialog, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'

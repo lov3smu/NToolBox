@@ -55,7 +55,7 @@
 import { computed } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes, formatDateTime } from '@shared/format'
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
 import ModalLayer from '@/components/base/ModalLayer.vue'
 

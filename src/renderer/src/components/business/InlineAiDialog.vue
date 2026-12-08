@@ -91,9 +91,9 @@ import { cancelInlineAi, inlineAi } from '@/ipc'
 import { copyToClipboard } from '@/utils/clipboard'
 import { actionsForContext } from '@shared/inlineAi'
 
-import AppIcon from '@/components/base/AppIcon.vue'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
-import AppTextarea from '@/components/base/AppTextarea.vue'
+import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 const props = defineProps({
   visible: { type: Boolean, default: false },
   text: { type: String, default: '' },
