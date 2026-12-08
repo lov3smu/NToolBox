@@ -5,6 +5,7 @@ import {
   selectDirectory,
   workspaceBranches as fetchWorkspaceBranches,
   workspaceCheckoutBranch as checkoutWorkspaceBranch,
+  workspaceCreateBranch as createWorkspaceBranch,
   workspaceInfo as fetchWorkspaceInfo,
   workspaceOpen as openWorkspacePath
 } from '@/ipc'
@@ -73,6 +74,17 @@ export function useChatWorkspace({
   const branchDialogChanges = ref(0)
   const branchDialogError = ref('')
   const branchDialogSwitching = ref('')
+  const branchDialogQuery = ref('')
+  const branchDialogCreating = ref(false)
+  const branchDialogNewBranchOpen = ref(false)
+  const branchDialogNewBranchName = ref('')
+  const branchPopoverStyle = ref({})
+  const branchDialogFiltered = computed(() => {
+    const query = branchDialogQuery.value.trim().toLowerCase()
+    return query
+      ? branchDialogBranches.value.filter((branch) => branch.name.toLowerCase().includes(query))
+      : branchDialogBranches.value
+  })
   let workspaceRequest = 0
 
   const workspaceMenuMeta = computed(() =>
@@ -132,12 +144,32 @@ export function useChatWorkspace({
         }
   }
 
-  async function openBranchDialog() {
+  async function openBranchDialog(event?) {
+    const trigger = event?.currentTarget?.getBoundingClientRect?.()
+    if (trigger) {
+      const width = 300
+      const margin = 8
+      const left = Math.min(Math.max(margin, trigger.left), window.innerWidth - width - margin)
+      const estimatedHeight = 360
+      const below = trigger.bottom + 8
+      const top =
+        below + estimatedHeight > window.innerHeight - margin && trigger.top > estimatedHeight
+          ? Math.max(margin, trigger.top - estimatedHeight - 8)
+          : below
+      branchPopoverStyle.value = {
+        top: `${Math.round(top)}px`,
+        left: `${Math.round(left)}px`,
+        width: `${width}px`
+      }
+    }
     const workspace = currentSession.value?.workspace || ''
     if (!workspace) return
     branchDialogWorkspace.value = workspace
     branchDialogOpen.value = true
     branchDialogError.value = ''
+    branchDialogQuery.value = ''
+    branchDialogNewBranchOpen.value = false
+    branchDialogNewBranchName.value = ''
     await loadBranches()
   }
 
@@ -163,6 +195,9 @@ export function useChatWorkspace({
     branchDialogOpen.value = false
     branchDialogError.value = ''
     branchDialogSwitching.value = ''
+    branchDialogQuery.value = ''
+    branchDialogNewBranchOpen.value = false
+    branchDialogNewBranchName.value = ''
   }
 
   async function switchBranch(branch) {
@@ -183,6 +218,29 @@ export function useChatWorkspace({
     await refreshWorkspaceInfo()
     branchDialogOpen.value = false
     showSuccess(t('已切换到分支 {branch}', { branch }))
+  }
+
+  async function createBranch() {
+    const branch = branchDialogNewBranchName.value.trim()
+    if (!branch) {
+      branchDialogError.value = t('请输入分支名称')
+      return
+    }
+    if (branchDialogDirty.value || workspaceInfo.value?.changes) {
+      branchDialogError.value = t('工作区存在未提交改动，无法切换分支。请先提交或暂存后再试。')
+      return
+    }
+    branchDialogCreating.value = true
+    branchDialogError.value = ''
+    const result = await createWorkspaceBranch(branchDialogWorkspace.value, branch)
+    branchDialogCreating.value = false
+    if (!result?.success) {
+      branchDialogError.value = result?.error || t('新建分支失败')
+      return
+    }
+    await refreshWorkspaceInfo()
+    branchDialogOpen.value = false
+    showSuccess(t('已创建并切换到分支 {branch}', { branch }))
   }
 
   function loadWorkspaceMeta() {
@@ -463,10 +521,17 @@ export function useChatWorkspace({
     branchDialogChanges,
     branchDialogError,
     branchDialogSwitching,
+    branchPopoverStyle,
+    branchDialogQuery,
+    branchDialogFiltered,
+    branchDialogCreating,
+    branchDialogNewBranchOpen,
+    branchDialogNewBranchName,
     openBranchDialog,
     closeBranchDialog,
     loadBranches,
     switchBranch,
+    createBranch,
     workspaceMenuMeta,
     workspaceName,
     workspaceMetaOf,

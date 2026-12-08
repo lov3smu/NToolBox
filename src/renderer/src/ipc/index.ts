@@ -159,6 +159,7 @@ export const {
   workspaceOpen,
   workspaceBranches,
   workspaceCheckoutBranch,
+  workspaceCreateBranch,
   memoryOverview,
   memoryAdd,
   memoryUpdate,
