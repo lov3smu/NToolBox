@@ -78,8 +78,8 @@ src/
     │   └── settings/          # panels/, settingsState.ts root factory, state/ domain factories (sync/provider/appearance/autosave/preferences/actions/navigation)
     ├── components/            # Layered shared components (see PROJECT.md §7.16)
     │   ├── base/              # AppInput/… folderized primitives + single-file AppButton
-    │   ├── layout/            # AppShell, AppTitleBar, PageLayout, SplitPane/SplitHandle/SplitPicker
-    │   ├── business/          # Cross-page domain components; heavy ones own dirs (SqlEditor/ SearchModal/ FileExplorer/ ExtensionsManager/ Settings/)
+    │   ├── layout/            # PageLayout, SplitHandle, SplitPicker (SplitPicker keeps router for split state)
+    │   ├── business/          # AppShell/AppTitleBar/SplitPane + domain components; heavy ones own dirs (SqlEditor/ SearchModal/ FileExplorer/ ExtensionsManager/ Settings/)
     │   ├── electron/          # Capability dirs with index/mock/spec (WindowControls/ NotificationCenter/ UpdateDialog/)
     │   └── index.ts           # Public entry: only cross-directory components
     ├── composables/           # useConfig, useSidebar, useToast, usePaneResize…

@@ -114,7 +114,7 @@ import { draggingKind, sendResourceTo, useChatAttention, useConfig, usePaneResiz
 import { t } from '@/i18n'
 import SplitHandle from '@/components/layout/SplitHandle/SplitHandle.vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppTitleBar from '../AppTitleBar/AppTitleBar.vue'
+import AppTitleBar from '@/components/business/AppTitleBar/AppTitleBar.vue'
 import iconUrl from '@resources/icon.png'
 
 const isMac = platform === 'darwin'

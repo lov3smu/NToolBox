@@ -180,7 +180,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ### 7.3 页面壳层与布局
 
-- 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `components/layout/PageLayout.vue`
+- 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `components/layout/PageLayout/PageLayout.vue`
 - `PageLayout`：页头（图标 + 标题 + 副标题，右侧 `header-extra`）+ 可选工具栏（`actions` 插槽）+ 可滚动内容区；≤900px 左右内边距收紧
 - 设置页（`views/settings/index.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
 - 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.ts`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
@@ -342,7 +342,7 @@ tests/                    # 跨模块集成测试与 fixtures
 | 层                    | 判定标准                                                                                                     | 允许依赖                                                   | 典型组件                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
-| `components/layout/`  | 应用壳层与页面骨架：标题栏、导航壳层、页面容器、分栏与拖拽把手；可依赖路由与壳层状态，不含业务领域知识       | `base`、`electron`                                         | `AppShell`、`AppTitleBar`、`PageLayout`、`SplitPane`、`SplitHandle`                                                   |
+| `components/layout/`  | 纯页面骨架与分栏把手；不发起业务请求。应用壳层导航已上移 `business/AppShell`、`business/AppTitleBar`、`business/SplitPane`，`SplitPicker` 因分栏路由状态保留为已知例外 | `base`、`electron`                                         | `PageLayout`、`SplitHandle`、`SplitPicker`                                                   |
 | `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/Settings/SettingModelPicker` |
 | `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
 
