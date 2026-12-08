@@ -79,7 +79,6 @@ describe('component layers', () => {
             offenders.push(layer + '/' + entry.name + ': CSS Module 必须放进组件文件夹')
           continue
         }
-        if (entry.name === 'Settings') continue
         const dir = path.join(layerRoot, entry.name)
         const files = fs.readdirSync(dir)
         const hasVue = files.some((file) => file.endsWith('.vue'))
@@ -205,16 +204,7 @@ describe('component layers', () => {
     const source = fs.readFileSync(path.join(componentsRoot, 'index.ts'), 'utf8')
     const exported = new Set([...source.matchAll(/export \{ default as (\w+) \}/g)].map((match) => match[1]))
     // 仅被同一页面子树或同层内部消费的组件不经公共出口；其余组件必须导出
-    const internals = new Set([
-      'FilePropertiesDialog',
-      'MarkdownEditor',
-      'SplitPicker',
-      'McpSettingsPanel',
-      'McpServerPanel',
-      'SqlEditor',
-      'SqlHighlight',
-      'QueryChart'
-    ])
+    const internals = new Set(['FilePropertiesDialog', 'MarkdownEditor', 'SplitPicker', 'SqlEditor', 'QueryChart'])
     const missing = layerFiles
       .map((file) => path.basename(file.rel, '.vue'))
       .filter((name) => !exported.has(name) && !internals.has(name))

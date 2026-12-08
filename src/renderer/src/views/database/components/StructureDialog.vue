@@ -301,7 +301,7 @@ import { t } from '@/i18n'
 import { buildDesignColumnPayload as buildColumnPayload } from '@shared/databaseTableDesign'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { computed, inject, ref, watch } from 'vue'
-import SqlHighlight from '@/components/business/SqlHighlight/SqlHighlight.vue'
+import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore: any = inject('database')
