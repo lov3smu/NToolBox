@@ -433,6 +433,10 @@
                     <path :d="workspaceIconPath(currentSession.workspace)" />
                   </svg>
                   <span class="composer-workspace-name">{{ workspaceLabel(currentSession.workspace) }}</span>
+                  <span v-if="workspaceInfo?.isGit" class="composer-workspace-branch">
+                    <AppIcon name="branch" :size="12" />
+                    <span>{{ workspaceInfo.branch || 'detached' }}</span>
+                  </span>
                   <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
                 </span>
               </WorkspaceHoverCard>
@@ -675,7 +679,10 @@
                   <span class="env-key">{{ t('版本') }}</span>
                   <span class="env-value">
                     <template v-if="workspaceInfo?.isGit">
-                      <span class="env-branch">{{ workspaceInfo.branch || 'detached' }}</span>
+                      <span class="env-branch">
+                        <AppIcon name="branch" :size="11" />
+                        {{ workspaceInfo.branch || 'detached' }}
+                      </span>
                       <span v-if="workspaceInfo.isWorktree" class="env-worktree">worktree</span>
                       <span v-if="workspaceInfo.ahead" class="env-ahead">↑{{ workspaceInfo.ahead }}</span>
                       <span v-if="workspaceInfo.behind" class="env-behind">↓{{ workspaceInfo.behind }}</span>

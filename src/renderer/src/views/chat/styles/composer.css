@@ -324,6 +324,23 @@
   text-overflow: ellipsis;
 }
 
+.composer-workspace-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 140px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border-color);
+  color: var(--text-tertiary);
+  overflow: hidden;
+}
+
+.composer-workspace-branch span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .composer-workspace-tag {
   padding-left: 6px;
   border-left: 1px solid var(--border-color);

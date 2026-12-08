@@ -355,6 +355,8 @@ button.ctx-section-head:hover .ctx-section-title {
 
 .env-branch {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   background: rgba(var(--accent-rgb), 0.1);
