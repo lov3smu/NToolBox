@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { resolveAppPaths } from './appPaths'
 import { migrateLegacyLayout } from './layoutMigration'
@@ -123,6 +122,7 @@ function adoptRepoConfig(paths, repoRoot, actions, warnings) {
 function markLayoutMigrated(paths, warnings) {
   try {
     const marker = path.join(paths.configDir, LAYOUT_MARKER)
+    fs.mkdirSync(paths.configDir, { recursive: true, mode: DIR_MODE })
     fs.writeFileSync(marker, LAYOUT_VERSION, { encoding: 'utf8', mode: FILE_MODE })
     chmodSafe(marker, FILE_MODE)
   } catch (error) {
@@ -173,7 +173,6 @@ export function prepareStorageLayout(app, overrides: any = {}) {
   const appName = typeof app.getName === 'function' ? app.getName() : 'NToolBox'
   const repoRoot = getProjectRoot()
   const isDev = Boolean(process.env.ELECTRON_RENDERER_URL)
-  const home = overrides.home || os.homedir()
 
   const legacyRoots = [
     legacyUserData,
@@ -181,7 +180,10 @@ export function prepareStorageLayout(app, overrides: any = {}) {
     legacyAppData && path.join(legacyAppData, 'ntoolbox')
   ].filter(Boolean)
 
-  const legacyConfigFiles = [path.join(home, '.config', 'ntoolbox', 'config.json')]
+  const legacyConfigFiles = [
+    legacyAppData && path.join(legacyAppData, 'ntoolbox', 'config.json'),
+    legacyAppData && path.join(legacyAppData, appName, 'config.json')
+  ].filter(Boolean)
   if (isDev) legacyConfigFiles.push(path.join(repoRoot, 'config.json'))
 
   const legacyLogDirs = [legacyUserData && path.join(legacyUserData, 'logs')].filter(Boolean)

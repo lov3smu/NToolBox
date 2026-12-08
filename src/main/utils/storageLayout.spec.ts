@@ -71,6 +71,32 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
+describe('配置来源隔离', () => {
+  it('全新配置目录不存在时会先创建目录再写迁移标记', () => {
+    const freshConfigRoot = path.join(root, 'fresh-config')
+    env.XDG_CONFIG_HOME = freshConfigRoot
+    process.env.ELECTRON_RENDERER_URL = ''
+
+    const report = run(makeApp(env.XDG_CONFIG_HOME))
+
+    expect(fs.existsSync(path.join(freshConfigRoot, 'ntoolbox', '.layout-migrated'))).toBe(true)
+    expect(report.warnings.some((warning) => warning.includes('写入布局标记失败'))).toBe(false)
+    process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173'
+  })
+
+  it('不会把无关 home/.config 中的配置复制进当前 XDG 配置目录', () => {
+    const unrelated = path.join(root, 'home', '.config', 'ntoolbox')
+    fs.mkdirSync(unrelated, { recursive: true })
+    fs.writeFileSync(path.join(unrelated, 'config.json'), JSON.stringify({ config_version: 2 }))
+    process.env.ELECTRON_RENDERER_URL = ''
+
+    run(makeApp(env.XDG_CONFIG_HOME))
+
+    expect(fs.existsSync(path.join(configDir, 'config.json'))).toBe(false)
+    process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173'
+  })
+})
+
 describe('开发版配置密钥配对', () => {
   it('仓库根配置搬入后换回仓库根的 .dbkey 并备份旧密钥', () => {
     fs.writeFileSync(path.join(state.repoRoot, 'config.json'), configWithKey(repoKey))
