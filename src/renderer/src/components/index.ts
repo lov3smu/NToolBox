@@ -3,6 +3,7 @@
 export { default as AppButton } from './base/AppButton/AppButton.vue'
 export { default as AppCheckbox } from './base/AppCheckbox/AppCheckbox.vue'
 export { default as AppColorPicker } from './base/AppColorPicker/AppColorPicker.vue'
+export { default as AppDateTimePicker } from './base/AppDateTimePicker/AppDateTimePicker.vue'
 export { default as AppFilePicker } from './base/AppFilePicker/AppFilePicker.vue'
 export { default as AppIcon } from './base/AppIcon/AppIcon.vue'
 export { default as AppInput } from './base/AppInput/AppInput.vue'

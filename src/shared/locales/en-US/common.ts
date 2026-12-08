@@ -1,4 +1,7 @@
 export default {
+  上个月: 'Previous month',
+  下个月: 'Next month',
+  现在: 'Now',
   确定: 'OK',
   取消: 'Cancel',
   保存: 'Save',
