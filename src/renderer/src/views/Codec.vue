@@ -116,7 +116,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PageLayout, AppButton, CopyButton, AppTextarea, AppSelect } from '@/components'
 import { t } from '@/i18n'

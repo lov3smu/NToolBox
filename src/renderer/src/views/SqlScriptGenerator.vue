@@ -206,7 +206,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAutoDirName, useConfig, useSendReceiver } from '@/composables'
 import {

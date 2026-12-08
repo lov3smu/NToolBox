@@ -74,7 +74,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PageLayout, AppButton, CopyButton, AppTextarea } from '@/components'
 import { useToast } from '@/composables'

@@ -108,7 +108,7 @@ describe('component layers', () => {
   it('never touches window.electronAPI outside the api facade', () => {
     const offenders = []
     for (const full of listTextFiles(rendererRoot)) {
-      if (path.relative(rendererRoot, full).split(path.sep).join('/') === 'api/index.js') continue
+      if (path.relative(rendererRoot, full).split(path.sep).join('/') === 'api/index.ts') continue
       if (/window\.electronAPI/.test(fs.readFileSync(full, 'utf8'))) {
         offenders.push(path.relative(root, full).split(path.sep).join('/'))
       }

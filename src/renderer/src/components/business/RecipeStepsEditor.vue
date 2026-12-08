@@ -81,7 +81,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon.vue'
@@ -93,7 +93,7 @@ import { TEXT_OPERATIONS } from '@shared/textTools'
 import { createRecipeStep, RECIPE_LIMITS, RECIPE_STEP_TYPES } from '@shared/recipes'
 
 const props = defineProps({
-  modelValue: { type: Array, default: () => [] },
+  modelValue: { type: Array as any, default: () => [] },
   maxSteps: { type: Number, default: RECIPE_LIMITS.maxSteps }
 })
 

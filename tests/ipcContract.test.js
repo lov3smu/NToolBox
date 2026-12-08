@@ -44,7 +44,7 @@ describe('IPC contract', () => {
 
   it('keeps channel literals out of preload and renderer API', () => {
     const preload = read('src/preload/index.js')
-    const rendererApi = read('src/renderer/src/api/index.js')
+    const rendererApi = read('src/renderer/src/api/index.ts')
 
     for (const channel of Object.values(IPC_CHANNELS)) {
       expect(preload).not.toContain(`'${channel}'`)

@@ -103,7 +103,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
@@ -146,7 +146,7 @@ const STATUS_LABELS = {
 
 const props = defineProps({
   approval: {
-    type: Object,
+    type: Object as any,
     required: true
   },
   compact: {

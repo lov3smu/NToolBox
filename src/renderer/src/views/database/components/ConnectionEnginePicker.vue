@@ -83,7 +83,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { DATABASE_ENGINES, ENGINE_INFO } from '@shared/databaseEngines'

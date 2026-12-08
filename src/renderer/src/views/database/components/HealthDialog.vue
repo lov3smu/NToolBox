@@ -188,13 +188,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 import { computed, inject } from 'vue'
 
 import { AppIcon, AppButton, AppSelect } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { changeHealthDatabase, closeHealthDialog, healthDialog, loadHealth, optimizeHealthTable } = databaseStore
 
 const healthResult = computed(() => healthDialog.value?.result || null)

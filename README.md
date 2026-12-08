@@ -324,7 +324,7 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | 跨平台桌面应用框架        |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | 渐进式框架与路由          |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | 构建方案与构建工具        |
-| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（渲染层渐进迁移） |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（渲染层已迁移）   |
 | [Sass](https://sass-lang.com/) / CSS Modules                                                                        | 四层样式体系              |
 | [electron-builder](https://www.electron.build/)                                                                     | 应用打包                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |

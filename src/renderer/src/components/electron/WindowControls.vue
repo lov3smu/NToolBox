@@ -68,7 +68,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppIcon from '@/components/base/AppIcon.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { onWindowMaximized, windowIsMaximized } from '@/api'

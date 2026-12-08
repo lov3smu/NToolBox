@@ -51,7 +51,7 @@
   </ModalLayer>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes, formatDateTime } from '@shared/format'
@@ -63,7 +63,7 @@ const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
-  info: { type: Object, default: null },
+  info: { type: Object as any, default: null },
   x: { type: Number, default: 0 },
   y: { type: Number, default: 0 },
   size: { type: String, default: 'md' }

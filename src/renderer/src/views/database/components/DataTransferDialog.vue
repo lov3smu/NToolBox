@@ -405,14 +405,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { MASK_PRESETS } from '@shared/dataMasking'
 import { RadioOption, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, AppTextarea } from '@/components'
 import { filterTransferObjects, getTransferTypeLabel, groupTransferObjects, transferObjectKey } from '../transferPlan'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   activeConnections,
   applyBulkTransferObjects,

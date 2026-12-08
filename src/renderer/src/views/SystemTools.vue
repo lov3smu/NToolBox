@@ -117,7 +117,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { PageLayout, AppButton, CopyButton, EmptyState, AppInput } from '@/components'
 import { useToast } from '@/composables'
@@ -247,7 +247,7 @@ async function checkSsl() {
   if (sslLoading.value) return
   const target = normalizeSslTarget({
     host: sslHost.value,
-    port: sslPort.value === '' || sslPort.value === null ? 443 : sslPort.value,
+    port: Number(sslPort.value) || 443,
     servername: sslServername.value
   })
   if (!target) {

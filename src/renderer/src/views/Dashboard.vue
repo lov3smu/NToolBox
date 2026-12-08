@@ -121,7 +121,7 @@
         </div>
       </section>
 
-      <section v-for="group in toolGroups" :key="group.key" class="tools-section">
+      <section v-for="group in toolGroups" :key="String(group.key)" class="tools-section">
         <div class="section-head">
           <h2>{{ group.title }}</h2>
           <span class="section-count">{{ group.tools.length }}</span>
@@ -163,7 +163,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { AppButton } from '@/components'
 import { t } from '@/i18n'
 import { MARKET_PATH, SETTINGS_PATH } from '@shared/navTools'

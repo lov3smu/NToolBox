@@ -32,7 +32,7 @@
                 {{ t('表格') }}
               </div>
               <div
-                v-if="assertions.length"
+                v-if="assertions"
                 :class="['dialog-tab', { active: viewMode === 'advice' }]"
                 @click="viewMode = 'advice'"
               >
@@ -125,7 +125,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { buildExplainPlan } from '@shared/explainPlan'
 import { buildExplainAdvice } from '@shared/explainAdvice'
@@ -134,7 +134,7 @@ import { computed, inject, ref, watch } from 'vue'
 
 import { AppIcon, AppButton, InlineAiDialog } from '@/components'
 import ExplainPlanNode from './ExplainPlanNode.vue'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeExplainDialog, copySql, explainDialog } = databaseStore
 
 const explainRows = computed(() => explainDialog.value.result?.rows || [])

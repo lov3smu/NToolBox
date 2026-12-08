@@ -306,7 +306,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon.vue'

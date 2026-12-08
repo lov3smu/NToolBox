@@ -89,7 +89,7 @@ const props = defineProps({
   modelValue: { type: [String, Number], default: undefined },
   // 只读展示场景可直接传 value，无需绑定 update:modelValue
   value: { type: [String, Number], default: undefined },
-  modelModifiers: { type: Object, default: () => ({}) },
+  modelModifiers: { type: Object as any, default: () => ({}) },
   size: { type: String, default: 'md' },
   invalid: { type: Boolean, default: false },
   prefixIcon: { type: String, default: '' },

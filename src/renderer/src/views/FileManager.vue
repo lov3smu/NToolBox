@@ -17,7 +17,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useConfig, useToast } from '@/composables'
 import { PageLayout, FileExplorer, AppButton, AppIcon } from '@/components'

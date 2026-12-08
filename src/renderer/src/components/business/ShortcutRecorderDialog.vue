@@ -41,7 +41,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { captureAccelerator, formatAccelerator } from '@/utils/shortcut'
 import { t } from '@/i18n'

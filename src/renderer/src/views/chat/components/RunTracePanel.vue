@@ -152,7 +152,7 @@
             <div class="run-section-title">{{ t('执行计划') }}</div>
             <ol class="run-plan">
               <li v-for="(step, index) in trace.plan.steps" :key="index" :class="planState(step)">
-                <span class="run-plan-index">{{ index + 1 }}</span>
+                <span class="run-plan-index">{{ Number(index) + 1 }}</span>
                 <span class="run-plan-text">{{ planText(step) }}</span>
                 <span class="run-plan-state">{{ planStateLabel(step) }}</span>
               </li>
@@ -296,7 +296,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { AppButton, AppIcon, AppInput } from '@/components'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'

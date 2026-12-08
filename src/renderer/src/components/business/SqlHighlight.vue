@@ -2,7 +2,7 @@
   <pre class="sql-highlight"><code v-if="code" v-html="html"></code><template v-else>{{ placeholder }}</template></pre>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { highlightSqlToHtml } from '@/utils/sqlHighlight'
 

@@ -29,7 +29,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getSendTargets } from '@shared/sendTo'
 import { getToolByPath } from '@shared/navTools'
@@ -43,7 +43,7 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   x: { type: Number, default: 0 },
   y: { type: Number, default: 0 },
-  resource: { type: Object, default: null },
+  resource: { type: Object as any, default: null },
   excludePath: { type: String, default: '' }
 })
 

@@ -71,13 +71,14 @@
                 <div class="devt-match-list">
                   <div v-for="(match, index) in result.matches" :key="index" class="devt-match">
                     <div class="devt-match-head">
-                      <span class="devt-match-index">#{{ index + 1 }}</span>
+                      <span class="devt-match-index">#{{ Number(index) + 1 }}</span>
                       <span>[{{ match.index }}, {{ match.end }})</span>
                     </div>
                     <div class="devt-match-value">{{ match.value === '' ? t('空匹配') : match.value }}</div>
                     <div v-if="match.groups.length || Object.keys(match.named).length" class="devt-groups">
                       <span v-for="(group, groupIndex) in match.groups" :key="groupIndex" class="devt-group">
-                        #{{ groupIndex + 1 }}: {{ group === null ? 'null' : group === '' ? t('空匹配') : group }}
+                        #{{ Number(groupIndex) + 1 }}:
+                        {{ group === null ? 'null' : group === '' ? t('空匹配') : group }}
                       </span>
                       <span v-for="(group, name) in match.named" :key="`n-${name}`" class="devt-group">
                         {{ name }}: {{ group.value === '' ? t('空匹配') : group.value }}
@@ -95,7 +96,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PageLayout, EmptyState, AppCheckbox, AppButton, AppInput, AppTextarea } from '@/components'
 import { t } from '@/i18n'

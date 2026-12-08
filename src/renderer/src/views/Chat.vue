@@ -1126,7 +1126,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { openSettings } from '@/api'
 import { previewImage } from '@/composables'

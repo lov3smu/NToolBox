@@ -754,7 +754,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
 import SqlEditor from '@/components/business/SqlEditor.vue'
@@ -768,7 +768,7 @@ import { DATABASE_RESULT_ROW_LIMIT } from '@shared/databaseClient'
 import { useQueryTabResults } from '../query/useQueryTabResults'
 
 const props = defineProps({
-  tab: { type: Object, required: true }
+  tab: { type: Object as any, required: true }
 })
 
 const databaseEditor = inject('databaseEditor', null)

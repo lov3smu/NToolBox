@@ -1,6 +1,6 @@
 # AGENTS.md
 
-NToolBox - Electron + Vue 3 + TypeScript (incremental) developer toolbox application.
+NToolBox - Electron + Vue 3 + TypeScript developer toolbox application (renderer fully TS; main/preload/shared ESM JS).
 
 **开发规范见 [PROJECT.md](./PROJECT.md)，两者冲突时以 PROJECT.md 为准。** 本文件只保留架构速览与实现要点。
 

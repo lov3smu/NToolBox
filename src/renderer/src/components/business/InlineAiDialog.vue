@@ -84,7 +84,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { cancelInlineAi, inlineAi } from '@/api'

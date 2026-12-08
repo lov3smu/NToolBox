@@ -64,7 +64,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppIcon from '@/components/base/AppIcon.vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'

@@ -114,7 +114,7 @@
       <div
         class="provider-collapse"
         :class="{ open: isProviderExpanded(provider.type) }"
-        :inert="isProviderExpanded(provider.type) ? null : ''"
+        :inert="isProviderExpanded(provider.type) ? undefined : true"
         :aria-hidden="isProviderExpanded(provider.type) ? 'false' : 'true'"
       >
         <div class="provider-collapse-inner">
@@ -545,7 +545,7 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, inject } from 'vue'
 import { t } from '@/i18n'
 import { formatCostUSD } from '@shared/aiCost'
@@ -623,7 +623,7 @@ const {
   toggleProviderExpanded,
   toggleShowApiKey,
   visibleProviders
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 
 const budgetHint = computed(() => {
   const status = aiBudgetStatus.value

@@ -180,15 +180,15 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { takeSendResource, useToast } from '@/composables'
 import { AppButton, PageLayout, AppSelect, CopyButton, AppInput } from '@/components'
 import { t } from '@/i18n'
 const { showSuccess, showError, showWarning } = useToast()
 
-const currentTimestamp10 = ref('')
-const currentTimestamp13 = ref('')
+const currentTimestamp10 = ref<number | string>('')
+const currentTimestamp13 = ref<number | string>('')
 const currentDatetime = ref('')
 const timestampType = ref('10')
 

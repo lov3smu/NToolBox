@@ -193,7 +193,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import {
   FK_ACTION_OPTIONS,
@@ -213,7 +213,7 @@ import { computed, inject, ref, watch } from 'vue'
 import SqlHighlight from '@/components/business/SqlHighlight.vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   applyTableDesigner,
   closeTableDesigner,

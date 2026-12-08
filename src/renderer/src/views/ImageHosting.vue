@@ -227,7 +227,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { PageLayout, MessageDialog, AppSelect, AppIcon, AppButton, AppSwitch, EmptyState } from '@/components'
 import { previewImage } from '@/composables'
 import { t } from '@/i18n'

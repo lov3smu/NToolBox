@@ -16,13 +16,13 @@
   </button>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { imageRead, imageThumbnail } from '@/api'
 
 import AppIcon from '@/components/base/AppIcon.vue'
 const props = defineProps({
-  file: { type: Object, required: true },
+  file: { type: Object as any, required: true },
   active: Boolean
 })
 

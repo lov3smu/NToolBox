@@ -141,7 +141,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { copySensitiveToClipboard } from '@/utils/clipboard'
 import { t } from '@/i18n'

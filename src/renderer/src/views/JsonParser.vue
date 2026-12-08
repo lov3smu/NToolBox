@@ -191,7 +191,7 @@
   </PageLayout>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { PageLayout, AppIcon, AppButton, AppInput, SplitHandle, InlineAiDialog, SendToMenu } from '@/components'
 import { t } from '@/i18n'
 import { useJsonParser } from './json-parser/useJsonParser'
