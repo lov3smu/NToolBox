@@ -561,6 +561,7 @@ import { formatDateTime } from '@/utils/format'
 import { PageLayout, MessageDialog, AppButton, AppIcon, AppInput, AppTextarea } from '@/components'
 import { t } from '@/i18n'
 import { MAX_MASTER_PASSWORD_LENGTH } from '@shared/passwordVault'
+import { PasswordGeneratorDialog } from './components/PasswordGeneratorDialog'
 import { useVaultManager } from './useVaultManager'
 
 const {
