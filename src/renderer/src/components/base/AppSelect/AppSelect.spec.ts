@@ -55,6 +55,15 @@ describe('AppSelect', () => {
     expect(trigger().attributes('aria-expanded')).toBe('true')
   })
 
+  it('exposes invalid state on the trigger', () => {
+    wrapper = mountSelect({ invalid: true })
+    expect(trigger().attributes('aria-invalid')).toBe('true')
+
+    wrapper.unmount()
+    wrapper = mountSelect()
+    expect(trigger().attributes('aria-invalid')).toBeUndefined()
+  })
+
   it('positions the panel from the trigger on first open', async () => {
     const original = Element.prototype.getBoundingClientRect
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {

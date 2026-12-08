@@ -271,5 +271,10 @@ export default {
   已是最新: 'Up to date',
   检查失败: 'Check failed',
   开发环境: 'Dev mode',
-  获取历史版本失败: 'Failed to load previous versions'
+  获取历史版本失败: 'Failed to load previous versions',
+  界面资源已更新: 'The interface was updated',
+  '当前窗口仍在加载旧版本资源，重新加载页面即可继续使用。':
+    'This window is still running an older version of the interface. Reload the page to continue.',
+  重新加载: 'Reload',
+  '页面发生异常：{message}': 'Page error: {message}'
 }

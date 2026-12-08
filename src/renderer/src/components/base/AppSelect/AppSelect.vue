@@ -5,7 +5,7 @@
       $style.appSelect,
       'app-select',
       $style[styleKey('is', sizeClass)],
-      { [$style.isOpen]: open, [$style.isDisabled]: disabled, [$style.isBlock]: block }
+      { [$style.isOpen]: open, [$style.isDisabled]: disabled, [$style.isBlock]: block, [$style.isInvalid]: invalid }
     ]"
   >
     <button
@@ -14,6 +14,7 @@
       :disabled="disabled"
       aria-haspopup="listbox"
       :aria-expanded="open"
+      :aria-invalid="invalid || undefined"
       @click="toggle"
       @keydown="onTriggerKeydown"
     >
@@ -129,6 +130,7 @@ const props = withDefaults(defineProps<AppSelectProps>(), {
   size: 'md',
   disabled: false,
   block: false,
+  invalid: false,
   searchable: 'auto'
 })
 

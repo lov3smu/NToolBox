@@ -93,6 +93,16 @@
   opacity: 0.6;
 }
 
+.appSelect.isInvalid .appSelectTrigger {
+  border-color: var(--error-color);
+  background-color: rgba(var(--error-rgb), 0.05);
+}
+
+.appSelect.isInvalid .appSelectTrigger:focus-visible {
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 3px rgba(var(--error-rgb), 0.14);
+}
+
 .appSelectMain {
   display: flex;
   align-items: center;

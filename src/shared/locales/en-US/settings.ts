@@ -1014,5 +1014,6 @@ export default {
   暂无长期授权: 'No permanent grants',
   导出诊断信息: 'Export diagnostics',
   诊断信息已导出: 'Diagnostics exported',
-  导出诊断信息失败: 'Failed to export diagnostics'
+  导出诊断信息失败: 'Failed to export diagnostics',
+  '最近 IPC 错误：{message}': 'Last IPC error: {message}'
 }

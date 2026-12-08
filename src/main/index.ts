@@ -13,6 +13,8 @@ import { startBackupScheduler, stopBackupScheduler } from './services/database/b
 import { startScheduledTasks, stopScheduledTasks } from './services/automation/scheduledTasks'
 import { startAutomationEngine } from './services/automation/index'
 import { ensureChatSearchIndex } from './services/sqlite/chatRepository'
+import { getDatabasePath } from './services/sqlite/index'
+import { clearDatabaseOpenMarker } from './services/sqlite/startupCheck'
 import { applyRetentionPolicy } from './services/retention'
 import { runAutoBackup } from './services/appBackup'
 import { initMcp, stopMcp } from './services/extensions/mcp'
@@ -61,6 +63,8 @@ if (process.platform === 'win32') {
 
 app.on('before-quit', () => {
   ;(app as any).isQuitting = true
+  // 正常退出清除 SQLite 运行标记，避免下次启动误判为崩溃后自检
+  clearDatabaseOpenMarker(getDatabasePath())
   stopBackupScheduler()
   stopScheduledTasks()
   stopCliServer()

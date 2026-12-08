@@ -4,6 +4,13 @@ import { Worker } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { log } from '../../utils/index'
 import { MIGRATIONS } from './schema'
+import {
+  hasOpenMarker,
+  interpretQuickCheck,
+  markDatabaseOpen,
+  clearDatabaseOpenMarker,
+  snapshotCorruptDatabase
+} from './startupCheck'
 import { createWorkerSource } from './workerSource'
 
 const OPEN_TIMEOUT = 20 * 1000
@@ -67,6 +74,7 @@ export class SqliteClient {
     this.opened = false
     this.opening = null
     this.closed = false
+    this.crashChecked = false
   }
 
   async open() {
@@ -79,6 +87,7 @@ export class SqliteClient {
   }
 
   async _openInternal() {
+    const unclean = !this.crashChecked && hasOpenMarker(this.filePath)
     try {
       const worker = new Worker(createWorkerSource(SQLITE_MODULE_URL), { eval: true })
       this.worker = worker
@@ -98,6 +107,26 @@ export class SqliteClient {
     }
     await this._migrate()
     this.opened = true
+    this.crashChecked = true
+    if (unclean) await this._verifyAfterCrash()
+    markDatabaseOpen(this.filePath)
+  }
+
+  async _verifyAfterCrash() {
+    let detail: string
+    try {
+      const response: any = await this._request({ type: 'all', sql: 'PRAGMA quick_check', params: [] }, false)
+      const check = interpretQuickCheck(response?.rows || [])
+      if (check.ok) {
+        log.info('SQLite 上次未正常退出，quick_check 通过')
+        return
+      }
+      detail = check.value || 'unknown'
+    } catch (error) {
+      detail = trimDbError(error)
+    }
+    const snapshot = snapshotCorruptDatabase(this.filePath)
+    log.error(`SQLite 数据自检未通过（${detail}）${snapshot ? `，已备份至 ${snapshot}` : ''}`)
   }
 
   _resetWorker() {
@@ -238,5 +267,6 @@ export class SqliteClient {
       this.inline = null
     }
     this.opened = false
+    clearDatabaseOpenMarker(this.filePath)
   }
 }
