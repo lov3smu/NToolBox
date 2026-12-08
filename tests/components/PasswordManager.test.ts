@@ -41,7 +41,7 @@ vi.mock('@/components', () => ({
   AppTextarea: { name: 'AppTextarea', props: ['modelValue'], template: '<textarea />' }
 }))
 
-import PasswordManager from '@/views/PasswordManager.vue'
+import PasswordManager from '@/views/password-manager/index.vue'
 
 let wrapper = null
 

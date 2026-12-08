@@ -1,7 +1,8 @@
 import { IPC_METHODS, IPC_LISTENERS } from '@shared/ipc'
 import { logError } from '@/utils/log'
+import type { ElectronAPI } from '@/types'
 
-const bridge = window.electronAPI || {}
+const bridge: ElectronAPI = window.electronAPI || ({} as ElectronAPI)
 
 export const platform = bridge.platform || 'web'
 

@@ -7,13 +7,21 @@ const root = path.resolve(__dirname, '..')
 const requiredPaths = [
   'src/main/index.ts',
   'src/preload/index.ts',
+  'src/preload/index.d.ts',
   'src/renderer/index.html',
   'src/renderer/src/main.ts',
   'src/renderer/src/App.vue',
+  'src/renderer/src/router/routes.ts',
+  'src/renderer/src/router/guards.ts',
+  'src/renderer/src/types/env.d.ts',
   'src/renderer/src/components/base',
   'src/renderer/src/components/layout',
   'src/renderer/src/components/business',
   'src/renderer/src/components/electron',
+  'src/renderer/src/components/base/index.ts',
+  'src/renderer/src/components/layout/index.ts',
+  'src/renderer/src/components/business/index.ts',
+  'src/renderer/src/components/electron/index.ts',
   'src/shared',
   'tests',
   'scripts',
@@ -21,7 +29,9 @@ const requiredPaths = [
   'resources/jdbc/NtbJdbcBridge.class',
   'electron.vite.config.ts',
   'vitest.config.ts',
-  'eslint.config.ts'
+  'eslint.config.ts',
+  'tsconfig.node.json',
+  'tsconfig.web.json'
 ]
 
 const allowedJs = new Set(['bin/ntb-cli.mjs', 'bin/ntb-plugin-init.mjs'])
@@ -120,6 +130,51 @@ describe('project structure', () => {
     expect(tsconfig).toContain('"@shared/*"')
     expect(tsconfig).toContain('"@resources/*"')
     expect(tsconfig).not.toContain('"@assets/*"')
+  })
+
+  it('keeps views in domain folders named and routes lazy with title metadata', () => {
+    const viewsDir = path.join(root, 'src/renderer/src/views')
+    const entries = fs.readdirSync(viewsDir, { withFileTypes: true })
+    expect(entries.filter((entry) => entry.isFile() && entry.name.endsWith('.vue'))).toEqual([])
+    const viewDirs = entries.filter((entry) => entry.isDirectory())
+    expect(viewDirs.length).toBeGreaterThan(0)
+    for (const entry of viewDirs) {
+      const indexPath = path.join(viewsDir, entry.name, 'index.vue')
+      expect(fs.existsSync(indexPath), entry.name).toBe(true)
+      expect(text(indexPath), entry.name).toContain('defineOptions({ name: ')
+    }
+    const routeBody = text(path.join(root, 'src/renderer/src/router/routes.ts'))
+    expect(routeBody).not.toMatch(/component:\s*[A-Za-z]/)
+    expect((routeBody.match(/meta:\s*\{ title:/g) || []).length).toBe((routeBody.match(/name:\s*'/g) || []).length)
+    expect(routeBody).not.toMatch(/@\/views\/[a-z0-9-]+'/)
+  })
+
+  it('keeps native access behind the renderer API boundary', () => {
+    const allowed = new Set(['src/renderer/src/api/index.ts'])
+    const offenders = sourceFiles()
+      .filter((file) => /\.(?:ts|vue)$/.test(file))
+      .filter((file) => relative(file).startsWith('src/renderer/') && !allowed.has(relative(file)))
+      .filter((file) => /window\.electronAPI|window\['electronAPI'\]/.test(text(file)))
+      .map(relative)
+    expect(offenders).toEqual([])
+  })
+
+  it('keeps BrowserWindow security preferences explicit', () => {
+    const windows = text(path.join(root, 'src/main/windows/index.ts'))
+    expect((windows.match(/sandbox: true/g) || []).length).toBeGreaterThanOrEqual(3)
+    expect(windows).toContain('contextIsolation: true')
+    expect(windows).toContain('nodeIntegration: false')
+  })
+
+  it('keeps layer indexes explicit and preload contract present', () => {
+    for (const layer of ['base', 'layout', 'business', 'electron']) {
+      const indexPath = path.join(root, 'src/renderer/src/components', layer, 'index.ts')
+      expect(fs.existsSync(indexPath), layer).toBe(true)
+      expect(text(indexPath), layer).not.toContain('export *')
+    }
+    const preloadDts = text(path.join(root, 'src/preload/index.d.ts'))
+    expect(preloadDts).toContain('interface Window')
+    expect(preloadDts).toContain('electronAPI')
   })
 
   it('keeps skill sources TS and manifests valid', () => {

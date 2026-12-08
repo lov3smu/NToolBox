@@ -12,7 +12,7 @@
 src/
 ├── main/                 # 主进程：index.ts、ipc/、services/、skills/、ui/、utils/、windows/、constants/
 ├── preload/              # 预加载：index.ts
-├── renderer/             # 渲染进程：index.html、splash.html、src/{api,components/{base,layout,business,electron},composables,router,styles,utils,views}
+├── renderer/             # 渲染进程：index.html、splash.html、src/{api,components/{base,layout,business,electron},composables,router/{routes,guards},types,styles,utils,views/<domain>/index.vue}
 └── shared/               # 跨进程契约：ipc.ts、各类 normalize*、locales/
 resources/                # 应用图标、JDBC 桥接产物与 Java 源码
 scripts/                  # 构建 / e2e 脚本，全部 .ts
@@ -27,7 +27,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 - `src/` 下只允许 `main / preload / renderer / shared` 四个运行域；禁止新增第五个顶层运行域。
 - 主进程入口固定 `src/main/index.ts`，预加载固定 `src/preload/index.ts`，渲染入口固定 `src/renderer/index.html` + `src/renderer/src/main.ts`。
 - 依赖方向单向：`renderer -> shared`、`main/preload -> shared`；渲染层禁止导入 `src/main` / `src/preload`，`shared` 禁止导入 `electron` / `main` / `renderer`。
-- 渲染层组件按 `base / layout / business / electron` 分层，页面只放 `views/`，跨页面通用能力放 `composables/` 或 `api/`。
+- 渲染层组件按 `base / layout / business / electron` 分层；每个路由页面固定 `views/<domain>/index.vue`，跨页面通用能力放 `composables/` 或 `api/`。
 - 源码、测试、脚本、配置文件全部使用 `.ts`；仅 `bin/*.mjs`（发布 CLI）保留 `.mjs`，`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`。
 - 运行资源统一放 `resources/`；`out/renderer/assets/` 只是构建输出，不作为源码目录。
 - 别名固定：`@/` → `src/renderer/src`，`@shared/` → `src/shared`，`@resources/` → `resources`；禁止新增未登记的全局别名。
@@ -181,7 +181,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 
 - 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `components/layout/PageLayout.vue`
 - `PageLayout`：页头（图标 + 标题 + 副标题，右侧 `header-extra`）+ 可选工具栏（`actions` 插槽）+ 可滚动内容区；≤900px 左右内边距收紧
-- 设置页（`views/Settings.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
+- 设置页（`views/settings/index.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
 - 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.ts`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
 - 设置标签顺序按功能分组：通用/外观/快捷键 → 模型/AI 助手/网络 → 数据库客户端/SQL 脚本生成/图床配置 → 扩展管理/关于；新增标签按语义插入对应分组，不追加到末尾
 - 页面根容器负责 `min-width: 0` 与滚动，不得用 `overflow-x: hidden` 掩盖真实的横向溢出；标准滚动容器（`page-content` / `nav-scroll` / `settings-content`）可同时锁定横向滚动，用于抑制滚动链与横向回弹，不视为掩盖溢出
@@ -462,7 +462,7 @@ tests/                    # vitest 测试与 fixtures，全部 .ts
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1595 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 188 个测试文件 / 1599 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.ts`、注册由 `tests/ipcRegistration.test.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.test.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
