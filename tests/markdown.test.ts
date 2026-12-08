@@ -116,7 +116,7 @@ describe('renderMarkdown', () => {
 
 describe('HtmlViewer preview isolation', () => {
   it('sandboxes the preview iframe without same-origin access', () => {
-    const source = fs.readFileSync(path.join(process.cwd(), 'src/renderer/src/views/HtmlViewer.vue'), 'utf8')
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/renderer/src/views/html-viewer/index.vue'), 'utf8')
     const iframe = source.match(/<iframe[^>]*class="preview-frame"[^>]*>/)
     expect(iframe).toBeTruthy()
     expect(iframe[0]).toContain('sandbox="allow-scripts"')

@@ -24,7 +24,7 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Tests live in `tests/` (188 files, 1595 cases) and run with vitest (`vitest.config.ts`, node environment); `tests/projectStructure.test.ts` enforces the canonical electron-vite layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
+Tests live in `tests/` (188 files, 1599 cases) and run with vitest (`vitest.config.ts`, node environment); `tests/projectStructure.test.ts` enforces the canonical electron-vite layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 
@@ -72,7 +72,7 @@ src/
 │   └── skills/builtin/        # AI tool definitions (skill.json + handler.ts -> out handler.js)
 ├── preload/                   # Preload scripts (IPC bridge generated from shared/ipc.ts)
 └── renderer/src/
-    ├── views/                 # Page components; heavyweight pages own a sibling `<feature>/` dir with composables/pure utils/styles
+    ├── views/<domain>/index.vue # Page entry per route; heavyweight pages own composables/pure utils/styles beside it
     │   ├── chat/              # composables/ (useChat* 7 modules), chatWorkspace.ts, styles/ (chat.css aggregator)
     │   ├── database/          # components/ state/ query/ table/ composables (useTabs/ useTableOps/ useTransfer/) styles/
     │   └── settings/          # panels/, settingsState.ts root factory, state/ domain factories (sync/provider/appearance/autosave/preferences/actions/navigation)

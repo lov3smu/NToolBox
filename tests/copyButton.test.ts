@@ -9,14 +9,14 @@ const componentSource = fs.readFileSync(path.join(SRC, 'components/base/CopyButt
 const styleSource = fs.readFileSync(path.join(SRC, 'components/base/CopyButton.module.scss'), 'utf8')
 
 const MIGRATED_VIEWS = [
-  'views/UnixTimestamp.vue',
-  'views/TextToolbox.vue',
-  'views/Codec.vue',
-  'views/Cron.vue',
-  'views/SystemTools.vue',
-  'views/TemplateCenter.vue',
-  'views/HttpClient.vue',
-  'views/ExtensionMarket.vue',
+  'views/unix-timestamp/index.vue',
+  'views/text-toolbox/index.vue',
+  'views/codec/index.vue',
+  'views/cron/index.vue',
+  'views/system-tools/index.vue',
+  'views/template-center/index.vue',
+  'views/http-client/index.vue',
+  'views/market/index.vue',
   'views/database/components/CellViewerDialog.vue'
 ]
 

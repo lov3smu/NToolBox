@@ -127,7 +127,8 @@ function createSplashWindow() {
     icon: getWindowIcon(),
     webPreferences: {
       nodeIntegration: false,
-      contextIsolation: true
+      contextIsolation: true,
+      sandbox: true
     },
     title: '启动中...'
   })
@@ -187,6 +188,7 @@ function createMainWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       preload: preloadPath
     },
     title: 'NToolBox'
@@ -338,6 +340,7 @@ export function createSettingsWindow(defaultTab = null) {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       preload: preloadPath
     },
     title: '设置 - NToolBox'

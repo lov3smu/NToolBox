@@ -253,7 +253,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (188 files / 1595 cases)
+npm run test          # run the full test suite (188 files / 1599 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -299,13 +299,13 @@ NToolBox/
 │   │   └── ui/             # menu, tray
 │   ├── preload/            # preload scripts (bridge generated from shared/ipc.ts)
 │   └── renderer/src/
-│       ├── views/          # page components (database/, settings/ split into subdirectories)
+│       ├── views/          # page components (<domain>/index.vue; database/, settings/ split by domain)
 │       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
 ├── resources/              # app icons, JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (188 files / 1595 cases)
+├── tests/                  # vitest tests (188 files / 1599 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …
