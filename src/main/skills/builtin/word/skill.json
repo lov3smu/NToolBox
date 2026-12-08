@@ -1,0 +1,80 @@
+{
+  "name": "word",
+  "version": "1.0.0",
+  "description": "生成 Word 文档（.docx）：支持标题、段落、项目符号、表格和多级章节，输出到当前工作区。",
+  "author": "system",
+  "type": "builtin",
+  "category": "document",
+  "tags": ["Word", "DOCX", "文档", "Office"],
+  "icon": "doc",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "file_path": {
+        "type": "string",
+        "description": "工作区内的输出路径，例如 reports/summary.docx；缺少 .docx 时自动补全"
+      },
+      "title": {
+        "type": "string",
+        "description": "文档标题"
+      },
+      "sections": {
+        "type": "array",
+        "description": "章节列表；每项可包含 heading、paragraphs、bullets、table",
+        "items": {
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string"
+            },
+            "paragraphs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "table": {
+              "type": "object",
+              "properties": {
+                "headers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "content": {
+        "type": "string",
+        "description": "可选纯文本内容；按换行拆成段落，sections 优先"
+      }
+    },
+    "required": ["file_path"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "file_path: reports/summary.docx, title: 周报, sections: [{heading: 进展, bullets: [完成登录模块]}]",
+      "output": "生成 docx 并返回文件路径"
+    }
+  ]
+}

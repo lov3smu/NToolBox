@@ -126,6 +126,7 @@ The Extension Market discovers and installs; Settings → "Extension Management"
 - **Declarative contribution points** — `plugin.json` can declare commands (navigate to a tool / open settings / send content) and templates that join the command palette and Template Center after install, without running arbitrary scripts
 - **Sandbox actions** — declare actions executed by built-in app capabilities (text and codec transforms, HTTP requests, plugin-local storage) with least-privilege permissions, per-action confirmation on first run and host allowlists
 - **Skills** — built-in skills work offline, open-source skills can be installed from ClawHub, and single skills support overrides and disabling
+- **Office documents** — built-in `word` / `ppt` / `excel` skills generate DOCX, PPTX and XLSX into the current workspace
 - **Connectors** — connects to the official MCP registry to give the AI assistant external tools
 - **MCP Server** — the app itself can also act as an MCP server (loopback 127.0.0.1 only, Bearer token) exposing 9 tools to external AI clients: toolbox, timestamp, cron, password generator, web search / fetch, knowledge search and read-only database queries
 
@@ -253,7 +254,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (233 files / 1667 cases)
+npm run test          # run the full test suite (236 files / 1671 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -317,7 +318,7 @@ NToolBox/
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
 ├── resources/              # app icons, JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (233 files / 1667 cases)
+├── tests/                  # vitest tests (236 files / 1671 cases)
 ├── AGENTS.md               # architecture overview and implementation notes
 ├── PROJECT.md              # development standards (authoritative source)
 └── …

@@ -126,6 +126,7 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具�
 - **声明式贡献点** — `plugin.json` 可声明命令（跳转工具 / 打开设置 / 发送内容）与模板，安装后进入命令面板与模板中心，不执行任意脚本
 - **沙箱动作** — 声明由应用内置能力执行的动作（文本与编码转换、HTTP 请求、插件本地存储），按动作派生最小权限，首次运行逐项确认，主机访问受白名单限制
 - **技能** — 内置技能离线可用，可安装 ClawHub 开源技能，支持单技能覆盖与禁用
+- **Office 文档** — 内置 `word` / `ppt` / `excel` 技能，AI 可按结构化内容生成 DOCX、PPTX、XLSX 到当前工作区
 - **连接器** — 接入官方 MCP registry，为 AI 助手提供外部工具
 - **MCP Server** — 应用自身也可作为 MCP 服务器（仅监听 127.0.0.1 + Bearer 令牌），向外部 AI 客户端提供工具箱、时间戳、Cron、密码生成、网页搜索 / 抓取、知识库检索与只读数据库查询等 9 个工具
 
@@ -253,7 +254,7 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（233 个文件 / 1667 个用例）
+npm run test          # 运行全部测试（236 个文件 / 1671 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
@@ -316,7 +317,7 @@ NToolBox/
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
 │       └── …               # api、utils、router、i18n
-├── tests/                  # vitest 测试（233 文件 / 1667 用例）
+├── tests/                  # vitest 测试（236 文件 / 1671 用例）
 ├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 架构速览与实现要点
 ├── PROJECT.md              # 开发规范（权威来源）

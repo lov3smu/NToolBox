@@ -32,12 +32,15 @@
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
+    "docx": "^9.16.2",
     "electron-log": "^5.0.1",
     "electron-updater": "^6.1.7",
+    "exceljs": "^4.4.0",
     "js-yaml": "^4.1.1",
     "mysql2": "^3.22.1",
     "pg": "^8.23.1",
     "pinia": "^4.1.0",
+    "pptxgenjs": "^4.0.1",
     "sudo-prompt": "^9.2.1"
   },
   "devDependencies": {
