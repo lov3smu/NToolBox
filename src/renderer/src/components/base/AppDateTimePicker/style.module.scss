@@ -277,7 +277,12 @@
   cursor: pointer;
 }
 
-.footerButton:hover {
+.footerButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.footerButton:hover:not(:disabled) {
   border-color: var(--border-strong);
   color: var(--text-primary);
 }

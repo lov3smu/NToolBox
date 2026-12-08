@@ -33,6 +33,33 @@ describe('AppDateTimePicker', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe('09:30')
   })
 
+  it('closes on Escape', async () => {
+    const wrapper = mount(AppDateTimePicker)
+    await open(wrapper)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeFalsy()
+  })
+
+  it('disables days outside min/max and minutes outside time bounds', async () => {
+    const date = mount(AppDateTimePicker, { props: { modelValue: '2026-12-15', min: '2026-12-10', max: '2026-12-20' } })
+    await open(date)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(document.body.querySelector('[data-date="2026-12-09"]')?.hasAttribute('disabled')).toBe(true)
+    expect(document.body.querySelector('[data-date="2026-12-10"]')?.hasAttribute('disabled')).toBe(false)
+    expect(document.body.querySelector('[data-date="2026-12-21"]')?.hasAttribute('disabled')).toBe(true)
+    date.unmount()
+
+    const time = mount(AppDateTimePicker, { props: { mode: 'time', modelValue: '09:15', min: '09:00', max: '09:30' } })
+    await open(time)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(document.body.querySelector('[data-hour="08"]')?.hasAttribute('disabled')).toBe(true)
+    expect(document.body.querySelector('[data-hour="09"]')?.hasAttribute('disabled')).toBe(false)
+    expect(document.body.querySelector('[data-minute="45"]')?.hasAttribute('disabled')).toBe(true)
+  })
+
   it('clears the value and emits clear', async () => {
     const wrapper = mount(AppDateTimePicker, { props: { modelValue: '2026-12-08' } })
     const clear = wrapper.find('button[title="清除"]')
