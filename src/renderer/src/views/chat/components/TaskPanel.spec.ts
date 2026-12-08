@@ -5,10 +5,16 @@ import TaskPanel from './TaskPanel.vue'
 
 const listRunTraces = vi.fn()
 const readRunTrace = vi.fn()
+const httpStateLoad = vi.fn()
 
 vi.mock('@/ipc', () => ({
   listRunTraces: (...args) => listRunTraces(...args),
-  readRunTrace: (...args) => readRunTrace(...args)
+  readRunTrace: (...args) => readRunTrace(...args),
+  httpStateLoad: (...args) => httpStateLoad(...args)
+}))
+
+vi.mock('@/composables', () => ({
+  useConfig: () => ({ config: { value: { database: { connections: [] } } } })
 }))
 
 const messages = [
@@ -19,7 +25,7 @@ const messages = [
   }
 ]
 
-function mountPanel() {
+function mountPanel(overrides = {}) {
   return mount(TaskPanel, {
     props: {
       conversationId: 's1',
@@ -27,7 +33,8 @@ function mountPanel() {
       title: '修复登录',
       running: false,
       messages,
-      rollbackBusy: false
+      rollbackBusy: false,
+      ...overrides
     }
   })
 }
@@ -49,6 +56,27 @@ describe('TaskPanel', () => {
     await save.trigger('click')
 
     expect(wrapper.emitted('update-task')?.[0]?.[0]).toMatchObject({ goal: '新目标', status: 'failed' })
+  })
+
+  it('shows task list filters and context sources', async () => {
+    listRunTraces.mockResolvedValue({ items: [], total: 0 })
+    httpStateLoad.mockResolvedValue({ success: true, state: { collections: [{ name: 'API 集合' }] } })
+    const wrapper = mountPanel({
+      sessions: [
+        { id: 's1', title: '当前任务', updatedAt: 2, task: { status: 'running' } },
+        { id: 's2', title: '历史任务', updatedAt: 1, task: { status: 'completed' } }
+      ],
+      activeSessionId: 's1',
+      workspaceInfo: { isGit: true, branch: 'main', changes: 2 }
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('任务列表')
+    expect(wrapper.text()).toContain('历史任务')
+    expect(wrapper.text()).toContain('main')
+    expect(wrapper.text()).toContain('API 集合')
+    await wrapper.findAll('.task-list-item')[1].trigger('click')
+    expect(wrapper.emitted('select-session')?.[0]).toEqual(['s2'])
   })
 
   it('derives task status, plan and artifacts from the latest trace', async () => {

@@ -150,6 +150,7 @@
             @send="openMessageSendMenu"
             @rollback="requestRollback"
             @update-task="updateAgentTask"
+            @select-session="selectSession"
             @continue="handleContinue"
             @retry="handleRetryRun"
             @retry-step="handleRetryStep"
@@ -194,6 +195,9 @@
           :running="loading"
           :messages="currentMessages"
           :task="currentSession?.task || null"
+          :sessions="sessions"
+          :workspace-info="workspaceInfo"
+          :active-session-id="currentSession?.id || ''"
           :rollback-busy="rollbackBusy"
           @open-trace="openRunTrace"
           @retry="handleRetryRun"
@@ -1455,6 +1459,7 @@ const {
   selectableProviders,
   selectedModelLabel,
   selectedModelValue,
+  sessions,
   selectSession,
   sendMenu,
   sendMessage,

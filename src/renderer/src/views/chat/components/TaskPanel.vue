@@ -56,6 +56,72 @@
       </article>
     </div>
 
+    <article class="task-card task-list-card">
+      <div class="task-card-head">
+        <span class="task-label">{{ t('任务列表') }}</span>
+        <AppSelect v-model="taskFilter" class="task-filter" size="xs" :options="taskFilterOptions" />
+      </div>
+      <div v-if="filteredTasks.length" class="task-list">
+        <button
+          v-for="session in filteredTasks"
+          :key="session.id"
+          type="button"
+          class="task-list-item"
+          :class="{ 'is-active': session.id === activeSessionId }"
+          @click="emit('select-session', session.id)"
+        >
+          <span class="task-list-dot" :class="`is-${taskStatusOf(session)}`" />
+          <span class="task-list-title">{{ session.title || t('未命名任务') }}</span>
+          <span class="task-list-status">{{ taskStatusLabel(taskStatusOf(session)) }}</span>
+        </button>
+      </div>
+      <p v-else class="task-empty">{{ t('当前筛选下没有任务') }}</p>
+    </article>
+
+    <article class="task-card task-context-card">
+      <span class="task-label">{{ t('上下文来源') }}</span>
+      <div class="task-context-grid">
+        <div class="task-context-item">
+          <AppIcon name="branch" :size="14" />
+          <div>
+            <strong>Git</strong>
+            <span v-if="gitContext.isGit"
+              >{{ gitContext.branch }} · {{ t('{count} 个变更', { count: gitContext.changes }) }}</span
+            >
+            <span v-else>{{ t('非 Git 工作区') }}</span>
+          </div>
+        </div>
+        <div class="task-context-item">
+          <AppIcon name="database" :size="14" />
+          <div>
+            <strong>{{ t('数据库') }} · {{ databaseConnections.length }}</strong>
+            <span v-if="databaseConnections.length">{{
+              databaseConnections
+                .slice(0, 3)
+                .map((item) => item.name)
+                .filter(Boolean)
+                .join('、')
+            }}</span>
+            <span v-else>{{ t('暂无已保存连接') }}</span>
+          </div>
+        </div>
+        <div class="task-context-item">
+          <AppIcon name="network" :size="14" />
+          <div>
+            <strong>{{ t('HTTP') }} · {{ httpCollections.length }}</strong>
+            <span v-if="httpCollections.length">{{
+              httpCollections
+                .slice(0, 3)
+                .map((item) => item.name)
+                .filter(Boolean)
+                .join('、')
+            }}</span>
+            <span v-else>{{ t('暂无 HTTP 集合') }}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+
     <footer class="task-actions">
       <AppButton v-if="task.lastRunId" size="sm" @click="emit('open-trace', { traceId: task.lastRunId })">
         {{ t('查看执行轨迹') }}
@@ -84,8 +150,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useConfig } from '@/composables'
 import { t } from '@/i18n'
-import { listRunTraces, readRunTrace } from '@/ipc'
+import { httpStateLoad, listRunTraces, readRunTrace } from '@/ipc'
 import { deriveAgentTask, normalizeAgentTaskMeta } from '@shared/agentTask'
 import { AppButton, AppIcon, AppSelect, AppTextarea } from '@/components'
 
@@ -97,9 +164,23 @@ const props = withDefaults(
     running?: boolean
     messages?: any[]
     task?: any
+    sessions?: any[]
+    workspaceInfo?: any
+    activeSessionId?: string
     rollbackBusy?: boolean
   }>(),
-  { conversationId: '', workspace: '', title: '', running: false, messages: () => [], task: null, rollbackBusy: false }
+  {
+    conversationId: '',
+    workspace: '',
+    title: '',
+    running: false,
+    messages: () => [],
+    task: null,
+    sessions: () => [],
+    workspaceInfo: null,
+    activeSessionId: '',
+    rollbackBusy: false
+  }
 )
 
 const emit = defineEmits<{
@@ -107,6 +188,7 @@ const emit = defineEmits<{
   retry: [message: any]
   rollback: [message: any]
   'update-task': [patch: { goal: string; status: string }]
+  'select-session': [id: string]
 }>()
 
 const runs = ref<any[]>([])
@@ -116,6 +198,9 @@ const loading = ref(false)
 const editing = ref(false)
 const editGoal = ref('')
 const editStatus = ref('')
+const taskFilter = ref('all')
+const httpContext = ref(null)
+const { config } = useConfig()
 
 const task = computed(() =>
   deriveAgentTask({
@@ -169,6 +254,69 @@ function saveTask() {
   editing.value = false
 }
 
+function taskStatusOf(session) {
+  const status = session?.task?.status
+  return ['draft', 'ready', 'running', 'completed', 'failed', 'cancelled'].includes(status) ? status : 'draft'
+}
+
+const databaseConnections = computed(() => {
+  const list = config.value?.database?.connections
+  return Array.isArray(list) ? list.filter((item) => item && typeof item === 'object') : []
+})
+
+const httpCollections = computed(() => {
+  const state = httpContext.value?.state || httpContext.value
+  return Array.isArray(state?.collections) ? state.collections : []
+})
+
+const gitContext = computed(() => {
+  const info = props.workspaceInfo
+  if (!info?.isGit) return { isGit: false, branch: '', changes: 0 }
+  return { isGit: true, branch: info.branch || 'detached', changes: Number(info.changes) || 0 }
+})
+
+const filteredTasks = computed(() => {
+  return [...(props.sessions || [])]
+    .filter((session) => session && session.id)
+    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
+    .filter((session) => {
+      const status = taskStatusOf(session)
+      if (taskFilter.value === 'active') return ['draft', 'ready', 'running'].includes(status)
+      if (taskFilter.value === 'completed') return status === 'completed'
+      if (taskFilter.value === 'failed') return ['failed', 'cancelled'].includes(status)
+      return true
+    })
+    .slice(0, 8)
+})
+
+const taskFilterOptions = computed(() => [
+  { value: 'all', label: t('全部任务') },
+  { value: 'active', label: t('进行中') },
+  { value: 'completed', label: t('已完成') },
+  { value: 'failed', label: t('失败/取消') }
+])
+
+function taskStatusLabel(status) {
+  const labels = {
+    draft: t('草稿'),
+    ready: t('待运行'),
+    running: t('运行中'),
+    completed: t('已完成'),
+    failed: t('失败'),
+    cancelled: t('已取消')
+  }
+  return labels[status] || status
+}
+
+async function loadContext() {
+  try {
+    const result = await httpStateLoad()
+    httpContext.value = result?.success ? result : null
+  } catch {
+    httpContext.value = null
+  }
+}
+
 function stepStateLabel(status) {
   const labels = {
     pending: t('未开始'),
@@ -210,7 +358,10 @@ watch(
     void loadTask()
   }
 )
-onMounted(loadTask)
+onMounted(() => {
+  void loadTask()
+  void loadContext()
+})
 </script>
 
 <style scoped lang="scss">
@@ -386,6 +537,113 @@ onMounted(loadTask)
   font-size: var(--font-size-xs);
 }
 
+.task-list-card,
+.task-context-card {
+  grid-column: 1 / -1;
+}
+
+.task-filter {
+  width: 150px;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.task-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-list-item:hover,
+.task-list-item.is-active {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.task-list-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.task-list-dot.is-running {
+  background: var(--accent-color);
+}
+
+.task-list-dot.is-completed {
+  background: var(--success-color);
+}
+
+.task-list-dot.is-failed {
+  background: var(--error-color);
+}
+
+.task-list-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.task-list-status {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.task-context-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.task-context-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-tertiary);
+}
+
+.task-context-item div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.task-context-item strong {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.task-context-item span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-xs);
+}
+
 .task-actions {
   display: flex;
   flex-wrap: wrap;
@@ -393,7 +651,8 @@ onMounted(loadTask)
 }
 
 @media (max-width: 720px) {
-  .task-grid {
+  .task-grid,
+  .task-context-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
