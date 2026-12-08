@@ -31,7 +31,7 @@ export function initLocale() {
   setLocale(stored || DEFAULT_LOCALE)
 }
 
-export function t(key, params) {
+export function t(key: string, params?: Record<string, unknown>): string {
   const current = locale.value
   const template = current === 'en-US' && Object.hasOwn(enUS, key) ? enUS[key] : key
   return interpolate(template, params)

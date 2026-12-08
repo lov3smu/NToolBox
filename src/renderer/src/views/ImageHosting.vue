@@ -10,6 +10,7 @@
               <label class="provider-select">
                 <span>{{ t('图床') }}</span>
                 <AppSelect
+                  size="sm"
                   :model-value="settings.active"
                   :options="providerOptions"
                   :disabled="uploading || saving"

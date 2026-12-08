@@ -29,7 +29,12 @@
               >
                 <span :class="$style['split-menu-icon']" v-html="tool.icon" />
                 <span :class="$style['split-menu-label']">{{ t(tool.name) }}</span>
-                <AppIcon v-if="secondaryPath === tool.path" name="check" :stroke-width="2.4" :class="$style['split-menu-check']" />
+                <AppIcon
+                  v-if="secondaryPath === tool.path"
+                  name="check"
+                  :stroke-width="2.4"
+                  :class="$style['split-menu-check']"
+                />
               </button>
             </template>
           </div>
@@ -42,7 +47,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'

@@ -1,24 +1,46 @@
+import type { Directive } from 'vue'
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 // 下拉/浮层由控件自身 Teleport 到 body，点击它们仍属于弹窗内交互
 const FLOATING_LAYER = '[data-floating-layer], .setting-model-panel'
 
-const stack = []
+export interface ModalOptions {
+  onClose?: () => void
+  closeOnEsc?: boolean
+  closeOnOutside?: boolean
+  dialog?: HTMLElement | null
+}
+
+interface ModalRecord {
+  overlay: HTMLElement
+  node: HTMLElement | null
+  onClose?: () => void
+  closeOnEsc: boolean
+  closeOnOutside: boolean
+  restore: Element | null
+}
+
+const stack: ModalRecord[] = []
 let previousOverflow = ''
 
-function focusables(root) {
-  return Array.from(root.querySelectorAll(FOCUSABLE)).filter(
+function focusables(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (node) => node.offsetParent !== null || node === document.activeElement
   )
 }
 
-function onKeydown(event) {
+function targetElement(event: Event): Element | null {
+  return event.target instanceof Element ? event.target : null
+}
+
+function onKeydown(event: KeyboardEvent) {
   const record = stack[stack.length - 1]
   if (!record) return
   if (event.key === 'Escape' && record.closeOnEsc) {
     // 浮层（下拉/颜色面板）自己处理 Esc，不让外层弹窗一并关闭
-    if (event.target?.closest?.(FLOATING_LAYER)) return
+    if (targetElement(event)?.closest(FLOATING_LAYER)) return
     event.preventDefault()
     event.stopPropagation()
     record.onClose?.()
@@ -43,11 +65,11 @@ function onKeydown(event) {
   }
 }
 
-function onPointerDown(event) {
+function onPointerDown(event: PointerEvent) {
   const record = stack[stack.length - 1]
   if (!record || !record.closeOnOutside) return
-  if (record.node?.contains(event.target)) return
-  if (event.target?.closest?.(FLOATING_LAYER)) return
+  if (record.node?.contains(event.target as Node)) return
+  if (targetElement(event)?.closest(FLOATING_LAYER)) return
   record.onClose?.()
 }
 
@@ -62,10 +84,14 @@ function teardown() {
  * Activates modal semantics on an overlay element: aria attributes, scroll lock,
  * Escape / outside dismissal, focus trap and focus restore. Returns a cleanup.
  */
-export function activateModal(overlay, { onClose, closeOnEsc = true, closeOnOutside = true, dialog } = {}) {
+export function activateModal(overlay: HTMLElement | null, options: ModalOptions = {}) {
   if (!overlay) return () => {}
-  const node = dialog || overlay.querySelector('[role="dialog"], .message-dialog, .dialog') || overlay.firstElementChild
-  const record = {
+  const { onClose, closeOnEsc = true, closeOnOutside = true, dialog } = options
+  const node =
+    dialog ||
+    overlay.querySelector<HTMLElement>('[role="dialog"], .message-dialog, .dialog') ||
+    (overlay.firstElementChild as HTMLElement | null)
+  const record: ModalRecord = {
     overlay,
     node,
     onClose,
@@ -89,12 +115,12 @@ export function activateModal(overlay, { onClose, closeOnEsc = true, closeOnOuts
   return () => deactivate(record)
 }
 
-const directiveCleanups = new WeakMap()
+const directiveCleanups = new WeakMap<HTMLElement, () => void>()
 
-export const modalShellDirective = {
+export const modalShellDirective: Directive<HTMLElement, ModalOptions | (() => void) | undefined> = {
   mounted(el, binding) {
     const value = binding.value
-    const options = typeof value === 'function' ? { onClose: value } : value || {}
+    const options: ModalOptions = typeof value === 'function' ? { onClose: value } : value || {}
     directiveCleanups.set(el, activateModal(el, options))
   },
   beforeUnmount(el) {
@@ -103,13 +129,13 @@ export const modalShellDirective = {
   }
 }
 
-function deactivate(record) {
+function deactivate(record: ModalRecord) {
   const index = stack.indexOf(record)
   if (index === -1) return
   stack.splice(index, 1)
   if (!stack.length) teardown()
   const restore = record.restore
-  if (restore && typeof restore.focus === 'function' && restore.isConnected) {
-    restore.focus({ preventScroll: true })
+  if (restore && typeof (restore as HTMLElement).focus === 'function' && restore.isConnected) {
+    ;(restore as HTMLElement).focus({ preventScroll: true })
   }
 }

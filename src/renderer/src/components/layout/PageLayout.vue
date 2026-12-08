@@ -1,5 +1,8 @@
 <template>
-  <div :class="[$style['page-layout'], 'page-layout', pageClass]" :style="resolvedMaxWidth ? { maxWidth: resolvedMaxWidth } : undefined">
+  <div
+    :class="[$style['page-layout'], 'page-layout', pageClass]"
+    :style="resolvedMaxWidth ? { maxWidth: resolvedMaxWidth } : undefined"
+  >
     <header :class="$style['page-header']">
       <div :class="$style['page-heading']">
         <h1 :class="$style['page-title']">
@@ -45,7 +48,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppIcon from '@/components/base/AppIcon.vue'
 import { computed, inject } from 'vue'
 import { getToolByPath, isSplitTool } from '@shared/navTools'

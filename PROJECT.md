@@ -4,7 +4,8 @@
 
 ## 1. 技术栈
 
-- Electron + Vue 3 + electron-vite；主进程为 **ESM**（禁止 CommonJS）
+- Electron + Vue 3 + electron-vite + **TypeScript**（渲染层入口 / App / base / layout 已迁移，其余 JS 按模块渐进迁移；`npm run typecheck` 必须通过）
+- 样式：全局层纯 CSS + CSS 变量；工具层 SCSS（`_variables.scss` / `_mixins.scss`）；业务组件 `<style scoped lang="scss">`；base / layout 组件 CSS Modules（`.module.scss`）；构建期使用 Sass
 - 测试：vitest（node 环境，测试位于 `tests/`）
 - 包管理：npm；不引入 pnpm/yarn workspace
 
@@ -12,7 +13,7 @@
 
 ### 2.1 格式化（Prettier）
 
-配置见 `.prettierrc`，作用于 `src/**/*.{js,vue,ts,json,css,html}`：
+配置见 `.prettierrc`，作用于 `src/**/*.{js,vue,ts,json,css,scss,html}`：
 
 - 单引号、无分号、2 空格缩进、无尾逗号、行宽 120
 - Vue SFC 的 `<script>` / `<style>` 内容不做额外缩进（`vueIndentScriptAndStyle: false`）
@@ -26,11 +27,11 @@
 - 基线规则均为 warn（不阻断构建，但新增代码不得留存量）：`no-unused-vars`、`prefer-const`、`no-var`、`eqeqeq`（`== null` 例外）、`no-multiple-empty-lines`（最多 1 行空行）
 - 项目豁免：允许单词组件名、允许 `v-html`（内容必须自行净化）、不强制 prop 默认值、允许保留组件名
 - 全局变量白名单仅含 browser / Node / Electron 常用项；使用新的全局对象前先登记，不依赖隐式全局
-- 提交前必须通过：`npm run lint:check`、`npm run format:check`、`npm run test`
+- 提交前必须通过：`npm run lint:check`、`npm run format:check`、`npm run typecheck`、`npm run test`
 
 ### 2.3 模块与导入
 
-- 主进程为 ESM；`electron.vite.config.js` 等构建配置仍为 CommonJS，改动时不得混用 `import` / `require`
+- 主进程为 ESM；`electron.vite.config.ts` 同为 ESM，改动时不得混用 `import` / `require`
 - 主进程引用共享契约用相对路径（`../../shared/xxx.js`）；渲染层用别名 `@/`（`src/renderer/src`）与 `@shared`（`src/shared`），不写深层相对路径
 - 渲染层禁止导入 `node:*` 模块；路径拼接用 `utils/path.js` 的 `joinPath`
 - 组合式函数放 `composables/`，经 `composables/index.js` 汇总导出（`useConfig`、`useToast` 等），页面按 barrel 导入
@@ -55,7 +56,7 @@
 
 - 目标：`src/` 下代码文件（不含 `src/shared/locales/en-US/` 语言字典与测试）保持在 1000 行以内；模板占比极高的 SFC（如 Chat.vue，模板 1000+ 行）允许例外，但脚本必须抽净、模板逐字节不动
 - 零行为变化：拆分只移动代码不改逻辑；模板与 CSS 拆分前后 sha256 必须一致；迁移后核对模板绑定集合零缺失、导出/返回对象键名与顺序不变
-- Vue SFC：保留模板 + `defineProps/defineEmits` + 解构；逻辑迁入同名目录 `useXxx.js` 组合式与纯函数模块（`views/chat/composables/`、`components/business/sql-editor/`、`views/database/query/`）；scoped 样式外链为 `<style scoped src="./<dir>/styles/x.css">`，无 scoped 块就不要新建
+- Vue SFC：保留模板 + `defineProps/defineEmits` + 解构；逻辑迁入同名目录 `useXxx.js` 组合式与纯函数模块（`views/chat/composables/`、`components/business/sql-editor/`、`views/database/query/`）；scoped 样式外链为 `<style scoped lang="scss" src="./<dir>/styles/x.scss">`，base / layout 组件改用同名 `.module.scss` + `$style` 绑定；无 scoped 块就不要新建
 - CSS 聚合器：聚合文件只含 `@import`；子文件按顶层注释边界切分，`@scope (…)` 在每块内各自重新包裹，顶层 `@keyframes` 与页宽规则留在聚合器
 - 巨型 JS 状态工厂：拆为域工厂 `createXxxState(deps)` 返回绑定对象、根文件解构；后声明的绑定用延迟 thunk 传入（规避 TDZ），跨域可变运行态用 `io` 对象注入（`views/settings/state/`、database `useTabs/`、`useTableOps/`）
 - 主进程超大服务：原文件变 1–20 行 re-export 门面 + 同名目录子模块（`agent/memory/`、`extensions/skills/`、`extensions/mcp/`、`skills/builtin/file-ops/`）；`foo.js` 与 `foo/` 可共存，Node/Vite 文件解析优先于目录，importers 无需改动；依赖方向单向、禁止循环
@@ -106,7 +107,22 @@
 
 整体风格：紧凑、克制、主题化的桌面工具界面。信息优先、装饰最小；配置项统一为「标签 + 副说明 + 右侧控件」横向行；同类场景复用设计系统，不引入一次性样式。
 
-### 7.1 设计 token（`src/renderer/src/styles/base.css`）
+### 7.1 样式分层与设计 token
+
+| 层级 | 技术 | 职责 | 位置 |
+| --- | --- | --- | --- |
+| 全局层 | 纯 CSS + CSS 变量 | 桌面端重置、字体、滚动条、主题变量 | `styles/global/*.css`，入口 `styles/global.css` |
+| 工具层 | SCSS | 编译期变量、mixin（窗口拖拽、省略号、焦点环、断点、滚动条） | `styles/scss/_variables.scss`、`_mixins.scss`、`_index.scss` |
+| 组件层 | `<style scoped lang="scss">` | 大多数业务组件的默认样式 | 各 SFC 内联或同目录 `styles/*.scss` |
+| 隔离层 | CSS Modules（`.module.scss`） | 需要硬隔离的基础组件与布局（标题栏、侧边栏、页面壳） | `components/base/*.module.scss`、`components/layout/*.module.scss` |
+
+- 全局层只放跨页面、与组件无关的规则；颜色必须走 CSS 变量，不写死浅色/深色
+- 工具层变量与 mixin 由 Vite `additionalData` 自动注入，组件 SCSS 无需手动 `@use`
+- 隔离层模板通过 `$style['kebab-class']` 绑定；需要被全局布局或页面组合命中的根类（`app-shell`、`shell-main`、`page-layout`、`app-input`、`app-select`、`app-color-trigger`、`split-handle`、`empty-state`）同时保留稳定原始类
+- 基础控件（`AppButton` 的 `.btn`、`AppSwitch` 的 `.switch`、`input-field`、`radio-option`）属于全局设计系统，保持全局类，不得在页面里复制或覆盖
+- CSS Modules 内部类不得再被外部 CSS / `querySelector` 直接依赖；组件内部查询须使用 `useCssModule()` 返回的类名
+
+### 7.1.1 设计 token（`src/renderer/src/styles/global/tokens.css`）
 
 - 字号（均乘 `--font-scale`）：`--font-size-xl` 24 / `lg` 18 / `md` 16 / `base` 14 / `dense` 13 / `sm` 12 / `xs` 11；等宽字体统一 `--font-mono`
 - 图标：`--icon-size-*`（48/32/24/20/16/14）；通用线性图标用 `components/base/AppIcon.vue`（`icons/index.js` 命名图标集，默认 `stroke-width: 2`、圆角端点），禁止再复制内联 SVG；工具入口图标仍取 `navTools.icon`
@@ -144,9 +160,9 @@
 
 ### 7.4 通用控件
 
-- 开关一律用 `AppSwitch`（基于全局 `.switch` 主题，36×20 轨道 + 滑块）；多选 / 勾选场景使用 `AppCheckbox`（基于 `base.css` 全局复选框主题），禁止自定义外观或退回 `accent-color`
+- 开关一律用 `AppSwitch`（基于全局 `.switch` 主题，36×20 轨道 + 滑块）；多选 / 勾选场景使用 `AppCheckbox`（基于 `styles/global/controls.css` 全局复选框主题），禁止自定义外观或退回 `accent-color`
 - 复选框内置未选 / 选中 / 半选（`indeterminate`）/ 聚焦 / 禁用状态，整表或分组全选可用半选表达，不得另造选中图标或伪元素勾选
-- 单选场景一律用 `components/base/RadioOption.vue`（`v-model` + `value`，变体 `default | block | pill`），主题样式来自 `base.css` 全局 `input[type='radio']`；禁止直接写裸 `input[type='radio']` 或 `accent-color`
+- 单选场景一律用 `components/base/RadioOption.vue`（`v-model` + `value`，变体 `default | block | pill`），主题样式来自 `styles/global/controls.css` 全局 `input[type='radio']`；禁止直接写裸 `input[type='radio']` 或 `accent-color`
 - 按钮一律用 `AppButton`（`variant` 取 `primary/secondary/ghost/warning/danger`，默认 secondary；`size` 五档；`icon` 渲染 `.btn-icon`），同区域高度一致，主操作每屏至多一个；渲染层不得再写 `<button class="btn …">`（见 §7.14）
 - 输入框统一用 `AppInput`（单行）/ `AppTextarea`（多行）：内置 `.input-field` / `.app-textarea` 基础样式与五档尺寸，可选前后缀、清除、等宽、对齐等能力（见 §7.14）；页面不得裸写基础输入样式或在页面覆盖高度 / 边框 / 焦点环，也不得直接写原生 `<input>` / `<textarea>`（唯一例外：数据库单元格编辑器 `TypedCellInput`）；密码类输入配「显示 / 隐藏」按钮
 - 下拉一律用 `AppSelect`（选项说明、禁用项、键盘操作，见 §7.14），工具条等紧凑场景传 `size="sm"`，整行占满时传 `block`；渲染层不得再写原生 `<select>`（唯一例外：`TypedCellInput`）；设置页与业务页共用同一实现，模型选择另用 `SettingModelPicker`

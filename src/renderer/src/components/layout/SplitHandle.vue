@@ -1,6 +1,11 @@
 <template>
   <div
-    :class="[$style['split-handle'], 'split-handle', orientation === 'vertical' ? $style['is-vertical'] : $style['is-horizontal'], { [$style['is-resizing']]: resizing }]"
+    :class="[
+      $style['split-handle'],
+      'split-handle',
+      orientation === 'vertical' ? $style['is-vertical'] : $style['is-horizontal'],
+      { [$style['is-resizing']]: resizing }
+    ]"
     role="separator"
     :aria-orientation="orientation"
     :aria-label="label"
@@ -8,10 +13,12 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { PropType } from 'vue'
+
 defineProps({
   orientation: {
-    type: String,
+    type: String as PropType<'vertical' | 'horizontal'>,
     default: 'vertical'
   },
   resizing: Boolean,

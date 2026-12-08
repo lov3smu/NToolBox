@@ -6,7 +6,7 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { activateModal } from '@/utils/modalShell'
 

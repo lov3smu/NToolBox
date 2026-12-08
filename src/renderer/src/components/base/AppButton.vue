@@ -1,15 +1,15 @@
 <template>
   <button
     ref="buttonRef"
-    :type="type || null"
+    :type="type || undefined"
     :class="[rootClass, sizeClass, { 'btn-icon-danger': icon && variant === 'danger' }]"
   >
     <slot />
   </button>
 </template>
 
-<script setup>
-import { computed, ref } from 'vue'
+<script setup lang="ts">
+import { computed, ref, type PropType } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const VARIANTS = ['primary', 'secondary', 'ghost', 'warning', 'danger']
@@ -18,7 +18,7 @@ const props = defineProps({
   variant: { type: String, default: 'secondary' },
   size: { type: String, default: 'md' },
   icon: { type: Boolean, default: false },
-  type: { type: String, default: '' }
+  type: { type: String as PropType<'' | 'button' | 'submit' | 'reset'>, default: '' }
 })
 
 const buttonRef = ref(null)

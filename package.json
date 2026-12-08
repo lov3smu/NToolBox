@@ -53,6 +53,8 @@
     "@lezer/highlight": "^1.2.5",
     "@marimo-team/codemirror-sql": "^0.3.1",
     "@types/node": "^26.6.11",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "codemirror": "^6.0.2",

@@ -69,11 +69,6 @@
   flex: none;
 }
 
-.provider-select :deep(.app-select-trigger) {
-  height: var(--control-height-sm);
-  font-size: var(--font-size-sm);
-}
-
 .upload-body {
   display: flex;
   flex-direction: column;

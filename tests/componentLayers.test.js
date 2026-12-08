@@ -29,7 +29,7 @@ function listTextFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
     if (entry.isDirectory()) listTextFiles(full, out)
-    else if (/\.(js|vue)$/.test(entry.name)) out.push(full)
+    else if (/\.(js|ts|vue)$/.test(entry.name)) out.push(full)
   }
   return out
 }
@@ -117,7 +117,7 @@ describe('component layers', () => {
   })
 
   it('exports only existing, uniquely named components from index.js', () => {
-    const source = fs.readFileSync(path.join(componentsRoot, 'index.js'), 'utf8')
+    const source = fs.readFileSync(path.join(componentsRoot, 'index.ts'), 'utf8')
     const exports = [...source.matchAll(/export \{ default as (\w+) \} from '\.\/([^']+)'/g)]
     expect(exports.length).toBeGreaterThan(0)
 
@@ -134,7 +134,7 @@ describe('component layers', () => {
   })
 
   it('only page-subtree-local components stay outside the public entry', () => {
-    const source = fs.readFileSync(path.join(componentsRoot, 'index.js'), 'utf8')
+    const source = fs.readFileSync(path.join(componentsRoot, 'index.ts'), 'utf8')
     const exported = new Set([...source.matchAll(/export \{ default as (\w+) \}/g)].map((match) => match[1]))
     // 仅被同一页面子树或同层内部消费的组件不经公共出口；其余组件必须导出
     const internals = new Set([

@@ -13,11 +13,11 @@
     @click="handleCopy"
   >
     <AppIcon :name="state === 'copied' ? 'check' : icon" :size="iconSize" />
-    <span v-if="label" :class="$style['copy-button-label']">{{ label }}</span>
+    <span v-if="label" class="copy-button-label">{{ label }}</span>
   </button>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon.vue'
