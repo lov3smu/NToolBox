@@ -434,10 +434,16 @@
                   </svg>
                   <span class="composer-workspace-name">{{ workspaceLabel(currentSession.workspace) }}</span>
                   <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
-                  <span v-if="workspaceInfo?.isGit" class="composer-workspace-branch">
+                  <button
+                    v-if="workspaceInfo?.isGit"
+                    type="button"
+                    class="composer-workspace-branch"
+                    :title="t('切换 Git 分支')"
+                    @click.stop="openBranchDialog"
+                  >
                     <AppIcon name="branch" :size="12" />
                     <span>{{ workspaceInfo.branch || 'detached' }}</span>
-                  </span>
+                  </button>
                 </span>
               </WorkspaceHoverCard>
             </div>
@@ -679,10 +685,15 @@
                   <span class="env-key">{{ t('版本') }}</span>
                   <span class="env-value">
                     <template v-if="workspaceInfo?.isGit">
-                      <span class="env-branch">
+                      <button
+                        type="button"
+                        class="env-branch"
+                        :title="t('切换 Git 分支')"
+                        @click.stop="openBranchDialog"
+                      >
                         <AppIcon name="branch" :size="11" />
                         {{ workspaceInfo.branch || 'detached' }}
-                      </span>
+                      </button>
                       <span v-if="workspaceInfo.isWorktree" class="env-worktree">worktree</span>
                       <span v-if="workspaceInfo.ahead" class="env-ahead">↑{{ workspaceInfo.ahead }}</span>
                       <span v-if="workspaceInfo.behind" class="env-behind">↓{{ workspaceInfo.behind }}</span>
@@ -1122,6 +1133,55 @@
       </div>
     </Teleport>
 
+    <Teleport to="body">
+      <div v-if="branchDialogOpen" class="workspace-dialog-overlay" @click.self="closeBranchDialog">
+        <div class="workspace-dialog branch-dialog" role="dialog" aria-modal="true" :aria-label="t('切换 Git 分支')">
+          <div class="workspace-dialog-head">
+            <span class="workspace-dialog-title">{{ t('切换 Git 分支') }}</span>
+            <button class="workspace-dialog-close" :title="t('关闭')" @click="closeBranchDialog">
+              <AppIcon name="close" />
+            </button>
+          </div>
+          <div class="workspace-dialog-body branch-dialog-body">
+            <div v-if="branchDialogDirty" class="branch-dialog-alert">
+              {{ t('当前有 {count} 个未提交文件，无法切换分支。请先提交或暂存。', { count: branchDialogChanges }) }}
+            </div>
+            <div v-else-if="branchDialogError" class="branch-dialog-alert">
+              {{ branchDialogError }}
+            </div>
+            <div v-if="branchDialogLoading" class="branch-dialog-empty">{{ t('读取分支中...') }}</div>
+            <div v-else-if="branchDialogBranches.length === 0" class="branch-dialog-empty">
+              {{ branchDialogError || t('没有可切换的本地分支') }}
+            </div>
+            <div v-else class="branch-dialog-list">
+              <button
+                v-for="branch in branchDialogBranches"
+                :key="branch.name"
+                type="button"
+                class="branch-option"
+                :class="{ 'is-current': branch.name === branchDialogCurrent }"
+                :disabled="branch.name === branchDialogCurrent || branchDialogSwitching !== ''"
+                @click="switchBranch(branch.name)"
+              >
+                <AppIcon name="branch" :size="14" />
+                <span class="branch-option-name">{{ branch.name }}</span>
+                <span v-if="branch.name === branchDialogCurrent" class="branch-option-tag">{{ t('当前分支') }}</span>
+                <span v-else-if="branchDialogSwitching === branch.name" class="branch-option-tag">{{
+                  t('切换中...')
+                }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="workspace-dialog-actions">
+            <AppButton type="button" :disabled="branchDialogLoading" @click="loadBranches">
+              {{ t('刷新') }}
+            </AppButton>
+            <AppButton type="button" variant="primary" @click="closeBranchDialog">{{ t('关闭') }}</AppButton>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <SendToMenu
       :visible="sendMenu.show"
       :x="sendMenu.x"
@@ -1356,6 +1416,18 @@ const {
   workspaceIconPath,
   workspaceInfo,
   workspaceInfoLoading,
+  branchDialogOpen,
+  branchDialogLoading,
+  branchDialogBranches,
+  branchDialogCurrent,
+  branchDialogDirty,
+  branchDialogChanges,
+  branchDialogError,
+  branchDialogSwitching,
+  openBranchDialog,
+  closeBranchDialog,
+  loadBranches,
+  switchBranch,
   workspaceLabel,
   workspaceMenu,
   workspaceMenuMeta,

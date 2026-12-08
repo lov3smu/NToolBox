@@ -312,6 +312,19 @@ export default {
   已取消置顶: 'Unpinned',
   无法读取工作区信息: 'Unable to read workspace info',
   '已绑定工作区 {name}': 'Workspace {name} bound',
+  '切换 Git 分支': 'Switch Git branch',
+  '当前有 {count} 个未提交文件，无法切换分支。请先提交或暂存。':
+    'There are {count} uncommitted files; cannot switch branches. Commit or stash them first.',
+  '工作区存在未提交改动，无法切换分支。请先提交或暂存后再试。':
+    'The workspace has uncommitted changes and cannot switch branches. Commit or stash them first.',
+  '读取分支中...': 'Reading branches...',
+  没有可切换的本地分支: 'No local branches available',
+  当前分支: 'Current',
+  '切换中...': 'Switching...',
+  '已切换到分支 {branch}': 'Switched to branch {branch}',
+  切换分支失败: 'Failed to switch branch',
+  '无法读取 Git 分支': 'Unable to read Git branches',
+
   工作区信息保存失败: 'Failed to save workspace info',
   工作区已置顶: 'Workspace pinned',
   工作区已归档: 'Workspace archived',

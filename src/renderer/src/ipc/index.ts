@@ -157,6 +157,8 @@ export const {
   chatMessagePage,
   workspaceInfo,
   workspaceOpen,
+  workspaceBranches,
+  workspaceCheckoutBranch,
   memoryOverview,
   memoryAdd,
   memoryUpdate,

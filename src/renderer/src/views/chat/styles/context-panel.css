@@ -358,6 +358,9 @@ button.ctx-section-head:hover .ctx-section-title {
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   border-radius: var(--radius-pill);
   background: rgba(var(--accent-rgb), 0.1);
   color: var(--accent-color);
@@ -910,4 +913,81 @@ button.ctx-section-head:hover .ctx-section-title {
   gap: 8px;
   padding: 12px 18px 16px;
   border-top: 1px solid var(--border-color);
+}
+
+.branch-dialog {
+  width: min(520px, 100%);
+}
+
+.branch-dialog-body {
+  gap: 10px;
+}
+
+.branch-dialog-alert {
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--warning-rgb), 0.35);
+  border-radius: var(--radius-md);
+  background: rgba(var(--warning-rgb), 0.08);
+  color: var(--warning-dark);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.branch-dialog-empty {
+  padding: 20px 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.branch-dialog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.branch-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.branch-option:hover:not(:disabled) {
+  border-color: rgba(var(--accent-rgb), 0.25);
+  background: var(--surface-hover);
+}
+
+.branch-option.is-current {
+  cursor: default;
+  color: var(--text-secondary);
+}
+
+.branch-option:disabled {
+  opacity: 0.85;
+}
+
+.branch-option-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.branch-option-tag {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-color);
+  font-size: var(--font-size-xs);
 }

@@ -47,6 +47,7 @@ describe('workspace service', () => {
     fs.writeFileSync(path.join(repo, 'app.js'), 'console.log(1)\n')
     git(['add', 'app.js'])
     git(['commit', '-m', 'init workspace'])
+    git(['branch', 'feature/other'])
     fs.writeFileSync(path.join(repo, 'app.js'), 'console.log(2)\n')
     fs.writeFileSync(path.join(repo, 'new.txt'), 'draft\n')
     state.basePath = root
@@ -83,6 +84,26 @@ describe('workspace service', () => {
     expect((await service.getWorkspaceInfo('')).success).toBe(false)
     expect((await service.getWorkspaceInfo(path.join(root, 'missing'))).success).toBe(false)
     expect((await service.getWorkspaceInfo(path.join(repo, 'app.js'))).success).toBe(false)
+  })
+
+  it('lists local branches and refuses checkout with uncommitted files', async () => {
+    const list = await service.listGitBranches(repo)
+    expect(list.success).toBe(true)
+    expect(list.current).toBe('feature/workspace')
+    expect(list.dirty).toBe(true)
+    expect(list.branches.map((branch) => branch.name)).toEqual(
+      expect.arrayContaining(['feature/workspace', 'feature/other'])
+    )
+
+    const blocked = await service.checkoutGitBranch(repo, 'feature/other')
+    expect(blocked.success).toBe(false)
+    expect(blocked.code).toBe('dirty')
+
+    git(['add', '-A'])
+    git(['commit', '-m', 'save work'])
+    const switched = await service.checkoutGitBranch(repo, 'feature/other')
+    expect(switched.success).toBe(true)
+    expect((await service.getWorkspaceInfo(repo)).branch).toBe('feature/other')
   })
 
   it('opens files and folders only inside the workspace', async () => {
