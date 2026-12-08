@@ -7,7 +7,7 @@
     <div
       :class="[$style.trigger, $style[styleKey('is', sizeClass)]]"
       role="button"
-      tabindex="0"
+      :tabindex="disabled ? -1 : 0"
       :aria-disabled="disabled || undefined"
       :aria-expanded="open"
       aria-haspopup="dialog"
@@ -29,12 +29,7 @@
       >
         <AppIcon name="close" :size="iconSize" />
       </button>
-      <AppIcon
-        v-else
-        :name="mode === 'time' ? 'chevron-down' : 'chevron-down'"
-        :size="iconSize"
-        :class="$style.chevron"
-      />
+      <AppIcon v-else name="chevron-down" :size="iconSize" :class="$style.chevron" />
     </div>
 
     <Teleport to="body">
@@ -42,12 +37,12 @@
         <div
           v-if="open"
           ref="panelRef"
+          tabindex="-1"
           :class="$style.panel"
           :style="panelStyle"
           role="dialog"
           :aria-label="placeholderText"
           data-floating-layer
-          @keydown="onPanelKeydown"
         >
           <template v-if="mode !== 'time'">
             <div :class="$style.calendarHeader">
@@ -61,7 +56,7 @@
             </div>
 
             <div :class="$style.weekdays">
-              <span v-for="label in WEEKDAY_LABELS" :key="label" :class="$style.weekday">{{ t(label) }}</span>
+              <span v-for="label in weekdayLabels" :key="label" :class="$style.weekday">{{ label }}</span>
             </div>
 
             <div :class="$style.days">
@@ -69,6 +64,7 @@
                 v-for="cell in cells"
                 :key="cell.key"
                 :data-date="cell.key"
+                :aria-label="cell.key"
                 type="button"
                 :class="[
                   $style.day,
@@ -90,6 +86,8 @@
                   v-for="hour in hourOptions"
                   :key="hour"
                   :data-hour="hour"
+                  :aria-label="hour"
+                  :disabled="isTimeDisabled(Number(hour), Number(draftMinute))"
                   type="button"
                   :class="[$style.timeOption, { [$style.isSelected]: hour === draftHour }]"
                   @click="selectHour(hour)"
@@ -103,6 +101,8 @@
                   v-for="minute in minuteOptions"
                   :key="minute"
                   :data-minute="minute"
+                  :aria-label="minute"
+                  :disabled="isTimeDisabled(Number(draftHour), Number(minute))"
                   type="button"
                   :class="[$style.timeOption, { [$style.isSelected]: minute === draftMinute }]"
                   @click="selectMinute(minute)"
@@ -115,7 +115,7 @@
 
           <div :class="$style.footer">
             <button v-if="clearable" type="button" :class="$style.footerButton" @click="clear">{{ t('清除') }}</button>
-            <button type="button" :class="$style.footerButton" @click="setNow">
+            <button type="button" :class="$style.footerButton" :disabled="nowDisabled" @click="setNow">
               {{ mode === 'time' ? t('现在') : t('今天') }}
             </button>
             <span :class="$style.footerSpacer" />
@@ -134,13 +134,14 @@ import { COMPONENT_ICON_SIZES, normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { AppDateTimePickerEmits, AppDateTimePickerProps } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import {
   WEEKDAY_LABELS,
   formatDateValue,
   formatDisplay,
   formatModelValue,
   formatTimeValue,
+  isValueInRange,
   monthCells,
   pad2,
   parseValue,
@@ -175,6 +176,7 @@ const draftHour = ref('00')
 const draftMinute = ref('00')
 const cursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
 let previousFocus = null
+let lastEmitted = props.modelValue || ''
 
 const sizeClass = computed(() => normalizeComponentSize(props.size))
 const iconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
@@ -189,6 +191,9 @@ const cells = computed(() =>
   monthCells(cursor.value.year, cursor.value.month, selectedDate.value, props.min, props.max)
 )
 const monthLabel = computed(() => `${cursor.value.year}-${pad2(cursor.value.month + 1)}`)
+const weekdayLabels = computed(() =>
+  getLocale() === 'en-US' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : WEEKDAY_LABELS
+)
 const hourOptions = computed(() => Array.from({ length: 24 }, (_, index) => pad2(index)))
 const minuteStep = computed(() => {
   const step = Number(props.minuteStep)
@@ -206,6 +211,7 @@ function parsedOrNow(): DateTimeParts {
 }
 
 function syncDraft(): void {
+  lastEmitted = props.modelValue || ''
   const parsed = parsedOrNow()
   draftDate.value = parsed.date
   draftHour.value = pad2(parsed.hour)
@@ -227,6 +233,7 @@ function openPanel(): void {
     positionPanel()
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('resize', positionPanel)
+    window.addEventListener('keydown', onWindowKeydown, true)
     panelRef.value?.focus?.()
   })
 }
@@ -235,6 +242,7 @@ function close(): void {
   open.value = false
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('resize', positionPanel)
+  window.removeEventListener('keydown', onWindowKeydown, true)
   previousFocus?.focus?.()
   previousFocus = null
 }
@@ -257,12 +265,32 @@ function onPointerDown(event: PointerEvent): void {
   close()
 }
 
-function onPanelKeydown(event: KeyboardEvent): void {
+function onWindowKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     event.preventDefault()
     close()
   }
 }
+
+function boundValue(value: string, end = false): string {
+  if (!value) return ''
+  if (props.mode === 'datetime' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T${end ? '23:59' : '00:00'}`
+  return value
+}
+
+function timeValue(hour: number, minute: number): string {
+  return formatModelValue({ date: draftDate.value, hour, minute }, props.mode)
+}
+
+function isTimeDisabled(hour: number, minute: number): boolean {
+  return !isValueInRange(timeValue(hour, minute), boundValue(props.min), boundValue(props.max, true))
+}
+
+const nowValue = computed(() => {
+  const now = new Date()
+  return formatModelValue({ date: now, hour: now.getHours(), minute: now.getMinutes() }, props.mode)
+})
+const nowDisabled = computed(() => !isValueInRange(nowValue.value, boundValue(props.min), boundValue(props.max, true)))
 
 function shiftMonth(delta: number): void {
   const next = new Date(cursor.value.year, cursor.value.month + delta, 1)
@@ -302,11 +330,14 @@ function emitDraft(): void {
 }
 
 function emitValue(value: string): void {
+  if (value === lastEmitted) return
+  lastEmitted = value
   emit('update:modelValue', value)
   emit('change', value)
 }
 
 function setNow(): void {
+  if (nowDisabled.value) return
   const now = new Date()
   draftDate.value = now
   cursor.value = { year: now.getFullYear(), month: now.getMonth() }
@@ -324,6 +355,11 @@ function clear(): void {
 }
 
 function confirm(): void {
+  const value = formatModelValue(
+    { date: draftDate.value, hour: Number(draftHour.value), minute: Number(draftMinute.value) },
+    props.mode
+  )
+  if (!isValueInRange(value, boundValue(props.min), boundValue(props.max, true))) return
   emitDraft()
   close()
 }
@@ -331,6 +367,7 @@ function confirm(): void {
 onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('resize', positionPanel)
+  window.removeEventListener('keydown', onWindowKeydown, true)
 })
 </script>
 
