@@ -93,6 +93,10 @@ export default {
   '首页「最近使用」区域展示的工具数量': 'Number of tools shown in the "Recent" section on the home page',
   选择数量: 'Select count',
   对话设置: 'Chat settings',
+  添加模型服务商: 'Add model provider',
+  '添加内置模型服务商，或接入任意兼容 OpenAI 协议的自定义服务':
+    'Add a built-in model provider or connect any custom OpenAI-compatible service',
+  '尚未添加模型服务商，可通过顶部按钮添加': 'No model providers yet. Add one from the block above',
   '聊天页新会话默认使用的模型，以及单次请求的等待时间；选择后自动保存':
     'Default model for new chats and the per-request timeout; saved automatically',
   默认对话模型: 'Default chat model',
@@ -641,6 +645,8 @@ export default {
     'Choose the theme mode, color scheme, and font size; the interface adapts to the system light/dark setting.',
   '管理已添加的模型服务商，可编辑密钥、自定义地址与模型目录；未配置的服务商可通过下方按钮添加。':
     'Manage added model providers: edit keys, custom endpoints, and model catalogs. Add unconfigured providers with the button below.',
+  '管理已添加的模型服务商，可编辑密钥、自定义地址与模型目录；未配置的服务商可通过顶部添加区块添加。':
+    'Manage added model providers: edit keys, custom endpoints, and model catalogs. Add unconfigured providers from the block above.',
   '定义助手的人设与回答风格，设置采样参数、分场景模型、上下文压缩、Agent 运行与工具审批策略。':
     'Define the assistant persona and reply style, and configure sampling, per-scenario models, context compression, agent runtime, and tool approval policy.',
   '配置代理、类型镜像源与更新检查地址；更改会自动保存并对后续联网请求生效。':

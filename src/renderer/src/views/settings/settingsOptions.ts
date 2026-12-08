@@ -49,7 +49,7 @@ export const tabMeta = {
       return t('模型')
     },
     get description() {
-      return t('管理已添加的模型服务商，可编辑密钥、自定义地址与模型目录；未配置的服务商可通过下方按钮添加。')
+      return t('管理已添加的模型服务商，可编辑密钥、自定义地址与模型目录；未配置的服务商可通过顶部添加区块添加。')
     }
   },
   assistant: {
