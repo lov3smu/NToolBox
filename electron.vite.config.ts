@@ -117,7 +117,10 @@ export default defineConfig(({ command }) => {
             'events',
             'util',
             'os',
-            'mysql2'
+            'mysql2',
+            'docx',
+            'exceljs',
+            'pptxgenjs'
           ]
         }
       },
