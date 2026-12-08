@@ -84,6 +84,78 @@ describe('AppSelect', () => {
     Element.prototype.getBoundingClientRect = original
   })
 
+  it('uses the clamped height when flipping above a trigger near the viewport bottom', async () => {
+    const original = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.classList?.contains('app-select')) {
+        return {
+          left: 200,
+          top: 600,
+          right: 360,
+          bottom: 632,
+          width: 160,
+          height: 32,
+          x: 200,
+          y: 600,
+          toJSON: () => ({})
+        }
+      }
+      if (this.getAttribute?.('role') === 'listbox') {
+        return { left: 200, top: 0, right: 360, bottom: 600, width: 160, height: 600, x: 200, y: 0, toJSON: () => ({}) }
+      }
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+    wrapper = mountSelect()
+    await trigger().trigger('click')
+    await nextTick()
+    expect(panel()?.getAttribute('style')).toContain('top: 294px')
+    expect(panel()?.getAttribute('style')).toContain('max-height: 300px')
+    Element.prototype.getBoundingClientRect = original
+  })
+
+  it('repositions when the trigger moves after opening', async () => {
+    let triggerTop = 100
+    const original = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.classList?.contains('app-select')) {
+        return {
+          left: 200,
+          top: triggerTop,
+          right: 360,
+          bottom: triggerTop + 32,
+          width: 160,
+          height: 32,
+          x: 200,
+          y: triggerTop,
+          toJSON: () => ({})
+        }
+      }
+      if (this.getAttribute?.('role') === 'listbox') {
+        return { left: 200, top: 0, right: 360, bottom: 120, width: 160, height: 120, x: 200, y: 0, toJSON: () => ({}) }
+      }
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+    const frames = []
+    vi.stubGlobal('requestAnimationFrame', (callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+
+    wrapper = mountSelect()
+    await trigger().trigger('click')
+    await nextTick()
+    expect(panel()?.getAttribute('style')).toContain('top: 138px')
+
+    triggerTop = 150
+    frames.shift()?.()
+    await nextTick()
+    expect(panel()?.getAttribute('style')).toContain('top: 188px')
+
+    Element.prototype.getBoundingClientRect = original
+    vi.unstubAllGlobals()
+  })
+
   it('emits update:modelValue and change when picking an enabled option', async () => {
     wrapper = mountSelect()
     await trigger().trigger('click')

@@ -143,6 +143,7 @@ const highlighted = ref(-1)
 const panelStyle = ref({})
 const filterText = ref('')
 let anchorRect = null
+let positionFrame = 0
 
 const sizeClass = computed(() => normalizeComponentSize(props.size))
 const iconSize = computed(() => COMPONENT_ICON_SIZES_COMPACT[sizeClass.value])
@@ -211,17 +212,22 @@ function measure() {
   const spaceBelow = window.innerHeight - trigger.bottom - gap - margin
   const spaceAbove = trigger.top - gap - margin
   const flipUp = spaceBelow < panel.height && spaceAbove > spaceBelow
-  const top = flipUp ? Math.max(margin, trigger.top - panel.height - gap) : trigger.bottom + gap
+  const maxHeight = Math.max(120, Math.min(300, flipUp ? spaceAbove : spaceBelow))
+  // 首次打开时面板尚未应用 max-height，必须用压缩后的有效高度计算翻转位置
+  const effectiveHeight = Math.min(panel.height, maxHeight)
+  const top = flipUp ? Math.max(margin, trigger.top - effectiveHeight - gap) : trigger.bottom + gap
   panelStyle.value = {
     top: `${Math.round(top)}px`,
     left: `${Math.round(left)}px`,
     width: `${Math.round(width)}px`,
-    maxHeight: `${Math.round(Math.max(120, Math.min(300, flipUp ? spaceAbove : spaceBelow)))}px`
+    maxHeight: `${Math.round(maxHeight)}px`
   }
 }
 
 async function openPanel() {
   if (props.disabled || open.value) return
+  // 重开时清掉上一次的 max-height，确保按完整内容重新测量
+  panelStyle.value = {}
   open.value = true
   filterText.value = ''
   const current = visibleOptions.value.findIndex((option) => option.value === props.modelValue && !option.disabled)
@@ -231,6 +237,7 @@ async function openPanel() {
   measure()
   if (searchEnabled.value) searchRef.value?.focus()
   scrollOptionIntoView(highlighted.value)
+  startPositionTracking()
   window.addEventListener('pointerdown', onWindowPointerdown, true)
   window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true })
   window.addEventListener('resize', closePanel)
@@ -260,8 +267,43 @@ function scrollOptionIntoView(index: number): void {
   else if (optionRect.bottom > listRect.bottom) list.scrollTop += optionRect.bottom - listRect.bottom
 }
 
+function stopPositionTracking(): void {
+  if (positionFrame) {
+    cancelAnimationFrame(positionFrame)
+    positionFrame = 0
+  }
+}
+
+function startPositionTracking(): void {
+  stopPositionTracking()
+  if (typeof requestAnimationFrame !== 'function') return
+
+  const tick = () => {
+    positionFrame = 0
+    if (!open.value) return
+    const rect = rootRef.value?.getBoundingClientRect()
+    if (!rect) {
+      closePanel()
+      return
+    }
+    if (
+      !anchorRect ||
+      Math.abs(rect.left - anchorRect.left) > 0.5 ||
+      Math.abs(rect.top - anchorRect.top) > 0.5 ||
+      Math.abs(rect.width - anchorRect.width) > 0.5 ||
+      Math.abs(rect.height - anchorRect.height) > 0.5
+    ) {
+      measure()
+    }
+    positionFrame = requestAnimationFrame(tick)
+  }
+
+  positionFrame = requestAnimationFrame(tick)
+}
+
 function closePanel() {
   if (!open.value) return
+  stopPositionTracking()
   open.value = false
   filterText.value = ''
   anchorRect = null
