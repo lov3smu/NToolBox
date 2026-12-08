@@ -313,6 +313,7 @@ export default {
   无法读取工作区信息: 'Unable to read workspace info',
   '已绑定工作区 {name}': 'Workspace {name} bound',
   '切换 Git 分支': 'Switch Git branch',
+  描述这次任务的目标: 'Describe the goal of this task',
   发送第一条消息后生成任务目标: 'The task goal appears after the first message',
   未绑定: 'Not bound',
   '运行 {count} 次': '{count} runs',

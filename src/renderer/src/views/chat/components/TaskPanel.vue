@@ -10,8 +10,19 @@
 
     <div class="task-grid">
       <article class="task-card">
-        <span class="task-label">{{ t('目标') }}</span>
-        <p class="task-goal">{{ task.goal || t('发送第一条消息后生成任务目标') }}</p>
+        <div class="task-card-head">
+          <span class="task-label">{{ t('目标') }}</span>
+          <AppButton v-if="!editing" size="xs" variant="ghost" @click="startEdit">{{ t('编辑') }}</AppButton>
+        </div>
+        <template v-if="editing">
+          <AppTextarea v-model="editGoal" class="task-goal-input" rows="2" :placeholder="t('描述这次任务的目标')" />
+          <div class="task-edit-row">
+            <AppSelect v-model="editStatus" size="sm" :options="statusOptions" />
+            <AppButton size="sm" variant="primary" @click="saveTask">{{ t('保存') }}</AppButton>
+            <AppButton size="sm" @click="editing = false">{{ t('取消') }}</AppButton>
+          </div>
+        </template>
+        <p v-else class="task-goal">{{ task.goal || t('发送第一条消息后生成任务目标') }}</p>
         <div class="task-meta">
           <span>{{ t('工作区：{path}', { path: task.workspace || t('未绑定') }) }}</span>
           <span>{{ t('运行 {count} 次', { count: task.runTotal }) }}</span>
@@ -75,8 +86,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { listRunTraces, readRunTrace } from '@/ipc'
-import { deriveAgentTask } from '@shared/agentTask'
-import { AppButton, AppIcon } from '@/components'
+import { deriveAgentTask, normalizeAgentTaskMeta } from '@shared/agentTask'
+import { AppButton, AppIcon, AppSelect, AppTextarea } from '@/components'
 
 const props = withDefaults(
   defineProps<{
@@ -85,21 +96,26 @@ const props = withDefaults(
     title?: string
     running?: boolean
     messages?: any[]
+    task?: any
     rollbackBusy?: boolean
   }>(),
-  { conversationId: '', workspace: '', title: '', running: false, messages: () => [], rollbackBusy: false }
+  { conversationId: '', workspace: '', title: '', running: false, messages: () => [], task: null, rollbackBusy: false }
 )
 
 const emit = defineEmits<{
   'open-trace': [payload: { traceId: string }]
   retry: [message: any]
   rollback: [message: any]
+  'update-task': [patch: { goal: string; status: string }]
 }>()
 
 const runs = ref<any[]>([])
 const runTotal = ref(0)
 const trace = ref<any>(null)
 const loading = ref(false)
+const editing = ref(false)
+const editGoal = ref('')
+const editStatus = ref('')
 
 const task = computed(() =>
   deriveAgentTask({
@@ -107,6 +123,7 @@ const task = computed(() =>
     messages: props.messages,
     running: props.running,
     trace: trace.value,
+    taskMeta: normalizeAgentTaskMeta(props.task),
     runTotal: runTotal.value
   })
 )
@@ -130,6 +147,27 @@ const statusLabel = computed(() => {
   }
   return labels[task.value.status] || task.value.status
 })
+
+const statusOptions = computed(() =>
+  [
+    ['draft', t('草稿')],
+    ['ready', t('待运行')],
+    ['completed', t('已完成')],
+    ['failed', t('失败')],
+    ['cancelled', t('已取消')]
+  ].map(([value, label]) => ({ value, label }))
+)
+
+function startEdit() {
+  editGoal.value = task.value.goal
+  editStatus.value = task.value.status === 'running' ? 'ready' : task.value.status
+  editing.value = true
+}
+
+function saveTask() {
+  emit('update-task', { goal: editGoal.value, status: editStatus.value })
+  editing.value = false
+}
 
 function stepStateLabel(status) {
   const labels = {
@@ -260,6 +298,18 @@ onMounted(loadTask)
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.task-goal-input {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.task-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .task-goal {

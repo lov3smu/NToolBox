@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveAgentTask } from './agentTask'
+import { deriveAgentTask, normalizeAgentTaskMeta } from './agentTask'
 
 describe('deriveAgentTask', () => {
   it('derives a running task from a trace', () => {
@@ -22,6 +22,17 @@ describe('deriveAgentTask', () => {
     expect(deriveAgentTask({ trace: { termination: 'timeout' }, messages: [{}] }).status).toBe('failed')
     expect(deriveAgentTask({ messages: [{ role: 'assistant' }] }).status).toBe('ready')
     expect(deriveAgentTask({}).status).toBe('draft')
+  })
+
+  it('prefers persisted goal and status metadata', () => {
+    const task = deriveAgentTask({
+      session: { id: 's1', title: '默认标题' },
+      messages: [{ role: 'assistant' }],
+      trace: { termination: 'goal_reached' },
+      taskMeta: normalizeAgentTaskMeta({ goal: '发布版本', status: 'failed' })
+    })
+    expect(task.goal).toBe('发布版本')
+    expect(task.status).toBe('failed')
   })
 
   it('collects unique file artifacts from messages', () => {

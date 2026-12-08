@@ -4,6 +4,15 @@ export function normalizeAgentTaskStatus(value) {
   return AGENT_TASK_STATUSES.includes(value) ? value : 'draft'
 }
 
+export function normalizeAgentTaskMeta(raw = {}) {
+  const source: any = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  return {
+    goal: typeof source.goal === 'string' ? source.goal.trim().slice(0, 2000) : '',
+    status: AGENT_TASK_STATUSES.includes(source.status) ? source.status : '',
+    updatedAt: Number(source.updatedAt) || 0
+  }
+}
+
 function statusFromTermination(termination) {
   if (termination === 'goal_reached') return 'completed'
   if (termination === 'cancelled') return 'cancelled'
@@ -12,7 +21,14 @@ function statusFromTermination(termination) {
 }
 
 // 任务视图只做投影：会话负责持久化，运行轨迹负责执行事实，消息负责产物。
-export function deriveAgentTask({ session = null, messages = [], running = false, trace = null, runTotal = 0 } = {}) {
+export function deriveAgentTask({
+  session = null,
+  messages = [],
+  running = false,
+  trace = null,
+  runTotal = 0,
+  taskMeta = null
+} = {}) {
   const list = Array.isArray(messages) ? messages : []
   const lastAssistant = [...list].reverse().find((message) => message?.role === 'assistant') || null
   const termination = trace?.termination || ''
@@ -20,6 +36,9 @@ export function deriveAgentTask({ session = null, messages = [], running = false
   if (running) status = 'running'
   else if (statusFromTermination(termination)) status = statusFromTermination(termination)
   else if (lastAssistant) status = 'ready'
+
+  const manual = normalizeAgentTaskMeta(taskMeta)
+  if (!running && manual.status) status = manual.status
 
   const changedFiles = []
   const seen = new Set()
@@ -34,7 +53,7 @@ export function deriveAgentTask({ session = null, messages = [], running = false
 
   const plan = trace?.plan && typeof trace.plan === 'object' ? trace.plan : null
   const steps = Array.isArray(plan?.steps) ? plan.steps : []
-  const goal = String(plan?.goal || trace?.goal || trace?.summary?.goal || session?.title || '').trim()
+  const goal = String(manual.goal || plan?.goal || trace?.goal || trace?.summary?.goal || session?.title || '').trim()
   const lastMessageAt = Number(lastAssistant?.createdAt) || 0
 
   return {

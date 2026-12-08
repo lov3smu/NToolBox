@@ -33,6 +33,7 @@ function toSessionRow(session) {
   if (session.contextUsage && typeof session.contextUsage === 'object') meta.contextUsage = session.contextUsage
   if (session.context && typeof session.context === 'object') meta.context = session.context
   if (Array.isArray(session.toolAllowlist)) meta.toolAllowlist = session.toolAllowlist
+  if (session.task && typeof session.task === 'object' && !Array.isArray(session.task)) meta.task = session.task
   return {
     id: String(session.id || ''),
     title: typeof session.title === 'string' ? session.title : '',
@@ -69,6 +70,7 @@ function fromSessionRow(row) {
   if (meta.contextUsage) session.contextUsage = meta.contextUsage
   if (meta.context) session.context = meta.context
   if (Array.isArray(meta.toolAllowlist)) session.toolAllowlist = meta.toolAllowlist
+  if (meta.task && typeof meta.task === 'object' && !Array.isArray(meta.task)) session.task = meta.task
   return session
 }
 

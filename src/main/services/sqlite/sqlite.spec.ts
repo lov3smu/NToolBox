@@ -109,7 +109,8 @@ describe('SQLite 存储层', () => {
       unread: true,
       usage: { total_tokens: 42, calls: 1 },
       context: { summary: '早期摘要', upToIndex: 4 },
-      toolAllowlist: ['file-ops']
+      toolAllowlist: ['file-ops'],
+      task: { goal: '发布版本', status: 'completed', updatedAt: 42 }
     })
     expect(await chatRepository.saveChatSession(session)).toBe(true)
 
@@ -122,7 +123,8 @@ describe('SQLite 存储层', () => {
         pinned: true,
         unread: true,
         usage: { total_tokens: 42, calls: 1 },
-        toolAllowlist: ['file-ops']
+        toolAllowlist: ['file-ops'],
+        task: { goal: '发布版本', status: 'completed', updatedAt: 42 }
       })
     )
     expect(loaded.context.summary).toBe('早期摘要')

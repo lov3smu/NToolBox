@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { normalizeAgentTaskMeta } from '@shared/agentTask'
 
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import {
@@ -547,6 +548,14 @@ export function useChatSessions({
     saveSessions(newSession.id)
   }
 
+  function updateAgentTask(patch = {}) {
+    const session = currentSession.value
+    if (!session) return
+    session.task = normalizeAgentTaskMeta({ ...session.task, ...patch, updatedAt: Date.now() })
+    session.updatedAt = Date.now()
+    saveSessions(session.id)
+  }
+
   async function selectSession(id) {
     const existing = sessions.value.find((s) => s.id === id)
     if (id === currentSessionId.value) {
@@ -715,6 +724,7 @@ export function useChatSessions({
     finishMessageTiming,
     recoverStreamState,
     createNewChat,
+    updateAgentTask,
     selectSession,
     requestDeleteSession,
     confirmDeleteSession,

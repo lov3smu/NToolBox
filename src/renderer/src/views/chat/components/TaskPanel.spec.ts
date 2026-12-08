@@ -33,6 +33,24 @@ function mountPanel() {
 }
 
 describe('TaskPanel', () => {
+  it('emits persisted goal and status edits', async () => {
+    listRunTraces.mockResolvedValue({ items: [{ id: 'r1' }], total: 1 })
+    readRunTrace.mockResolvedValue({
+      success: true,
+      trace: { id: 'r1', termination: 'error', plan: { goal: '旧目标', steps: [] } }
+    })
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const edit = wrapper.findAll('button').find((button) => button.text() === '编辑')
+    await edit.trigger('click')
+    await wrapper.find('textarea').setValue('新目标')
+    const save = wrapper.findAll('button').find((button) => button.text() === '保存')
+    await save.trigger('click')
+
+    expect(wrapper.emitted('update-task')?.[0]?.[0]).toMatchObject({ goal: '新目标', status: 'failed' })
+  })
+
   it('derives task status, plan and artifacts from the latest trace', async () => {
     listRunTraces.mockResolvedValue({ items: [{ id: 'r1' }], total: 2 })
     readRunTrace.mockResolvedValue({
@@ -53,7 +71,8 @@ describe('TaskPanel', () => {
     expect(wrapper.text()).toContain('src/login.ts')
     expect(wrapper.text()).toContain('运行 2 次')
 
-    await wrapper.get('button').trigger('click')
+    const traceButton = wrapper.findAll('button').find((button) => button.text().includes('查看执行轨迹'))
+    await traceButton.trigger('click')
     expect(wrapper.emitted('open-trace')?.[0]).toEqual([{ traceId: 'r1' }])
   })
 })

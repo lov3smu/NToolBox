@@ -149,6 +149,7 @@
             @edit="startEditMessage"
             @send="openMessageSendMenu"
             @rollback="requestRollback"
+            @update-task="updateAgentTask"
             @continue="handleContinue"
             @retry="handleRetryRun"
             @retry-step="handleRetryStep"
@@ -192,6 +193,7 @@
           :title="currentSession?.title || ''"
           :running="loading"
           :messages="currentMessages"
+          :task="currentSession?.task || null"
           :rollback-busy="rollbackBusy"
           @open-trace="openRunTrace"
           @retry="handleRetryRun"
@@ -1495,6 +1497,7 @@ const {
   totalDisplay,
   traceFocusId,
   tracePanelKey,
+  updateAgentTask,
   turnCount,
   unCachedTokens,
   usageDetail,
