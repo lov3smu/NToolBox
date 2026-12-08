@@ -93,6 +93,21 @@ export async function listGitBranches(input) {
   return { success: true, path: root, current, dirty: changes > 0, changes, branches }
 }
 
+export async function createGitBranch(input, branchInput) {
+  const resolved = await resolveWorkspaceRoot(input)
+  if (resolved.error) return { success: false, error: resolved.error }
+  const root = resolved.root
+  const branch = normalizeBranchName(branchInput)
+  if (!branch) return { success: false, error: '分支名称无效' }
+
+  const exists = await runGitCommand(root, ['rev-parse', '--verify', 'refs/heads/' + branch])
+  if (exists.ok) return { success: false, error: '分支已存在' }
+
+  const created = await runGitCommand(root, ['checkout', '-b', branch], 15000)
+  if (!created.ok) return { success: false, error: created.stderr || created.error || '新建分支失败' }
+  return { success: true, branch }
+}
+
 export async function checkoutGitBranch(input, branchInput) {
   const resolved = await resolveWorkspaceRoot(input)
   if (resolved.error) return { success: false, error: resolved.error }

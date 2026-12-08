@@ -104,6 +104,10 @@ describe('workspace service', () => {
     const switched = await service.checkoutGitBranch(repo, 'feature/other')
     expect(switched.success).toBe(true)
     expect((await service.getWorkspaceInfo(repo)).branch).toBe('feature/other')
+
+    const created = await service.createGitBranch(repo, 'feature/new')
+    expect(created.success).toBe(true)
+    expect((await service.getWorkspaceInfo(repo)).branch).toBe('feature/new')
   })
 
   it('opens files and folders only inside the workspace', async () => {

@@ -313,6 +313,15 @@ export default {
   无法读取工作区信息: 'Unable to read workspace info',
   '已绑定工作区 {name}': 'Workspace {name} bound',
   '切换 Git 分支': 'Switch Git branch',
+  搜索分支: 'Search branches',
+  本地分支: 'Local branches',
+  新建分支: 'New branch',
+  分支名称: 'Branch name',
+  '创建中...': 'Creating...',
+  请输入分支名称: 'Enter a branch name',
+  新建分支失败: 'Failed to create branch',
+  '已创建并切换到分支 {branch}': 'Created and switched to branch {branch}',
+
   '当前有 {count} 个未提交文件，无法切换分支。请先提交或暂存。':
     'There are {count} uncommitted files; cannot switch branches. Commit or stash them first.',
   '工作区存在未提交改动，无法切换分支。请先提交或暂存后再试。':
