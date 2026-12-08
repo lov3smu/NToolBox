@@ -10,6 +10,7 @@ import {
   getConfig
 } from '@/ipc'
 import { bindSqlParams, extractSqlParams } from '../sqlParams'
+import { compressSql, formatSql } from '../sqlFormat'
 import { logError } from '@/utils/log'
 import { hasResultPendingChanges } from './resultState'
 
@@ -416,68 +417,16 @@ export function createQueryTabs(deps) {
 
   function formatSqlForTab(tab) {
     if (!tab.sqlQuery) return
-
-    let sql = tab.sqlQuery
-
-    sql = sql.replace(/\s+/g, ' ')
-
-    const keywords = [
-      'SELECT',
-      'FROM',
-      'WHERE',
-      'AND',
-      'OR',
-      'ORDER BY',
-      'GROUP BY',
-      'HAVING',
-      'LIMIT',
-      'INSERT',
-      'UPDATE',
-      'DELETE',
-      'CREATE',
-      'ALTER',
-      'DROP',
-      'JOIN',
-      'LEFT JOIN',
-      'RIGHT JOIN',
-      'INNER JOIN',
-      'ON',
-      'AS',
-      'SET',
-      'VALUES',
-      'INTO'
-    ]
-
-    keywords.forEach((keyword) => {
-      const regex = new RegExp(`\\b${keyword}\\b`, 'gi')
-      sql = sql.replace(regex, keyword.toUpperCase())
-    })
-
-    keywords.forEach((keyword) => {
-      const regex = new RegExp(`\\s*${keyword.toUpperCase()}\\s*`, 'g')
-      if (
-        keyword === 'SELECT' ||
-        keyword === 'FROM' ||
-        keyword === 'WHERE' ||
-        keyword === 'ORDER BY' ||
-        keyword === 'GROUP BY' ||
-        keyword === 'HAVING' ||
-        keyword === 'LIMIT'
-      ) {
-        sql = sql.replace(regex, `\n${keyword.toUpperCase()}\n`)
-      } else if (keyword === 'AND' || keyword === 'OR' || keyword === 'ON') {
-        sql = sql.replace(regex, `\n  ${keyword.toUpperCase()}\n`)
-      }
-    })
-
-    sql = sql.replace(/\n\s*\n/g, '\n')
-    sql = sql.trim()
-
+    const sql = formatSql(tab.sqlQuery)
     tab.sqlQuery = sql
+    tab.editorRef?.setContent?.(sql)
+  }
 
-    if (tab.editorRef && tab.editorRef.setContent) {
-      tab.editorRef.setContent(sql)
-    }
+  function compressSqlForTab(tab) {
+    if (!tab.sqlQuery) return
+    const sql = compressSql(tab.sqlQuery)
+    tab.sqlQuery = sql
+    tab.editorRef?.setContent?.(sql)
   }
 
   function clearQueryForTab(tab) {
@@ -534,6 +483,7 @@ export function createQueryTabs(deps) {
     stopQueryForTab,
     explainQueryForTab,
     formatSqlForTab,
+    compressSqlForTab,
     clearQueryForTab,
     beginTransactionForTab,
     commitTransactionForTab,

@@ -16,6 +16,7 @@ export function useQueryTabActions(props) {
     explainQueryForTab,
     formatCellValue,
     formatSqlForTab,
+    compressSqlForTab,
     getResultCellValue,
     getTabDatabases,
     getTabPlaceholder,
@@ -238,6 +239,7 @@ export function useQueryTabActions(props) {
     explainQueryForTab,
     openExportDialog,
     formatSqlForTab,
+    compressSqlForTab,
     clearQueryForTab
   }
 }

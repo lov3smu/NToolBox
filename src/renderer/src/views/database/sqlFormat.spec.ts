@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatSql } from './sqlFormat'
+import { compressSql, formatSql } from './sqlFormat'
 
 describe('formatSql', () => {
   it('returns empty text unchanged', () => {
@@ -95,6 +95,19 @@ WHERE x = -1`)
       .toBe(`INSERT INTO t (a, b)
 VALUES (1, 'x')
 ON DUPLICATE KEY UPDATE a = VALUES (a)`)
+  })
+
+  it('compresses whitespace and comments while preserving literals', () => {
+    expect(compressSql("SELECT a, b FROM t WHERE x = -1 AND y = 'a b' -- note\n")).toBe(
+      "SELECT a,b FROM t WHERE x=-1 AND y='a b'"
+    )
+    expect(compressSql('SELECT *\nFROM t\nWHERE a = 1')).toBe('SELECT * FROM t WHERE a=1')
+  })
+
+  it('keeps MySQL optimizer hints while compressing', () => {
+    expect(compressSql('/* note */ SELECT /*+ index(t idx) */ * FROM t WHERE a = 1')).toBe(
+      'SELECT /*+ index(t idx) */ * FROM t WHERE a=1'
+    )
   })
 
   it('is idempotent', () => {
