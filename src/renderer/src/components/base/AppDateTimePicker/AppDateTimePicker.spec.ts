@@ -60,6 +60,14 @@ describe('AppDateTimePicker', () => {
     expect(document.body.querySelector('[data-minute="45"]')?.hasAttribute('disabled')).toBe(true)
   })
 
+  it('selects seconds when enabled', async () => {
+    const wrapper = mount(AppDateTimePicker, { props: { mode: 'time', seconds: true, modelValue: '09:30:45' } })
+    await open(wrapper)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    ;(document.body.querySelector('[data-second="15"]') as HTMLButtonElement).click()
+    expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toBe('09:30:15')
+  })
+
   it('clears the value and emits clear', async () => {
     const wrapper = mount(AppDateTimePicker, { props: { modelValue: '2026-12-08' } })
     const clear = wrapper.find('button[title="清除"]')

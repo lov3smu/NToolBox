@@ -219,6 +219,10 @@
   align-items: center;
 }
 
+.timeColumns.withSeconds {
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+}
+
 .timeColumn {
   display: flex;
   flex-direction: column;

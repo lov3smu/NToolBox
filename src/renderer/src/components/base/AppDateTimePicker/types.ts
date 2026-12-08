@@ -8,6 +8,8 @@ export interface AppDateTimePickerProps {
   min?: string
   max?: string
   minuteStep?: number
+  seconds?: boolean
+  secondStep?: number
   disabled?: boolean
   clearable?: boolean
   invalid?: boolean
