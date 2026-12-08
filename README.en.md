@@ -274,13 +274,13 @@ NToolBox/
 ├── scripts/                # e2e smoke and JDBC bridge build scripts
 ├── src/
 │   ├── shared/             # contracts shared by main and renderer
-│   │   ├── ipc.js          # IPC channels and method definitions
-│   │   ├── navTools.js     # navigation registry (sidebar / menu / tray / search)
-│   │   ├── databaseEngines.js  # database engines and capability matrix
-│   │   ├── aiBehavior.js   # persona, temperature, scenario models, approval policy
-│   │   ├── network.js      # proxy modes and mirror sources
-│   │   ├── imageHosts.js   # image hosting providers and link formats
-│   │   ├── mcpServer.js    # catalog and defaults of the outbound MCP server
+│   │   ├── ipc.ts          # IPC channels and method definitions
+│   │   ├── navTools.ts     # navigation registry (sidebar / menu / tray / search)
+│   │   ├── databaseEngines.ts  # database engines and capability matrix
+│   │   ├── aiBehavior.ts   # persona, temperature, scenario models, approval policy
+│   │   ├── network.ts      # proxy modes and mirror sources
+│   │   ├── imageHosts.ts   # image hosting providers and link formats
+│   │   ├── mcpServer.ts    # catalog and defaults of the outbound MCP server
 │   │   └── …               # i18n, pluginBundle, notifications, etc.
 │   ├── main/               # Electron main process (ESM / TypeScript; skill handlers stay JS assets)
 │   │   ├── ipc/            # IPC registration (handlers/ split by domain)
@@ -289,15 +289,15 @@ NToolBox/
 │   │   │   ├── agent/      # Agent loop, context compression, memory, workspaces, tool policy / preview / results, traces, snapshots
 │   │   │   ├── database/   # multi-engine drivers and dialects, JDBC bridge, connection / query / transfer / sessions, SSH tunnel, audit, backup scheduler
 │   │   │   ├── extensions/ # skills, plugin installer, ClawHub, MCP registry and connections
-│   │   │   ├── config.js   # config read/write, normalization and migration
-│   │   │   ├── network.js  # proxy application, netFetch / createRequest
-│   │   │   ├── mcpServer.js / cliServer.js  # outbound MCP server and CLI localhost interface
+│   │   │   ├── config.ts   # config read/write, normalization and migration
+│   │   │   ├── network.ts  # proxy application, netFetch / createRequest
+│   │   │   ├── mcpServer.ts / cliServer.ts  # outbound MCP server and CLI localhost interface
 │   │   │   └── …           # imageHost, templates, clipboard, updater, etc.
-│   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.js)
+│   │   ├── skills/builtin/ # built-in AI skills (skill.json + handler.ts, built to handler.js)
 │   │   ├── utils/          # paths, storage layout, icons, logging, crypto
 │   │   ├── windows/        # window management
 │   │   └── ui/             # menu, tray
-│   ├── preload/            # preload scripts (bridge generated from shared/ipc.js)
+│   ├── preload/            # preload scripts (bridge generated from shared/ipc.ts)
 │   └── renderer/src/
 │       ├── views/          # page components (database/, settings/ split into subdirectories)
 │       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)

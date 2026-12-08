@@ -2,6 +2,7 @@ import { resolve } from 'path'
 import { defineConfig } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import fs from 'fs'
+import ts from 'typescript'
 
 const copySplashAssetsPlugin = () => {
   return {
@@ -64,6 +65,17 @@ const copySkillsPlugin = () => {
           const destPath = resolve(dest, entry.name)
           if (entry.isDirectory()) {
             copyDir(srcPath, destPath)
+          } else if (entry.name.endsWith('.ts')) {
+            const source = fs.readFileSync(srcPath, 'utf8')
+            const { outputText } = ts.transpileModule(source, {
+              fileName: entry.name,
+              compilerOptions: {
+                target: ts.ScriptTarget.ES2022,
+                module: ts.ModuleKind.ESNext,
+                esModuleInterop: true
+              }
+            })
+            fs.writeFileSync(resolve(dest, entry.name.replace(/\.ts$/, '.js')), outputText)
           } else {
             fs.copyFileSync(srcPath, destPath)
           }
@@ -135,8 +147,7 @@ export default defineConfig(({ command }) => {
       css: {
         modules: {
           // 保留原始类名（默认 asIs），组件用 $style['is-open'] 访问，避免隐式改名
-          generateScopedName:
-            command === 'build' ? '[hash:base64:8]' : '[name]__[local]___[hash:base64:4]'
+          generateScopedName: command === 'build' ? '[hash:base64:8]' : '[name]__[local]___[hash:base64:4]'
         },
         preprocessorOptions: {
           scss: {

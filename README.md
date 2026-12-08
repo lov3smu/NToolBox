@@ -274,13 +274,13 @@ NToolBox/
 ├── scripts/                # e2e 冒烟与 JDBC 桥接构建脚本
 ├── src/
 │   ├── shared/             # 主进程与渲染进程共享契约
-│   │   ├── ipc.js          # IPC 通道与方法定义
-│   │   ├── navTools.js     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
-│   │   ├── databaseEngines.js  # 数据库引擎与能力矩阵
-│   │   ├── aiBehavior.js   # 人设、温度、场景模型、审批策略
-│   │   ├── network.js      # 代理模式与镜像源
-│   │   ├── imageHosts.js   # 图床服务商与链接格式
-│   │   ├── mcpServer.js    # 对外 MCP 服务的工具目录与默认配置
+│   │   ├── ipc.ts          # IPC 通道与方法定义
+│   │   ├── navTools.ts     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
+│   │   ├── databaseEngines.ts  # 数据库引擎与能力矩阵
+│   │   ├── aiBehavior.ts   # 人设、温度、场景模型、审批策略
+│   │   ├── network.ts      # 代理模式与镜像源
+│   │   ├── imageHosts.ts   # 图床服务商与链接格式
+│   │   ├── mcpServer.ts    # 对外 MCP 服务的工具目录与默认配置
 │   │   └── …               # i18n、pluginBundle、notifications 等
 │   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler 保留 JS 资源）
 │   │   ├── ipc/            # IPC 注册（handlers/ 按域拆分）
@@ -289,15 +289,15 @@ NToolBox/
 │   │   │   ├── agent/      # Agent 循环、上下文压缩、记忆、工作区、工具策略 / 预览 / 结果、轨迹、快照
 │   │   │   ├── database/   # 多引擎驱动与方言、连接 / 查询 / 传输 / 会话、SSH 隧道、审计、备份调度、JDBC 桥接
 │   │   │   ├── extensions/ # 技能、插件安装、ClawHub、MCP 注册与连接
-│   │   │   ├── mcpServer.js / cliServer.js  # 对外 MCP 服务与 CLI 本机接口
-│   │   │   ├── config.js   # 配置读写、归一化与迁移
-│   │   │   ├── network.js  # 代理应用、netFetch / createRequest
+│   │   │   ├── mcpServer.ts / cliServer.ts  # 对外 MCP 服务与 CLI 本机接口
+│   │   │   ├── config.ts   # 配置读写、归一化与迁移
+│   │   │   ├── network.ts  # 代理应用、netFetch / createRequest
 │   │   │   └── …           # imageHost、templates、clipboard、updater 等
-│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.js）
+│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.ts，构建为 handler.js）
 │   │   ├── utils/          # 路径、存储布局、图标、日志、加解密
 │   │   ├── windows/        # 窗口管理
 │   │   └── ui/             # 菜单、托盘
-│   ├── preload/            # 预加载脚本（由 shared/ipc.js 生成桥接）
+│   ├── preload/            # 预加载脚本（由 shared/ipc.ts 生成桥接）
 │   └── renderer/src/
 │       ├── views/          # 页面组件（database/、settings/ 子目录拆分）
 │       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）

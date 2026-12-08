@@ -4,7 +4,7 @@
 
 ## 1. 技术栈
 
-- Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main 已全量 TS；仅 `src/main/skills/**/handler.js` 作为随包复制的运行时资源保留 JS；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
+- Electron + Vue 3 + electron-vite + **TypeScript**（renderer / shared / preload / main / tests / scripts 已全量 TS；`src/main/skills/**/handler.ts` 在构建时转译为 `out/skills/**/handler.js`；`npm run typecheck` 必须通过，禁止新增 `@ts-nocheck`）
 - 样式：全局层纯 CSS + CSS 变量；工具层 SCSS（`_variables.scss` / `_mixins.scss`）；业务组件 `<style scoped lang="scss">`；base / layout 组件 CSS Modules（`.module.scss`）；构建期使用 Sass
 - 测试：vitest（node 环境，测试位于 `tests/`）
 - 包管理：npm；不引入 pnpm/yarn workspace
@@ -21,7 +21,7 @@
 
 ### 2.2 静态检查（ESLint flat config）
 
-配置见 `eslint.config.js`（CommonJS），由 `@eslint/js` recommended、`eslint-plugin-vue` flat/recommended 与 `eslint-config-prettier` 组合：
+配置见 `eslint.config.ts`（TypeScript，经 jiti 加载），由 `@eslint/js` recommended、`eslint-plugin-vue` flat/recommended 与 `eslint-config-prettier` 组合：
 
 - 检查范围为 `src` 下的 `.vue` 文件（SFC 脚本块）；根级 `*.js` 在 ignores 中整体跳过，纯 JS 模块依赖 Prettier、单元测试与运行时验证兜底
 - 基线规则均为 warn（不阻断构建，但新增代码不得留存量）：`no-unused-vars`、`prefer-const`、`no-var`、`eqeqeq`（`== null` 例外）、`no-multiple-empty-lines`（最多 1 行空行）
@@ -33,8 +33,8 @@
 
 - 主进程为 ESM；`electron.vite.config.ts` 同为 ESM，改动时不得混用 `import` / `require`
 - 主进程引用共享契约用相对路径（`../../shared/xxx.js`）；渲染层用别名 `@/`（`src/renderer/src`）与 `@shared`（`src/shared`），不写深层相对路径
-- 渲染层禁止导入 `node:*` 模块；路径拼接用 `utils/path.js` 的 `joinPath`
-- 组合式函数放 `composables/`，经 `composables/index.js` 汇总导出（`useConfig`、`useToast` 等），页面按 barrel 导入
+- 渲染层禁止导入 `node:*` 模块；路径拼接用 `utils/path.ts` 的 `joinPath`
+- 组合式函数放 `composables/`，经 `composables/index.ts` 汇总导出（`useConfig`、`useToast` 等），页面按 barrel 导入
 - 跨进程共享的枚举、默认值、`normalizeXxx` 只放 `src/shared/`（见 §3），禁止主进程与渲染层各维护一份
 - 渲染层配置异步加载：`useConfig` 初始值为 `null`，加载完成前所有嵌套读取必须用可选链（如 `config.value?.app?.recent_tools_limit`）并给出默认值；禁止直接解引用 `config.value.app / .database / .ai`——首屏渲染异常会中断路由过渡链，导致整窗空白
 - 界面文案一律经 `t()` 获取（键为中文原文，见 §8），组件模板与脚本中不散落硬编码可见文案
@@ -43,7 +43,7 @@
 
 - 默认不写注释；仅在「为什么」不显然时写一行（隐藏约束、时序依赖、平台差异、旧配置兼容）
 - 不写解释「代码在做什么」的注释，也不写关联当前任务或提交的注释
-- 禁止遗留 `console.log` 调试日志；主进程日志统一走 `electron-log`（`src/main/utils/logger.js`），需用户感知的结果用 Toast / 通知
+- 禁止遗留 `console.log` 调试日志；主进程日志统一走 `electron-log`（`src/main/utils/logger.ts`），需用户感知的结果用 Toast / 通知
 - ESLint 未启用 `no-console`（构建脚本允许输出），业务代码仍受上述约束
 
 ### 2.5 实现边界
@@ -67,18 +67,18 @@
 | 对象        | 规则                            | 示例                                           |
 | ----------- | ------------------------------- | ---------------------------------------------- |
 | 组件文件    | PascalCase.vue                  | `ImageHostSettingsPanel.vue`                   |
-| 组合式函数  | useXxx.js（经 barrel 导出）     | `useConnectionActions.js`                      |
-| 共享契约    | src/shared/小驼峰.js            | `aiBehavior.js`、`pluginBundle.js`             |
+| 组合式函数  | useXxx.js（经 barrel 导出）     | `useConnectionActions.ts`                      |
+| 共享契约    | src/shared/小驼峰.js            | `aiBehavior.ts`、`pluginBundle.ts`             |
 | 共享常量    | SCREAMING_SNAKE                 | `IMAGE_HOST_PROVIDERS`、`AUTO_SAVE_KINDS`      |
 | 归一化函数  | normalizeXxx                    | `normalizeImageHostSettings`                   |
-| IPC 通道    | 小写冒号域分隔                  | `db:query`（见 `shared/ipc.js`）               |
+| IPC 通道    | 小写冒号域分隔                  | `db:query`（见 `shared/ipc.ts`）               |
 | i18n 文案键 | 中文原文整句（占位符 `{name}`） | `t('备份完成')`、`t('{name} 已备份到 {file}')` |
 | CSS 类      | kebab-case，页面级加命名空间    | `.ihs-field`、`.setting-row`                   |
 | 设计 token  | `--域-名称`                     | `--accent-color`、`--surface-muted`            |
-| 测试文件    | 被测域名.test.js                | `ipcContract.test.js`、`config.test.js`        |
+| 测试文件    | 被测域名.test.ts                | `ipcContract.test.ts`、`config.test.ts`        |
 
 - 跨进程共用的枚举、选项、默认值与 `normalizeXxx` 纯函数一律放 `src/shared/`，由配置归一化与渲染层共同引用，禁止在主进程/渲染层各维护一份。
-- 同一个共享模块的常量与归一化函数同文件导出（如 `shared/notifications.js` 提供 `NOTIFICATION_ITEMS` + `normalizeNotificationConfig`），不拆两份清单。
+- 同一个共享模块的常量与归一化函数同文件导出（如 `shared/notifications.ts` 提供 `NOTIFICATION_ITEMS` + `normalizeNotificationConfig`），不拆两份清单。
 
 ## 4. Git 规范
 
@@ -89,17 +89,17 @@
 ## 5. 依赖管理
 
 - **禁止随意新增第三方依赖**；确需引入时先说明理由并征得同意
-- 主进程新外部模块必须同步加入 `electron.vite.config.js` → `main.build.rollupOptions.external`
+- 主进程新外部模块必须同步加入 `electron.vite.config.ts` → `main.build.rollupOptions.external`
 - 优先使用现有依赖能力（如 mysql2、electron 内置模块）解决问题
 
 ## 6. 跨平台要求
 
 所有代码必须同时支持 Windows / Linux / macOS：
 
-- 路径：主进程用 `path.join / path.resolve / path.sep`；渲染层用 `src/renderer/src/utils/path.js` 的 `joinPath`，禁止手拼分隔符
+- 路径：主进程用 `path.join / path.resolve / path.sep`；渲染层用 `src/renderer/src/utils/path.ts` 的 `joinPath`，禁止手拼分隔符
 - 开发模式判定用 `process.env.ELECTRON_RENDERER_URL`，不用 `!app.isPackaged`
 - Shell 命令按 `process.platform` 分支；Windows 专属命令（`cmd /c`、powershell）必须有 POSIX 等价实现
-- 渲染层传入的路径必须先过 `isPathWithinBase`（`src/main/utils/sanitize.js`）
+- 渲染层传入的路径必须先过 `isPathWithinBase`（`src/main/utils/sanitize.ts`）
 - 平台受限 API（如 `app.setLoginItemSettings`）必须加平台守卫并注释降级行为
 - 图标经 `getAssetsDir()/getIconPath()/getWindowIcon()` 解析，不硬编码路径
 
@@ -125,7 +125,7 @@
 ### 7.1.1 设计 token（`src/renderer/src/styles/global/tokens.css`）
 
 - 字号（均乘 `--font-scale`）：`--font-size-xl` 24 / `lg` 18 / `md` 16 / `base` 14 / `dense` 13 / `sm` 12 / `xs` 11；等宽字体统一 `--font-mono`
-- 图标：`--icon-size-*`（48/32/24/20/16/14）；通用线性图标用 `components/base/AppIcon.vue`（`icons/index.js` 命名图标集，默认 `stroke-width: 2`、圆角端点），禁止再复制内联 SVG；工具入口图标仍取 `navTools.icon`
+- 图标：`--icon-size-*`（48/32/24/20/16/14）；通用线性图标用 `components/base/AppIcon.vue`（`icons/index.ts` 命名图标集，默认 `stroke-width: 2`、圆角端点），禁止再复制内联 SVG；工具入口图标仍取 `navTools.icon`
 - 控件高度：`--control-height` 32px、`-xl` 40px、`-lg` 36px、`-sm` 28px、`-xs` 24px
 - 圆角：`--radius-xs` 4 / `sm` 6 / `md` 8 / `lg` 12 / `pill` 999；阴影 `--shadow-sm/md/lg/glow`；动效 `--motion-*`；加载 `--spinner-*`
 - 强调色 `--accent-color`（品牌紫）仅用于焦点、选中、主按钮与小面积强调；success / warning / error 仅表达对应语义
@@ -151,7 +151,7 @@
 - 主窗口 = 自绘标题栏（`AppTitleBar` + `WindowControls`）+ 注册表驱动的左侧导航（`AppShell`）+ 内容区；工具页统一使用 `components/layout/PageLayout.vue`
 - `PageLayout`：页头（图标 + 标题 + 副标题，右侧 `header-extra`）+ 可选工具栏（`actions` 插槽）+ 可滚动内容区；≤900px 左右内边距收紧
 - 设置页（`views/Settings.vue`）：左侧菜单（返回应用 + 搜索框 + 分组标签）+ 内容区；页头（标题 + 一句说明）与标签内容固定按「标准」宽度展示（`max-width: 1120px` 居中收敛），不随外观设置中的内容宽度（宽 / 标准）变化
-- 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.js`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
+- 设置页左侧搜索按标签名 / `keywords`（`src/shared/settingsTabs.ts`）/ id 过滤，无匹配显示「没有匹配的设置项」；命令面板的设置项与外部深链统一用 `?tab=<id>`，`Settings` 监听 `route.query.tab` 切页前先冲刷自动保存（`database-editor` / `database` / `scripttype` / `mcp` 等旧别名仍可解析）
 - 设置标签顺序按功能分组：通用/外观/快捷键 → 模型/AI 助手/网络 → 数据库客户端/SQL 脚本生成/图床配置 → 扩展管理/关于；新增标签按语义插入对应分组，不追加到末尾
 - 页面根容器负责 `min-width: 0` 与滚动，不得用 `overflow-x: hidden` 掩盖真实的横向溢出；标准滚动容器（`page-content` / `nav-scroll` / `settings-content`）可同时锁定横向滚动，用于抑制滚动链与横向回弹，不视为掩盖溢出
 - 页面内容（面板）顶部紧贴页头 / 工具栏，左右铺满内容区，不再保留页面级内边距：`page-body` 统一 `padding: 0 0 20px`；工作台页面交由自身布局铺满（`PageLayout` 内容区无内边距，数据库 `.main-content` 无边距，文件管理 `.file-explorer.page .fx-body` 仅保留底部留白）；Dashboard / Markdown / 公众号排版 / 扩展市场 / 知识库 / 设置内容区同规则。面板内部留白负责可读性，页面级只保留底部 16–20px 留白；不得再引入 `content-inset` 之类的页面级左右 / 顶部边距
@@ -224,7 +224,7 @@
 
 ### 7.9 主题与字体缩放
 
-- 配置键：`appearance.theme`（system/light/dark）、`appearance.theme_style`（sapphire/forest/mint/bee/parchment）、`appearance.font_size`（small~xlarge），经 `src/renderer/src/utils/theme.js` 应用到 `<html>` 的 `data-theme` / `data-theme-style` / `data-font-size` 与 `--font-scale`
+- 配置键：`appearance.theme`（system/light/dark）、`appearance.theme_style`（sapphire/forest/mint/bee/parchment）、`appearance.font_size`（small~xlarge），经 `src/renderer/src/utils/theme.ts` 应用到 `<html>` 的 `data-theme` / `data-theme-style` / `data-font-size` 与 `--font-scale`
 - 切换字体大小时临时设置 `data-font-size-changing` 以关闭过渡，不得移除该保护
 - 新增影响窗口外观的配置必须调用 `refreshWindowTheme()`
 
@@ -252,7 +252,7 @@
 ### 7.13 浮层、菜单与弹窗定位
 
 - 所有浮层（下拉、菜单、右键菜单、气泡卡片、对话框）必须完整留在窗口可视区内，任何情况下不得超出窗口被裁切
-- 默认在浮层根节点加全局指令 `v-clamp-viewport`（实现见 `src/renderer/src/utils/clampViewport.js`，在 `main.js` 注册）：以 8px 为边距，越界时用 `translate` 平移回窗口内，超出可用宽高时收缩 `max-width / max-height` 并允许内部滚动；挂载后延迟 120ms 与窗口 `resize` 时重新校正；可选参数覆盖边距，如 `v-clamp-viewport="12"`
+- 默认在浮层根节点加全局指令 `v-clamp-viewport`（实现见 `src/renderer/src/utils/clampViewport.ts`，在 `main.ts` 注册）：以 8px 为边距，越界时用 `translate` 平移回窗口内，超出可用宽高时收缩 `max-width / max-height` 并允许内部滚动；挂载后延迟 120ms 与窗口 `resize` 时重新校正；可选参数覆盖边距，如 `v-clamp-viewport="12"`
 - 校正类供方向相关样式使用：`is-clamped-x` 表示右缘越界已向左平移（数据库子菜单改为向左展开、箭头翻转），`is-clamped-y` 表示下缘越界已向上平移（子菜单改为向上展开）
 - 自带定位能力的组件（`AppSelect.vue`、`SettingModelPicker.vue`、`HoverPopover.vue`）已在内部完成视口约束，不得再叠加该指令
 - 模态对话框内容超高时在卡片内滚动：`max-height: calc(100vh - 32px); overflow-y: auto`，不得压缩内边距或截断内容
@@ -280,7 +280,7 @@
 
 - 同一工具条或表单区域使用同一档位；紧凑场景选 `sm`/`xs`，不得在页面里覆盖通用组件的 padding、高度、字号来「凑效果」
 - 五档共享同一套焦点态、禁用态、主题与可访问性行为（`:focus-visible`、`title` / `aria-label`），不得只为某一档另写交互
-- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.test.js` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
+- 表单控件必须在渲染层收敛到通用组件，不得直接写原生控件：文本输入 / 多行文本 / 下拉 / 复选框 / 开关 / 颜色 / 范围 / 文件选择分别使用 `AppInput` / `AppTextarea` / `AppSelect` / `AppCheckbox` / `AppSwitch` / `AppColorPicker` / `AppRangeSlider` / `AppFilePicker`，单选组用 `RadioOption`；`<button>` 使用共享按钮类时一律改用 `AppButton`。`tests/sharedControls.test.ts` 扫全量 `.vue` 模板做静态守卫（唯一允许直接渲染原生控件的是数据库单元格编辑器 `TypedCellInput`，因其依赖原生焦点与提交行为）
 - `AppButton` 能力：`variant`（`primary | secondary | ghost | warning | danger`，默认 secondary）、`size` 五档（默认 `md`）、`icon`（渲染 `.btn-icon`，配 `variant="danger"` 输出 `.btn-icon-danger`）、`type`（空字符串不渲染 `type` 属性）；根节点输出 `btn btn-<variant>` + `btn-<size>`（`icon` 时输出 `btn-icon`），布局类、`@click`、`:disabled`、`title`、`aria-*` 通过 class / attrs 透传；组件 ref 暴露 `focus` / `blur` / `el`，菜单复位焦点等场景直接用 `ref.value?.focus()`；页面只追加布局类，不再手写 `btn` 组合类
 - `AppInput` 可选能力：`prefixIcon` / `suffixIcon` 与 `prefix` / `suffix` 插槽（前后缀预留宽度按实测写入 CSS 变量，文字或按钮插槽不会压住输入内容）、`clearable`（清除按钮带「清除」标题与 `aria-label`，点击后回焦）、`mono`、`align`（`left|center|right`）、`plain`（不叠加 `.input-field`，由页面提供外壳 chrome）、`fieldClass`（外壳布局类）。`class` / `id` 等属性透传到内部 `<input>`，外壳类必须走 `fieldClass`；支持 `v-model` 修饰符 `trim` / `number` / `lazy`，IME 组合输入期间不派发中间值
 - `AppTextarea` 可选能力：`invalid`、`mono`、`plain`、`autoGrow`（`field-sizing: content`，随内容增高并禁用纵向拖拽）；`class` 等属性透传到内部 `<textarea>`（`inheritAttrs: false` + `v-bind="$attrs"`），DOM 访问用组件暴露的 `el`
@@ -321,14 +321,14 @@
 - **放置原则**：
   - 按使用方与依赖决定位置，而不是按外形：同样“长得像按钮”，只有无业务语义、无 IPC 依赖的才进 `base`
   - `base` 严格控制膨胀：先在单个页面验证，至少两个以上场景复用后再下沉；新增 `base` 组件前先评估扩展已有组件
-  - Electron 能力必须经 `electron/` 层（或 `@/api`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一桥接点是 `src/renderer/src/api/index.js`
+  - Electron 能力必须经 `electron/` 层（或 `@/api`）封装，业务组件禁止直连 `window.electronAPI`；全渲染层唯一桥接点是 `src/renderer/src/api/index.ts`
   - 就近放置优先于过早抽象：单页或单功能组件留在 `views/<page>/components` 或层内专用目录，出现第二个使用方后再上移
   - 页面子树专用件不进入公共出口：`FilePropertiesDialog`、`SplitPicker`、`McpSettingsPanel` 仅同层内部使用；`SqlEditor`、`SqlHighlight`、`QueryChart`（数据库页）与 `MarkdownEditor`（CodeMirror 重型编辑器）按路径直引，避免把编辑器内核提升进公共包
 - **统一出口与命名**：
-  - `components/index.js` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
+  - `components/index.ts` 只导出跨目录复用的组件：页面与壳层统一 `import { AppButton, MessageDialog } from '@/components'`；层内组件之间一律直引具体路径（如 `import AppIcon from '@/components/base/AppIcon.vue'`），禁止引用公共出口以免形成循环依赖
   - 文件与组件名统一 PascalCase 且同名（`AppButton.vue` ↔ `<AppButton>`）；`base` 层新增组件建议 `App` 前缀（历史通用件 `Toast`、`MessageDialog`、`EmptyState` 保持现名）
   - `electron` 层命名体现能力而非实现：用 `WindowControls`、`NotificationCenter`、`UpdateDialog`，不用 `IpcBridge`、`ElectronApiWrapper` 之类的实现名
-  - `tests/componentLayers.test.js` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.js` 导出与文件一致
+  - `tests/componentLayers.test.ts` 静态守卫四层目录、依赖方向、禁止 `base` 依赖路由 / IPC、禁止组件直连 `window.electronAPI`，并校验 `index.ts` 导出与文件一致
 - **常见反模式**：
 
 | 反模式                                                                 | 问题                                                                 | 修正                                                               |
@@ -340,24 +340,24 @@
 | 层内组件 `import { AppIcon } from '@/components'`                      | 与公共出口循环依赖，破坏按层拆分与按路由分包                         | 直引 `@/components/base/AppIcon.vue`                               |
 | 在业务组件里写 `if (window.electronAPI)` 做 Web 降级                    | 降级逻辑散落各处，桌面 / Web 行为不一致                              | 由 `electron/` 层集中判断，桥缺失时隐藏或禁用并给出替代入口         |
 
-- **`renderer/src/api/` 与 `main/ipc/` 的边界**（容易混淆）：`api/` 是渲染进程的调用门面——契约来自 `src/shared/ipc.js`，`preload` 生成 `window.electronAPI`，`api/index.js` 统一 try/catch、失败回退与 Web 降级（无桥时返回 fallback，`platform === 'web'`），只做协议转换与错误收敛，不含业务实现；`main/ipc/` 是主进程特权实现——按域注册 handler，`isTrustedSenderFrame` 校验来源，统一返回 `{ __ipc, ok, data | error }`，实际工作委托给 `services/`。**判定标准**：需要 Node.js / 系统级权限（文件系统、子进程、数据库、密钥、窗口、系统通知、自动更新）的能力必须走 IPC（shared 契约 + main handler + `@/api` 包装）；纯浏览器能力（DOM、`localStorage`、路由、`navigator.clipboard`）在渲染层就地实现，不进 `api/`。新增跨进程能力按 §9 三处同步。
+- **`renderer/src/api/` 与 `main/ipc/` 的边界**（容易混淆）：`api/` 是渲染进程的调用门面——契约来自 `src/shared/ipc.ts`，`preload` 生成 `window.electronAPI`，`api/index.ts` 统一 try/catch、失败回退与 Web 降级（无桥时返回 fallback，`platform === 'web'`），只做协议转换与错误收敛，不含业务实现；`main/ipc/` 是主进程特权实现——按域注册 handler，`isTrustedSenderFrame` 校验来源，统一返回 `{ __ipc, ok, data | error }`，实际工作委托给 `services/`。**判定标准**：需要 Node.js / 系统级权限（文件系统、子进程、数据库、密钥、窗口、系统通知、自动更新）的能力必须走 IPC（shared 契约 + main handler + `@/api` 包装）；纯浏览器能力（DOM、`localStorage`、路由、`navigator.clipboard`）在渲染层就地实现，不进 `api/`。新增跨进程能力按 §9 三处同步。
 
 ## 8. 多语言（i18n）
 
-- 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config.js` 经 `normalizeLocale` 归一化，非法值回落默认语言
-- **键即中文原文**：渲染层 `src/renderer/src/i18n.js` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.js` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
-- 英文词条按域拆分在 `src/shared/locales/en-US/*.js`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.js` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
+- 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config.ts` 经 `normalizeLocale` 归一化，非法值回落默认语言
+- **键即中文原文**：渲染层 `src/renderer/src/i18n.ts` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.ts` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
+- 英文词条按域拆分在 `src/shared/locales/en-US/*.js`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.ts` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
 - 共享契约（`src/shared/*.js`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
-- 主进程返回给渲染层的错误与原生对话框文案同样经 `services/i18n.js` 的 `t()` 输出，不得硬编码中文字符串；`en-US` 下这些错误应为英文
+- 主进程返回给渲染层的错误与原生对话框文案同样经 `services/i18n.ts` 的 `t()` 输出，不得硬编码中文字符串；`en-US` 下这些错误应为英文
 - 语言状态：渲染层为响应式 `locale` ref 并用 localStorage `ntb_locale` 兜底，`App.vue` 在配置变更时重新 `setLocale` 即时生效；主进程在启动时读取已加载配置同步语言
-- 新增语言 = `shared/i18n.js` 的 `LOCALE_VALUES` / `LOCALE_OPTIONS` + 完整 `src/shared/locales/<locale>/` 目录 + 两套运行时同步 + 覆盖测试；不得只翻译部分界面
+- 新增语言 = `shared/i18n.ts` 的 `LOCALE_VALUES` / `LOCALE_OPTIONS` + 完整 `src/shared/locales/<locale>/` 目录 + 两套运行时同步 + 覆盖测试；不得只翻译部分界面
 - 禁止：模板/脚本硬编码可见 UI 文案、拼接已翻译片段（应按整句作为键）、翻译或改写英文目录的键名
 
 ## 9. IPC 契约流程
 
-新功能必须四处同步，缺一不可（`tests/ipcContract.test.js` 会校验）：
+新功能必须四处同步，缺一不可（`tests/ipcContract.test.ts` 会校验）：
 
-1. `src/shared/ipc.js`：新增 channel + method（通道名与 `IPC_METHODS` 方法名）
+1. `src/shared/ipc.ts`：新增 channel + method（通道名与 `IPC_METHODS` 方法名）
 2. `src/main/ipc/`：注册 handler
 3. `src/preload/`：暴露桥接（自动生成）
 4. `src/renderer/src/api/`：新增 api 包装
@@ -366,75 +366,75 @@
 
 ## 10. 工具注册流程
 
-新增工具页 = 视图组件 + 路由 + `src/shared/navTools.js` 注册项（含 `menuGroup`，需要托盘入口加 `trayGroup`）。注册表驱动侧边栏、菜单、托盘、首页与全局搜索，禁止绕过注册表硬编码入口。
+新增工具页 = 视图组件 + 路由 + `src/shared/navTools.ts` 注册项（含 `menuGroup`，需要托盘入口加 `trayGroup`）。注册表驱动侧边栏、菜单、托盘、首页与全局搜索，禁止绕过注册表硬编码入口。
 
 三个"工具"概念不可混用：
 
 | 概念             | 定义位置                                                                 | 含义                                                                                |
 | ---------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| 导航工具 navTool | `src/shared/navTools.js`                                                 | 用户可见的功能页面入口（侧边栏/菜单/托盘/搜索），不参与 AI 调用                     |
-| 技能 skill       | `src/main/skills/builtin/*/skill.json` + `services/extensions/skills.js` | 提供给 AI 的工具能力（内置 + 安装 + 市场），经 `handler.js` 执行                    |
-| AI 工具 aiTool   | `services/agent/chat.js` 组装、`services/agent/toolPolicy.js` 分级       | 一轮对话中模型可调用的函数（含 MCP 工具 `mcp__server__tool`），受审批与结果预算约束 |
+| 导航工具 navTool | `src/shared/navTools.ts`                                                 | 用户可见的功能页面入口（侧边栏/菜单/托盘/搜索），不参与 AI 调用                     |
+| 技能 skill       | `src/main/skills/builtin/*/skill.json` + `services/extensions/skills/index.ts` | 提供给 AI 的工具能力（内置 + 安装 + 市场），源码 `handler.ts` 构建为 `handler.js` 执行 |
+| AI 工具 aiTool   | `services/agent/chat.ts` 组装、`services/agent/toolPolicy.ts` 分级       | 一轮对话中模型可调用的函数（含 MCP 工具 `mcp__server__tool`），受审批与结果预算约束 |
 
-新增用户页面改 `navTools.js`；新增 AI 能力改 skill；两者都不允许在对方注册表里挂条目。
+新增用户页面改 `navTools.ts`；新增 AI 能力改 skill；两者都不允许在对方注册表里挂条目。
 
-侧栏置顶由 `app.pinned_tools` 持久化（`shared/navTools.js` 的 `normalizePinnedTools` / `PINNED_TOOLS_MAX = 8`）：只有 `isPinnableTool` 的页面可置顶（排除首页、设置页、隐藏项与扩展分组），`AppShell` 首段渲染「已置顶」，折叠或窄栏时隐藏置顶按钮；新增页面无需额外登记即可被置顶。
+侧栏置顶由 `app.pinned_tools` 持久化（`shared/navTools.ts` 的 `normalizePinnedTools` / `PINNED_TOOLS_MAX = 8`）：只有 `isPinnableTool` 的页面可置顶（排除首页、设置页、隐藏项与扩展分组），`AppShell` 首段渲染「已置顶」，折叠或窄栏时隐藏置顶按钮；新增页面无需额外登记即可被置顶。
 
 ## 11. AI 助手模块约束
 
-- 单 Agent 循环位于 `src/main/services/agent/chat.js`；新流式事件必须同时实现主进程发射端与 `Chat.vue` 的 `handleStreamChunk`
-- 轮次预算在 `services/agent/budget.js`：`computeIterationBudget` 取 `max(计划步数 + 4, ceil(上限 × 0.7))`，下限 6，封顶 `ai_agent_max_iterations`；重规划后直接提升到配置上限，预算不回缩；工具自动晋升后的重试轮不消耗预算；已用轮次达到 80% 时向模型注入一次收束提醒。任务截止时间统一并入 `shouldStop`（模型流、工具批次、规划请求都会中止），审批等待时长不计入截止时间；超时后仍执行一次无工具收尾总结（`TIMEOUT_FINAL_PROMPT`），停止操作会立即结算该请求的全部待审批项
+- 单 Agent 循环位于 `src/main/services/agent/chat.ts`；新流式事件必须同时实现主进程发射端与 `Chat.vue` 的 `handleStreamChunk`
+- 轮次预算在 `services/agent/budget.ts`：`computeIterationBudget` 取 `max(计划步数 + 4, ceil(上限 × 0.7))`，下限 6，封顶 `ai_agent_max_iterations`；重规划后直接提升到配置上限，预算不回缩；工具自动晋升后的重试轮不消耗预算；已用轮次达到 80% 时向模型注入一次收束提醒。任务截止时间统一并入 `shouldStop`（模型流、工具批次、规划请求都会中止），审批等待时长不计入截止时间；超时后仍执行一次无工具收尾总结（`TIMEOUT_FINAL_PROMPT`），停止操作会立即结算该请求的全部待审批项
 - 审批生命周期对渲染层完全可见：`chatApprovalRequest` 携带 `expiresAt`/`timeoutMs`（卡片倒计时），主进程无论允许、拒绝、超时还是随停止结算都必须推送 `chatApprovalResolved { approvalId, reason }`，reason 为 `allowed | denied | timeout | cancelled`，卡片据此区分「已超时未确认」与「已随任务停止」；`approval_needed` 通知每次运行最多一次，且仅窗口不在前台时触发，点击直达对应会话
-- 运行感知由渲染层 `composables/chatAttention.js` 的 `{ running, approvals, unread }` 统一驱动：标题栏提醒胶囊与侧栏 `/chat` 角标只读这一份状态；会话运行中显示转圈、非当前会话完成计未读。异常终止（`timeout | max_steps | error`）摘要默认展开并提供「重试」「调整轮次与时长」（跳转 `/settings?tab=assistant`），停止后消息标注「已停止 · 可继续」，无菜单/弹窗时 Esc 直接停止
+- 运行感知由渲染层 `composables/chatAttention.ts` 的 `{ running, approvals, unread }` 统一驱动：标题栏提醒胶囊与侧栏 `/chat` 角标只读这一份状态；会话运行中显示转圈、非当前会话完成计未读。异常终止（`timeout | max_steps | error`）摘要默认展开并提供「重试」「调整轮次与时长」（跳转 `/settings?tab=assistant`），停止后消息标注「已停止 · 可继续」，无菜单/弹窗时 Esc 直接停止
 - 思考参数是服务商私有的，改动只在对应 `services/ai/providers/*` 的 `applyThinkingOptions` 内进行
-- 用量统计经 `tokens.js` 归一化；上下文压缩由渲染层在窗口用量 70% 时触发，不得进入流式路径
-- 人设、温度、分场景模型（`planner` / `compression`）、审批策略等行为配置以 `src/shared/aiBehavior.js` 为准（含长度上限、旧值兼容与 `normalize*`）；新增枚举/默认值只改这里；就地 AI（`ai/inline.js`）与对话共用同一份行为配置
-- 可调运行参数：`ai.retry { attempts 0–5, base_delay_ms 200–5000 }` 由 `ai/retry.js` 消费（配置层校验），`ai.usage.show` 控制聊天页用量显示；日志级别 `app.log_level` 经 `shared/logLevels.js`（`LOG_LEVEL_VALUES` / `LOG_LEVEL_OPTIONS` / `normalizeLogLevel`）规范化，并由 `utils/logger.js` 的 `applyLogLevel` 在配置加载与保存时应用
-- 工具风险分级与审批在 `services/agent/toolPolicy.js`：新内置工具必须在 `classifyToolRisk` 中登记（未登记工具默认按写入处理并触发审批），按 `needsApprovalForPolicy` 门控；文件写入先出 dry-run 预览
-- 同一轮工具并行由 `services/agent/toolExecution.js` 调度：全只读批次并行度翻倍（上限 8）；文件作用域取自 `toolWriteScope`，同一路径的读/写与写/写互斥，无法确定作用域的写工具（通配）独占运行；每次 file-ops 读取由 `services/agent/fileMap.js` 记入会话文件地图（单文件与批量都记录，写入/移动/删除会失效对应条目），file-ops `map` 操作只返回常量大小的已读文件清单（最多 40 条，最多保留 60 个文件）
-- 工具加载方式 `ai.agent.tool_loading`（`core | all`，默认 `core`）定义在 `shared/aiBehavior.js`：`core` 模式每轮只携带 `CORE_TOOL_NAMES` 与已激活工具（最多 12 个，预算为上下文窗口的 20%），其余工具与 MCP 连接器由内置 `tool-search` 技能按关键词检索激活，模型直接调用未加载工具时会自动晋升并提示重试；目录检索与裁剪逻辑在 `services/agent/toolCatalog.js`，显式传入 `options.tools`（如子代理）时强制 `all`。需要常驻的内置工具必须登记进 `CORE_TOOL_NAMES`
-- 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.js` 的 `notify(key)`，开关配置来自 `shared/notifications.js`；`agent_done` 按终止原因给出 success / warning / error 级别，并携带 `/chat?session=…` 目标，通知中心与系统通知点击后都跳转到该会话
+- 用量统计经 `tokens.ts` 归一化；上下文压缩由渲染层在窗口用量 70% 时触发，不得进入流式路径
+- 人设、温度、分场景模型（`planner` / `compression`）、审批策略等行为配置以 `src/shared/aiBehavior.ts` 为准（含长度上限、旧值兼容与 `normalize*`）；新增枚举/默认值只改这里；就地 AI（`ai/inline.ts`）与对话共用同一份行为配置
+- 可调运行参数：`ai.retry { attempts 0–5, base_delay_ms 200–5000 }` 由 `ai/retry.ts` 消费（配置层校验），`ai.usage.show` 控制聊天页用量显示；日志级别 `app.log_level` 经 `shared/logLevels.ts`（`LOG_LEVEL_VALUES` / `LOG_LEVEL_OPTIONS` / `normalizeLogLevel`）规范化，并由 `utils/logger.ts` 的 `applyLogLevel` 在配置加载与保存时应用
+- 工具风险分级与审批在 `services/agent/toolPolicy.ts`：新内置工具必须在 `classifyToolRisk` 中登记（未登记工具默认按写入处理并触发审批），按 `needsApprovalForPolicy` 门控；文件写入先出 dry-run 预览
+- 同一轮工具并行由 `services/agent/toolExecution.ts` 调度：全只读批次并行度翻倍（上限 8）；文件作用域取自 `toolWriteScope`，同一路径的读/写与写/写互斥，无法确定作用域的写工具（通配）独占运行；每次 file-ops 读取由 `services/agent/fileMap.ts` 记入会话文件地图（单文件与批量都记录，写入/移动/删除会失效对应条目），file-ops `map` 操作只返回常量大小的已读文件清单（最多 40 条，最多保留 60 个文件）
+- 工具加载方式 `ai.agent.tool_loading`（`core | all`，默认 `core`）定义在 `shared/aiBehavior.ts`：`core` 模式每轮只携带 `CORE_TOOL_NAMES` 与已激活工具（最多 12 个，预算为上下文窗口的 20%），其余工具与 MCP 连接器由内置 `tool-search` 技能按关键词检索激活，模型直接调用未加载工具时会自动晋升并提示重试；目录检索与裁剪逻辑在 `services/agent/toolCatalog.ts`，显式传入 `options.tools`（如子代理）时强制 `all`。需要常驻的内置工具必须登记进 `CORE_TOOL_NAMES`
+- 长任务结束、图床上传、备份等结果提醒统一走 `services/notifications.ts` 的 `notify(key)`，开关配置来自 `shared/notifications.ts`；`agent_done` 按终止原因给出 success / warning / error 级别，并携带 `/chat?session=…` 目标，通知中心与系统通知点击后都跳转到该会话
 
 ## 12. 网络与外部请求
 
-- 业务代码的所有外部 HTTP 请求必须使用 `src/main/services/network.js` 的 `netFetch` / `createRequest`，确保代理与镜像源生效；禁止直接调用 `fetch`
-- 代理模式为 `system | direct | manual`（HTTP / SOCKS5 + 绕过列表），镜像源覆盖 ClawHub、MCP registry 与更新源；schema 与默认值在 `src/shared/network.js`，由 `applyNetworkConfig()` 应用到 Electron session
+- 业务代码的所有外部 HTTP 请求必须使用 `src/main/services/network.ts` 的 `netFetch` / `createRequest`，确保代理与镜像源生效；禁止直接调用 `fetch`
+- 代理模式为 `system | direct | manual`（HTTP / SOCKS5 + 绕过列表），镜像源覆盖 ClawHub、MCP registry 与更新源；schema 与默认值在 `src/shared/network.ts`，由 `applyNetworkConfig()` 应用到 Electron session
 - MCP 等子进程通过 `getNetworkEnv()` 注入代理环境变量
-- 第三方来源（ClawHub、官方 MCP registry 等）经 `extensions/clawhub.js` / `extensions/mcpRegistry.js` 访问，均走上述网络层
+- 第三方来源（ClawHub、官方 MCP registry 等）经 `extensions/clawhub.ts` / `extensions/mcpRegistry.ts` 访问，均走上述网络层
 
 ## 13. 插件与扩展
 
-- 插件 = 技能（instructions）+ 连接器（MCP），schema 与校验在 `src/shared/pluginBundle.js`；安装/卸载统一经 `services/extensions/pluginInstaller.js`，禁止手写落盘逻辑
-- 沙箱动作 = `plugin.json` 的 `sandbox.actions` 声明式能力（toolbox / http / storage），规范化与权限派生在 `shared/pluginSandbox.js`，执行在 `services/extensions/pluginSandbox.js`：不运行插件代码、不引入新依赖，HTTP 仅允许声明主机（含重定向校验），存储按插件隔离并限额；首次运行按 manifest 哈希弹窗确认权限，授权记录写入注册表，卸载时清理本地数据
-- 扩展管理 UI 按 插件/技能/连接器 分类；用户技能覆盖/禁用走 `shared/skillOverrides.js`
+- 插件 = 技能（instructions）+ 连接器（MCP），schema 与校验在 `src/shared/pluginBundle.ts`；安装/卸载统一经 `services/extensions/pluginInstaller.ts`，禁止手写落盘逻辑
+- 沙箱动作 = `plugin.json` 的 `sandbox.actions` 声明式能力（toolbox / http / storage），规范化与权限派生在 `shared/pluginSandbox.ts`，执行在 `services/extensions/pluginSandbox.ts`：不运行插件代码、不引入新依赖，HTTP 仅允许声明主机（含重定向校验），存储按插件隔离并限额；首次运行按 manifest 哈希弹窗确认权限，授权记录写入注册表，卸载时清理本地数据
+- 扩展管理 UI 按 插件/技能/连接器 分类；用户技能覆盖/禁用走 `shared/skillOverrides.ts`
 - 插件生命周期：安装新版本前备份旧技能、连接器与包体；同包更新覆盖并保留原 `enabled` 状态，失败自动回滚到备份；`setPluginEnabled` 同步 `extensions.disabled_skills` 与连接器 `enabled`；`rollbackPlugin` 恢复上一版本后删除备份；`uninstallPlugin` 一并清理技能、连接器、沙箱存储与备份
 - 停用插件不得存在执行旁路：`skillsExecute` 对 `disabled_skills` 中的技能直接拒绝，MCP 重载跳过未启用的连接器
-- 第三方技能脚本执行前必须经原生弹窗显式授权（`extensions/skillApproval.js`，按脚本 SHA-256 哈希记录在 `skill-approvals.json`，脚本更新后重新询问）；`skillsApproval` / `skillsApprove` 提供状态查询与授权，内置技能无需授权。授权后默认在 `extensions/skillSandbox.js` 子进程沙箱中运行：Node `--permission` 仅允许读取技能目录、写入工作区与独立沙箱临时目录，禁止子进程；handler 仅支持自包含脚本（含相对导入/`require` 时回退内联并在日志告警），上下文中的 database/snapshots/runChat 等能力在沙箱内不可用；`skill.json` 设 `"sandbox": "inline"` 或环境变量 `NTB_SKILL_SANDBOX=off` 可显式关闭
-- 连接器传输支持 `stdio | http | sse`（`shared/mcp.js` 的 `MCP_TRANSPORTS`，`streamable-http` / `http-sse` 等写法归一化）；HTTP/SSE 请求走 `netFetch`（代理与自定义 header 生效），SSE 先等待 `endpoint` 事件再回传消息，连接中断触发重连提示
-- MCP 工具调用审计写入数据目录 `mcp/audit.jsonl`（`extensions/mcpAudit.js`，最多 500 条，仅记录参数键名不记录取值，文件 0600）；查看与清空经 `mcpAudit` / `mcpAuditClear` IPC
+- 第三方技能脚本执行前必须经原生弹窗显式授权（`extensions/skillApproval.ts`，按脚本 SHA-256 哈希记录在 `skill-approvals.json`，脚本更新后重新询问）；`skillsApproval` / `skillsApprove` 提供状态查询与授权，内置技能无需授权。授权后默认在 `extensions/skillSandbox.ts` 子进程沙箱中运行：Node `--permission` 仅允许读取技能目录、写入工作区与独立沙箱临时目录，禁止子进程；handler 仅支持自包含脚本（含相对导入/`require` 时回退内联并在日志告警），上下文中的 database/snapshots/runChat 等能力在沙箱内不可用；`skill.json` 设 `"sandbox": "inline"` 或环境变量 `NTB_SKILL_SANDBOX=off` 可显式关闭
+- 连接器传输支持 `stdio | http | sse`（`shared/mcp.ts` 的 `MCP_TRANSPORTS`，`streamable-http` / `http-sse` 等写法归一化）；HTTP/SSE 请求走 `netFetch`（代理与自定义 header 生效），SSE 先等待 `endpoint` 事件再回传消息，连接中断触发重连提示
+- MCP 工具调用审计写入数据目录 `mcp/audit.jsonl`（`extensions/mcpAudit.ts`，最多 500 条，仅记录参数键名不记录取值，文件 0600）；查看与清空经 `mcpAudit` / `mcpAuditClear` IPC
 - 新增插件类型必须同步更新 schema、校验、测试与扩展管理界面
 
 ## 14. 配置兼容
 
-- 配置键变更必须保留旧键读取兼容，经 `src/main/services/config.js` 归一化默认值
-- 每类配置在 `src/shared/<domain>.js` 提供 `normalizeXxx`，config.js 只负责编排调用，不重复定义枚举或默认值
+- 配置键变更必须保留旧键读取兼容，经 `src/main/services/config.ts` 归一化默认值
+- 每类配置在 `src/shared/<domain>.js` 提供 `normalizeXxx`，config.ts 只负责编排调用，不重复定义枚举或默认值
 - `app` 下的 `onboarding_done`（首次启动引导）与 `pinned_tools`（侧栏置顶，最多 8 条）：`onboarding_done` 显式设置优先，否则按 `first_launch_done === true` 推断，保证老用户升级后不再弹引导、全新配置仍会引导；`pinned_tools` 经 `normalizePinnedTools` 按注册表校验并去重
-- 密钥字段（AI `keys`、图床 password 字段、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.js` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
-- 团队托管配置由 `src/shared/managedProfile.js` 维护白名单路径与解析/覆盖逻辑，`services/managedProfile.js` 在配置目录存放 `managed-profile.json`（本地文件导入或 http/https 拉取，2 MB 上限）；`config.js` 在加载与保存时统一应用覆盖，托管值始终优先于本机修改，取消托管按 `restore` 快照恢复。白名单只能包含策略字段，禁止纳入密钥、数据库连接或 MCP 凭据
-- 跨设备同步由 `src/shared/syncBundle.js` 维护分区白名单与合并逻辑，`services/syncService.js` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机同步状态存配置目录 `sync-state.json`（0600，state v2）；每个分区按修改时间较新者生效并上报冲突，合并时对超前 15 分钟以上的时间戳按当前时间封顶；本机无同步记录的分区不参与「较新」比较（首次同步以共享文件为准，避免新设备默认值覆盖远端），更换同步文件夹会清空本机分区基线；应用远端数据时只接受白名单字段；密钥、数据库连接、MCP 凭据与设备路径（如 SQL 生成器 base_path）不得进入同步文件。同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认执行；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`。分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.js` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
-- 存储目录由 `src/main/utils/appPaths.js` 解析、`storageLayout.js` 在启动最早期应用：目录名固定为 `ntoolbox`，不随 app name 变化；Linux 遵循 XDG（配置 `$XDG_CONFIG_HOME/ntoolbox`、数据 `$XDG_DATA_HOME/ntoolbox`、缓存 `$XDG_CACHE_HOME/ntoolbox`、日志 `$XDG_STATE_HOME/ntoolbox/logs`），Windows 配置在 `%APPDATA%\ntoolbox`、数据/缓存/日志在 `%LOCALAPPDATA%\ntoolbox`，macOS 用 `~/Library/Application Support|Caches|Logs`
+- 密钥字段（AI `keys`、图床 password 字段、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.ts` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
+- 团队托管配置由 `src/shared/managedProfile.ts` 维护白名单路径与解析/覆盖逻辑，`services/managedProfile.ts` 在配置目录存放 `managed-profile.json`（本地文件导入或 http/https 拉取，2 MB 上限）；`config.ts` 在加载与保存时统一应用覆盖，托管值始终优先于本机修改，取消托管按 `restore` 快照恢复。白名单只能包含策略字段，禁止纳入密钥、数据库连接或 MCP 凭据
+- 跨设备同步由 `src/shared/syncBundle.ts` 维护分区白名单与合并逻辑，`services/syncService.ts` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机同步状态存配置目录 `sync-state.json`（0600，state v2）；每个分区按修改时间较新者生效并上报冲突，合并时对超前 15 分钟以上的时间戳按当前时间封顶；本机无同步记录的分区不参与「较新」比较（首次同步以共享文件为准，避免新设备默认值覆盖远端），更换同步文件夹会清空本机分区基线；应用远端数据时只接受白名单字段；密钥、数据库连接、MCP 凭据与设备路径（如 SQL 生成器 base_path）不得进入同步文件。同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认执行；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`。分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.ts` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
+- 存储目录由 `src/main/utils/appPaths.ts` 解析、`storageLayout.ts` 在启动最早期应用：目录名固定为 `ntoolbox`，不随 app name 变化；Linux 遵循 XDG（配置 `$XDG_CONFIG_HOME/ntoolbox`、数据 `$XDG_DATA_HOME/ntoolbox`、缓存 `$XDG_CACHE_HOME/ntoolbox`、日志 `$XDG_STATE_HOME/ntoolbox/logs`），Windows 配置在 `%APPDATA%\ntoolbox`、数据/缓存/日志在 `%LOCALAPPDATA%\ntoolbox`，macOS 用 `~/Library/Application Support|Caches|Logs`
 - 角色分离：配置目录放 `config.json`（及 `.bak` / `.previous`）、`.dbkey`（及 `.previous`）、`sync-state.json` 与一次性 `.layout-migrated` 标记；数据目录放 SQLite、`memory/`、`skills/`、`plugins/`、`agent/{runs,results,snapshots}/`、`mcp/`、`password-vault.json`；Chromium profile 走缓存目录；日志走日志目录
-- 旧布局（userData 根目录平铺）由 `layoutMigration.js` 一次性迁移，并同步改写 SQLite 内的绝对路径；新 Chromium profile 已有同名条目时，纯缓存（`Cache`、`Code Cache` 等）直接删除旧副本，状态数据重命名为 `<name>.previous` 保留；迁移后清理空的旧根目录与配置目录空壳，配置目录若仍出现已知 Chromium 条目则按体积告警；迁前无 `.layout-migrated` 标记时，开发版仓库根 `config.json` 若比目标文件更新则接管（原文件备份为 `config.json.previous`）；随后 `storageLayout.js` 用配置中的真实密文在候选密钥（配置目录、仓库根、旧 userData 根）中选出能解密的那把替换为 `.dbkey`（被替换的密钥保留为 `.dbkey.previous`），标记写入后不再重复接管；禁止在 userData 根目录新增散落文件，禁止重新引入按 app name 推导的目录
-- 本地 SQLite 表统一约定：每张表必须包含 `id`、`created_at`、`updated_at` 三列，仓储写入时同步维护；schema 变更只能向 `src/main/services/sqlite/schema.js` 追加迁移条目（`PRAGMA user_version`），不得改写既有条目，该约定由 `tests/sqlite.test.js` 校验
-- 仓储通用层在 `src/main/services/sqlite/repositoryKit.js`：串行写队列（`createWriteQueue` / `createStorageWriter`）、分页（`resolvePage` / `queryPage`）、插入与 upsert（`insertStatement`）、保留裁剪（`retentionStatement`）、`app_state` 读写与 JSON 行解析统一复用；仓储文件不得再各自维护 `writeQueue` / `clampLimit` / `parsePayload` 副本，由 `tests/repositoryKit.test.js` 校验
-- 软件表结构与关系集中在 `src/main/services/sqlite/tableCatalog.js`：`TABLE_SPECS` 声明列、主键、索引与逻辑关系（`cascade` / `none`），`TABLE_COLUMNS` 供仓储取列名，`cascadeDeleteStatements` / `truncateTableStatements` 按关系生成删除语句；`tests/tableCatalog.test.js` 校验目录与迁移后的实际 schema 一致，仓储不得再写本地列名数组
+- 旧布局（userData 根目录平铺）由 `layoutMigration.ts` 一次性迁移，并同步改写 SQLite 内的绝对路径；新 Chromium profile 已有同名条目时，纯缓存（`Cache`、`Code Cache` 等）直接删除旧副本，状态数据重命名为 `<name>.previous` 保留；迁移后清理空的旧根目录与配置目录空壳，配置目录若仍出现已知 Chromium 条目则按体积告警；迁前无 `.layout-migrated` 标记时，开发版仓库根 `config.json` 若比目标文件更新则接管（原文件备份为 `config.json.previous`）；随后 `storageLayout.ts` 用配置中的真实密文在候选密钥（配置目录、仓库根、旧 userData 根）中选出能解密的那把替换为 `.dbkey`（被替换的密钥保留为 `.dbkey.previous`），标记写入后不再重复接管；禁止在 userData 根目录新增散落文件，禁止重新引入按 app name 推导的目录
+- 本地 SQLite 表统一约定：每张表必须包含 `id`、`created_at`、`updated_at` 三列，仓储写入时同步维护；schema 变更只能向 `src/main/services/sqlite/schema.ts` 追加迁移条目（`PRAGMA user_version`），不得改写既有条目，该约定由 `tests/sqlite.test.ts` 校验
+- 仓储通用层在 `src/main/services/sqlite/repositoryKit.ts`：串行写队列（`createWriteQueue` / `createStorageWriter`）、分页（`resolvePage` / `queryPage`）、插入与 upsert（`insertStatement`）、保留裁剪（`retentionStatement`）、`app_state` 读写与 JSON 行解析统一复用；仓储文件不得再各自维护 `writeQueue` / `clampLimit` / `parsePayload` 副本，由 `tests/repositoryKit.test.ts` 校验
+- 软件表结构与关系集中在 `src/main/services/sqlite/tableCatalog.ts`：`TABLE_SPECS` 声明列、主键、索引与逻辑关系（`cascade` / `none`），`TABLE_COLUMNS` 供仓储取列名，`cascadeDeleteStatements` / `truncateTableStatements` 按关系生成删除语句；`tests/tableCatalog.test.ts` 校验目录与迁移后的实际 schema 一致，仓储不得再写本地列名数组
 
 ## 15. 测试与验证
 
 - 每次交付前运行完整 `npm run test`（当前 186 个测试文件 / 1574 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
-- 共享契约（`src/shared/*.js` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.js`、注册由 `tests/ipcRegistration.test.js` 兜底
-- 多语言改动必须通过 `tests/i18n.test.js`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
+- 共享契约（`src/shared/*.js` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.test.ts`、注册由 `tests/ipcRegistration.test.ts` 兜底
+- 多语言改动必须通过 `tests/i18n.test.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
 - **UI 改动必须实测**：启动隔离实例（独立端口 + 独立 `XDG_CONFIG_HOME`），用 CDP 截图验证宽窗/窄窗/明暗主题；不得占用或干扰用户正在运行的开发实例（5173）与数据库容器（mysql57/redis）
 - 界面涉及语言的改动需在隔离实例中分别以 zh-CN / en-US 逐页巡检，确认无渲染异常与空白页
 - 隔离实例结束后按已验证的 PGID 终止，并清理临时目录与截图
@@ -443,16 +443,16 @@
 ## 16. 安全红线
 
 - 不提交密钥、token、`config.json` 等敏感文件
-- 所有 IPC handler 校验入参；外部内容（网页、MCP 返回、AI 输出）按不可信数据处理，提示注入标记走 `services/agent/promptSafety.js`
-- 文件操作必须走 dry-run / 审批门控：`agent/toolPreview.js` 生成预览、`agent/snapshots.js` 生成可回滚快照、`agent/runTrace.js` 记录运行轨迹
-- 数据库变更写入 `services/database/dbAuditLog.js` 审计日志；不做绕过审计的破坏性快捷实现
+- 所有 IPC handler 校验入参；外部内容（网页、MCP 返回、AI 输出）按不可信数据处理，提示注入标记走 `services/agent/promptSafety.ts`
+- 文件操作必须走 dry-run / 审批门控：`agent/toolPreview.ts` 生成预览、`agent/snapshots.ts` 生成可回滚快照、`agent/runTrace.ts` 记录运行轨迹
+- 数据库变更写入 `services/database/dbAuditLog.ts` 审计日志；不做绕过审计的破坏性快捷实现
 - 凭据轮换：AI Key、图床密码字段、MCP `env` / `headers`、数据库连接密码都在设置页重新保存即完成轮换，旧密文不再保留；不提供自动轮换与历史版本留存（避免多份密文并存扩大攻击面）。审计覆盖 MCP 工具调用（`mcp/audit.jsonl`）、敏感复制（活动时间线，只记事件不记内容）与数据库结构/操作变更（`dbAuditLog`）
 
 ## 17. 发布、升级与回滚
 
 ### 17.1 发布清单
 
-- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants/index.js`），不得随版本变化
+- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants/index.ts`），不得随版本变化
 - 必须全绿：`npm run test`、`npm run lint:check`、`npm run format:check`、`npm run test:e2e`（真实业务流：HTTP 请求、HTTP 工作区、计划任务、暂存架、文件管理器）
 - 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `assets/jdbc` 为最新
 - 发布说明必须覆盖：新功能、修复、安全/权限变化、配置或数据迁移、回滚须知；涉及配置键、SQLite schema、存储布局的改动必须单独列出
@@ -460,9 +460,9 @@
 
 ### 17.2 升级兼容保证
 
-- 旧配置键只增不改：由 `services/config.js` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
-- SQLite 只追加迁移（`schema.js`，`PRAGMA user_version`），不得改写既有条目（`tests/sqlite.test.js` 校验）
-- 存储布局迁移（`layoutMigration.js`）只在首次运行执行并写入 `.layout-migrated` 标记；`config.json.previous` / `.dbkey.previous` 是自动接管前的回滚备份，发布说明需提示保留
+- 旧配置键只增不改：由 `services/config.ts` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
+- SQLite 只追加迁移（`schema.ts`，`PRAGMA user_version`），不得改写既有条目（`tests/sqlite.test.ts` 校验）
+- 存储布局迁移（`layoutMigration.ts`）只在首次运行执行并写入 `.layout-migrated` 标记；`config.json.previous` / `.dbkey.previous` 是自动接管前的回滚备份，发布说明需提示保留
 - 引导与置顶等用户可见状态按 `first_launch_done` 等推断（§14），升级后不得重复弹引导
 - 升级前建议在设置 → 存储执行一次应用备份（manifest 带 sha256 校验，恢复前自动校验）
 
