@@ -4,7 +4,7 @@ import {
   isWriteSqlStatement,
   maskSqlForAnalysis,
   splitSqlStatementRanges
-} from '../../../../shared/sqlStatements.js'
+} from '../../../../shared/sqlStatements'
 const ALLOWED_SQL_KEYWORDS = ['SELECT', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'WITH']
 const DANGEROUS_SQL_PATTERNS = [
   { pattern: /\bINTO\s+(OUTFILE|DUMPFILE)\b/, reason: '不允许导出文件' },

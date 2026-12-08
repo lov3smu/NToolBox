@@ -34,7 +34,7 @@ describe('IPC contract', () => {
     const handlersDir = path.join(process.cwd(), 'src/main/ipc/handlers')
     const source = fs
       .readdirSync(handlersDir)
-      .filter((file) => file.endsWith('.js'))
+      .filter((file) => file.endsWith('.ts'))
       .map((file) => fs.readFileSync(path.join(handlersDir, file), 'utf8'))
       .join('\n')
     for (const method of IPC_METHODS) {
@@ -43,7 +43,7 @@ describe('IPC contract', () => {
   })
 
   it('keeps channel literals out of preload and renderer API', () => {
-    const preload = read('src/preload/index.js')
+    const preload = read('src/preload/index.ts')
     const rendererApi = read('src/renderer/src/api/index.ts')
 
     for (const channel of Object.values(IPC_CHANNELS)) {

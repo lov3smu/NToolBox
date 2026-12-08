@@ -1,6 +1,6 @@
 # AGENTS.md
 
-NToolBox - Electron + Vue 3 + TypeScript developer toolbox application (renderer fully TS; main/preload/shared ESM JS).
+NToolBox - Electron + Vue 3 + TypeScript developer toolbox application (all layers TS; skill handlers stay JS runtime assets).
 
 **开发规范见 [PROJECT.md](./PROJECT.md)，两者冲突时以 PROJECT.md 为准。** 本文件只保留架构速览与实现要点。
 
@@ -23,7 +23,7 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Tests live in `tests/` (186 files, 1574 cases) and run with vitest (`vitest.config.js`, node environment). SQLite repositories share `src/main/services/sqlite/repositoryKit.js` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.js`; do not reintroduce per-repository copies.
+Tests live in `tests/` (186 files, 1574 cases) and run with vitest (`vitest.config.js`, node environment). SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ src/
 │   ├── backupTasks.js         # Backup task schema
 │   ├── sqlAudit.js            # SQL audit rule catalog
 │   └── mcp.js                 # MCP server config normalizer
-├── main/                      # Electron main process (ESM)
+├── main/                      # Electron main process (ESM / TypeScript; skills/**/handler.js stays JS)
 │   ├── index.js               # Entry point
 │   ├── constants/             # APP_ID, intervals, valid values
 │   ├── ipc/                   # IPC registration (index.js + handlers/*.js per domain)

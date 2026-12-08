@@ -137,17 +137,17 @@ describe('仓储复用表目录列名', () => {
   const consumers = [
     ...fs
       .readdirSync(sqliteDir)
-      .filter((name) => name.endsWith('Repository.js'))
+      .filter((name) => name.endsWith('Repository.ts'))
       .map((name) => path.join(sqliteDir, name)),
-    path.join(sqliteDir, '..', 'activityEvents.js'),
-    path.join(sqliteDir, '..', 'templates', 'emailTemplates.js'),
-    path.join(sqliteDir, '..', 'templates', 'sqlTemplates.js')
+    path.join(sqliteDir, '..', 'activityEvents.ts'),
+    path.join(sqliteDir, '..', 'templates', 'emailTemplates.ts'),
+    path.join(sqliteDir, '..', 'templates', 'sqlTemplates.ts')
   ]
 
   it('列名全部来自 tableCatalog', () => {
     for (const file of consumers) {
       const source = fs.readFileSync(file, 'utf8')
-      expect(source, file).toContain('tableCatalog.js')
+      expect(source, file).toContain('tableCatalog')
       expect(source, file).not.toMatch(/const\s+[A-Z][A-Z0-9_]*COLUMNS\s*=\s*\[/)
     }
   })

@@ -90,7 +90,7 @@ export default defineConfig(({ command }) => {
         minify: command === 'build' ? 'esbuild' : false,
         rollupOptions: {
           input: {
-            index: resolve(__dirname, 'src/main/index.js')
+            index: resolve(__dirname, 'src/main/index.ts')
           },
           external: [
             'electron',
@@ -115,7 +115,7 @@ export default defineConfig(({ command }) => {
       build: {
         rollupOptions: {
           input: {
-            index: resolve(__dirname, 'src/preload/index.js')
+            index: resolve(__dirname, 'src/preload/index.ts')
           },
           external: ['electron']
         }

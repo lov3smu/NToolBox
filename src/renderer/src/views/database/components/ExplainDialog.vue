@@ -83,7 +83,7 @@
                   <AppButton size="xs" @click="copySql(item.ddl)">{{ t('复制 DDL') }}</AppButton>
                 </div>
               </div>
-              <div v-for="note in advice.notes" :key="note" class="advice-note">
+              <div v-for="note in advice.notes" :key="String(note)" class="advice-note">
                 <AppIcon name="info" :size="14" />
                 <span>{{ adviceNote(note) }}</span>
               </div>

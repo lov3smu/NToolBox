@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { DEFAULT_LOCALE, normalizeLocale, interpolate } from '@shared/i18n'
-import enUS from '@shared/locales/en-US/index.js'
+import enUS from '@shared/locales/en-US/index'
 
 const STORAGE_KEY = 'ntb_locale'
 const locale = ref(DEFAULT_LOCALE)

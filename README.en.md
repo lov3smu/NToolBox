@@ -282,7 +282,7 @@ NToolBox/
 │   │   ├── imageHosts.js   # image hosting providers and link formats
 │   │   ├── mcpServer.js    # catalog and defaults of the outbound MCP server
 │   │   └── …               # i18n, pluginBundle, notifications, etc.
-│   ├── main/               # Electron main process (ESM)
+│   ├── main/               # Electron main process (ESM / TypeScript; skill handlers stay JS assets)
 │   │   ├── ipc/            # IPC registration (handlers/ split by domain)
 │   │   ├── services/
 │   │   │   ├── ai/         # provider registry, capabilities, retry, fallback, usage
@@ -324,7 +324,7 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | Cross-platform desktop framework |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | Progressive framework and routing |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | Build setup and tooling        |
-| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | Type system (renderer fully migrated) |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | Type system (all layers migrated) |
 | [Sass](https://sass-lang.com/) / CSS Modules                                                                        | Four-layer style system        |
 | [electron-builder](https://www.electron.build/)                                                                     | App packaging                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | Auto update                    |
