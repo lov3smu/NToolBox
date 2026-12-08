@@ -7,52 +7,9 @@
       }}</span>
     </div>
     <div class="setting-section-body">
-      <button
-        type="button"
-        class="provider-add-toggle"
-        :class="{ open: addProviderOpen }"
-        :disabled="addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen"
-        :aria-expanded="addProviderOpen"
-        @click="addProviderOpen = !addProviderOpen"
-      >
-        <span>{{
-          addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen
-            ? t('全部模型服务商已添加')
-            : t('+ 添加模型服务商')
-        }}</span>
-        <AppIcon
-          v-if="addableProviders.length > 0 || canAddCustomProvider || addProviderOpen"
-          name="chevron-down"
-          class="provider-chevron"
-          :class="{ rotated: addProviderOpen }"
-          :size="13"
-        />
-      </button>
-
-      <div v-if="addProviderOpen" class="provider-add-panel">
-        <button
-          v-for="provider in addableProviders"
-          :key="provider.type"
-          type="button"
-          class="provider-add-option"
-          @click="addProvider(provider)"
-        >
-          <span class="provider-add-option-name">{{ t(provider.name) }}</span>
-          <span class="provider-add-option-desc">{{ t(provider.description) }}</span>
-          <span class="provider-add-option-action">{{ t('添加') }}</span>
-        </button>
-        <button v-if="canAddCustomProvider" type="button" class="provider-add-option" @click="addCustomProvider">
-          <span class="provider-add-option-name">{{ t('自定义 OpenAI 兼容服务商') }}</span>
-          <span class="provider-add-option-desc">{{
-            t('适用于任意兼容 OpenAI 协议的服务，需填写名称与 API 地址')
-          }}</span>
-          <span class="provider-add-option-action">{{ t('添加') }}</span>
-        </button>
-      </div>
-
       <div class="provider-cards">
         <div v-if="visibleProviders.length === 0" class="provider-empty">
-          {{ t('尚未添加模型服务商，可通过顶部按钮添加') }}
+          {{ t('尚未添加模型服务商，可通过下方按钮添加') }}
         </div>
         <div
           v-for="provider in visibleProviders"
@@ -441,6 +398,49 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <button
+        type="button"
+        class="provider-add-toggle"
+        :class="{ open: addProviderOpen }"
+        :disabled="addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen"
+        :aria-expanded="addProviderOpen"
+        @click="addProviderOpen = !addProviderOpen"
+      >
+        <span>{{
+          addableProviders.length === 0 && !canAddCustomProvider && !addProviderOpen
+            ? t('全部模型服务商已添加')
+            : t('+ 添加模型服务商')
+        }}</span>
+        <AppIcon
+          v-if="addableProviders.length > 0 || canAddCustomProvider || addProviderOpen"
+          name="chevron-down"
+          class="provider-chevron"
+          :class="{ rotated: addProviderOpen }"
+          :size="13"
+        />
+      </button>
+
+      <div v-if="addProviderOpen" class="provider-add-panel">
+        <button
+          v-for="provider in addableProviders"
+          :key="provider.type"
+          type="button"
+          class="provider-add-option"
+          @click="addProvider(provider)"
+        >
+          <span class="provider-add-option-name">{{ t(provider.name) }}</span>
+          <span class="provider-add-option-desc">{{ t(provider.description) }}</span>
+          <span class="provider-add-option-action">{{ t('添加') }}</span>
+        </button>
+        <button v-if="canAddCustomProvider" type="button" class="provider-add-option" @click="addCustomProvider">
+          <span class="provider-add-option-name">{{ t('自定义 OpenAI 兼容服务商') }}</span>
+          <span class="provider-add-option-desc">{{
+            t('适用于任意兼容 OpenAI 协议的服务，需填写名称与 API 地址')
+          }}</span>
+          <span class="provider-add-option-action">{{ t('添加') }}</span>
+        </button>
       </div>
     </div>
   </section>
