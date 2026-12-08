@@ -212,17 +212,17 @@ describe('config atomic writes', () => {
     const results = await Promise.all([
       saveConfig({ appearance: { theme: 'dark' } }),
       saveConfig({ appearance: { font_size: 'large' } }),
-      saveConfig({ ai: { persona: '并发保存' } })
+      saveConfig({ ai: { persona: 'concurrent-save-test' } })
     ])
     expect(results).toEqual([true, true, true])
 
     const disk = readDisk()
     expect(disk.appearance.theme).toBe('dark')
     expect(disk.appearance.font_size).toBe('large')
-    expect(disk.ai.persona).toBe('并发保存')
+    expect(disk.ai.persona).toBe('concurrent-save-test')
     const leftovers = (await fs.promises.readdir(dir)).filter((name) => name.endsWith('.tmp'))
     expect(leftovers).toEqual([])
-    expect(JSON.parse(fs.readFileSync(`${state.configPath}.bak`, 'utf8')).ai.persona).toBe('并发保存')
+    expect(JSON.parse(fs.readFileSync(`${state.configPath}.bak`, 'utf8')).ai.persona).toBe('concurrent-save-test')
   })
 
   it('patchConfig merges partial updates based on the latest config', async () => {
