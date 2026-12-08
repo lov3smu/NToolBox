@@ -80,12 +80,7 @@
               <button v-if="provider.docsUrl" type="button" class="link-btn" @click.stop="openDocs(provider)">
                 {{ provider.docsLabel ? t(provider.docsLabel) : t('查看文档') }}
               </button>
-              <button
-                type="button"
-                class="provider-edit-btn"
-                :aria-expanded="isExpanded(provider.id)"
-                @click.stop="toggleExpanded(provider.id)"
-              >
+              <AppButton size="xs" :aria-expanded="isExpanded(provider.id)" @click.stop="toggleExpanded(provider.id)">
                 {{ isExpanded(provider.id) ? t('收起') : t('编辑') }}
                 <AppIcon
                   name="chevron-down"
@@ -93,7 +88,7 @@
                   class="provider-chevron"
                   :class="{ rotated: isExpanded(provider.id) }"
                 />
-              </button>
+              </AppButton>
             </div>
           </div>
 
@@ -665,27 +660,6 @@ onMounted(load)
 
 .link-btn:hover {
   text-decoration: underline;
-}
-
-.provider-edit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.provider-edit-btn:hover {
-  color: var(--accent-color);
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.06);
 }
 
 .provider-collapse {
