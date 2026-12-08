@@ -24,7 +24,7 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (191 files, 1604 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (191 files, 1605 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 

@@ -210,7 +210,7 @@ import {
   formatTableDesignError
 } from '@shared/databaseTableDesign'
 import { computed, inject, ref, watch } from 'vue'
-import SqlHighlight from '@/components/business/SqlHighlight.vue'
+import SqlHighlight from '@/components/business/SqlHighlight/SqlHighlight.vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore: any = inject('database')

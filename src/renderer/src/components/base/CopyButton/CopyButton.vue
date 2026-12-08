@@ -18,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import type { CopyButtonProps, CopyButtonEmits } from './types'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -28,20 +29,20 @@ const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const VARIANTS = ['icon', 'primary', 'secondary', 'ghost']
 const ICON_SIZES = { xl: 20, lg: 20, md: 16, sm: 16, xs: 14 }
 
-const props = defineProps({
-  text: { type: String, default: '' },
-  label: { type: String, default: '' },
-  title: { type: String, default: '' },
-  icon: { type: String, default: 'copy' },
-  variant: { type: String, default: 'icon' },
-  size: { type: String, default: 'md' },
-  disabled: { type: Boolean, default: false },
-  notify: { type: Boolean, default: true },
-  successMessage: { type: String, default: '' },
-  errorMessage: { type: String, default: '' }
+const props = withDefaults(defineProps<CopyButtonProps>(), {
+  text: '',
+  label: '',
+  title: '',
+  icon: 'copy',
+  variant: 'icon',
+  size: 'md',
+  disabled: false,
+  notify: true,
+  successMessage: '',
+  errorMessage: ''
 })
 
-const emit = defineEmits(['copied', 'failed'])
+const emit = defineEmits<CopyButtonEmits>()
 const { showSuccess, showError } = useToast()
 
 const state = ref('')

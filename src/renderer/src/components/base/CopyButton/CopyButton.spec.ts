@@ -22,7 +22,7 @@ const MIGRATED_VIEWS = [
 describe('copy button', () => {
   it('supports the five shared sizes and defaults to md', () => {
     expect(componentSource).toContain("const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']")
-    expect(componentSource).toMatch(/size:\s*\{\s*type:\s*String,\s*default:\s*'md'\s*\}/)
+    expect(componentSource).toMatch(/size:\s*'md'/)
     expect(componentSource).toContain('`is-${sizeClass}`')
     expect(componentSource).toContain('`is-${variantClass}`')
   })

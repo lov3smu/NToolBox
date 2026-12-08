@@ -15,27 +15,16 @@
 </template>
 
 <script setup lang="ts">
+import type { ToastProps } from './types'
 import { computed } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  visible: {
-    type: Boolean,
-    default: false
-  },
-  message: {
-    type: String,
-    default: ''
-  },
-  type: {
-    type: String,
-    default: 'success'
-  },
-  size: {
-    type: String,
-    default: 'md'
-  }
+const props = withDefaults(defineProps<ToastProps>(), {
+  visible: false,
+  message: '',
+  type: 'success',
+  size: 'md'
 })
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

@@ -99,6 +99,23 @@ describe('component layers', () => {
     expect(offenders).toEqual([])
   })
 
+  it('uses typed props and emits, not runtime declarations', () => {
+    const offenders = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (full.endsWith('.vue')) {
+          const source = fs.readFileSync(full, 'utf8')
+          if (source.includes('defineProps({') || /defineEmits\(\[/.test(source))
+            offenders.push(path.relative(root, full))
+        }
+      }
+    }
+    for (const layer of LAYERS) walk(path.join(componentsRoot, layer))
+    expect(offenders).toEqual([])
+  })
+
   it('respects the layer dependency direction', () => {
     const offenders = []
 

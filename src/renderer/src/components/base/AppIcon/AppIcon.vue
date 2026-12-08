@@ -15,13 +15,13 @@
 </template>
 
 <script setup lang="ts">
+import type { AppIconProps } from './types'
 import { computed } from 'vue'
 import { ICON_MARKUP } from '@/icons'
 
-const props = defineProps({
-  name: { type: String, required: true },
-  size: { type: [Number, String], default: 0 },
-  strokeWidth: { type: [Number, String], default: 2 }
+const props = withDefaults(defineProps<AppIconProps>(), {
+  size: 0,
+  strokeWidth: 2
 })
 
 const markup = computed(() => ICON_MARKUP[props.name] || '')

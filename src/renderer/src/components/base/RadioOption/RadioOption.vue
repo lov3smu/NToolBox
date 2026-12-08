@@ -1,18 +1,17 @@
 <script setup lang="ts">
+import type { RadioOptionProps, RadioOptionEmits } from './types'
 import { computed } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  modelValue: { type: [String, Number, Boolean], default: undefined },
-  value: { type: [String, Number, Boolean], required: true },
-  name: { type: String, default: '' },
-  variant: { type: String, default: 'default' },
-  size: { type: String, default: 'md' },
-  disabled: { type: Boolean, default: false }
+const props = withDefaults(defineProps<RadioOptionProps>(), {
+  name: '',
+  variant: 'default',
+  size: 'md',
+  disabled: false
 })
 
-const emit = defineEmits(['update:modelValue', 'change'])
+const emit = defineEmits<RadioOptionEmits>()
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
 

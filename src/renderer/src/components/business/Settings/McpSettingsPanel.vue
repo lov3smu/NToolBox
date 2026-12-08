@@ -138,13 +138,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { getConfig, mcpReload, mcpStatus, mcpTest, patchConfig } from '@/ipc'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import { useToast } from '@/composables'
 import { MCP_SERVER_NAME_PATTERN, normalizeMcpServers, splitCommandLine } from '@shared/mcp'
 import { t } from '@/i18n'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
-import AppSwitch from '@/components/base/AppSwitch.vue'
+import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 
 const { showSuccess, showError } = useToast()

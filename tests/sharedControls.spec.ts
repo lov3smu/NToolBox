@@ -10,16 +10,16 @@ const CONTROL_COMPONENTS = new Set([
   'components/base/AppInput/AppInput.vue',
   'components/base/AppTextarea/AppTextarea.vue',
   'components/base/AppSelect/AppSelect.vue',
-  'components/base/AppCheckbox.vue',
-  'components/base/AppSwitch.vue',
+  'components/base/AppCheckbox/AppCheckbox.vue',
+  'components/base/AppSwitch/AppSwitch.vue',
   'components/base/AppColorPicker/AppColorPicker.vue',
-  'components/base/AppRangeSlider.vue',
+  'components/base/AppRangeSlider/AppRangeSlider.vue',
   'components/base/AppFilePicker.vue',
   'components/base/RadioOption/RadioOption.vue',
   // 单元格编辑器依赖原生焦点/提交行为，控件样式由结果网格接管
   'views/database/components/TypedCellInput.vue',
   // 共享按钮自身
-  'components/base/AppButton.vue'
+  'components/base/AppButton/AppButton.vue'
 ])
 
 const BUTTON_TOKENS = new Set([

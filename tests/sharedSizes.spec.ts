@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const COMPONENTS = [
   'src/renderer/src/components/base/MessageDialog/MessageDialog.vue',
-  'src/renderer/src/components/business/Settings/SettingModelPicker.vue',
+  'src/renderer/src/components/business/Settings/SettingModelPicker/SettingModelPicker.vue',
   'src/renderer/src/components/base/RadioOption/RadioOption.vue',
   'src/renderer/src/components/base/AppSelect/AppSelect.vue',
   'src/renderer/src/components/base/AppInput/AppInput.vue',
@@ -17,14 +17,14 @@ const COMPONENTS = [
   'src/renderer/src/components/base/OverflowMenu/OverflowMenu.vue',
   'src/renderer/src/components/base/Toast/Toast.vue',
   'src/renderer/src/components/base/HoverPopover/HoverPopover.vue',
-  'src/renderer/src/components/business/SendToMenu.vue',
+  'src/renderer/src/components/business/SendToMenu/SendToMenu.vue',
   'src/renderer/src/components/layout/SplitPicker/SplitPicker.vue',
   'src/renderer/src/components/electron/NotificationCenter/NotificationCenter.vue',
   'src/renderer/src/components/business/SearchModal/SearchModal.vue',
-  'src/renderer/src/components/business/PluginInstallDialog.vue',
+  'src/renderer/src/components/business/PluginInstallDialog/PluginInstallDialog.vue',
   'src/renderer/src/components/base/EmptyState/EmptyState.vue',
   'src/renderer/src/components/base/CopyButton/CopyButton.vue',
-  'src/renderer/src/components/business/FilePropertiesDialog.vue'
+  'src/renderer/src/components/business/FilePropertiesDialog/FilePropertiesDialog.vue'
 ]
 
 const SIZE_RULE = /\.is-(xl|lg|sm|xs)\b/g

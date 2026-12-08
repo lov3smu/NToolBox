@@ -28,20 +28,21 @@
 </template>
 
 <script setup lang="ts">
+import type { HoverPopoverProps } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  size: { type: String, default: 'md' },
-  delay: { type: Number, default: 320 },
-  hideDelay: { type: Number, default: 140 },
-  focusDelay: { type: Number, default: 120 },
-  offset: { type: Number, default: 8 },
-  placement: { type: String, default: 'bottom' },
-  boundary: { type: String, default: '' },
-  inline: { type: Boolean, default: false },
-  disabled: { type: Boolean, default: false }
+const props = withDefaults(defineProps<HoverPopoverProps>(), {
+  size: 'md',
+  delay: 320,
+  hideDelay: 140,
+  focusDelay: 120,
+  offset: 8,
+  placement: 'bottom',
+  boundary: '',
+  inline: false,
+  disabled: false
 })
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

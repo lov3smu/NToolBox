@@ -30,7 +30,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, type PropType } from 'vue'
+import type { OverflowMenuProps, OverflowMenuEmits } from './types'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 import AppIcon from '../AppIcon/AppIcon.vue'
@@ -52,13 +53,13 @@ interface MenuItem {
   disabled?: boolean
 }
 
-const props = defineProps({
-  items: { type: Array as PropType<MenuItem[]>, default: () => [] },
-  align: { type: String, default: 'end' },
-  size: { type: String, default: 'md' }
+const props = withDefaults(defineProps<OverflowMenuProps>(), {
+  items: () => [],
+  align: 'end',
+  size: 'md'
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits<OverflowMenuEmits>()
 
 const rootRef = ref(null)
 const panelRef = ref(null)

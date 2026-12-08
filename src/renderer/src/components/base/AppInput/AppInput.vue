@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import type { AppInputProps, AppInputEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { t } from '@/i18n'
 
@@ -85,23 +86,20 @@ const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const ALIGNS = ['left', 'center', 'right']
 const AFFIX_ICON_SIZES = { xl: 20, lg: 20, md: 16, sm: 16, xs: 14 }
 
-const props = defineProps({
-  modelValue: { type: [String, Number], default: undefined },
-  // 只读展示场景可直接传 value，无需绑定 update:modelValue
-  value: { type: [String, Number], default: undefined },
-  modelModifiers: { type: Object as any, default: () => ({}) },
-  size: { type: String, default: 'md' },
-  invalid: { type: Boolean, default: false },
-  prefixIcon: { type: String, default: '' },
-  suffixIcon: { type: String, default: '' },
-  clearable: { type: Boolean, default: false },
-  plain: { type: Boolean, default: false },
-  mono: { type: Boolean, default: false },
-  align: { type: String, default: 'left' },
-  fieldClass: { type: String, default: '' }
+const props = withDefaults(defineProps<AppInputProps>(), {
+  modelModifiers: () => ({}),
+  size: 'md',
+  invalid: false,
+  prefixIcon: '',
+  suffixIcon: '',
+  clearable: false,
+  plain: false,
+  mono: false,
+  align: 'left',
+  fieldClass: ''
 })
 
-const emit = defineEmits(['update:modelValue', 'clear'])
+const emit = defineEmits<AppInputEmits>()
 
 const slots = useSlots()
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

@@ -12,17 +12,18 @@
 </template>
 
 <script setup lang="ts">
+import type { EmptyStateProps } from './types'
 import { computed } from 'vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 
 const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
-const props = defineProps({
-  icon: { type: String, default: '' },
-  title: { type: String, default: '' },
-  description: { type: String, default: '' },
-  size: { type: String, default: 'md' },
-  bordered: { type: Boolean, default: false }
+const props = withDefaults(defineProps<EmptyStateProps>(), {
+  icon: '',
+  title: '',
+  description: '',
+  size: 'md',
+  bordered: false
 })
 
 const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))

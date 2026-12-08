@@ -524,28 +524,29 @@
 </template>
 
 <script setup lang="ts">
+import type { ExtensionsManagerProps } from './types'
 import { t } from '@/i18n'
 import { getSkillIcon } from '@/utils/skillIcons'
 import { getCategoryLabel } from '@/utils/skillMeta'
 import MessageDialog from '@/components/base/MessageDialog/MessageDialog.vue'
-import PluginInstallDialog from '@/components/business/PluginInstallDialog.vue'
-import SkillDetailDialog from '@/components/business/SkillDetailDialog.vue'
+import PluginInstallDialog from '@/components/business/PluginInstallDialog/PluginInstallDialog.vue'
+import SkillDetailDialog from '@/components/business/SkillDetailDialog/SkillDetailDialog.vue'
 import McpSettingsPanel from '@/components/business/Settings/McpSettingsPanel.vue'
 import McpServerPanel from '@/components/business/Settings/McpServerPanel.vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
-import AppSwitch from '@/components/base/AppSwitch.vue'
+import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import EmptyState from '@/components/base/EmptyState/EmptyState.vue'
 import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
 import { useExtensionsManager } from './useExtensionsManager'
 import '@/styles/extensions.css'
 
-const props = defineProps({
-  initialCategory: { type: String, default: 'plugins' },
-  showHeader: { type: Boolean, default: true },
-  showTabs: { type: Boolean, default: true },
-  title: { type: String, default: '' }
+const props = withDefaults(defineProps<ExtensionsManagerProps>(), {
+  initialCategory: 'plugins',
+  showHeader: true,
+  showTabs: true,
+  title: ''
 })
 
 const {

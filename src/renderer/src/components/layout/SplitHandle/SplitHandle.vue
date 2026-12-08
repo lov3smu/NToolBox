@@ -14,18 +14,11 @@
 </template>
 
 <script setup lang="ts">
-import type { PropType } from 'vue'
+import type { SplitHandleProps } from './types'
 
-defineProps({
-  orientation: {
-    type: String as PropType<'vertical' | 'horizontal'>,
-    default: 'vertical'
-  },
-  resizing: Boolean,
-  label: {
-    type: String,
-    default: ''
-  }
+withDefaults(defineProps<SplitHandleProps>(), {
+  orientation: 'vertical',
+  label: ''
 })
 </script>
 

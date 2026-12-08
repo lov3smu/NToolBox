@@ -103,7 +103,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useCssModule, watch, type PropType } from 'vue'
+import type { AppSelectProps, AppSelectEmits } from './types'
+import { computed, nextTick, onBeforeUnmount, ref, useCssModule, watch } from 'vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -121,29 +122,17 @@ const TONE_COLORS = {
 // 选项超过该数量时默认开启搜索，避免长列表难以定位
 const SEARCH_MIN_OPTIONS = 8
 
-interface SelectOptionValue {
-  value: string | number
-  label?: string
-  description?: string
-  hint?: string
-  icon?: string
-  tone?: string
-  color?: string
-  disabled?: boolean
-}
-type SelectOption = string | number | SelectOptionValue
-
-const props = defineProps({
-  modelValue: { type: [String, Number] as PropType<string | number>, default: '' },
-  options: { type: Array as PropType<ReadonlyArray<SelectOption>>, default: () => [] },
-  placeholder: { type: String, default: '' },
-  size: { type: String, default: 'md' },
-  disabled: { type: Boolean, default: false },
-  block: { type: Boolean, default: false },
-  searchable: { type: [Boolean, String], default: 'auto' }
+const props = withDefaults(defineProps<AppSelectProps>(), {
+  modelValue: '',
+  options: () => [],
+  placeholder: '',
+  size: 'md',
+  disabled: false,
+  block: false,
+  searchable: 'auto'
 })
 
-const emit = defineEmits(['update:modelValue', 'change'])
+const emit = defineEmits<AppSelectEmits>()
 
 const css = useCssModule()
 const rootRef = ref(null)

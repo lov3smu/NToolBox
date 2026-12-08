@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import type { PageLayoutProps } from './types'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { computed, inject } from 'vue'
 import { getToolByPath, isSplitTool } from '@shared/navTools'
@@ -56,13 +57,13 @@ import { SPLIT_SECONDARY_KEY } from '@/composables'
 import { t } from '@/i18n'
 import SplitPicker from '@/components/layout/SplitPicker/SplitPicker.vue'
 
-const props = defineProps({
-  toolPath: { type: String, default: '' },
-  title: { type: String, default: '' },
-  subtitle: { type: String, default: '' },
-  maxWidth: { type: [Number, String], default: 'none' },
-  pageClass: { type: String, default: '' },
-  showToolbar: { type: Boolean, default: true }
+const props = withDefaults(defineProps<PageLayoutProps>(), {
+  toolPath: '',
+  title: '',
+  subtitle: '',
+  maxWidth: 'none',
+  pageClass: '',
+  showToolbar: true
 })
 
 const secondaryPane = inject(SPLIT_SECONDARY_KEY, null)

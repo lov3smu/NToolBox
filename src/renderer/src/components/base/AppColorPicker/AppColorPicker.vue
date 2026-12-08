@@ -74,10 +74,11 @@
 </template>
 
 <script setup lang="ts">
+import type { AppColorPickerProps, AppColorPickerEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 
 defineOptions({ inheritAttrs: false })
@@ -112,13 +113,13 @@ const PRESET_COLORS = [
 const DEFAULT_COLOR = '#596bd4'
 const PANEL_WIDTH = 240
 
-const props = defineProps({
-  modelValue: { type: String, default: '' },
-  size: { type: String, default: 'md' },
-  mode: { type: String, default: 'preset' }
+const props = withDefaults(defineProps<AppColorPickerProps>(), {
+  modelValue: '',
+  size: 'md',
+  mode: 'preset'
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<AppColorPickerEmits>()
 
 const triggerRef = ref(null)
 const panelRef = ref(null)

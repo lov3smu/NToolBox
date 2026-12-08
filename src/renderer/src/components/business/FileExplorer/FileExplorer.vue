@@ -240,29 +240,30 @@
 </template>
 
 <script setup lang="ts">
+import type { FileExplorerProps } from './types'
 import { endResourceDrag } from '@/composables'
 import { t } from '@/i18n'
 import { formatDateTime } from '@shared/format'
 import { isImagePath } from '@shared/sendTo'
-import FilePropertiesDialog from '@/components/business/FilePropertiesDialog.vue'
-import SendToMenu from '@/components/business/SendToMenu.vue'
+import FilePropertiesDialog from '@/components/business/FilePropertiesDialog/FilePropertiesDialog.vue'
+import SendToMenu from '@/components/business/SendToMenu/SendToMenu.vue'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-import AppButton from '@/components/base/AppButton.vue'
+import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 import EmptyState from '@/components/base/EmptyState/EmptyState.vue'
 
 import { useFileExplorer } from './useFileExplorer'
 
-const props = defineProps({
-  rootPath: { type: String, default: '' },
-  variant: { type: String, default: 'panel' },
-  size: { type: String, default: 'md' },
-  imageDrag: { type: Boolean, default: false },
-  openFileOnClick: { type: Boolean, default: true },
-  emptyTitle: { type: String, default: '' },
-  emptyDescription: { type: String, default: '' },
-  unsetDescription: { type: String, default: '' }
+const props = withDefaults(defineProps<FileExplorerProps>(), {
+  rootPath: '',
+  variant: 'panel',
+  size: 'md',
+  imageDrag: false,
+  openFileOnClick: true,
+  emptyTitle: '',
+  emptyDescription: '',
+  unsetDescription: ''
 })
 
 const {
