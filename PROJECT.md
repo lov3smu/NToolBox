@@ -380,7 +380,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 8. 多语言（i18n）
 
-- 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config.ts` 经 `normalizeLocale` 归一化，非法值回落默认语言
+- 支持 `zh-CN`（默认）与 `en-US`；语言配置键为 `appearance.language`，由 `src/main/services/config/` 经 `normalizeLocale` 归一化，非法值回落默认语言
 - **键即中文原文**：渲染层 `src/renderer/src/i18n.ts` 提供 `t / getLocale / setLocale / initLocale`，主进程 `src/main/services/i18n.ts` 提供同构 `t / getLocale / setLocale`；调用形如 `t('备份完成')`，不使用语义点分键
 - 英文词条按域拆分在 `src/shared/locales/en-US/*.ts`（common/shell/settings/extensions/tools/pages/chat/database/main/services），由 `index.ts` 合并；新增或修改 `t('…')` 文案必须同步补英文词条，占位符名称与数量必须与中文键一致
 - 共享契约（`src/shared/*.ts`）只输出带 `{p0}` 等占位符的中文模板，不直接调用 `t()`；由渲染层或主进程在消费处翻译
@@ -433,7 +433,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 12. 网络与外部请求
 
-- 业务代码的所有外部 HTTP 请求必须使用 `src/main/services/network.ts` 的 `netFetch` / `createRequest`，确保代理与镜像源生效；禁止直接调用 `fetch`
+- 业务代码的所有外部 HTTP 请求必须使用 `src/main/services/network/` 的 `netFetch` / `createRequest`，确保代理与镜像源生效；禁止直接调用 `fetch`
 - 代理模式为 `system | direct | manual`（HTTP / SOCKS5 + 绕过列表），镜像源覆盖 ClawHub、MCP registry 与更新源；schema 与默认值在 `src/shared/network.ts`，由 `applyNetworkConfig()` 应用到 Electron session
 - MCP 等子进程通过 `getNetworkEnv()` 注入代理环境变量
 - 第三方来源（ClawHub、官方 MCP registry 等）经 `extensions/clawhub.ts` / `extensions/mcpRegistry.ts` 访问，均走上述网络层
@@ -452,12 +452,12 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 14. 配置兼容
 
-- 配置键变更必须保留旧键读取兼容，经 `src/main/services/config.ts` 归一化默认值
+- 配置键变更必须保留旧键读取兼容，经 `src/main/services/config/` 归一化默认值
 - 每类配置在 `src/shared/<domain>.js` 提供 `normalizeXxx`，config.ts 只负责编排调用，不重复定义枚举或默认值
 - `app` 下的 `onboarding_done`（首次启动引导）与 `pinned_tools`（侧栏置顶，最多 8 条）：`onboarding_done` 显式设置优先，否则按 `first_launch_done === true` 推断，保证老用户升级后不再弹引导、全新配置仍会引导；`pinned_tools` 经 `normalizePinnedTools` 按注册表校验并去重
 - 密钥字段（AI `keys`、图床 password 字段、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.ts` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
 - 团队托管配置由 `src/shared/managedProfile.ts` 维护白名单路径与解析/覆盖逻辑，`services/managedProfile.ts` 在配置目录存放 `managed-profile.json`（本地文件导入或 http/https 拉取，2 MB 上限）；`config.ts` 在加载与保存时统一应用覆盖，托管值始终优先于本机修改，取消托管按 `restore` 快照恢复。白名单只能包含策略字段，禁止纳入密钥、数据库连接或 MCP 凭据
-- 跨设备同步由 `src/shared/syncBundle.ts` 维护分区白名单与合并逻辑，`services/syncService.ts` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机同步状态存配置目录 `sync-state.json`（0600，state v2）；每个分区按修改时间较新者生效并上报冲突，合并时对超前 15 分钟以上的时间戳按当前时间封顶；本机无同步记录的分区不参与「较新」比较（首次同步以共享文件为准，避免新设备默认值覆盖远端），更换同步文件夹会清空本机分区基线；应用远端数据时只接受白名单字段；密钥、数据库连接、MCP 凭据与设备路径（如 SQL 生成器 base_path）不得进入同步文件。同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认执行；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`。分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.ts` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
+- 跨设备同步由 `src/shared/syncBundle.ts` 维护分区白名单与合并逻辑，`services/sync/syncService.ts` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机同步状态存配置目录 `sync-state.json`（0600，state v2）；每个分区按修改时间较新者生效并上报冲突，合并时对超前 15 分钟以上的时间戳按当前时间封顶；本机无同步记录的分区不参与「较新」比较（首次同步以共享文件为准，避免新设备默认值覆盖远端），更换同步文件夹会清空本机分区基线；应用远端数据时只接受白名单字段；密钥、数据库连接、MCP 凭据与设备路径（如 SQL 生成器 base_path）不得进入同步文件。同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认执行；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`。分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.ts` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
 - 存储目录由 `src/main/utils/appPaths.ts` 解析、`storageLayout.ts` 在启动最早期应用：目录名固定为 `ntoolbox`，不随 app name 变化；Linux 遵循 XDG（配置 `$XDG_CONFIG_HOME/ntoolbox`、数据 `$XDG_DATA_HOME/ntoolbox`、缓存 `$XDG_CACHE_HOME/ntoolbox`、日志 `$XDG_STATE_HOME/ntoolbox/logs`），Windows 配置在 `%APPDATA%\ntoolbox`、数据/缓存/日志在 `%LOCALAPPDATA%\ntoolbox`，macOS 用 `~/Library/Application Support|Caches|Logs`
 - 角色分离：配置目录放 `config.json`（及 `.bak` / `.previous`）、`.dbkey`（及 `.previous`）、`sync-state.json` 与一次性 `.layout-migrated` 标记；数据目录放 SQLite、`memory/`、`skills/`、`plugins/`、`agent/{runs,results,snapshots}/`、`mcp/`、`password-vault.json`；Chromium profile 走缓存目录；日志走日志目录
 - 旧布局（userData 根目录平铺）由 `layoutMigration.ts` 一次性迁移，并同步改写 SQLite 内的绝对路径；新 Chromium profile 已有同名条目时，纯缓存（`Cache`、`Code Cache` 等）直接删除旧副本，状态数据重命名为 `<name>.previous` 保留；迁移后清理空的旧根目录与配置目录空壳，配置目录若仍出现已知 Chromium 条目则按体积告警；迁前无 `.layout-migrated` 标记时，开发版仓库根 `config.json` 若比目标文件更新则接管（原文件备份为 `config.json.previous`）；随后 `storageLayout.ts` 用配置中的真实密文在候选密钥（配置目录、仓库根、旧 userData 根）中选出能解密的那把替换为 `.dbkey`（被替换的密钥保留为 `.dbkey.previous`），标记写入后不再重复接管；禁止在 userData 根目录新增散落文件，禁止重新引入按 app name 推导的目录
@@ -496,7 +496,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ### 17.2 升级兼容保证
 
-- 旧配置键只增不改：由 `services/config.ts` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
+- 旧配置键只增不改：由 `services/config/` + `src/shared/<domain>.js` 的 `normalize*` 归一化，旧键读取兼容（§14）
 - SQLite 只追加迁移（`schema.ts`，`PRAGMA user_version`），不得改写既有条目（`src/main/services/sqlite/sqlite.spec.ts` 校验）
 - 存储布局迁移（`layoutMigration.ts`）只在首次运行执行并写入 `.layout-migrated` 标记；`config.json.previous` / `.dbkey.previous` 是自动接管前的回滚备份，发布说明需提示保留
 - 引导与置顶等用户可见状态按 `first_launch_done` 等推断（§14），升级后不得重复弹引导

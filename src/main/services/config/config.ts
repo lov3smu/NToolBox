@@ -1,10 +1,10 @@
 import { app, dialog } from 'electron'
 import path from 'path'
 import fs from 'fs'
-import { log, applyLogLevel } from '../utils'
-import { getConfigPath, getInstallDir } from '../utils/path'
-import { initCrypto, encrypt, decrypt, isEncrypted, decryptDbPassword, encryptDbPassword } from '../utils/crypto'
-import { writeFileAtomic, readJsonWithBackup } from '../utils/atomicFile'
+import { log, applyLogLevel } from '../../utils'
+import { getConfigPath, getInstallDir } from '../../utils/path'
+import { initCrypto, encrypt, decrypt, isEncrypted, decryptDbPassword, encryptDbPassword } from '../../utils/crypto'
+import { writeFileAtomic, readJsonWithBackup } from '../../utils/atomicFile'
 import {
   maskConfigForRenderer,
   proxyUrlHasCredentials,
@@ -13,10 +13,10 @@ import {
   restoreMaskedMcpServers,
   restoreMaskedProxyUrl,
   transformImageHostSecrets
-} from '../../shared/secrets'
+} from '../../../shared/secrets'
 import { validateConfig, normalizeShortcuts } from './configValidation'
 import { CONFIG_VERSION, migrateConfig, mergeConfig } from './configMigrations'
-import { t } from './i18n'
+import { t } from '.././i18n'
 import {
   VALID_CLOSE_ACTIONS,
   VALID_THEMES,
@@ -27,23 +27,23 @@ import {
   VALID_BACKGROUND_SIZES,
   BACKGROUND_OPACITY_RANGE,
   BACKGROUND_BLUR_RANGE
-} from '../../shared/constants/app'
-import { normalizeLocale } from '../../shared/i18n'
-import { normalizeImageHostConfig } from '../../shared/imageHosts'
-import { normalizeDatabaseEditorConfig } from '../../shared/databaseEditor'
-import { normalizeMcpServers } from '../../shared/mcp'
-import { normalizeMcpServerConfig } from '../../shared/mcpServer'
-import { DEFAULT_SQL_AUDIT_RULES, SQL_AUDIT_RULES } from '../../shared/sqlAudit'
-import { normalizeBackupTask } from '../../shared/backupTasks'
-import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../shared/skillOverrides'
-import { normalizeNetworkConfig, normalizeMarketSources } from '../../shared/network'
-import { normalizeRetentionConfig } from '../../shared/retention'
-import { normalizeAppBackupConfig } from '../../shared/appBackupSettings'
-import { normalizeNotificationConfig } from '../../shared/notifications'
-import { normalizeClipboardHistoryConfig } from '../../shared/clipboardSettings'
-import { normalizeCustomProviders } from '../../shared/customProviders'
-import { normalizeMonthlyBudget } from '../../shared/aiCost'
-import { normalizeLogLevel } from '../../shared/logLevels'
+} from '../../../shared/constants/app'
+import { normalizeLocale } from '../../../shared/i18n'
+import { normalizeImageHostConfig } from '../../../shared/imageHosts'
+import { normalizeDatabaseEditorConfig } from '../../../shared/databaseEditor'
+import { normalizeMcpServers } from '../../../shared/mcp'
+import { normalizeMcpServerConfig } from '../../../shared/mcpServer'
+import { DEFAULT_SQL_AUDIT_RULES, SQL_AUDIT_RULES } from '../../../shared/sqlAudit'
+import { normalizeBackupTask } from '../../../shared/backupTasks'
+import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../../shared/skillOverrides'
+import { normalizeNetworkConfig, normalizeMarketSources } from '../../../shared/network'
+import { normalizeRetentionConfig } from '../../../shared/retention'
+import { normalizeAppBackupConfig } from '../../../shared/appBackupSettings'
+import { normalizeNotificationConfig } from '../../../shared/notifications'
+import { normalizeClipboardHistoryConfig } from '../../../shared/clipboardSettings'
+import { normalizeCustomProviders } from '../../../shared/customProviders'
+import { normalizeMonthlyBudget } from '../../../shared/aiCost'
+import { normalizeLogLevel } from '../../../shared/logLevels'
 import {
   normalizeAiAgentMaxIterations,
   normalizeAiAgentParallelTools,
@@ -68,7 +68,7 @@ import {
   normalizeToolGrants,
   normalizeToolLoading,
   normalizeToolPolicy
-} from '../../shared/aiBehavior'
+} from '../../../shared/aiBehavior'
 import {
   normalizeDatabaseAuditMaxMb,
   normalizeDatabaseDateFormat,
@@ -84,13 +84,13 @@ import {
   normalizeDatabaseRefreshInterval,
   normalizeDatabaseRowDensity,
   normalizeDatabaseTransferBatchSize
-} from '../../shared/databaseClient'
-import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../shared/navTools'
-import { normalizeRecipes } from '../../shared/recipes'
-import { getDefaultShortcuts } from '../../shared/shortcutActions'
-import { normalizeUpdateCheckInterval, normalizeUpdateSkipVersion } from '../../shared/updater'
-import { applyManagedSettings } from '../../shared/managedProfile'
-import { getManagedSettings } from './managedProfile'
+} from '../../../shared/databaseClient'
+import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../../shared/navTools'
+import { normalizeRecipes } from '../../../shared/recipes'
+import { getDefaultShortcuts } from '../../../shared/shortcutActions'
+import { normalizeUpdateCheckInterval, normalizeUpdateSkipVersion } from '../../../shared/updater'
+import { applyManagedSettings } from '../../../shared/managedProfile'
+import { getManagedSettings } from '.././managedProfile'
 
 export { validateConfig }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { DEFAULT_DATABASE_EDITOR_CONFIG, normalizeDatabaseEditorConfig } from './databaseEditor'
-import { validateConfig } from '../main/services/configValidation'
+import { validateConfig } from '../main/services/config'
 
 function createConfig(overrides = {}) {
   return {

@@ -12,13 +12,13 @@ import {
 } from '../../services/config'
 import { buildCredentialOverview } from '../../../shared/credentialOverview'
 import { loadHttpClientState } from '../../services/sqlite/httpClientRepository'
-import { listScheduledTasks } from '../../services/scheduledTasks'
+import { listScheduledTasks } from '../../services/automation/scheduledTasks'
 import {
   applyConfigImport,
   defaultConfigExportFileName,
   readConfigImport,
   writeConfigExport
-} from '../../services/configTransfer'
+} from '../../services/config'
 import {
   fetchManagedProfilePreview,
   getManagedProfileInfo,
@@ -39,7 +39,7 @@ import {
   setSyncSections,
   startAutoSync,
   syncNow
-} from '../../services/syncService'
+} from '../../services/sync'
 import {
   MANAGED_PROFILE_PATHS,
   applyManagedSettings,
@@ -63,7 +63,7 @@ import { getMainWindow, getSettingsWindow, createSettingsWindow, refreshWindowTh
 import { createAppMenu, createTray } from '../../ui'
 import { syncLocaleFromConfig } from '../../services/i18n'
 import { reloadMcpFromConfig } from '../../services/extensions/mcp'
-import { applyMcpServerConfig } from '../../services/mcpServer'
+import { applyMcpServerConfig } from '../../services/servers'
 import { applyNetworkConfig } from '../../services/network'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'

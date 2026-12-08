@@ -1,8 +1,8 @@
 import fs from 'fs'
 import path from 'path'
-import { log } from '../utils'
-import { getDataDir } from '../utils/path'
-import { writeFileAtomic } from '../utils/atomicFile'
+import { log } from '../../utils'
+import { getDataDir } from '../../utils/path'
+import { writeFileAtomic } from '../../utils/atomicFile'
 import {
   createScheduledTaskId,
   normalizeScheduledTask,
@@ -10,18 +10,18 @@ import {
   parseCronExpression,
   scheduledTaskDue,
   SCHEDULE_LIMITS
-} from '../../shared/taskSchedule'
-import { parseHeaderLines } from '../../shared/httpClient'
-import { RECIPE_ERROR_LABELS } from '../../shared/recipes'
-import { decrypt, encrypt, isCryptoReady, isEncrypted } from '../utils/crypto'
-import { runRecipeWithAi } from './ai/recipeRunner'
-import { sanitizeFileSegment } from '../../shared/backupTasks'
-import { sendHttpRequest } from './httpClient'
-import { resolveRequestSecrets } from './profiles'
-import { clearClipboardHistory } from './clipboard'
-import { notify } from './notifications'
-import { runOneShotAi } from './ai/inline'
-import { t } from './i18n'
+} from '../../../shared/taskSchedule'
+import { parseHeaderLines } from '../../../shared/httpClient'
+import { RECIPE_ERROR_LABELS } from '../../../shared/recipes'
+import { decrypt, encrypt, isCryptoReady, isEncrypted } from '../../utils/crypto'
+import { runRecipeWithAi } from '.././ai/recipeRunner'
+import { sanitizeFileSegment } from '../../../shared/backupTasks'
+import { sendHttpRequest } from '../network'
+import { resolveRequestSecrets } from '.././profiles'
+import { clearClipboardHistory } from '.././clipboard'
+import { notify } from '.././notifications'
+import { runOneShotAi } from '.././ai/inline'
+import { t } from '.././i18n'
 
 const CHECK_INTERVAL = 60 * 1000
 const FILE_NAME = 'scheduled-tasks.json'

@@ -1,7 +1,7 @@
-import { normalizeActivityEvent } from '../../shared/activity'
-import { getStorage } from './sqlite/index'
-import { createStorageWriter, insertStatement, makeId, retentionStatement } from './sqlite/repositoryKit'
-import { TABLE_COLUMNS } from './sqlite/tableCatalog'
+import { normalizeActivityEvent } from '../../../shared/activity'
+import { getStorage } from '.././sqlite/index'
+import { createStorageWriter, insertStatement, makeId, retentionStatement } from '.././sqlite/repositoryKit'
+import { TABLE_COLUMNS } from '.././sqlite/tableCatalog'
 
 const RETENTION_COUNT = 500
 const EVENT_COLUMNS = TABLE_COLUMNS.activity_events

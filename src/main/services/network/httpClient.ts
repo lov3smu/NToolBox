@@ -1,6 +1,6 @@
 import { netFetch } from './network'
-import { t } from './i18n'
-import { HTTP_MAX_RESPONSE_BYTES, normalizeHttpRequest } from '../../shared/httpClient'
+import { t } from '.././i18n'
+import { HTTP_MAX_RESPONSE_BYTES, normalizeHttpRequest } from '../../../shared/httpClient'
 
 const ERROR_MESSAGES = {
   'invalid-method': '请求方法无效',

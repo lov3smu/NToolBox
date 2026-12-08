@@ -9,7 +9,7 @@ import { t } from '../i18n'
 import { runRecipeWithAi } from '../ai/recipeRunner'
 import { runOneShotAi } from '../ai/inline'
 import { parseHeaderLines } from '../../../shared/httpClient'
-import { sendHttpRequest } from '../httpClient'
+import { sendHttpRequest } from '../network'
 import { resolveRequestSecrets } from '../profiles'
 import {
   AUTOMATION_LIMITS,
@@ -297,3 +297,4 @@ export function startAutomationEngine() {
   void processQueue()
   log.info('自动化引擎已启动')
 }
+export * from './scheduledTasks'

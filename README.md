@@ -296,10 +296,14 @@ NToolBox/
 │   │   │   ├── agent/      # Agent 循环、上下文压缩、记忆、工作区、工具策略 / 预览 / 结果、轨迹、快照
 │   │   │   ├── database/   # 多引擎驱动与方言、连接 / 查询 / 传输 / 会话、SSH 隧道、审计、备份调度、JDBC 桥接
 │   │   │   ├── extensions/ # 技能、插件安装、ClawHub、MCP 注册与连接
-│   │   │   ├── mcpServer.ts / cliServer.ts  # 对外 MCP 服务与 CLI 本机接口
-│   │   │   ├── config.ts   # 配置读写、归一化与迁移
-│   │   │   ├── network.ts  # 代理应用、netFetch / createRequest
-│   │   │   └── …           # imageHost、templates、clipboard、updater 等
+│   │   │   ├── config/     # 配置读写、归一化、校验、迁移、导入导出
+│   │   │   ├── network/    # 代理应用、netFetch / createRequest、HTTP 客户端
+│   │   │   ├── clipboard/  # 剪贴板采集、历史与路径
+│   │   │   ├── sync/       # 跨设备同步与快照加密
+│   │   │   ├── servers/    # 对外 MCP 服务与 CLI 本机接口
+│   │   │   ├── activity/   # 活动事件
+│   │   │   ├── automation/ # 自动化引擎与计划任务
+│   │   │   └── …           # imageHost、templates、updater 等
 │   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.ts，构建为 handler.js）
 │   │   ├── utils/          # 路径、存储布局、图标、日志、加解密
 │   │   ├── windows/        # 窗口管理

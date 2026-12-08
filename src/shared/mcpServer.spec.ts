@@ -35,7 +35,7 @@ const {
   isMcpServerConnectionTool,
   normalizeMcpServerConfig
 } = await import('./mcpServer')
-const { applyMcpServerConfig, getMcpServerStatus, stopMcpServer } = await import('../main/services/mcpServer')
+const { applyMcpServerConfig, getMcpServerStatus, stopMcpServer } = await import('../main/services/servers')
 
 function freePort() {
   return new Promise((resolve, reject) => {

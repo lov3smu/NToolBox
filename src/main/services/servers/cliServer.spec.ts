@@ -9,13 +9,13 @@ const mocks = vi.hoisted(() => ({
   getConfig: vi.fn(() => ({}))
 }))
 
-vi.mock('../utils/index', () => ({
+vi.mock('../../utils/index', () => ({
   log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
-vi.mock('./extensions/skills', () => ({ executeSkill: mocks.executeSkill }))
-vi.mock('./ai/inline', () => ({ runInlineAi: mocks.runInlineAi }))
-vi.mock('./config', async (importOriginal) => ({
+vi.mock('../extensions/skills', () => ({ executeSkill: mocks.executeSkill }))
+vi.mock('../ai/inline', () => ({ runInlineAi: mocks.runInlineAi }))
+vi.mock('../config', async (importOriginal) => ({
   ...(await importOriginal()),
   getConfig: mocks.getConfig
 }))

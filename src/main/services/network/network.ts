@@ -2,8 +2,8 @@ import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
 import { Readable } from 'node:stream'
-import { t } from './i18n'
-import { normalizeNetworkConfig, isHttpUrl } from '../../shared/network'
+import { t } from '.././i18n'
+import { normalizeNetworkConfig, isHttpUrl } from '../../../shared/network'
 
 const NET_PARTITION = 'ntb-net'
 const LOCAL_NO_PROXY = ['localhost', '127.0.0.1', '::1']

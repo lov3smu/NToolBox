@@ -17,17 +17,17 @@ vi.mock('electron', () => ({
   dialog: { showErrorBox: vi.fn() }
 }))
 
-vi.mock('../utils/path', () => ({
+vi.mock('../../utils/path', () => ({
   getConfigPath: () => state.configPath,
   getInstallDir: () => state.installDir
 }))
 
-vi.mock('../utils/index', () => ({
+vi.mock('../../utils/index', () => ({
   log: { info: state.info, warn: state.warn, error: state.error, debug: state.debug },
   applyLogLevel: vi.fn()
 }))
 
-vi.mock('../utils/crypto', () => ({
+vi.mock('../../utils/crypto', () => ({
   initCrypto: vi.fn(async () => {}),
   encrypt: (value) => `enc:${Buffer.from(String(value), 'utf8').toString('base64')}`,
   decrypt: (value) =>
@@ -43,7 +43,7 @@ vi.mock('../utils/crypto', () => ({
 }))
 
 import { getConfig, getPublicConfig, loadConfig, normalizeConfig, patchConfig, saveConfig, setConfig } from './config'
-import { SECRET_MASK } from '../../shared/secrets'
+import { SECRET_MASK } from '../../../shared/secrets'
 
 function decode(value) {
   return typeof value === 'string' && value.startsWith('enc:')

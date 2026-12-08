@@ -10,7 +10,7 @@ import { pruneClipboardEntriesBefore } from './sqlite/clipboardRepository'
 import { pruneAuditRecordsBefore } from './sqlite/auditRepository'
 import { pruneRunTraces } from './sqlite/runTraceRepository'
 import { pruneArtifacts } from './sqlite/artifactRepository'
-import { pruneActivityEventsBefore } from './activityEvents'
+import { pruneActivityEventsBefore } from './activity'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
