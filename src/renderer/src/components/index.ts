@@ -20,10 +20,10 @@ export { default as OverflowMenu } from './base/OverflowMenu/OverflowMenu.vue'
 export { default as TabBar } from './base/TabBar/TabBar.vue'
 export { default as Toast } from './base/Toast/Toast.vue'
 
-export { default as AppShell } from './layout/AppShell/AppShell.vue'
-export { default as AppTitleBar } from './layout/AppTitleBar/AppTitleBar.vue'
+export { default as AppShell } from './business/AppShell/AppShell.vue'
+export { default as AppTitleBar } from './business/AppTitleBar/AppTitleBar.vue'
 export { default as PageLayout } from './layout/PageLayout/PageLayout.vue'
-export { default as SplitPane } from './layout/SplitPane/SplitPane.vue'
+export { default as SplitPane } from './business/SplitPane/SplitPane.vue'
 export { default as SplitHandle } from './layout/SplitHandle/SplitHandle.vue'
 
 export { default as WindowControls } from './electron/WindowControls/WindowControls.vue'

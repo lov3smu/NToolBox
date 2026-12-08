@@ -18,3 +18,6 @@ export { default as ShortcutRecorderDialog } from './ShortcutRecorderDialog/Shor
 export { default as SkillDetailDialog } from './SkillDetailDialog/SkillDetailDialog.vue'
 export { default as SqlEditor } from './SqlEditor/SqlEditor.vue'
 export { default as SqlHighlight } from './SqlHighlight/SqlHighlight.vue'
+export { default as AppShell } from './AppShell/AppShell.vue'
+export { default as AppTitleBar } from './AppTitleBar/AppTitleBar.vue'
+export { default as SplitPane } from './SplitPane/SplitPane.vue'

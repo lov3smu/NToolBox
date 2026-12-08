@@ -1,6 +1,3 @@
-export { default as AppShell } from './AppShell/AppShell.vue'
-export { default as AppTitleBar } from './AppTitleBar/AppTitleBar.vue'
 export { default as PageLayout } from './PageLayout/PageLayout.vue'
 export { default as SplitHandle } from './SplitHandle/SplitHandle.vue'
-export { default as SplitPane } from './SplitPane/SplitPane.vue'
 export { default as SplitPicker } from './SplitPicker/SplitPicker.vue'
