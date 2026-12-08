@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { notificationsClear, notificationsList, notificationsMarkRead, onNotificationCreated } from '@/ipc'
@@ -55,14 +56,13 @@ import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { formatRelativeTime } from '@/utils/format'
 import type { NotificationCenterProps } from './types'
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const router = useRouter()
 
 const props = withDefaults(defineProps<NotificationCenterProps>(), {
   size: 'md'
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const rootRef = ref(null)
 const open = ref(false)

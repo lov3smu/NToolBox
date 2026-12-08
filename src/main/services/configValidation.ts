@@ -8,7 +8,7 @@ import {
   VALID_BACKGROUND_SIZES,
   BACKGROUND_OPACITY_RANGE,
   BACKGROUND_BLUR_RANGE
-} from '../constants'
+} from '../../shared/constants/app'
 import { t } from './i18n'
 import { LOCALE_VALUES } from '../../shared/i18n'
 import { ALL_SHORTCUT_KEYS } from '../../shared/shortcutActions'

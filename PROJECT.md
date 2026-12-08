@@ -10,10 +10,10 @@
 
 ```text
 src/
-├── main/                 # 主进程：index.ts、ipc/、services/、skills/、ui/、utils/、windows/、constants/
+├── main/                 # 主进程：index.ts、ipc/、services/、skills/、ui/、utils/、windows/
 ├── preload/              # 预加载：index.ts
-├── renderer/             # 渲染进程：index.html、splash.html、src/{api,ipc,stores,components/{base,layout,business,electron},composables,router/{routes,guards},types,styles,utils,views/<domain>/index.vue}
-└── shared/               # 跨进程契约：ipc.ts、各类 normalize*、locales/
+├── renderer/             # 渲染进程：index.html、splash.html、src/{api,ipc,stores,constants,components/{base,layout,business,electron},composables,router/{routes,guards},types,styles,utils,views/<domain>/index.vue}
+└── shared/               # 跨进程契约：constants/app.ts、ipc.ts、各类 normalize*、locales/
 resources/                # 应用图标、JDBC 桥接产物与 Java 源码
 scripts/                  # 构建 / e2e 脚本，全部 .ts
 bin/                      # 发布用 CLI 入口，保留 .mjs
@@ -111,6 +111,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 跨进程共用的枚举、选项、默认值与 `normalizeXxx` 纯函数一律放 `src/shared/`，由配置归一化与渲染层共同引用，禁止在主进程/渲染层各维护一份。
 - 同一个共享模块的常量与归一化函数同文件导出（如 `shared/notifications.ts` 提供 `NOTIFICATION_ITEMS` + `normalizeNotificationConfig`），不拆两份清单。
+- 常量分层：跨进程应用常量统一放 `src/shared/constants/app.ts`（应用标识、更新间隔、配置枚举/范围）；渲染层 UI 尺寸与图标常量统一放 `src/renderer/src/constants/`；领域常量与 `normalizeXxx` 保持在领域模块，不搬进全局清单。
 
 ## 4. Git 规范
 
@@ -466,7 +467,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 227 个测试文件 / 1644 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 228 个测试文件 / 1647 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
@@ -487,7 +488,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ### 17.1 发布清单
 
-- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants.ts`），不得随版本变化
+- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/shared/constants/app.ts`），不得随版本变化
 - 必须全绿：`npm run test`、`npm run lint:check`、`npm run format:check`、`npm run test:e2e`（真实业务流：HTTP 请求、HTTP 工作区、计划任务、暂存架、文件管理器）
 - 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `resources/jdbc` 为最新
 - 发布说明必须覆盖：新功能、修复、安全/权限变化、配置或数据迁移、回滚须知；涉及配置键、SQLite schema、存储布局的改动必须单独列出

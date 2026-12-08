@@ -152,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import type { PluginInstallDialogProps, PluginInstallDialogEmits } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { extensionsInstallSource, pluginsInstallSource } from '@/ipc'
@@ -164,15 +165,13 @@ import AppInput from '@/components/base/AppInput/AppInput.vue'
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 const MIRROR_REGISTRY = 'https://registry.npmmirror.com'
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
-
 const props = withDefaults(defineProps<PluginInstallDialogProps>(), {
   visible: false,
   kind: 'skill',
   size: 'md'
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const emit = defineEmits<PluginInstallDialogEmits>()
 

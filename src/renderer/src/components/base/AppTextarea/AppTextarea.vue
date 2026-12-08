@@ -16,13 +16,12 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { AppTextareaProps, AppTextareaEmits } from './types'
 import { computed, ref } from 'vue'
 
 defineOptions({ inheritAttrs: false })
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<AppTextareaProps>(), {
   modelModifiers: () => ({}),
@@ -35,7 +34,7 @@ const props = withDefaults(defineProps<AppTextareaProps>(), {
 
 const emit = defineEmits<AppTextareaEmits>()
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 const displayValue = computed(() => props.modelValue ?? props.value ?? '')
 const textareaRef = ref(null)
 const composing = ref(false)

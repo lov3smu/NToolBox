@@ -3,7 +3,7 @@ import fs from 'fs'
 import { t } from '../i18n'
 import { log } from '../../utils'
 import { getConfig } from '../config'
-import { VALID_OPERATE_TYPES } from '../../constants'
+import { VALID_OPERATE_TYPES } from '../../../shared/constants/app'
 import {
   escapeSql,
   isValidIdentifier,

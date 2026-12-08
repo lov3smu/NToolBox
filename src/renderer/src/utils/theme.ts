@@ -1,3 +1,12 @@
+import {
+  BACKGROUND_BLUR_RANGE,
+  BACKGROUND_OPACITY_RANGE,
+  VALID_BACKGROUND_SIZES,
+  VALID_CONTENT_WIDTHS,
+  VALID_FONT_FAMILIES,
+  VALID_THEME_STYLES
+} from '@shared/constants/app'
+
 const STORAGE_KEY = 'ntb_theme'
 const STYLE_STORAGE_KEY = 'ntb_theme_style'
 const FONT_SIZE_STORAGE_KEY = 'ntb_font_size'
@@ -7,12 +16,12 @@ const BACKGROUND_SIZE_STORAGE_KEY = 'ntb_background_size'
 const BACKGROUND_OPACITY_STORAGE_KEY = 'ntb_background_opacity'
 const BACKGROUND_BLUR_STORAGE_KEY = 'ntb_background_blur'
 const VALID_PREFERENCES = ['system', 'light', 'dark']
-export const THEME_STYLES = ['sapphire', 'forest', 'mint', 'bee', 'parchment']
-export const FONT_FAMILIES = ['sans', 'serif']
-export const CONTENT_WIDTHS = ['standard', 'wide']
-export const BACKGROUND_SIZES = ['cover', 'contain', 'stretch', 'center', 'tile']
-export const BACKGROUND_OPACITY_LIMIT = [0, 100] as const
-export const BACKGROUND_BLUR_LIMIT = [0, 20] as const
+export const THEME_STYLES = VALID_THEME_STYLES
+export const FONT_FAMILIES = VALID_FONT_FAMILIES
+export const CONTENT_WIDTHS = VALID_CONTENT_WIDTHS
+export const BACKGROUND_SIZES = VALID_BACKGROUND_SIZES
+export const BACKGROUND_OPACITY_LIMIT = BACKGROUND_OPACITY_RANGE
+export const BACKGROUND_BLUR_LIMIT = BACKGROUND_BLUR_RANGE
 export const FONT_SIZE_SCALES = {
   small: 0.9,
   medium: 1,

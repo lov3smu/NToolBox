@@ -1,7 +1,7 @@
 import { app, nativeTheme, powerMonitor } from 'electron'
 import { log, initLogger, getIconPath } from './utils'
 import { prepareStorageLayout } from './utils/storageLayout'
-import { APP_ID } from './constants'
+import { APP_ID } from '../shared/constants/app'
 import { loadConfig } from './services/config'
 import { initManagedProfile } from './services/managedProfile'
 import { startAutoUpdateCheck, checkForUpdates } from './services/updater'

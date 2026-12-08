@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { OverflowMenuProps, OverflowMenuEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
@@ -37,7 +38,6 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 import AppIcon from '../AppIcon/AppIcon.vue'
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const SIZE_METRICS = {
   xl: { width: 220, height: 40 },
   lg: { width: 200, height: 37 },
@@ -67,7 +67,7 @@ const panelRef = ref(null)
 const open = ref(false)
 const position = ref({ left: 0, top: 0 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 const metrics = computed(() => SIZE_METRICS[sizeClass.value])
 
 function toggle() {

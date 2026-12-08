@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { COMPONENT_ICON_SIZES, normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { AppInputProps, AppInputEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
@@ -78,9 +79,7 @@ import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 
 defineOptions({ inheritAttrs: false })
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const ALIGNS = ['left', 'center', 'right']
-const AFFIX_ICON_SIZES = { xl: 20, lg: 20, md: 16, sm: 16, xs: 14 }
 
 const props = withDefaults(defineProps<AppInputProps>(), {
   modelModifiers: () => ({}),
@@ -98,10 +97,10 @@ const props = withDefaults(defineProps<AppInputProps>(), {
 const emit = defineEmits<AppInputEmits>()
 
 const slots = useSlots()
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 const displayValue = computed(() => props.modelValue ?? props.value ?? '')
 const alignClass = computed(() => (ALIGNS.includes(props.align) && props.align !== 'left' ? `is-${props.align}` : ''))
-const affixIconSize = computed(() => AFFIX_ICON_SIZES[sizeClass.value])
+const affixIconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
 const showPrefix = computed(() => Boolean(props.prefixIcon) || Boolean(slots.prefix))
 const showSuffix = computed(() => Boolean(props.suffixIcon) || props.clearable || Boolean(slots.suffix))
 const hasAffix = computed(() => showPrefix.value || showSuffix.value)

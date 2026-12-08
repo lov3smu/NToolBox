@@ -24,13 +24,14 @@ npm run build:mac    # Build macOS (x64)
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (227 files, 1644 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (228 files, 1647 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout. SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` (write queues, paging, insert/upsert & retention SQL, app_state helpers) and take table columns/relations from `tableCatalog.ts`; do not reintroduce per-repository copies.
 
 ## Architecture
 
 ```
 src/
 ├── shared/                    # Contracts shared by main / preload / renderer
+│   ├── constants/app.ts       # App identity, update interval, config enums/ranges
 │   ├── ipc.ts                 # IPC channels + method definitions (source of truth)
 │   ├── i18n.ts                # Locale values/default, normalizeLocale, interpolate
 │   ├── locales/en-US/         # English catalog files keyed by Chinese source text
@@ -49,7 +50,6 @@ src/
 │   └── mcp.ts                 # MCP server config normalizer
 ├── main/                      # Electron main process (ESM / TypeScript; skills/**/handler.ts builds to handler.js)
 │   ├── index.ts               # Entry point
-│   ├── constants/             # APP_ID, intervals, valid values
 │   ├── ipc/                   # IPC registration (index.ts + handlers/*.ts per domain)
 │   ├── services/
 │   │   ├── ai/                # index (factory), registry, thinking, catalogs, fallback, retry, tokens, providers/*
@@ -110,7 +110,7 @@ All code must work on Windows, Linux, and macOS. Platform-specific behavior need
 - **Shell commands**: branch on `process.platform`; see `src/main/utils/elevate/command.ts` for the POSIX counterpart.
 - **Path guards**: every renderer-supplied path must pass `isPathWithinBase` (`src/main/utils/sanitize.ts`) before filesystem access.
 - **Platform-limited APIs**: `app.setLoginItemSettings` only works on Windows/macOS; guard it and document the Linux fallback.
-- **App identity**: top-level `package.json` `name` is `NToolBox` (do not reintroduce `productName`). Keep builder `appId` in sync with `APP_ID` in `src/main/constants.ts`.
+- **App identity**: top-level `package.json` `name` is `NToolBox` (do not reintroduce `productName`). Keep builder `appId` in sync with `APP_ID` in `src/shared/constants/app.ts`.
 - **Icons**: resolve through `getAssetsDir()`, `getIconPath()`, `getWindowIcon()`; packaged assets in `process.resourcesPath/assets`. Windows `.ico`, macOS/Linux `.png`; Linux window icons resized to 128×128; tray icons 18px (macOS) / 22px (Linux).
 
 ## Settings & UI System

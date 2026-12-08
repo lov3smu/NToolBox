@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { COMPONENT_ICON_SIZES_COMPACT, normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { AppSelectProps, AppSelectEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, useCssModule, watch } from 'vue'
@@ -111,8 +112,6 @@ import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
-const ICON_SIZES = { xl: 18, lg: 16, md: 14, sm: 14, xs: 12 }
 const TONE_COLORS = {
   danger: 'var(--error-color)',
   warning: 'var(--warning-color)',
@@ -145,8 +144,8 @@ const panelStyle = ref({})
 const filterText = ref('')
 let anchorRect = null
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
-const iconSize = computed(() => ICON_SIZES[sizeClass.value])
+const sizeClass = computed(() => normalizeComponentSize(props.size))
+const iconSize = computed(() => COMPONENT_ICON_SIZES_COMPACT[sizeClass.value])
 const searchSize = computed(() => (sizeClass.value === 'xs' ? 'xs' : 'sm'))
 const normalizedOptions = computed(() =>
   props.options.map((option) =>

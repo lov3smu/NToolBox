@@ -19,11 +19,10 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { TabBarProps, TabBarEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch } from 'vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<TabBarProps>(), {
   size: 'md',
@@ -32,7 +31,7 @@ const props = withDefaults(defineProps<TabBarProps>(), {
 
 const emit = defineEmits<TabBarEmits>()
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const css = useCssModule()
 const barRef = ref(null)

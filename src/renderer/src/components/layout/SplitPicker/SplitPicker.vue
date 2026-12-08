@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { SplitPickerEmits, SplitPickerProps } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
@@ -55,13 +56,12 @@ import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<SplitPickerProps>(), {
   size: 'md'
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const GROUP_ORDER = ['primary', 'file', 'dev', 'content', 'system']
 const GROUP_LABELS = MENU_GROUP_LABELS

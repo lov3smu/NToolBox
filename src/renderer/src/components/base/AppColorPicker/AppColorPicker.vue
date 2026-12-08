@@ -69,6 +69,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { AppColorPickerProps, AppColorPickerEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
@@ -79,7 +80,6 @@ import AppInput from '@/components/base/AppInput/AppInput.vue'
 
 defineOptions({ inheritAttrs: false })
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 // 颜色选择器的预设色板必须使用真实色值，不属于主题 token
 const PRESET_COLORS = [
   '#596bd4',
@@ -131,7 +131,7 @@ const sat = ref(1)
 const val = ref(1)
 let stopDrag = null
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 const fullMode = computed(() => props.mode === 'full')
 const currentColor = computed(() => normalizeHex(props.modelValue) || DEFAULT_COLOR)
 const hexValid = computed(() => Boolean(normalizeHex(hexValue.value)))
