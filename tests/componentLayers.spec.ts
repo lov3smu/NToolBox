@@ -99,6 +99,23 @@ describe('component layers', () => {
     expect(offenders).toEqual([])
   })
 
+  it('requires a colocated spec for every component', () => {
+    const missing = []
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (full.endsWith('.vue')) {
+          const dirName = path.dirname(full)
+          const files = fs.readdirSync(dirName)
+          if (!files.some((file) => file.endsWith('.spec.ts'))) missing.push(path.relative(root, full))
+        }
+      }
+    }
+    for (const layer of LAYERS) walk(path.join(componentsRoot, layer))
+    expect(missing).toEqual([])
+  })
+
   it('uses typed props and emits, not runtime declarations', () => {
     const offenders = []
     const walk = (dir) => {
