@@ -434,18 +434,18 @@
                   </svg>
                   <span class="composer-workspace-name">{{ workspaceLabel(currentSession.workspace) }}</span>
                   <span class="composer-workspace-tag">{{ t('已绑定') }}</span>
-                  <button
-                    v-if="workspaceInfo?.isGit"
-                    type="button"
-                    class="composer-workspace-branch"
-                    :title="t('切换 Git 分支')"
-                    @click.stop="openBranchDialog"
-                  >
-                    <AppIcon name="branch" :size="12" />
-                    <span>{{ workspaceInfo.branch || 'detached' }}</span>
-                  </button>
                 </span>
               </WorkspaceHoverCard>
+              <button
+                v-if="workspaceInfo?.isGit"
+                type="button"
+                class="composer-workspace-bound composer-workspace-branch"
+                :title="t('切换 Git 分支')"
+                @click.stop="openBranchDialog"
+              >
+                <AppIcon name="branch" :size="14" />
+                <span>{{ workspaceInfo.branch || 'detached' }}</span>
+              </button>
             </div>
             <div v-if="loading" class="run-clock" :class="{ 'is-near': runNearLimit }">
               <AppIcon name="clock" :size="13" />
