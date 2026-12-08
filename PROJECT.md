@@ -469,7 +469,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 241 个测试文件 / 1697 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 241 个测试文件 / 1698 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条

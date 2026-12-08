@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { toIpcPayload } from '@shared/ipcPayload'
 import { watch } from 'vue'
 import { rankSchemaTables } from './schemaContext'
 import { formatSql } from './sqlFormat'
@@ -503,7 +504,7 @@ export function createAdvanced(state, api, options: any = {}) {
     if (!item) return
     item.folder = String(folder || '').trim()
     rememberSnippetFolder(item.folder)
-    void dbSnippetSave(item).catch(() => {})
+    void dbSnippetSave(toIpcPayload(item)).catch(() => {})
   }
 
   async function createSnippetFolder() {

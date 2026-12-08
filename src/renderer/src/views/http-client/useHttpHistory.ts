@@ -1,6 +1,7 @@
 import { onUnmounted, ref } from 'vue'
 import { platform, httpHistorySave } from '@/ipc'
 import { HISTORY_KEY, HISTORY_LIMIT } from './httpClientUtils'
+import { toIpcPayload } from '@shared/ipcPayload'
 
 // 历史记录：发送后去重保留，桌面端落库，浏览器端回退到 localStorage。
 export function useHttpHistory() {
@@ -28,7 +29,7 @@ export function useHttpHistory() {
     clearTimeout(historySaveTimer)
     historySaveTimer = setTimeout(async () => {
       historySaveTimer = null
-      const ok = await httpHistorySave(history.value)
+      const ok = await httpHistorySave(toIpcPayload(history.value))
       historyPersistFailed.value = !ok
     }, 200)
   }
@@ -58,7 +59,7 @@ export function useHttpHistory() {
 
   onUnmounted(() => {
     clearTimeout(historySaveTimer)
-    if (isDesktop && historyReady) void httpHistorySave(history.value)
+    if (isDesktop && historyReady) void httpHistorySave(toIpcPayload(history.value))
   })
 
   return {

@@ -23,9 +23,9 @@ import {
   hasHttpState,
   loadLegacyClientState,
   loadLegacyHistory,
-  removeLegacyKeys,
-  toIpcPayload
+  removeLegacyKeys
 } from './httpClientUtils'
+import { toIpcPayload } from '@shared/ipcPayload'
 
 // 工作区：集合、环境、导入导出，以及桌面端数据库/浏览器 localStorage 的持久化。
 export function useHttpWorkspace({ history, markHistoryReady }) {

@@ -78,8 +78,3 @@ export function downloadJson(payload, fileName) {
   document.body.removeChild(anchor)
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
 }
-
-// Vue 的深层响应式对象是 Proxy，不能直接跨 IPC 结构化克隆。
-export function toIpcPayload(value) {
-  return JSON.parse(JSON.stringify(value))
-}

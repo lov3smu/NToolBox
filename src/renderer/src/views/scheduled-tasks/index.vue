@@ -230,6 +230,7 @@ import {
 } from '@/components'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
+import { toIpcPayload } from '@shared/ipcPayload'
 import { selectDirectory, scheduledTasksDelete, scheduledTasksList, scheduledTasksRun, scheduledTasksSave } from '@/ipc'
 import { HTTP_METHODS } from '@shared/httpClient'
 import { createRecipeStep } from '@shared/recipes'
@@ -338,7 +339,7 @@ async function loadTasks() {
 async function saveTask() {
   if (saving.value) return
   saving.value = true
-  const result = await scheduledTasksSave({ ...form.value })
+  const result = await scheduledTasksSave(toIpcPayload({ ...form.value }))
   saving.value = false
   if (!result?.success) {
     showWarning(result?.error || t('保存任务失败'))
