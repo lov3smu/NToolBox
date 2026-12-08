@@ -83,7 +83,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { DATABASE_ENGINES, ENGINE_INFO } from '@shared/databaseEngines'
@@ -146,7 +146,7 @@ function confirm() {
 onMounted(() => nextTick(() => searchRef.value?.focus()))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .dialog-conn-picker {
   width: 860px;
   height: min(720px, calc(100vh - 64px));

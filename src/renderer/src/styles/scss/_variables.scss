@@ -1,0 +1,56 @@
+// ============================================================
+// NToolBox · 工具层 / Variables
+// 只放 SCSS 编译期常量；颜色、字号、圆角等运行时主题值仍走 CSS 变量
+// ============================================================
+
+// ---------- 断点 ----------
+$bp-sm: 720px;
+$bp-md: 900px;
+$bp-lg: 1120px;
+$bp-xl: 1440px;
+
+// ---------- 布局 ----------
+$titlebar-height: 40px;
+$sidebar-width: 232px;
+$sidebar-width-collapsed: 84px;
+$content-max-width: 1120px;
+$content-max-width-wide: 1440px;
+$toolbar-height: 44px;
+
+// ---------- 层级（与 PROJECT.md §7.13 对齐） ----------
+$z-titlebar: 20;
+$z-page: 1000;
+$z-popover: 1200;
+$z-context-menu: 2000;
+$z-context-submenu: 2001;
+$z-modal: 9999;
+$z-toast: 10000;
+
+// ---------- 间距 ----------
+$space-1: 2px;
+$space-2: 4px;
+$space-3: 6px;
+$space-4: 8px;
+$space-5: 10px;
+$space-6: 12px;
+$space-7: 16px;
+$space-8: 20px;
+$space-9: 24px;
+$space-10: 32px;
+
+// ---------- 常用 CSS 变量别名（便于 mixin 默认值） ----------
+$font-mono: var(--font-mono);
+$radius-sm: var(--radius-sm);
+$radius-md: var(--radius-md);
+$radius-lg: var(--radius-lg);
+$radius-pill: var(--radius-pill);
+$control-height: var(--control-height);
+$motion-fast: var(--motion-fast);
+$motion-base: var(--motion-base);
+$motion-slow: var(--motion-slow);
+$motion-ease: var(--motion-ease);
+$border-color: var(--border-color);
+$surface: var(--surface);
+$text-secondary: var(--text-secondary);
+$text-tertiary: var(--text-tertiary);
+$accent-color: var(--accent-color);

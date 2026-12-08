@@ -1,0 +1,76 @@
+<template>
+  <button
+    type="button"
+    :class="[
+      $style.copyButton,
+      $style[styleKey('is', sizeClass)],
+      $style[styleKey('is', variantClass)],
+      { [$style.isCopied]: state === 'copied', [$style.isFailed]: state === 'failed' }
+    ]"
+    :title="resolvedTitle"
+    :aria-label="resolvedTitle"
+    :disabled="disabled || !text"
+    @click="handleCopy"
+  >
+    <AppIcon :name="state === 'copied' ? 'check' : icon" :size="iconSize" />
+    <span v-if="label" class="copy-button-label">{{ label }}</span>
+  </button>
+</template>
+
+<script setup lang="ts">
+import { COMPONENT_ICON_SIZES, normalizeComponentSize } from '@/constants/ui'
+import { styleKey } from '@/utils/css'
+import type { CopyButtonProps, CopyButtonEmits } from './types'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { t } from '@/i18n'
+import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
+import { copyToClipboard } from '@/utils/clipboard'
+
+const VARIANTS = ['icon', 'primary', 'secondary', 'ghost']
+
+const props = withDefaults(defineProps<CopyButtonProps>(), {
+  text: '',
+  label: '',
+  title: '',
+  icon: 'copy',
+  variant: 'icon',
+  size: 'md',
+  disabled: false
+})
+
+const emit = defineEmits<CopyButtonEmits>()
+
+const state = ref('')
+const sizeClass = computed(() => normalizeComponentSize(props.size))
+const variantClass = computed(() => (VARIANTS.includes(props.variant) ? props.variant : 'icon'))
+const iconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
+const resolvedTitle = computed(() => props.title || t('复制'))
+
+let stateTimer = null
+
+function flash(next) {
+  state.value = next
+  if (stateTimer) clearTimeout(stateTimer)
+  stateTimer = setTimeout(() => {
+    state.value = ''
+    stateTimer = null
+  }, 1500)
+}
+
+async function handleCopy() {
+  if (props.disabled || !props.text) return
+  const ok = await copyToClipboard(props.text)
+  flash(ok ? 'copied' : 'failed')
+  if (ok) {
+    emit('copied')
+  } else {
+    emit('failed')
+  }
+}
+
+onBeforeUnmount(() => {
+  if (stateTimer) clearTimeout(stateTimer)
+})
+</script>
+
+<style module lang="scss" src="./style.module.scss"></style>

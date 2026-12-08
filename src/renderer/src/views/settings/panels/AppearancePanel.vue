@@ -189,7 +189,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, inject } from 'vue'
 import { t } from '@/i18n'
 import { AppButton, AppRangeSlider, AppSelect } from '@/components'
@@ -227,7 +227,7 @@ const {
   themeStyleOptions,
   updateBackgroundBlur,
   updateBackgroundOpacity
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 
 const blurProgress = computed(() => {
   const [, max] = backgroundBlurRange

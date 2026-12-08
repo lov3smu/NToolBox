@@ -1,0 +1,206 @@
+.splitPicker {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.splitTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height);
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.splitTrigger:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.splitTrigger:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 1px;
+}
+
+.splitTrigger.isActive {
+  border-color: var(--accent-color);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-color);
+}
+
+.splitTrigger svg {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.splitPicker.isXl .splitTrigger {
+  height: var(--control-height-xl);
+  padding: 0 14px;
+  font-size: var(--font-size-base);
+}
+
+.splitPicker.isXl .splitTrigger svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.splitPicker.isLg .splitTrigger {
+  height: var(--control-height-lg);
+  padding: 0 12px;
+  font-size: var(--font-size-base);
+}
+
+.splitPicker.isLg .splitTrigger svg {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.splitPicker.isSm .splitTrigger {
+  height: var(--control-height-sm);
+  padding: 0 9px;
+}
+
+.splitPicker.isXs .splitTrigger {
+  height: var(--control-height-xs);
+  padding: 0 8px;
+  font-size: var(--font-size-xs);
+}
+
+.splitPicker.isXs .splitTrigger svg {
+  width: var(--icon-size-2xs);
+  height: var(--icon-size-2xs);
+}
+
+.splitPicker.isXs .splitMenuItem {
+  padding: 4px 6px;
+  font-size: var(--font-size-xs);
+}
+
+.splitMenu {
+  position: fixed;
+  z-index: 1200;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.splitMenuTitle {
+  padding: 8px 12px 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.4px;
+}
+
+.splitMenuList {
+  flex: 1;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+
+.splitMenuGroup {
+  padding: 6px 6px 2px;
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
+.splitMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.splitMenuItem:hover {
+  background: var(--surface-hover);
+}
+
+.splitMenuItem.isCurrent {
+  color: var(--accent-color);
+}
+
+.splitMenuIcon {
+  display: inline-flex;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.splitMenuItem.isCurrent .splitMenuIcon {
+  color: var(--accent-color);
+}
+
+.splitMenuIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.splitMenuLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.splitMenuCheck {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  flex-shrink: 0;
+}
+
+.splitMenuClose {
+  padding: 8px 12px;
+  border: none;
+  border-top: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.splitMenuClose:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+:global(.split-menu-pop-enter-active),
+:global(.split-menu-pop-leave-active) {
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+:global(.split-menu-pop-enter-from),
+:global(.split-menu-pop-leave-to) {
+  opacity: 0;
+  transform: translateY(-4px);
+}

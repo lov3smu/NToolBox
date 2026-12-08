@@ -1,0 +1,123 @@
+.appInput {
+  --app-input-pad-x: 10px;
+  --app-input-affix-size: 16px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.appInput > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.appInput.isXl {
+  --app-input-pad-x: 12px;
+  --app-input-affix-size: 20px;
+}
+
+.appInput.isLg {
+  --app-input-pad-x: 11px;
+  --app-input-affix-size: 20px;
+}
+
+.appInput.isSm {
+  --app-input-pad-x: 8px;
+  --app-input-affix-size: 16px;
+}
+
+.appInput.isXs {
+  --app-input-pad-x: 7px;
+  --app-input-affix-size: 14px;
+}
+
+.appInput.hasPrefix > input {
+  padding-left: calc(var(--app-input-pad-x) + var(--app-input-prefix-size, var(--app-input-affix-size)) + 4px);
+}
+
+.appInput.hasSuffix > input {
+  padding-right: calc(var(--app-input-pad-x) + var(--app-input-suffix-size, var(--app-input-affix-size)) + 4px);
+}
+
+.appInputAffix {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  color: var(--text-tertiary);
+}
+
+.appInputAffix.isPrefix {
+  left: var(--app-input-pad-x);
+  pointer-events: none;
+}
+
+.appInputAffix.isSuffix {
+  right: var(--app-input-pad-x);
+}
+
+.appInputClear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.appInputClear:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.appInputClear:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.35);
+}
+
+:global(.input-field).isXl {
+  height: var(--control-height-xl);
+  padding: 0 12px;
+  font-size: var(--font-size-base);
+}
+
+:global(.input-field).isLg {
+  height: var(--control-height-lg);
+  padding: 0 11px;
+  font-size: var(--font-size-base);
+}
+
+:global(.input-field).isSm {
+  height: var(--control-height-sm);
+  padding: 0 8px;
+  font-size: var(--font-size-sm);
+}
+
+:global(.input-field).isXs {
+  height: var(--control-height-xs);
+  padding: 0 7px;
+  font-size: var(--font-size-xs);
+}
+
+:global(.input-field).isMono {
+  font-family: var(--font-mono);
+}
+
+:global(.input-field).isCenter {
+  text-align: center;
+}
+
+:global(.input-field).isRight {
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appInputClear {
+    transition: none;
+  }
+}

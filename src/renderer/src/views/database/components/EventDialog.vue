@@ -69,7 +69,7 @@
 
             <label v-if="eventDialog.scheduleType === 'ONCE'" class="event-field">
               <span>{{ t('执行时间') }}</span>
-              <AppInput v-model="eventDialog.starts" type="datetime-local" />
+              <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
             </label>
             <template v-else>
               <label class="event-field">
@@ -81,11 +81,11 @@
               </label>
               <label class="event-field">
                 <span>{{ t('开始时间') }}</span>
-                <AppInput v-model="eventDialog.starts" type="datetime-local" />
+                <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
               </label>
               <label class="event-field">
                 <span>{{ t('结束时间') }}</span>
-                <AppInput v-model="eventDialog.ends" type="datetime-local" />
+                <AppDateTimePicker v-model="eventDialog.ends" mode="datetime" />
               </label>
             </template>
 
@@ -129,13 +129,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/business/SqlHighlight.vue'
+import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppTextarea } from '@/components'
-const databaseStore = inject('database')
+import { AppIcon, AppButton, AppDateTimePicker, AppInput, AppSelect, AppTextarea } from '@/components'
+const databaseStore: any = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore
 
 const tabs = [

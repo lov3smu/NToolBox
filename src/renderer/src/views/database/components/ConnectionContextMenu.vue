@@ -271,14 +271,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject, nextTick, ref, watch } from 'vue'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 
 import { AppIcon } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const menuRef = ref(null)
 
 const {

@@ -377,7 +377,7 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
 import { AppSwitch, AppSelect } from '@/components'
@@ -433,5 +433,5 @@ const {
   databaseTransferBatchSize,
   databaseTransferBatchSizeOptions,
   sqlAuditRules
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 </script>

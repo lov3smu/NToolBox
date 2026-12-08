@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon.png" width="120" height="120" alt="NToolBox Logo">
+  <img src="resources/icon.png" width="120" height="120" alt="NToolBox Logo">
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 
 ## ✨ 简介
 
-NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
+NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
 
 - **一个窗口** — 数据库、AI、编码、正则、Markdown、图床、剪贴板等日常工具不再开一堆网页
 - **AI 贯穿全局** — 独立的 Agent 助手，同时可对 Markdown / SQL 选中内容就地润色与转换
@@ -126,6 +126,8 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：32 个�
 - **声明式贡献点** — `plugin.json` 可声明命令（跳转工具 / 打开设置 / 发送内容）与模板，安装后进入命令面板与模板中心，不执行任意脚本
 - **沙箱动作** — 声明由应用内置能力执行的动作（文本与编码转换、HTTP 请求、插件本地存储），按动作派生最小权限，首次运行逐项确认，主机访问受白名单限制
 - **技能** — 内置技能离线可用，可安装 ClawHub 开源技能，支持单技能覆盖与禁用
+- **Office 文档** — 内置 `word` / `ppt` / `excel` 技能，AI 可按结构化内容生成 DOCX、PPTX、XLSX 到当前工作区
+- **Git worktree** — 内置 `git-worktree` 技能可列出/创建/移除隔离工作树；绑定 linked worktree 时工作区面板显示 worktree 标记
 - **连接器** — 接入官方 MCP registry，为 AI 助手提供外部工具
 - **MCP Server** — 应用自身也可作为 MCP 服务器（仅监听 127.0.0.1 + Bearer 令牌），向外部 AI 客户端提供工具箱、时间戳、Cron、密码生成、网页搜索 / 抓取、知识库检索与只读数据库查询等 9 个工具
 
@@ -253,7 +255,7 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（187 个文件 / 1587 个用例）
+npm run test          # 运行全部测试（241 个文件 / 1695 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
@@ -266,6 +268,12 @@ npm run build:mac     # 构建 macOS (x64)
 npm run build:jdbc    # 重新编译 JDBC 桥接（目标 Java 8）
 ```
 
+### 常量管理
+
+- 跨进程应用常量（应用标识、更新间隔、配置枚举/范围）统一放在 `src/shared/constants/app.ts`。
+- 渲染层 UI 尺寸、图标尺寸与 `normalizeComponentSize` 统一放在 `src/renderer/src/constants/`。
+- 领域常量与对应 `normalizeXxx` 保持在领域模块内，不建立巨型常量 barrel。
+
 ### 项目结构
 
 ```
@@ -274,37 +282,44 @@ NToolBox/
 ├── scripts/                # e2e 冒烟与 JDBC 桥接构建脚本
 ├── src/
 │   ├── shared/             # 主进程与渲染进程共享契约
-│   │   ├── ipc.js          # IPC 通道与方法定义
-│   │   ├── navTools.js     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
-│   │   ├── databaseEngines.js  # 数据库引擎与能力矩阵
-│   │   ├── aiBehavior.js   # 人设、温度、场景模型、审批策略
-│   │   ├── network.js      # 代理模式与镜像源
-│   │   ├── imageHosts.js   # 图床服务商与链接格式
-│   │   ├── mcpServer.js    # 对外 MCP 服务的工具目录与默认配置
+│   │   ├── constants/app.ts    # 应用标识、更新间隔、配置枚举/范围
+│   │   ├── ipc.ts          # IPC 通道与方法定义
+│   │   ├── navTools.ts     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
+│   │   ├── databaseEngines.ts  # 数据库引擎与能力矩阵
+│   │   ├── aiBehavior.ts   # 人设、温度、场景模型、审批策略
+│   │   ├── network.ts      # 代理模式与镜像源
+│   │   ├── imageHosts.ts   # 图床服务商与链接格式
+│   │   ├── mcpServer.ts    # 对外 MCP 服务的工具目录与默认配置
 │   │   └── …               # i18n、pluginBundle、notifications 等
-│   ├── main/               # Electron 主进程（ESM）
+│   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler.ts 构建为 handler.js）
 │   │   ├── ipc/            # IPC 注册（handlers/ 按域拆分）
 │   │   ├── services/
 │   │   │   ├── ai/         # Provider 注册、能力、重试、降级、用量
 │   │   │   ├── agent/      # Agent 循环、上下文压缩、记忆、工作区、工具策略 / 预览 / 结果、轨迹、快照
 │   │   │   ├── database/   # 多引擎驱动与方言、连接 / 查询 / 传输 / 会话、SSH 隧道、审计、备份调度、JDBC 桥接
 │   │   │   ├── extensions/ # 技能、插件安装、ClawHub、MCP 注册与连接
-│   │   │   ├── mcpServer.js / cliServer.js  # 对外 MCP 服务与 CLI 本机接口
-│   │   │   ├── config.js   # 配置读写、归一化与迁移
-│   │   │   ├── network.js  # 代理应用、netFetch / createRequest
-│   │   │   └── …           # imageHost、templates、clipboard、updater 等
-│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.js）
+│   │   │   ├── config/     # 配置读写、归一化、校验、迁移、导入导出
+│   │   │   ├── network/    # 代理应用、netFetch / createRequest、HTTP 客户端
+│   │   │   ├── clipboard/  # 剪贴板采集、历史与路径
+│   │   │   ├── sync/       # 跨设备同步与快照加密
+│   │   │   ├── servers/    # 对外 MCP 服务与 CLI 本机接口
+│   │   │   ├── activity/   # 活动事件
+│   │   │   ├── automation/ # 自动化引擎与计划任务
+│   │   │   └── …           # imageHost、templates、updater 等
+│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.ts，构建为 handler.js）
 │   │   ├── utils/          # 路径、存储布局、图标、日志、加解密
 │   │   ├── windows/        # 窗口管理
 │   │   └── ui/             # 菜单、托盘
-│   ├── preload/            # 预加载脚本（由 shared/ipc.js 生成桥接）
+│   ├── preload/            # 预加载脚本（由 shared/ipc.ts 生成桥接）
 │   └── renderer/src/
-│       ├── views/          # 页面组件（database/、settings/ 子目录拆分）
+│       ├── views/          # 页面组件（<domain>/index.vue；database/、settings/ 等域内拆分）
+│       ├── constants/      # UI 尺寸/图标常量与 normalizeComponentSize
 │       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
-│       └── …               # api、styles、utils、router、i18n
-├── tests/                  # vitest 测试（187 文件 / 1587 用例）
-├── assets/jdbc/            # JDBC 桥接产物与 Java 源码
+│       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
+│       └── …               # api、utils、router、i18n
+├── tests/                  # vitest 测试（241 文件 / 1695 用例）
+├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 架构速览与实现要点
 ├── PROJECT.md              # 开发规范（权威来源）
 └── …
@@ -323,6 +338,8 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | 跨平台桌面应用框架        |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | 渐进式框架与路由          |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | 构建方案与构建工具        |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（全层已迁移）     |
+| [Sass](https://sass-lang.com/) / CSS Modules                                                                        | 四层样式体系              |
 | [electron-builder](https://www.electron.build/)                                                                     | 应用打包                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL 客户端              |

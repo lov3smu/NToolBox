@@ -96,7 +96,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import {
   MYSQL_COLUMN_TYPES,
@@ -112,7 +112,7 @@ import {
 import { inject, ref, watch } from 'vue'
 
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeCreateTableDialog, createTableDialog, submitCreateTable } = databaseStore
 
 const charsets = TABLE_CHARSETS

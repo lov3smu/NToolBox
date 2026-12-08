@@ -206,7 +206,7 @@
   </aside>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { WORKSPACE_ICONS } from '@/utils/workspaceIcons'
@@ -215,11 +215,11 @@ import WorkspaceHoverCard from './components/WorkspaceHoverCard.vue'
 import { AppIcon, AppInput, EmptyState } from '@/components'
 const props = defineProps({
   width: { type: Number, default: 260 },
-  workspaceGroups: { type: Array, default: () => [] },
-  collapsedGroups: { type: Object, default: () => ({}) },
+  workspaceGroups: { type: Array as any, default: () => [] },
+  collapsedGroups: { type: Object as any, default: () => ({}) },
   currentSessionId: { type: String, default: '' },
-  sessionMenu: { type: Object, default: null },
-  workspaceMenu: { type: Object, default: null },
+  sessionMenu: { type: Object as any, default: null },
+  workspaceMenu: { type: Object as any, default: null },
   editingSessionId: { type: String, default: '' },
   editingTitle: { type: String, default: '' },
   search: { type: String, default: '' },
@@ -227,7 +227,7 @@ const props = defineProps({
   workspaceOpen: { type: Boolean, default: true },
   railMoreOpen: { type: Boolean, default: false },
   showArchived: { type: Boolean, default: false },
-  formatTime: { type: Function, required: true }
+  formatTime: { type: Function as any, required: true }
 })
 
 const emit = defineEmits([

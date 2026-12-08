@@ -277,6 +277,7 @@
   transform: translateY(-50%);
   display: flex;
   align-items: center;
+  gap: 6px;
   max-width: 42%;
 }
 
@@ -319,6 +320,22 @@
 }
 
 .composer-workspace-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.composer-workspace-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 140px;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.composer-workspace-branch span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

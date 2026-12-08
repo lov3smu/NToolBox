@@ -53,14 +53,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { openExternal } from '@/api'
+import { openExternal } from '@/ipc'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
 
 const props = defineProps({
-  metadata: { type: Object, default: null }
+  metadata: { type: Object as any, default: null }
 })
 
 const MAX_ROWS = 8

@@ -1,0 +1,273 @@
+.appSelect {
+  --select-height: var(--control-height);
+  --select-font: var(--font-size-sm);
+  --select-pad-left: 10px;
+  --select-pad-right: 30px;
+  --select-chevron: var(--icon-size-2xs);
+  --select-option-pad-y: 7px;
+  --select-option-pad-x: 8px;
+  --select-option-font: var(--font-size-sm);
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.appSelect.isBlock {
+  display: flex;
+  width: 100%;
+}
+
+.appSelect.isXl {
+  --select-height: var(--control-height-xl);
+  --select-font: var(--font-size-base);
+  --select-pad-left: 12px;
+  --select-pad-right: 34px;
+  --select-chevron: var(--icon-size-sm);
+  --select-option-pad-y: 9px;
+  --select-option-pad-x: 10px;
+  --select-option-font: var(--font-size-base);
+}
+
+.appSelect.isLg {
+  --select-height: var(--control-height-lg);
+  --select-font: var(--font-size-base);
+  --select-pad-left: 12px;
+  --select-pad-right: 32px;
+  --select-chevron: var(--icon-size-xs);
+  --select-option-pad-y: 8px;
+  --select-option-pad-x: 9px;
+  --select-option-font: var(--font-size-base);
+}
+
+.appSelect.isSm {
+  --select-height: var(--control-height-sm);
+  --select-pad-right: 26px;
+  --select-option-pad-y: 6px;
+}
+
+.appSelect.isXs {
+  --select-height: var(--control-height-xs);
+  --select-font: var(--font-size-xs);
+  --select-pad-left: 8px;
+  --select-pad-right: 22px;
+  --select-option-pad-y: 5px;
+  --select-option-pad-x: 6px;
+  --select-option-font: var(--font-size-xs);
+}
+
+.appSelectTrigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--select-height);
+  padding: 0 var(--select-pad-right) 0 var(--select-pad-left);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: var(--select-font);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.appSelectTrigger:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.appSelect.isOpen .appSelectTrigger,
+.appSelectTrigger:focus-visible {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: var(--shadow-glow);
+}
+
+.appSelect.isDisabled .appSelectTrigger {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.appSelect.isInvalid .appSelectTrigger {
+  border-color: var(--error-color);
+  background-color: rgba(var(--error-rgb), 0.05);
+}
+
+.appSelect.isInvalid .appSelectTrigger:focus-visible {
+  border-color: var(--error-color);
+  box-shadow: 0 0 0 3px rgba(var(--error-rgb), 0.14);
+}
+
+.appSelectMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.appSelectLead {
+  flex-shrink: 0;
+}
+
+.appSelectValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSelectValue.placeholder {
+  color: var(--text-tertiary);
+}
+
+.appSelectChevron {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  width: var(--select-chevron);
+  height: var(--select-chevron);
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  transition: transform 0.15s ease;
+}
+
+.appSelectChevron.open {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.appSelectPanel {
+  --panel-option-pad-y: 7px;
+  --panel-option-pad-x: 8px;
+  --panel-option-font: var(--font-size-sm);
+  --panel-hint-font: var(--font-size-xs);
+  --panel-chevron: var(--icon-size-2xs);
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+
+.appSelectPanel.isXl {
+  --panel-option-pad-y: 9px;
+  --panel-option-pad-x: 10px;
+  --panel-option-font: var(--font-size-base);
+  --panel-hint-font: var(--font-size-sm);
+  --panel-chevron: var(--icon-size-sm);
+}
+
+.appSelectPanel.isLg {
+  --panel-option-pad-y: 8px;
+  --panel-option-pad-x: 9px;
+  --panel-option-font: var(--font-size-base);
+  --panel-hint-font: var(--font-size-sm);
+  --panel-chevron: var(--icon-size-xs);
+}
+
+.appSelectPanel.isSm {
+  --panel-option-pad-y: 6px;
+}
+
+.appSelectPanel.isXs {
+  --panel-option-pad-y: 5px;
+  --panel-option-pad-x: 6px;
+  --panel-option-font: var(--font-size-xs);
+}
+
+.appSelectSearch {
+  flex-shrink: 0;
+}
+
+.appSelectList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.appSelectOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: var(--panel-option-pad-y) var(--panel-option-pad-x);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--panel-option-font);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appSelectOption.isHighlighted {
+  background: var(--surface-hover);
+}
+
+.appSelectOption.isActive {
+  color: var(--accent-color);
+}
+
+.appSelectOption:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.appSelectOptionIcon {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.appSelectOptionIcon.isEmpty {
+  flex-shrink: 0;
+}
+
+.appSelectOptionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.appSelectOptionLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSelectOptionDesc {
+  font-size: var(--panel-hint-font);
+  color: var(--text-tertiary);
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.appSelectCheck {
+  width: var(--panel-chevron);
+  height: var(--panel-chevron);
+  flex-shrink: 0;
+  color: var(--accent-color);
+}
+
+.appSelectEmpty {
+  padding: 10px 8px;
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}

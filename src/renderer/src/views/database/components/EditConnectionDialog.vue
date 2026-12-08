@@ -22,13 +22,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ConnectionEnginePicker from './ConnectionEnginePicker.vue'
 import ConnectionForm from './ConnectionForm.vue'
 import { applyEngineDefaults } from '../connectionDefaults'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   closeEditDialog,
   editDialogStep,

@@ -15,16 +15,16 @@
         </button>
       </div>
       <div class="runs-toolbar-actions">
-        <button type="button" class="runs-btn" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</button>
-        <button type="button" class="runs-btn" :disabled="!selectedId || evaluating" @click="handleEvaluate">
+        <AppButton size="sm" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</AppButton>
+        <AppButton size="sm" :disabled="!selectedId || evaluating" @click="handleEvaluate">
           {{ evaluating ? t('评测中…') : t('评测') }}
-        </button>
-        <button type="button" class="runs-btn" :disabled="evaluating || importingEval" @click="handleImportEval">
+        </AppButton>
+        <AppButton size="sm" :disabled="evaluating || importingEval" @click="handleImportEval">
           {{ importingEval ? t('导入中…') : t('导入评测') }}
-        </button>
-        <button type="button" class="runs-btn" :disabled="!selectedId || exporting" @click="handleExport">
+        </AppButton>
+        <AppButton size="sm" :disabled="!selectedId || exporting" @click="handleExport">
           {{ exporting ? t('导出中…') : t('导出 JSON') }}
-        </button>
+        </AppButton>
       </div>
     </div>
 
@@ -152,7 +152,7 @@
             <div class="run-section-title">{{ t('执行计划') }}</div>
             <ol class="run-plan">
               <li v-for="(step, index) in trace.plan.steps" :key="index" :class="planState(step)">
-                <span class="run-plan-index">{{ index + 1 }}</span>
+                <span class="run-plan-index">{{ Number(index) + 1 }}</span>
                 <span class="run-plan-text">{{ planText(step) }}</span>
                 <span class="run-plan-state">{{ planStateLabel(step) }}</span>
               </li>
@@ -296,7 +296,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { AppButton, AppIcon, AppInput } from '@/components'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
@@ -365,4 +365,4 @@ const {
 } = useRunTrace(props)
 </script>
 
-<style scoped src="../styles/run-trace.css"></style>
+<style scoped lang="scss" src="../styles/run-trace.scss"></style>

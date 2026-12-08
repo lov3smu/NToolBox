@@ -470,13 +470,13 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { AppButton, AppInput, AppSwitch, AppCheckbox, AppSelect, MessageDialog } from '@/components'
 import { formatDateTime } from '@/utils/format'
-import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/api'
+import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/ipc'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {
@@ -540,7 +540,7 @@ const {
   toggleSyncSection,
   updateCheckInterval,
   updateCheckIntervalOptions
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 
 const router = useRouter()
 

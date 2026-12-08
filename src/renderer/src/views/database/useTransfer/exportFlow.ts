@@ -1,0 +1,105 @@
+// 数据导出流程：导出对话框、整表走主进程导出、当前结果集在渲染层按格式序列化
+import { t } from '@/i18n'
+import { dbExportTableFile, dbSaveExportFile } from '@/ipc'
+import { normalizeMaskPresetKeys } from '@shared/dataMasking'
+import { buildExportContent, EXPORT_FORMATS, timestamp } from './exportFormat'
+import { loadStoredMaskPresets, storeMaskPresets } from './masking'
+
+export function createExportFlow({ exportDialog, api, options, exportMaxRows }) {
+  function openExportDialog(tab) {
+    if (!tab || (tab.type === 'query' && !tab.queryResult?.rows?.length)) {
+      api.showMessage(t('没有可导出的查询结果'), 'warning')
+      return
+    }
+    exportDialog.value = {
+      show: true,
+      tab,
+      format: 'csv',
+      scope: tab.type === 'table' ? 'all' : 'page',
+      includeStructure: false,
+      delimiter: options.exportDelimiter?.value || ',',
+      encoding: options.exportEncoding?.value || 'utf8',
+      header: options.exportHeader?.value !== false,
+      maskPresets: loadStoredMaskPresets(),
+      exporting: false
+    }
+  }
+
+  function closeExportDialog() {
+    exportDialog.value.show = false
+    exportDialog.value.tab = null
+  }
+
+  async function executeExport() {
+    const dialog = exportDialog.value
+    if (!dialog.tab || dialog.exporting) return
+    const tab = dialog.tab
+    const format = EXPORT_FORMATS.includes(dialog.format) ? dialog.format : 'csv'
+    const extension = format === 'markdown' ? 'md' : format
+    const maskPresets = normalizeMaskPresetKeys(dialog.maskPresets)
+    storeMaskPresets(maskPresets)
+    const csvOptions =
+      format === 'csv'
+        ? { delimiter: dialog.delimiter || ',', header: dialog.header !== false, encoding: dialog.encoding || 'utf8' }
+        : {}
+
+    dialog.exporting = true
+    try {
+      let rowCount = 0
+      let truncated = false
+      let filePath = ''
+
+      const baseName = tab.tableName || 'query_result'
+      const defaultName = `${baseName}_${timestamp()}.${extension}`
+
+      if (tab.type === 'table' && dialog.scope === 'all') {
+        const result = await dbExportTableFile(tab.connectionName, tab.database, tab.tableName, defaultName, {
+          format,
+          includeStructure: dialog.includeStructure,
+          maskPresets,
+          maxRows: exportMaxRows.value,
+          filters: (tab.filters || []).map((filter) => ({ ...filter })),
+          search: tab.searchKeyword || '',
+          sort: (tab.sorts || []).map((item) => ({ ...item })),
+          ...csvOptions
+        })
+        if (result?.canceled) return
+        if (!result?.success) {
+          await api.showMessage(t('导出失败: ') + (result?.error || ''), 'error')
+          return
+        }
+        rowCount = result.rowCount
+        truncated = result.truncated
+        filePath = result.filePath
+      } else {
+        const built = buildExportContent(tab, format, maskPresets, csvOptions)
+        rowCount = built.rowCount
+        const saveResult = await dbSaveExportFile(defaultName, built.content, format, {
+          encoding: csvOptions.encoding
+        })
+        if (saveResult?.canceled) return
+        if (saveResult?.error) {
+          await api.showMessage(t('保存失败: ') + saveResult.error, 'error')
+          return
+        }
+        filePath = saveResult.filePath
+      }
+
+      await api.showMessage(
+        t('已导出 {p0} 行{p1}到: {p2}', {
+          p0: rowCount,
+          p1: truncated ? t('（数据量超过上限，已截断）') : '',
+          p2: filePath
+        }),
+        'success'
+      )
+      closeExportDialog()
+    } catch (error) {
+      await api.showMessage(t('导出失败: ') + error.message, 'error')
+    } finally {
+      dialog.exporting = false
+    }
+  }
+
+  return { openExportDialog, closeExportDialog, executeExport }
+}

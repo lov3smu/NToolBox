@@ -18,12 +18,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
-import SqlHighlight from '@/components/business/SqlHighlight.vue'
+import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
 import { AppIcon, AppButton } from '@/components'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { closeSqlPreview, copySql, sqlPreviewDialog } = databaseStore
 </script>

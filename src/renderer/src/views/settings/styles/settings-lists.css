@@ -285,6 +285,16 @@
     gap: 8px;
   }
 
+  .about-ipc-error {
+    max-width: 420px;
+    margin: 14px auto 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+    color: var(--error-color);
+    line-height: 1.5;
+  }
+
   .shortcut-list {
     margin-bottom: 8px;
     border: 1px solid var(--border-color);

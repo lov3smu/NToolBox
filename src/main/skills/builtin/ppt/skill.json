@@ -1,0 +1,57 @@
+{
+  "name": "ppt",
+  "version": "1.0.0",
+  "description": "生成 PowerPoint 演示文稿（.pptx）：支持封面、标题、要点和备注，输出到当前工作区。",
+  "author": "system",
+  "type": "builtin",
+  "category": "document",
+  "tags": ["PPT", "PPTX", "演示", "Office"],
+  "icon": "doc",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "file_path": {
+        "type": "string",
+        "description": "工作区内的输出路径，例如 slides/demo.pptx；缺少 .pptx 时自动补全"
+      },
+      "title": {
+        "type": "string",
+        "description": "演示文稿标题"
+      },
+      "subtitle": {
+        "type": "string",
+        "description": "封面副标题"
+      },
+      "slides": {
+        "type": "array",
+        "description": "幻灯片列表",
+        "items": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "bullets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "required": ["file_path", "slides"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "file_path: slides/demo.pptx, title: 产品介绍, slides: [{title: 背景, bullets: [痛点, 目标]}]",
+      "output": "生成 pptx 并返回文件路径"
+    }
+  ]
+}
