@@ -23,6 +23,8 @@ const requiredPaths = [
   'src/renderer/src/components/business/index.ts',
   'src/renderer/src/components/electron/index.ts',
   'src/renderer/src/stores/index.ts',
+  'src/renderer/src/constants/ui.ts',
+  'src/shared/constants/app.ts',
   'src/renderer/src/ipc/index.ts',
   'src/renderer/src/api/client.ts',
   'src/shared',

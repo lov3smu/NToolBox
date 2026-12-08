@@ -15,11 +15,10 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { ToastProps } from './types'
 import { computed } from 'vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<ToastProps>(), {
   visible: false,
@@ -28,7 +27,7 @@ const props = withDefaults(defineProps<ToastProps>(), {
   size: 'md'
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const icon = computed(() => {
   switch (props.type) {

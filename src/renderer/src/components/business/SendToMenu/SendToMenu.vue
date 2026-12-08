@@ -30,14 +30,13 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import type { SendToMenuProps, SendToMenuEmits } from './types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getSendTargets } from '@shared/sendTo'
 import { getToolByPath } from '@shared/navTools'
 import { sendResourceTo } from '@/composables'
 import { t } from '@/i18n'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<SendToMenuProps>(), {
   size: 'md',
@@ -50,7 +49,7 @@ const props = withDefaults(defineProps<SendToMenuProps>(), {
 
 const emit = defineEmits<SendToMenuEmits>()
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const menuRef = ref(null)
 

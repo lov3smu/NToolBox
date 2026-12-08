@@ -12,12 +12,11 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { EmptyStateProps } from './types'
 import { computed } from 'vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<EmptyStateProps>(), {
   icon: '',
@@ -27,7 +26,7 @@ const props = withDefaults(defineProps<EmptyStateProps>(), {
   bordered: false
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 </script>
 
 <style module lang="scss" src="./style.module.scss"></style>

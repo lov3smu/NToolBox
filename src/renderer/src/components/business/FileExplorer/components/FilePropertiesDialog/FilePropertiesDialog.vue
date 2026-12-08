@@ -52,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import type { FilePropertiesDialogProps, FilePropertiesDialogEmits } from './types'
 import { computed } from 'vue'
 import { t } from '@/i18n'
@@ -59,8 +60,6 @@ import { formatBytes, formatDateTime } from '@shared/format'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton/AppButton.vue'
 import ModalLayer from '@/components/base/ModalLayer/ModalLayer.vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<FilePropertiesDialogProps>(), {
   visible: false,
@@ -72,7 +71,7 @@ const props = withDefaults(defineProps<FilePropertiesDialogProps>(), {
 
 const emit = defineEmits<FilePropertiesDialogEmits>()
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const isDirectory = computed(() => props.info?.isDirectory === true || props.info?.type === t('文件夹'))
 </script>

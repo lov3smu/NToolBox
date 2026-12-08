@@ -27,7 +27,7 @@ import {
   VALID_BACKGROUND_SIZES,
   BACKGROUND_OPACITY_RANGE,
   BACKGROUND_BLUR_RANGE
-} from '../constants'
+} from '../../shared/constants/app'
 import { normalizeLocale } from '../../shared/i18n'
 import { normalizeImageHostConfig } from '../../shared/imageHosts'
 import { normalizeDatabaseEditorConfig } from '../../shared/databaseEditor'

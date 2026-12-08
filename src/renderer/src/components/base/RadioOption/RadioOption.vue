@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { RadioOptionProps, RadioOptionEmits } from './types'
 import { computed } from 'vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<RadioOptionProps>(), {
   name: '',
@@ -14,7 +13,7 @@ const props = withDefaults(defineProps<RadioOptionProps>(), {
 
 const emit = defineEmits<RadioOptionEmits>()
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 function handleChange(event) {
   emit('update:modelValue', props.value)

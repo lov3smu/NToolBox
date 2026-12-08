@@ -28,11 +28,10 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { HoverPopoverProps } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<HoverPopoverProps>(), {
   size: 'md',
@@ -46,7 +45,7 @@ const props = withDefaults(defineProps<HoverPopoverProps>(), {
   disabled: false
 })
 
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const anchorRef = ref(null)
 const cardRef = ref(null)

@@ -50,13 +50,13 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import type { SettingModelPickerProps, SettingModelPickerEmits } from './types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 
 const props = withDefaults(defineProps<SettingModelPickerProps>(), {
   modelValue: '',
@@ -75,7 +75,7 @@ const open = ref(false)
 const query = ref('')
 const highlighted = ref(0)
 const panelStyle = ref({})
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 // displayValue 仅用于收起态展示友好名称，展开后回到真实 provider:model 便于筛选
 const inputValue = computed(() => (open.value ? props.modelValue : props.displayValue || props.modelValue))
 

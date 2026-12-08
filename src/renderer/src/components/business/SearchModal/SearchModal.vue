@@ -132,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import { normalizeComponentSize } from '@/constants/ui'
 import type { SearchModalProps, SearchModalEmits } from './types'
 import { computed } from 'vue'
 import { t } from '@/i18n'
@@ -147,9 +148,7 @@ const props = withDefaults(defineProps<SearchModalProps>(), {
   size: 'md'
 })
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
-
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 
 const emit = defineEmits<SearchModalEmits>()
 

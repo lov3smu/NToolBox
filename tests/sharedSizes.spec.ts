@@ -42,7 +42,8 @@ function readStyle(file) {
 describe('shared component sizes', () => {
   it.each(COMPONENTS)('%s exposes five sizes and defaults to md', (file) => {
     const source = fs.readFileSync(path.join(root, file), 'utf8')
-    expect(source).toContain("['xl', 'lg', 'md', 'sm', 'xs']")
+    expect(source).toContain("from '@/constants/ui'")
+    expect(source).toContain('normalizeComponentSize')
     expect(source).toMatch(/default: 'md'|size: 'md'/)
     expect(source).toContain('sizeClass')
   })

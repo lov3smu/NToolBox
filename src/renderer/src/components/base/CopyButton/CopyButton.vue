@@ -18,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import { COMPONENT_ICON_SIZES, normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { CopyButtonProps, CopyButtonEmits } from './types'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -25,9 +26,7 @@ import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { copyToClipboard } from '@/utils/clipboard'
 
-const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']
 const VARIANTS = ['icon', 'primary', 'secondary', 'ghost']
-const ICON_SIZES = { xl: 20, lg: 20, md: 16, sm: 16, xs: 14 }
 
 const props = withDefaults(defineProps<CopyButtonProps>(), {
   text: '',
@@ -42,9 +41,9 @@ const props = withDefaults(defineProps<CopyButtonProps>(), {
 const emit = defineEmits<CopyButtonEmits>()
 
 const state = ref('')
-const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'))
+const sizeClass = computed(() => normalizeComponentSize(props.size))
 const variantClass = computed(() => (VARIANTS.includes(props.variant) ? props.variant : 'icon'))
-const iconSize = computed(() => ICON_SIZES[sizeClass.value])
+const iconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
 const resolvedTitle = computed(() => props.title || t('复制'))
 
 let stateTimer = null
