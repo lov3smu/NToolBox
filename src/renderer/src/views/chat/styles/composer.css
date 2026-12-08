@@ -329,8 +329,7 @@
   align-items: center;
   gap: 4px;
   max-width: 140px;
-  padding-left: 6px;
-  border-left: 1px solid var(--border-color);
+  margin-left: 2px;
   color: var(--text-tertiary);
   overflow: hidden;
 }
