@@ -1017,6 +1017,10 @@ button.ctx-section-head:hover .ctx-section-title {
   flex-shrink: 0;
 }
 
+.branch-popover-search .app-input {
+  width: 100%;
+}
+
 .branch-popover-label {
   padding: 2px 6px 0;
   color: var(--text-tertiary);

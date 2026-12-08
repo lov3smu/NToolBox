@@ -441,7 +441,7 @@
                 type="button"
                 class="composer-workspace-bound composer-workspace-branch"
                 :title="t('切换 Git 分支')"
-                @click.stop="openBranchDialog"
+                @click.stop="onBranchTrigger"
               >
                 <AppIcon name="branch" :size="14" />
                 <span>{{ workspaceInfo.branch || 'detached' }}</span>
@@ -689,7 +689,7 @@
                         type="button"
                         class="env-branch"
                         :title="t('切换 Git 分支')"
-                        @click.stop="openBranchDialog"
+                        @click.stop="onBranchTrigger"
                       >
                         <AppIcon name="branch" :size="11" />
                         {{ workspaceInfo.branch || 'detached' }}
@@ -1136,6 +1136,7 @@
     <Teleport to="body">
       <div v-if="branchDialogOpen" class="branch-popover-backdrop" @pointerdown.self="closeBranchDialog">
         <div
+          ref="branchPopoverRef"
           class="branch-popover"
           :style="branchPopoverStyle"
           role="dialog"
@@ -1145,9 +1146,10 @@
           <div class="branch-popover-search">
             <AppInput
               v-model="branchDialogQuery"
-              plain
+              size="sm"
               type="text"
               prefix-icon="search"
+              clearable
               :placeholder="t('搜索分支')"
               spellcheck="false"
             />
@@ -1217,6 +1219,7 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { openSettings } from '@/ipc'
 import { previewImage } from '@/composables'
@@ -1246,6 +1249,55 @@ import MessageList from './MessageList.vue'
 import { useChatView } from './composables/useChatView'
 
 defineOptions({ name: 'Chat' })
+
+const branchPopoverRef = ref(null)
+let branchTriggerRect = null
+let branchResizeObserver = null
+
+function positionBranchPopover() {
+  const panel = branchPopoverRef.value
+  if (!panel || !branchTriggerRect) return
+  const margin = 8
+  const gap = 8
+  const width = 300
+  const height = panel.offsetHeight || panel.getBoundingClientRect().height
+  const spaceBelow = window.innerHeight - branchTriggerRect.bottom - gap - margin
+  const spaceAbove = branchTriggerRect.top - gap - margin
+  const flipUp = spaceBelow < height && spaceAbove > spaceBelow
+  const maxHeight = Math.max(160, Math.min(420, flipUp ? spaceAbove : spaceBelow))
+  const left = Math.min(Math.max(margin, branchTriggerRect.left), window.innerWidth - width - margin)
+  const top = flipUp
+    ? Math.max(margin, branchTriggerRect.top - Math.min(height, maxHeight) - gap)
+    : branchTriggerRect.bottom + gap
+  const nextStyle = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${width}px`,
+    maxHeight: `${Math.round(maxHeight)}px`
+  }
+  if (JSON.stringify(nextStyle) !== JSON.stringify(branchPopoverStyle.value)) {
+    branchPopoverStyle.value = nextStyle
+  }
+}
+
+function onBranchTrigger(event) {
+  const rect = event?.currentTarget?.getBoundingClientRect?.()
+  if (rect) {
+    branchTriggerRect = { left: rect.left, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height }
+    branchPopoverStyle.value = {
+      top: `${Math.round(rect.bottom + 8)}px`,
+      left: `${Math.round(rect.left)}px`,
+      width: '300px'
+    }
+  }
+  openBranchDialog()
+}
+
+onBeforeUnmount(() => {
+  branchResizeObserver?.disconnect()
+  branchResizeObserver = null
+  branchTriggerRect = null
+})
 
 const {
   approvalMode,
@@ -1464,6 +1516,19 @@ const {
   workspaceToolRuns,
   workspaceWebPages
 } = useChatView()
+
+watch(branchDialogOpen, async (open) => {
+  branchResizeObserver?.disconnect()
+  branchResizeObserver = null
+  if (!open) return
+  await nextTick()
+  positionBranchPopover()
+  const panel = branchPopoverRef.value
+  if (panel && typeof ResizeObserver !== 'undefined') {
+    branchResizeObserver = new ResizeObserver(() => positionBranchPopover())
+    branchResizeObserver.observe(panel)
+  }
+})
 </script>
 
 <style src="./styles/chat.css"></style>
