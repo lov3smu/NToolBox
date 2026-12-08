@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import { t } from '@/i18n'
-import { dbQueryDatabases, dbQueryObjects, dbQueryTables } from '@/api'
+import { dbQueryDatabases, dbQueryObjects, dbQueryTables } from '@/ipc'
 import { logError } from '@/utils/log'
 
 const CATEGORY_OBJECT_TYPES = {

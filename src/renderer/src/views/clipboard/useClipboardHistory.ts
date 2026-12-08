@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { t } from '@/i18n'
-import { clipboardHistory, onClipboardChanged } from '@/api'
+import { clipboardHistory, onClipboardChanged } from '@/ipc'
 import { formatRelativeTime } from '@/utils/format'
 
 // 历史列表：加载/筛选/搜索/多选与相对时间刷新；页面搜索同时过滤片段（搜索框只有一个）

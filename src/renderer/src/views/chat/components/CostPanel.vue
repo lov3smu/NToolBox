@@ -170,7 +170,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AppButton, AppIcon } from '@/components'
 import { t } from '@/i18n'
-import { getAiCostReport } from '@/api'
+import { getAiCostReport } from '@/ipc'
 import { formatCostUSD } from '@shared/aiCost'
 import { aiUsageSourceLabel, COST_REPORT_RANGES, normalizeCostRange } from '@shared/costReport'
 

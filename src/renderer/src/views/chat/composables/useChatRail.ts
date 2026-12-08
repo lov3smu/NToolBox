@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { chatSearchMessages, runTraceStats as fetchRunTraceStats } from '@/api'
+import { chatSearchMessages, runTraceStats as fetchRunTraceStats } from '@/ipc'
 import { syncChatAttention, usePaneResize } from '@/composables'
 
 // 会话列表侧栏：搜索片段、工作区分组、侧栏菜单、运行态与未读统计、宽度拖拽

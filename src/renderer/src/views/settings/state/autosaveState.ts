@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { useAutoSaveConfig } from '@/composables'
-import { getAiBudgetStatus, patchConfig, reloadMenu, setAutoStart } from '@/api'
+import { getAiBudgetStatus, patchConfig, reloadMenu, setAutoStart } from '@/ipc'
 import { t } from '@/i18n'
 import { DEFAULT_PROXY_BYPASS, isHttpUrl, isProxyUrl } from '@shared/network'
 import {

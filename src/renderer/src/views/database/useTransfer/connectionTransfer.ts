@@ -1,6 +1,6 @@
 // 连接配置迁移：把已保存连接导出为 JSON 文件，或从文件导入并合并到 config.database.connections
 import { t } from '@/i18n'
-import { dbSaveConnectionFile, dbSelectConnectionFile, getConfig, patchConfig } from '@/api'
+import { dbSaveConnectionFile, dbSelectConnectionFile, getConfig, patchConfig } from '@/ipc'
 import { normalizeDatabaseEngine } from '@shared/databaseEngines'
 import { timestamp } from './exportFormat'
 

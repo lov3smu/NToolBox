@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { takeSendResource, useToast } from '@/composables'
 import { t } from '@/i18n'
 import { HTTP_METHODS } from '@shared/httpClient'
-import { httpRequest } from '@/api'
+import { httpRequest } from '@/ipc'
 
 // 响应查看：发送请求、响应体/响应头展示、「发送到…」与 AI 处理。
 export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, prepareRequest, remember }) {

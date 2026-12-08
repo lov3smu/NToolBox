@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { configLastError, getLastIpcError } from '@/api'
+import { configLastError, getLastIpcError } from '@/ipc'
 
 async function failureDetail() {
   const detail = await configLastError()

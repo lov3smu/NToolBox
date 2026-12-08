@@ -11,7 +11,7 @@ import {
   windowClose,
   windowMinimize,
   windowToggleMaximize
-} from '@/api'
+} from '@/ipc'
 import { openUpdateCenter } from '@/composables'
 import { isHttpUrl } from '@shared/network'
 import { t } from '@/i18n'

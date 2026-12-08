@@ -1,6 +1,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@/composables'
-import { platform as hostPlatform } from '@/api'
+import { platform as hostPlatform } from '@/ipc'
 import { tools } from '@shared/navTools'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { formatAccelerator } from '@/utils/shortcut'

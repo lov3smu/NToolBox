@@ -476,7 +476,7 @@ import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { AppButton, AppInput, AppSwitch, AppCheckbox, AppSelect, MessageDialog } from '@/components'
 import { formatDateTime } from '@/utils/format'
-import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/api'
+import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/ipc'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {

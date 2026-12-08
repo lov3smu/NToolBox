@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { useToast } from '@/composables'
-import { copyToClipboard, getItemInfo, openFolder, readTextDocument } from '@/api'
+import { copyToClipboard, getItemInfo, openFolder, readTextDocument } from '@/ipc'
 import { copyToClipboard as copyTextToClipboard } from '@/utils/clipboard'
 import { t } from '@/i18n'
 import { sendKindForPath } from '@shared/sendTo'

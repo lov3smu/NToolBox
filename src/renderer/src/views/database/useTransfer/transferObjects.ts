@@ -1,6 +1,6 @@
 // 数据传输的源/目标数据库列表与源对象浏览：加载、分组勾选、批量按名称选择
 import { t } from '@/i18n'
-import { dbQueryDatabases, dbQueryObjects } from '@/api'
+import { dbQueryDatabases, dbQueryObjects } from '@/ipc'
 import { normalizeTransferObjects, parseBulkObjectNames, transferObjectKey } from '../transferPlan'
 
 export function createTransferObjects({ dataTransferDialog, api, selectedDatabase }) {

@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { openExternal } from '@/api'
+import { openExternal } from '@/ipc'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
 

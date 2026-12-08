@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import { userSnippetsLoad, userSnippetsSave } from '@/api'
+import { userSnippetsLoad, userSnippetsSave } from '@/ipc'
 import { copyToClipboard } from '@/utils/clipboard'
 import {
   CLIPBOARD_SNIPPET_LIMITS,

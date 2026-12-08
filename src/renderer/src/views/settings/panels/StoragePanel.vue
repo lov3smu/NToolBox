@@ -306,7 +306,7 @@ import {
   selectDirectory,
   storageStats,
   storageVacuum
-} from '@/api'
+} from '@/ipc'
 import { useConfig, useToast } from '@/composables'
 import { t } from '@/i18n'
 import { formatBytes, formatRelativeTime } from '@/utils/format'

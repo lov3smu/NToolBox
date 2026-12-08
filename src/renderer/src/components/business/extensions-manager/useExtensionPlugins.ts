@@ -6,7 +6,7 @@ import {
   pluginsSetEnabled,
   pluginsUninstall,
   pluginsUpdate
-} from '@/api'
+} from '@/ipc'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 

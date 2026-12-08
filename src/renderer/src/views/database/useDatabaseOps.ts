@@ -10,7 +10,7 @@ import {
   saveSqlFile,
   selectSqlFile,
   writeFile
-} from '@/api'
+} from '@/ipc'
 import { copyToClipboard } from '@/utils/clipboard'
 import { logError } from '@/utils/log'
 export function createDatabaseOps(state, api) {

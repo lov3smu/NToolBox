@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbRollbackTransaction } from '@/api'
+import { dbRollbackTransaction } from '@/ipc'
 import { matchesAccelerator } from '@/utils/shortcut'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { tabHasPendingWork } from './tabWork'

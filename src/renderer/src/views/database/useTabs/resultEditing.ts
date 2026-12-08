@@ -1,6 +1,6 @@
 import { markRaw } from 'vue'
 import { t } from '@/i18n'
-import { dbApplyTableChanges, dbExecuteQuery, dbGetTableMeta } from '@/api'
+import { dbApplyTableChanges, dbExecuteQuery, dbGetTableMeta } from '@/ipc'
 import { buildPendingSql, coerceValue, keysForRow, rowKeyFor, isSameValue, NULL_CELL } from '../rowEditing'
 import { findUniqueKey, parseSimpleSelectSource } from './sqlSource'
 import { getResultPendingCounts, hasResultPendingChanges, resetResultChanges } from './resultState'

@@ -21,7 +21,7 @@ import {
   dbSnippetRemove,
   dbSnippetSave,
   dbToolsState
-} from '@/api'
+} from '@/ipc'
 
 const HISTORY_KEY = 'ntoolbox-db-query-history'
 const HISTORY_LIMIT = 200

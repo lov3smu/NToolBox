@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { listRunTraces, readRunTrace } from '@/api'
+import { listRunTraces, readRunTrace } from '@/ipc'
 import {
   formatTime,
   groupRunsByDay,

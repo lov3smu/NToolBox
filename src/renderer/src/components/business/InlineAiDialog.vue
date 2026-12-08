@@ -87,7 +87,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { cancelInlineAi, inlineAi } from '@/api'
+import { cancelInlineAi, inlineAi } from '@/ipc'
 import { copyToClipboard } from '@/utils/clipboard'
 import { actionsForContext } from '@shared/inlineAi'
 

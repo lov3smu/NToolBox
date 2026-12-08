@@ -10,7 +10,7 @@ import {
   mdReadDocument,
   mdSaveDocument,
   mdSaveDocumentAs
-} from '@/api'
+} from '@/ipc'
 import { decorateMarkdownPreview, renderMarkdownPreview } from '@/utils/markdownEditor'
 import { extractMarkdownOutline, splitFrontmatter } from '@shared/markdownDocument'
 import { t } from '@/i18n'

@@ -1,4 +1,4 @@
-import { platform } from '@/api'
+import { platform } from '@/ipc'
 
 const isMac = platform === 'darwin'
 

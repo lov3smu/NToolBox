@@ -1,6 +1,6 @@
 // 数据传输对话框：生命周期、源/目标互换、按对象类型分发到传输执行引擎并汇总结果
 import { t } from '@/i18n'
-import { dbQueryObjects } from '@/api'
+import { dbQueryObjects } from '@/ipc'
 import {
   DEFAULT_BATCH_SIZE,
   getTransferTypeLabel,

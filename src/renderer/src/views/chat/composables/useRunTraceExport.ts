@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
-import { evaluateRunTrace, exportRunTrace, importRunTraceEval } from '@/api'
+import { evaluateRunTrace, exportRunTrace, importRunTraceEval } from '@/ipc'
 
 // 导出 JSON 与轨迹评测弹窗；选中项、提示/错误 ref 与终止原因文案由 useRunTrace 注入
 export function useRunTraceExport({ selectedId, detailError, exportNote, terminationLabel }) {

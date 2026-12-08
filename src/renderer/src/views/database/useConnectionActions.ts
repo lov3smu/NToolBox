@@ -10,7 +10,7 @@ import {
   dbQueryTables,
   getConfig,
   patchConfig
-} from '@/api'
+} from '@/ipc'
 import { normalizeDatabaseEngine } from '@shared/databaseEngines'
 import { buildConnectionConfig } from '@shared/databaseConnection'
 import { toPlainRecord } from './connectionDefaults'

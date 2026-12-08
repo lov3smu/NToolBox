@@ -21,7 +21,7 @@
 import { inject, ref } from 'vue'
 import { AppButton } from '@/components'
 import { t } from '@/i18n'
-import { diagnosticsExport } from '@/api'
+import { diagnosticsExport } from '@/ipc'
 import { useToast } from '@/composables'
 import iconUrl from '@resources/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'

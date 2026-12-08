@@ -112,7 +112,7 @@ import {
   windowIsFullscreen,
   windowMinimize,
   windowToggleMaximize
-} from '@/api'
+} from '@/ipc'
 import { openUpdateCenter } from '@/composables'
 import { useChatAttention, useSidebar } from '@/composables'
 import { t } from '@/i18n'

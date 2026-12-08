@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { loadUpdateReleases } from '@/composables'
-import { openExternal } from '@/api'
+import { openExternal } from '@/ipc'
 import { renderMarkdown } from '@/utils/markdown'
 import { getLocale, t } from '@/i18n'
 

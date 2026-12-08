@@ -8,7 +8,7 @@ import {
   dbExplainQuery,
   dbRollbackTransaction,
   getConfig
-} from '@/api'
+} from '@/ipc'
 import { bindSqlParams, extractSqlParams } from '../sqlParams'
 import { logError } from '@/utils/log'
 import { hasResultPendingChanges } from './resultState'

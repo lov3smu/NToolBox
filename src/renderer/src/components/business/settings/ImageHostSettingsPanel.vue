@@ -202,7 +202,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { imageHostSaveSettings, imageHostState, imageHostTest, openExternal } from '@/api'
+import { imageHostSaveSettings, imageHostState, imageHostTest, openExternal } from '@/ipc'
 import { useToast } from '@/composables'
 import {
   IMAGE_HOST_HISTORY_LIMIT_OPTIONS,

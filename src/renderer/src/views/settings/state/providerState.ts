@@ -10,7 +10,7 @@ import {
   patchConfig,
   reloadConfig,
   validateApiKey
-} from '@/api'
+} from '@/ipc'
 import { createCustomProviderId, CUSTOM_PROVIDER_LIMIT } from '@shared/customProviders'
 import { parseScenarioModel } from '@shared/aiBehavior'
 import { SECRET_MASK, isSecretMask } from '@shared/secrets'

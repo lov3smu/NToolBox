@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbGetTableCellValue } from '@/api'
+import { dbGetTableCellValue } from '@/ipc'
 import { coerceValue, isSameValue } from '../rowEditing'
 
 export function createTableEditing({ api, ensureTableState }) {

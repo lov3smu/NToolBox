@@ -229,7 +229,7 @@ import {
 } from '@/components'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import { selectDirectory, scheduledTasksDelete, scheduledTasksList, scheduledTasksRun, scheduledTasksSave } from '@/api'
+import { selectDirectory, scheduledTasksDelete, scheduledTasksList, scheduledTasksRun, scheduledTasksSave } from '@/ipc'
 import { HTTP_METHODS } from '@shared/httpClient'
 import { createRecipeStep } from '@shared/recipes'
 import {

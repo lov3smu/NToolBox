@@ -1,4 +1,4 @@
-import { clipboardHistory, clipboardSetPaused, getConfig, openSettings, patchConfig, pluginsRunAction } from '@/api'
+import { clipboardHistory, clipboardSetPaused, getConfig, openSettings, patchConfig, pluginsRunAction } from '@/ipc'
 import { openUpdateCenter, useToast } from '@/composables'
 import { iconSvg } from '@/icons'
 import { t } from '@/i18n'

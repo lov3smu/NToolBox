@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { platform } from '@/api'
+import { platform } from '@/ipc'
 import { t, getLocale } from '@/i18n'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { formatAccelerator } from './accelerator'

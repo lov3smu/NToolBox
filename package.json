@@ -21,7 +21,7 @@
     "check:structure": "vitest run tests/projectStructure.test.ts",
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e-smoke.ts",
-    "eval": "vitest run tests/agentEval.test.ts --reporter=verbose",
+    "eval": "vitest run src/shared/agentEval.spec.ts --reporter=verbose",
     "build:jdbc": "node scripts/build-jdbc-bridge.ts",
     "typecheck": "vue-tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "typecheck:watch": "vue-tsc -p tsconfig.web.json --noEmit --watch",
@@ -37,6 +37,7 @@
     "js-yaml": "^4.1.1",
     "mysql2": "^3.22.1",
     "pg": "^8.23.1",
+    "pinia": "^4.1.0",
     "sudo-prompt": "^9.2.1"
   },
   "devDependencies": {

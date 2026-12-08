@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { onUnmounted } from 'vue'
-import { dbExplainQuery, dbQueryServerStatus, dbQuerySlowQueries } from '@/api'
+import { dbExplainQuery, dbQueryServerStatus, dbQuerySlowQueries } from '@/ipc'
 
 const HISTORY_LIMIT = 40
 const SLOW_QUERY_EVERY_TICKS = 5

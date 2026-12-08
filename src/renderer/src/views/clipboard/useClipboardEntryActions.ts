@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
-import { clipboardClear, clipboardCopy, clipboardRemove, clipboardTogglePin } from '@/api'
+import { clipboardClear, clipboardCopy, clipboardRemove, clipboardTogglePin } from '@/ipc'
 
 // 历史记录操作：复制、置顶、删除、批量操作与清空确认
 export function useClipboardEntryActions({

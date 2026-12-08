@@ -1,4 +1,4 @@
-import { getConfig, getAiProviders, getPackageInfo } from '@/api'
+import { getConfig, getAiProviders, getPackageInfo } from '@/ipc'
 import { DEFAULT_LOCALE } from '@shared/i18n'
 import { normalizeRecentToolsLimit } from '@shared/navTools'
 import { normalizeMonthlyBudget } from '@shared/aiCost'

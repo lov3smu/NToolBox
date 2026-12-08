@@ -1,5 +1,5 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { activityRecord } from '@/api'
+import { activityRecord } from '@/ipc'
 import { sendResourceTo, useToast } from '@/composables'
 import { visibleTools } from '@shared/navTools'
 import {

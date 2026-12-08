@@ -98,7 +98,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useCssModule, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { openSettings as openSettingsWindow, patchConfig, platform } from '@/api'
+import { openSettings as openSettingsWindow, patchConfig, platform } from '@/ipc'
 import {
   SETTINGS_PATH,
   addToRecent,

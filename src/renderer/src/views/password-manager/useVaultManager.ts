@@ -14,7 +14,7 @@ import {
   passwordVaultSetMasterPassword,
   passwordVaultState,
   passwordVaultUnlock
-} from '@/api'
+} from '@/ipc'
 
 export function useVaultManager() {
   const { showSuccess, showError, showWarning } = useToast()

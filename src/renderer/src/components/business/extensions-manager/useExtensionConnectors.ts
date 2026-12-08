@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { mcpAudit, mcpAuditClear } from '@/api'
+import { mcpAudit, mcpAuditClear } from '@/ipc'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 

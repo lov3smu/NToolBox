@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@/composables'
 import { getLocale, t } from '@/i18n'
-import { imageHostSaveSettings, imageHostState, openSettings } from '@/api'
+import { imageHostSaveSettings, imageHostState, openSettings } from '@/ipc'
 import {
   IMAGE_HOST_PROVIDERS,
   createDefaultImageHostSettings,

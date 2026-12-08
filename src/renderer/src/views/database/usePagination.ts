@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { markRaw } from 'vue'
-import { dbExecuteQuery } from '@/api'
+import { dbExecuteQuery } from '@/ipc'
 import { copyToClipboard } from '@/utils/clipboard'
 import { logError } from '@/utils/log'
 

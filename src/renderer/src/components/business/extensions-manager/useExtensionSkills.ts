@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { patchConfig, skillsApprove, skillsExport, skillsUninstall } from '@/api'
+import { patchConfig, skillsApprove, skillsExport, skillsUninstall } from '@/ipc'
 import { useToast } from '@/composables'
 import { t } from '@/i18n'
 

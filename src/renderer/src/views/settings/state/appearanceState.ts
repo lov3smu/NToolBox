@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { appearanceBackgroundClear, appearanceBackgroundSelect } from '@/api'
+import { appearanceBackgroundClear, appearanceBackgroundSelect } from '@/ipc'
 import {
   applyBackgroundSettings,
   applyContentWidth,

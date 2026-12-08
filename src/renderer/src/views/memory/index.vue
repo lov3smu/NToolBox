@@ -125,7 +125,7 @@ import {
   memoryKnowledgeSearch,
   memorySelectFiles,
   selectDirectory
-} from '@/api'
+} from '@/ipc'
 import { useToast } from '@/composables'
 import { PageLayout, MessageDialog, AppIcon, AppButton, AppSwitch, EmptyState, AppInput } from '@/components'
 import { t } from '@/i18n'

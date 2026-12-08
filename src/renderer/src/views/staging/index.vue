@@ -139,7 +139,7 @@ import {
   AppInput,
   AppTextarea
 } from '@/components'
-import { userSnippetsLoad, userSnippetsSave } from '@/api'
+import { userSnippetsLoad, userSnippetsSave } from '@/ipc'
 import { takeSendResource, useToast } from '@/composables'
 import { formatRelativeTime } from '@/utils/format'
 import { copyToClipboard } from '@/utils/clipboard'

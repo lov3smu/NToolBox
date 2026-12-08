@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { openSettings } from '@/api'
+import { openSettings } from '@/ipc'
 import { addToRecent, getRecentTools, SETTINGS_PATH } from '@shared/navTools'
 import { addRecentAction, getRecentActions } from '@/utils/recentActions'
 

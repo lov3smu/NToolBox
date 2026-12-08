@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useToast } from '@/composables'
-import { openFile, openSettings, readDirectory, searchDirectory } from '@/api'
+import { openFile, openSettings, readDirectory, searchDirectory } from '@/ipc'
 import { joinPath } from '@/utils/path'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'

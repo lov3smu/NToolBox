@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { computed } from 'vue'
-import { dbExecuteQuery } from '@/api'
+import { dbExecuteQuery } from '@/ipc'
 import { buildAlterEventSql, toDateTimeInput } from './eventSql'
 
 export function createEventEditor(state, api) {

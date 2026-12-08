@@ -16,7 +16,7 @@ import {
   parseHttpImportText,
   summarizeHttpTransfer
 } from '@shared/httpTransfer'
-import { httpHistorySave, httpStateLoad, httpStateSave, platform, profilesActiveEnvironment } from '@/api'
+import { httpHistorySave, httpStateLoad, httpStateSave, platform, profilesActiveEnvironment } from '@/ipc'
 import {
   STATE_KEY,
   downloadJson,

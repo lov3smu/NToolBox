@@ -1128,7 +1128,7 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { openSettings } from '@/api'
+import { openSettings } from '@/ipc'
 import { previewImage } from '@/composables'
 import {
   MessageDialog,

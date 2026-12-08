@@ -16,7 +16,7 @@ import {
   syncSetDeviceName,
   syncSetPassphrase,
   syncSetSections
-} from '@/api'
+} from '@/ipc'
 import { SYNC_SECTION_IDS } from '@shared/syncBundle'
 import { MANAGED_PROFILE_PATHS } from '@shared/managedProfile'
 import { t } from '@/i18n'

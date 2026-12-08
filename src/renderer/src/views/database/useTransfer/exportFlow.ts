@@ -1,6 +1,6 @@
 // 数据导出流程：导出对话框、整表走主进程导出、当前结果集在渲染层按格式序列化
 import { t } from '@/i18n'
-import { dbExportTableFile, dbSaveExportFile } from '@/api'
+import { dbExportTableFile, dbSaveExportFile } from '@/ipc'
 import { normalizeMaskPresetKeys } from '@shared/dataMasking'
 import { buildExportContent, EXPORT_FORMATS, timestamp } from './exportFormat'
 import { loadStoredMaskPresets, storeMaskPresets } from './masking'

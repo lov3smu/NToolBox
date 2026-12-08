@@ -2,7 +2,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSendReceiver, useToast } from '@/composables'
 import { t } from '@/i18n'
-import { imageHostSelectFiles, imageHostUpload, imageHostUploadClipboard, imageHostUploadData } from '@/api'
+import { imageHostSelectFiles, imageHostUpload, imageHostUploadClipboard, imageHostUploadData } from '@/ipc'
 import { IMAGE_HOST_EXTENSIONS, normalizeImageHostMaxFileMb } from '@shared/imageHosts'
 
 // 上传队列：文件选择、拖拽/粘贴、剪贴板与「发送到」图片的统一入队处理

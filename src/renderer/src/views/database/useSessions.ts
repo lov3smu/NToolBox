@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 import { computed, onUnmounted } from 'vue'
-import { dbGetSessionInfo, dbKillSession } from '@/api'
+import { dbGetSessionInfo, dbKillSession } from '@/ipc'
 
 export function createSessions(state, api) {
   const { selectedConnection, sessionDialog, refreshInterval } = state

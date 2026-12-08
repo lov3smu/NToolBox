@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { dbGetErData } from '@/api'
+import { dbGetErData } from '@/ipc'
 
 // 标签页的连接/库/表上下文：库列表、表列表、ER 结构缓存与联动清理
 

@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { notificationsClear, notificationsList, notificationsMarkRead, onNotificationCreated } from '@/api'
+import { notificationsClear, notificationsList, notificationsMarkRead, onNotificationCreated } from '@/ipc'
 import { t } from '@/i18n'
 import AppIcon from '@/components/base/AppIcon.vue'
 import { formatRelativeTime } from '@/utils/format'

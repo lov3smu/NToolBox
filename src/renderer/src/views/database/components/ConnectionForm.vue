@@ -452,7 +452,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { dbSelectJdbcDriverFiles, dbSelectSqliteFile } from '@/api'
+import { dbSelectJdbcDriverFiles, dbSelectSqliteFile } from '@/ipc'
 import { ENGINE_INFO } from '@shared/databaseEngines'
 import { parseConnectionUrl } from '../connectionUrl'
 import { applyEngineDefaults } from '../connectionDefaults'
