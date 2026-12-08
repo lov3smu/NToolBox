@@ -23,7 +23,8 @@ import {
   hasHttpState,
   loadLegacyClientState,
   loadLegacyHistory,
-  removeLegacyKeys
+  removeLegacyKeys,
+  toIpcPayload
 } from './httpClientUtils'
 
 // 工作区：集合、环境、导入导出，以及桌面端数据库/浏览器 localStorage 的持久化。
@@ -102,7 +103,7 @@ export function useHttpWorkspace({ history, markHistoryReady }) {
       const legacyState = loadLegacyClientState()
       if (hasHttpState(legacyState)) {
         state = legacyState
-        migrated = (await httpStateSave(state)) && migrated
+        migrated = (await httpStateSave(toIpcPayload(state))) && migrated
       }
     }
 
@@ -110,7 +111,7 @@ export function useHttpWorkspace({ history, markHistoryReady }) {
       const legacyHistory = loadLegacyHistory()
       if (legacyHistory.length) {
         list = legacyHistory
-        migrated = (await httpHistorySave(list)) && migrated
+        migrated = (await httpHistorySave(toIpcPayload(list))) && migrated
       }
     }
 
@@ -135,7 +136,7 @@ export function useHttpWorkspace({ history, markHistoryReady }) {
     clearTimeout(stateSaveTimer)
     stateSaveTimer = setTimeout(async () => {
       stateSaveTimer = null
-      const ok = await httpStateSave(clientState.value)
+      const ok = await httpStateSave(toIpcPayload(clientState.value))
       if (!ok) statePersistFailed.value = true
       else statePersistFailed.value = false
     }, 200)
@@ -350,7 +351,7 @@ export function useHttpWorkspace({ history, markHistoryReady }) {
 
   onUnmounted(() => {
     clearTimeout(stateSaveTimer)
-    if (isDesktop && stateReady) void httpStateSave(clientState.value)
+    if (isDesktop && stateReady) void httpStateSave(toIpcPayload(clientState.value))
   })
 
   return {
