@@ -660,4 +660,4 @@ const {
 } = useVaultManager()
 </script>
 
-<style scoped src="./password-manager/styles/password-manager.css"></style>
+<style scoped lang="scss" src="./password-manager/styles/password-manager.scss"></style>

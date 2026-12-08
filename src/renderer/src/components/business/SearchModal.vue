@@ -193,4 +193,4 @@ const {
 } = useSearchModal(props, emit)
 </script>
 
-<style scoped src="./search-modal/styles/search-modal.css"></style>
+<style scoped lang="scss" src="./search-modal/styles/search-modal.scss"></style>

@@ -334,7 +334,7 @@ function formatNumber(value) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .query-chart {
   display: flex;
   flex: 1;

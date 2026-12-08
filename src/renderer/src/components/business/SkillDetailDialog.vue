@@ -108,7 +108,7 @@ function sourceLabel(skill) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .skill-dialog-overlay {
   position: fixed;
   inset: 0;

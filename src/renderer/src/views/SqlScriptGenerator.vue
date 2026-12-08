@@ -398,7 +398,7 @@ watch(config, () => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .page-body {
   display: flex;
   flex-direction: column;

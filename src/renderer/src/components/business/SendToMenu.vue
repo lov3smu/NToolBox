@@ -93,7 +93,7 @@ watch(
 onBeforeUnmount(() => bind(false))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .send-to-menu {
   position: fixed;
   z-index: 1200;

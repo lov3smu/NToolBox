@@ -1,13 +1,12 @@
 <template>
-  <div ref="rootRef" class="overflow-menu">
+  <div ref="rootRef" :class="$style['overflow-menu']">
     <slot name="trigger" :open="open" :toggle="toggle" />
     <Teleport to="body">
       <div
         v-if="open"
         ref="panelRef"
         v-clamp-viewport
-        class="overflow-menu-panel"
-        :class="`is-${sizeClass}`"
+        :class="[$style['overflow-menu-panel'], $style[`is-${sizeClass}`]]"
         role="menu"
         :style="{ left: `${position.left}px`, top: `${position.top}px` }"
         @click.stop
@@ -18,8 +17,7 @@
           :key="item.key"
           type="button"
           role="menuitem"
-          class="overflow-menu-item"
-          :class="{ danger: item.danger }"
+          :class="[$style['overflow-menu-item'], { [$style.danger]: item.danger }]"
           :disabled="item.disabled"
           @click="select(item)"
         >
@@ -116,95 +114,4 @@ function select(item) {
 onBeforeUnmount(close)
 </script>
 
-<style scoped>
-.overflow-menu {
-  display: inline-flex;
-}
-
-.overflow-menu-panel {
-  --menu-width: 180px;
-  --menu-item-pad-y: 7px;
-  --menu-item-pad-x: 10px;
-  --menu-item-font: var(--font-size-sm);
-  --menu-item-icon: var(--icon-size-sm);
-  position: fixed;
-  z-index: 2000;
-  min-width: var(--menu-width);
-  padding: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-}
-
-.overflow-menu-panel.is-xl {
-  --menu-width: 220px;
-  --menu-item-pad-y: 9px;
-  --menu-item-pad-x: 12px;
-  --menu-item-font: var(--font-size-base);
-  --menu-item-icon: var(--icon-size-md);
-}
-
-.overflow-menu-panel.is-lg {
-  --menu-width: 200px;
-  --menu-item-pad-y: 8px;
-  --menu-item-pad-x: 11px;
-  --menu-item-font: var(--font-size-base);
-}
-
-.overflow-menu-panel.is-sm {
-  --menu-width: 160px;
-  --menu-item-pad-y: 6px;
-  --menu-item-pad-x: 8px;
-}
-
-.overflow-menu-panel.is-xs {
-  --menu-width: 144px;
-  --menu-item-pad-y: 5px;
-  --menu-item-pad-x: 7px;
-  --menu-item-font: var(--font-size-xs);
-  --menu-item-icon: var(--icon-size-xs);
-}
-
-.overflow-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: var(--menu-item-pad-y) var(--menu-item-pad-x);
-  border: none;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: var(--menu-item-font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.overflow-menu-item:hover:not(:disabled),
-.overflow-menu-item:focus-visible {
-  background: var(--surface-muted);
-  outline: none;
-}
-
-.overflow-menu-item:disabled {
-  color: var(--text-tertiary);
-  cursor: not-allowed;
-}
-
-.overflow-menu-item.danger {
-  color: var(--error-color);
-}
-
-.overflow-menu-item.danger svg {
-  color: inherit;
-}
-
-.overflow-menu-item svg {
-  width: var(--menu-item-icon);
-  height: var(--menu-item-icon);
-  flex-shrink: 0;
-  color: var(--text-secondary);
-}
-</style>
+<style module lang="scss" src="./OverflowMenu.module.scss"></style>

@@ -398,7 +398,7 @@ function formatTime(timestamp) {
 onMounted(loadTasks)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .sched-page {
   flex: 1;
   min-height: 0;

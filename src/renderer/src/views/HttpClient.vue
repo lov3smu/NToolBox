@@ -592,4 +592,4 @@ const {
 } = useHttpClient()
 </script>
 
-<style scoped src="./http-client/styles/http-client.css"></style>
+<style scoped lang="scss" src="./http-client/styles/http-client.scss"></style>

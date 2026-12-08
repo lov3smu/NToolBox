@@ -421,7 +421,7 @@ async function load() {
 onMounted(load)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .image-host-settings {
   display: flex;
   flex-direction: column;

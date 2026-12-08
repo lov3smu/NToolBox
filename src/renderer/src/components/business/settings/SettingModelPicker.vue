@@ -211,7 +211,7 @@ function onKeydown(event) {
 onBeforeUnmount(closePanel)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .setting-combo {
   position: relative;
   width: 100%;

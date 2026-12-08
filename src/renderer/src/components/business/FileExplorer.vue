@@ -325,4 +325,4 @@ const {
 defineExpose({ refresh })
 </script>
 
-<style scoped src="./file-explorer/styles/file-explorer.css"></style>
+<style scoped lang="scss" src="./file-explorer/styles/file-explorer.scss"></style>

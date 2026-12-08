@@ -423,4 +423,4 @@ const {
 } = useMarkdownWorkspace(documentApi)
 </script>
 
-<style scoped src="./markdown/styles/markdown.css"></style>
+<style scoped lang="scss" src="./markdown/styles/markdown.scss"></style>

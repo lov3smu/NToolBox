@@ -1,13 +1,12 @@
 <template>
-  <div ref="barRef" class="tab-bar" :class="`is-${sizeClass}`" role="tablist" :aria-label="ariaLabel">
+  <div ref="barRef" :class="[$style['tab-bar'], $style[`is-${sizeClass}`]]" role="tablist" :aria-label="ariaLabel">
     <button
       v-for="tab in tabs"
       :key="tab.key"
       :data-key="tab.key"
       type="button"
       role="tab"
-      class="tab-bar-item"
-      :class="{ active: tab.key === modelValue }"
+      :class="[$style['tab-bar-item'], { [$style.active]: tab.key === modelValue }]"
       :aria-selected="tab.key === modelValue"
       :tabindex="tab.key === modelValue ? 0 : -1"
       @click="select(tab.key)"
@@ -15,7 +14,7 @@
     >
       {{ tab.label }}
     </button>
-    <span class="tab-bar-indicator" :style="indicatorStyle" aria-hidden="true" />
+    <span :class="$style['tab-bar-indicator']" :style="indicatorStyle" aria-hidden="true" />
   </div>
 </template>
 
@@ -93,86 +92,4 @@ watch(
 )
 </script>
 
-<style scoped>
-.tab-bar {
-  --tab-height: 30px;
-  --tab-padding: 12px;
-  --tab-font: var(--font-size-sm);
-  --tab-indicator: 2px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: var(--tab-height);
-  flex-shrink: 0;
-}
-
-.tab-bar.is-xl {
-  --tab-height: var(--control-height-xl);
-  --tab-padding: 18px;
-  --tab-font: var(--font-size-base);
-  --tab-indicator: 3px;
-}
-
-.tab-bar.is-lg {
-  --tab-height: var(--control-height-lg);
-  --tab-padding: 15px;
-  --tab-font: var(--font-size-base);
-}
-
-.tab-bar.is-sm {
-  --tab-height: var(--control-height-sm);
-  --tab-padding: 10px;
-}
-
-.tab-bar.is-xs {
-  --tab-height: var(--control-height-xs);
-  --tab-padding: 8px;
-  --tab-font: var(--font-size-xs);
-}
-
-.tab-bar-item {
-  height: var(--tab-height);
-  padding: 0 var(--tab-padding);
-  border: none;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--tab-font);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    color var(--motion-fast) var(--motion-ease),
-    background var(--motion-fast) var(--motion-ease);
-}
-
-.tab-bar-item:hover {
-  background: var(--surface-muted);
-  color: var(--text-primary);
-}
-
-.tab-bar-item.active {
-  color: var(--accent-color);
-  font-weight: 600;
-}
-
-.tab-bar-item:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: -2px;
-}
-
-.tab-bar-indicator {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: var(--tab-indicator);
-  border-radius: var(--radius-xs);
-  background: var(--accent-color);
-  pointer-events: none;
-  transition:
-    transform var(--motion-base) var(--motion-ease),
-    width var(--motion-base) var(--motion-ease),
-    opacity var(--motion-fast) var(--motion-ease);
-}
-</style>
+<style module lang="scss" src="./TabBar.module.scss"></style>

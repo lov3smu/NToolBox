@@ -436,7 +436,7 @@ async function testServer(server) {
 onMounted(load)
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .mcp-panel {
   display: flex;
   flex-direction: column;

@@ -181,4 +181,4 @@ const { greeting, dateText, platformLabel, searchShortcut } = useDashboardMeta(c
 const { stats } = useDashboardStats({ config, skills, tools, toolGroups, emit })
 </script>
 
-<style scoped src="./dashboard/styles/dashboard.css"></style>
+<style scoped lang="scss" src="./dashboard/styles/dashboard.scss"></style>

@@ -106,7 +106,7 @@ watch(
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .recorder-overlay {
   position: fixed;
   inset: 0;

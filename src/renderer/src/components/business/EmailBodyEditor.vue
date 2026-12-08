@@ -428,7 +428,7 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .email-editor {
   display: flex;
   flex-direction: column;

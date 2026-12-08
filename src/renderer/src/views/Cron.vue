@@ -386,4 +386,4 @@ const {
 } = useCronFields()
 </script>
 
-<style scoped src="./cron/styles/cron.css"></style>
+<style scoped lang="scss" src="./cron/styles/cron.scss"></style>

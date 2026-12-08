@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .image-viewer {
   position: relative;
   flex: 1;

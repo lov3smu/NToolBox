@@ -286,4 +286,4 @@ const {
 } = useImageHostUpload({ settings, activeMeta, activeConfigured, missingLabels, applyHistoryPage, loading })
 </script>
 
-<style scoped src="./image-hosting/styles/image-hosting.css"></style>
+<style scoped lang="scss" src="./image-hosting/styles/image-hosting.scss"></style>

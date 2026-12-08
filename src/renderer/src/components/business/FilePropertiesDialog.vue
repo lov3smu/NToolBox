@@ -76,7 +76,7 @@ const sizeClass = computed(() => (SIZES.includes(props.size) ? props.size : 'md'
 const isDirectory = computed(() => props.info?.isDirectory === true || props.info?.type === t('文件夹'))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .file-properties-overlay {
   position: fixed;
   inset: 0;

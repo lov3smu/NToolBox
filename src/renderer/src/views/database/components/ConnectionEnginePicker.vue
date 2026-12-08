@@ -146,7 +146,7 @@ function confirm() {
 onMounted(() => nextTick(() => searchRef.value?.focus()))
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .dialog-conn-picker {
   width: 860px;
   height: min(720px, calc(100vh - 64px));

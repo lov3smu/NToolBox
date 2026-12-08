@@ -1,9 +1,8 @@
 <template>
-  <div ref="rootRef" class="split-picker" :class="`is-${sizeClass}`">
+  <div ref="rootRef" :class="[$style['split-picker'], $style[`is-${sizeClass}`]]">
     <button
       type="button"
-      class="split-trigger"
-      :class="{ 'is-active': splitActive }"
+      :class="[$style['split-trigger'], { [$style['is-active']]: splitActive }]"
       :title="t('分屏')"
       aria-haspopup="menu"
       :aria-expanded="menuOpen"
@@ -15,27 +14,26 @@
 
     <Teleport to="body">
       <Transition name="split-menu-pop">
-        <div v-if="menuOpen" ref="menuRef" class="split-menu" role="menu" :style="menuStyle" @click.stop>
-          <div class="split-menu-title">{{ t('选择工具分屏打开') }}</div>
-          <div class="split-menu-list">
+        <div v-if="menuOpen" ref="menuRef" :class="$style['split-menu']" role="menu" :style="menuStyle" @click.stop>
+          <div :class="$style['split-menu-title']">{{ t('选择工具分屏打开') }}</div>
+          <div :class="$style['split-menu-list']">
             <template v-for="group in groups" :key="group.id">
-              <div class="split-menu-group">{{ t(group.label) }}</div>
+              <div :class="$style['split-menu-group']">{{ t(group.label) }}</div>
               <button
                 v-for="tool in group.tools"
                 :key="tool.path"
                 type="button"
                 role="menuitem"
-                class="split-menu-item"
-                :class="{ 'is-current': secondaryPath === tool.path }"
+                :class="[$style['split-menu-item'], { [$style['is-current']]: secondaryPath === tool.path }]"
                 @click="choose(tool)"
               >
-                <span class="split-menu-icon" v-html="tool.icon" />
-                <span class="split-menu-label">{{ t(tool.name) }}</span>
-                <AppIcon v-if="secondaryPath === tool.path" name="check" :stroke-width="2.4" class="split-menu-check" />
+                <span :class="$style['split-menu-icon']" v-html="tool.icon" />
+                <span :class="$style['split-menu-label']">{{ t(tool.name) }}</span>
+                <AppIcon v-if="secondaryPath === tool.path" name="check" :stroke-width="2.4" :class="$style['split-menu-check']" />
               </button>
             </template>
           </div>
-          <button v-if="splitActive" type="button" class="split-menu-close" @click="closeSplit">
+          <button v-if="splitActive" type="button" :class="$style['split-menu-close']" @click="closeSplit">
             {{ t('关闭分屏') }}
           </button>
         </div>
@@ -154,211 +152,4 @@ onUnmounted(() => {
 })
 </script>
 
-<style scoped>
-.split-picker {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.split-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-height);
-  padding: 0 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.split-trigger:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.split-trigger:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 1px;
-}
-
-.split-trigger.is-active {
-  border-color: var(--accent-color);
-  background: rgba(var(--accent-rgb), 0.1);
-  color: var(--accent-color);
-}
-
-.split-trigger svg {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-}
-
-.split-picker.is-xl .split-trigger {
-  height: var(--control-height-xl);
-  padding: 0 14px;
-  font-size: var(--font-size-base);
-}
-
-.split-picker.is-xl .split-trigger svg {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-}
-
-.split-picker.is-lg .split-trigger {
-  height: var(--control-height-lg);
-  padding: 0 12px;
-  font-size: var(--font-size-base);
-}
-
-.split-picker.is-lg .split-trigger svg {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-}
-
-.split-picker.is-sm .split-trigger {
-  height: var(--control-height-sm);
-  padding: 0 9px;
-}
-
-.split-picker.is-xs .split-trigger {
-  height: var(--control-height-xs);
-  padding: 0 8px;
-  font-size: var(--font-size-xs);
-}
-
-.split-picker.is-xs .split-trigger svg {
-  width: var(--icon-size-2xs);
-  height: var(--icon-size-2xs);
-}
-
-.split-picker.is-xs .split-menu-item {
-  padding: 4px 6px;
-  font-size: var(--font-size-xs);
-}
-
-.split-menu {
-  position: fixed;
-  z-index: 1200;
-  width: 248px;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-
-.split-menu-title {
-  padding: 8px 12px 6px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--text-tertiary);
-  letter-spacing: 0.4px;
-}
-
-.split-menu-list {
-  flex: 1;
-  min-height: 0;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 0 6px 6px;
-}
-
-.split-menu-group {
-  padding: 6px 6px 2px;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.split-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.split-menu-item:hover {
-  background: var(--surface-hover);
-}
-
-.split-menu-item.is-current {
-  color: var(--accent-color);
-}
-
-.split-menu-icon {
-  display: inline-flex;
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-}
-
-.split-menu-item.is-current .split-menu-icon {
-  color: var(--accent-color);
-}
-
-.split-menu-icon :deep(svg) {
-  width: 100%;
-  height: 100%;
-}
-
-.split-menu-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.split-menu-check {
-  width: var(--icon-size-xs);
-  height: var(--icon-size-xs);
-  flex-shrink: 0;
-}
-
-.split-menu-close {
-  padding: 8px 12px;
-  border: none;
-  border-top: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.split-menu-close:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.split-menu-pop-enter-active,
-.split-menu-pop-leave-active {
-  transition:
-    opacity var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
-}
-
-.split-menu-pop-enter-from,
-.split-menu-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-</style>
+<style module lang="scss" src="./SplitPicker.module.scss"></style>

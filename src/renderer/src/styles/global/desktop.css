@@ -1,0 +1,44 @@
+/* ============================================================
+   NToolBox · 全局层 / Desktop
+   Electron 桌面端特有的行为：窗口拖拽区、选区、触控板回弹等。
+   组件内优先使用 SCSS mixin（styles/scss/_mixins.scss）。
+   ============================================================ */
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgba(var(--accent-rgb), 0.24);
+}
+
+/* 自绘标题栏的窗口拖拽区；交互元素必须排除在拖拽区之外 */
+.drag-region {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.no-drag,
+button,
+input,
+select,
+textarea,
+a {
+  -webkit-app-region: no-drag;
+}
+
+/* 桌面端原生滚动条被隐藏时仍可用键盘/触控板滚动，保留焦点可见性 */
+:focus-visible {
+  outline-color: var(--accent-color);
+}

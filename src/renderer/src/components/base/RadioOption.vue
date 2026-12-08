@@ -24,10 +24,10 @@ function handleChange(event) {
 
 <template>
   <label
-    class="radio-option"
     :class="[
+      'radio-option',
       `radio-option-${variant}`,
-      `is-${sizeClass}`,
+      $style[`is-${sizeClass}`],
       { 'is-checked': modelValue === value, 'is-disabled': disabled }
     ]"
   >
@@ -39,45 +39,8 @@ function handleChange(event) {
       :disabled="disabled"
       @change="handleChange"
     />
-    <span class="radio-option-body"><slot /></span>
+    <span :class="$style['radio-option-body']"><slot /></span>
   </label>
 </template>
 
-<style scoped>
-.radio-option.is-xl {
-  font-size: var(--font-size-base);
-}
-
-.radio-option.is-lg {
-  font-size: var(--font-size-dense);
-}
-
-.radio-option.is-sm {
-  font-size: var(--font-size-xs);
-}
-
-.radio-option.is-xs {
-  font-size: var(--font-size-xs);
-  gap: 6px;
-}
-
-.radio-option-pill.is-xl {
-  height: var(--control-height-lg);
-  padding: 0 16px;
-}
-
-.radio-option-pill.is-lg {
-  height: var(--control-height);
-  padding: 0 14px;
-}
-
-.radio-option-pill.is-sm {
-  height: var(--control-height-sm);
-  padding: 0 10px;
-}
-
-.radio-option-pill.is-xs {
-  height: var(--control-height-xs);
-  padding: 0 8px;
-}
-</style>
+<style module lang="scss" src="./RadioOption.module.scss"></style>

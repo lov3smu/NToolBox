@@ -345,4 +345,4 @@ const {
 } = useUpdateDialog()
 </script>
 
-<style scoped src="./update-dialog/styles/update-dialog.css"></style>
+<style scoped lang="scss" src="./update-dialog/styles/update-dialog.scss"></style>

@@ -1,18 +1,22 @@
 <template>
-  <header class="app-titlebar" :class="`platform-${platform}`" @dblclick="onTitlebarDoubleClick">
-    <div class="titlebar-nav no-drag" role="group" :aria-label="t('导航')">
+  <header :class="[$style['app-titlebar'], $style[`platform-${platform}`]]" @dblclick="onTitlebarDoubleClick">
+    <div :class="[$style['titlebar-nav'], $style['no-drag']]" role="group" :aria-label="t('导航')">
       <button
         type="button"
-        class="titlebar-tool"
+        :class="$style['titlebar-tool']"
         :title="collapsed ? t('展开侧边栏') : t('收起侧边栏')"
         :aria-label="collapsed ? t('展开侧边栏') : t('收起侧边栏')"
         @click="toggleSidebar"
       >
-        <AppIcon name="panel-left" class="titlebar-collapse-icon" :class="{ collapsed }" :stroke-width="2.2" />
+        <AppIcon
+          name="panel-left"
+          :class="[$style['titlebar-collapse-icon'], { [$style.collapsed]: collapsed }]"
+          :stroke-width="2.2"
+        />
       </button>
       <button
         type="button"
-        class="titlebar-tool"
+        :class="$style['titlebar-tool']"
         :title="t('返回上一页')"
         :aria-label="t('返回上一页')"
         :disabled="!canGoBack"
@@ -22,7 +26,7 @@
       </button>
       <button
         type="button"
-        class="titlebar-tool"
+        :class="$style['titlebar-tool']"
         :title="t('前进下一页')"
         :aria-label="t('前进下一页')"
         :disabled="!canGoForward"
@@ -32,14 +36,13 @@
       </button>
     </div>
 
-    <span class="titlebar-divider" aria-hidden="true" />
+    <span :class="$style['titlebar-divider']" aria-hidden="true" />
 
-    <div ref="menuRootRef" class="titlebar-menus no-drag" role="menubar">
-      <div v-for="menu in menus" :key="menu.key" class="menu-entry" @mouseenter="onMenuHover(menu.key)">
+    <div ref="menuRootRef" :class="[$style['titlebar-menus'], $style['no-drag']]" role="menubar">
+      <div v-for="menu in menus" :key="menu.key" :class="$style['menu-entry']" @mouseenter="onMenuHover(menu.key)">
         <button
           type="button"
-          class="menu-trigger"
-          :class="{ open: openMenu === menu.key }"
+          :class="[$style['menu-trigger'], { [$style.open]: openMenu === menu.key }]"
           :aria-expanded="openMenu === menu.key"
           aria-haspopup="menu"
           @click="toggleMenu(menu.key)"
@@ -48,20 +51,19 @@
         </button>
 
         <Transition name="menu-pop">
-          <div v-if="openMenu === menu.key" v-clamp-viewport class="menu-popup" role="menu">
+          <div v-if="openMenu === menu.key" v-clamp-viewport :class="$style['menu-popup']" role="menu">
             <template v-for="(item, index) in menu.items" :key="index">
-              <div v-if="item.type === 'separator'" class="menu-separator" role="separator" />
+              <div v-if="item.type === 'separator'" :class="$style['menu-separator']" role="separator" />
               <button
                 v-else
                 type="button"
-                class="menu-option"
-                :class="{ active: activeMenuIndex === index }"
+                :class="[$style['menu-option'], { [$style.active]: activeMenuIndex === index }]"
                 role="menuitem"
                 @mouseenter="activeMenuIndex = index"
                 @click="selectItem(item)"
               >
-                <span class="menu-option-label">{{ item.label }}</span>
-                <span v-if="item.shortcut" class="menu-option-shortcut">{{ item.shortcut }}</span>
+                <span :class="$style['menu-option-label']">{{ item.label }}</span>
+                <span v-if="item.shortcut" :class="$style['menu-option-shortcut']">{{ item.shortcut }}</span>
               </button>
             </template>
           </div>
@@ -69,17 +71,19 @@
       </div>
     </div>
 
-    <span class="titlebar-spacer" aria-hidden="true" />
+    <span :class="$style['titlebar-spacer']" aria-hidden="true" />
 
     <button
       v-if="attention"
       type="button"
-      class="attention-pill no-drag"
-      :class="attention.tone"
+      :class="[$style['attention-pill'], $style['no-drag'], $style[attention.tone]]"
       :title="attention.label"
       @click="gotoChat"
     >
-      <span class="attention-dot" :class="{ spin: attention.tone === 'running' }" aria-hidden="true" />
+      <span
+        :class="[$style['attention-dot'], { [$style.spin]: attention.tone === 'running' }]"
+        aria-hidden="true"
+      />
       {{ attention.text }}
     </button>
 
@@ -98,7 +102,7 @@
 
 <script setup>
 import AppIcon from '@/components/base/AppIcon.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   getConfig,
@@ -119,6 +123,7 @@ import { SETTINGS_PATH, getToolAccelerator, getToolByPath } from '@shared/navToo
 import WindowControls from '@/components/electron/WindowControls.vue'
 import NotificationCenter from '@/components/electron/NotificationCenter.vue'
 
+const css = useCssModule()
 const isMac = platform === 'darwin'
 const isDev = import.meta.env.DEV
 
@@ -213,7 +218,7 @@ function onDocumentPointerDown(event) {
 
 function onTitlebarDoubleClick(event) {
   if (isFullscreen.value) return
-  if (event.target.closest('button, .menu-entry')) return
+  if (event.target.closest(`button, .${css['menu-entry']}`)) return
   windowToggleMaximize()
 }
 
@@ -231,7 +236,7 @@ function onDocumentKeyDown(event) {
     return
   }
 
-  if (event.key === 'Enter' && activeMenuIndex.value >= 0 && !event.target.closest?.('.menu-option')) {
+  if (event.key === 'Enter' && activeMenuIndex.value >= 0 && !event.target.closest?.(`.${css['menu-option']}`)) {
     const menu = menus.value.find((entry) => entry.key === openMenu.value)
     const item = menu?.items[activeMenuIndex.value]
     if (item && item.type !== 'separator') {
@@ -258,8 +263,8 @@ function moveActive(delta) {
 
 function scrollActiveMenuIntoView() {
   nextTick(() => {
-    const container = menuRootRef.value?.querySelector('.menu-popup')
-    const active = container?.querySelector('.menu-option.active')
+    const container = menuRootRef.value?.querySelector(`.${css['menu-popup']}`)
+    const active = container?.querySelector(`.${css['menu-option']}.${css.active}`)
     if (!container || !active) return
 
     const containerRect = container.getBoundingClientRect()
@@ -400,281 +405,4 @@ async function selectItem(item) {
 }
 </script>
 
-<style scoped>
-.app-titlebar {
-  position: relative;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  flex-shrink: 0;
-  padding-left: 12px;
-  padding-right: 0;
-  background: var(--shell-titlebar-bg);
-  color: var(--shell-text);
-  -webkit-app-region: drag;
-  user-select: none;
-}
-
-.app-titlebar.platform-darwin {
-  padding-left: 84px;
-  padding-right: 12px;
-}
-
-.no-drag {
-  -webkit-app-region: no-drag;
-}
-
-.titlebar-nav {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  flex-shrink: 0;
-}
-
-.titlebar-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--shell-text-muted);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.titlebar-tool:hover:not(:disabled) {
-  background: var(--shell-hover-bg);
-  color: var(--shell-text-strong);
-}
-
-.titlebar-tool:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.titlebar-tool:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: -2px;
-}
-
-.titlebar-tool svg {
-  width: 16px;
-  height: 16px;
-}
-
-.titlebar-collapse-icon {
-  transition: transform 0.22s;
-}
-
-.titlebar-collapse-icon.collapsed {
-  transform: rotate(180deg);
-}
-
-.titlebar-divider {
-  width: 1px;
-  height: 16px;
-  margin: 0 2px;
-  background: var(--shell-divider);
-}
-
-.titlebar-menus {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.menu-entry {
-  position: relative;
-}
-
-.menu-trigger {
-  padding: 5px 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--font-size-sm);
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s;
-}
-
-.menu-trigger:hover,
-.menu-trigger.open {
-  background: var(--shell-hover-bg);
-  color: var(--shell-text-strong);
-}
-
-.menu-trigger:focus-visible,
-.menu-option:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: -1px;
-}
-
-.menu-popup {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 1200;
-  min-width: 232px;
-  max-height: calc(100vh - 56px);
-  overflow-y: auto;
-  padding: 6px;
-  border: 1px solid var(--shell-menu-border);
-  border-radius: var(--radius-md);
-  background: var(--shell-menu-bg);
-  box-shadow: var(--shell-shadow);
-}
-
-.menu-pop-enter-active,
-.menu-pop-leave-active {
-  transform-origin: top left;
-  transition:
-    opacity var(--motion-fast) var(--motion-ease),
-    transform var(--motion-fast) var(--motion-ease);
-}
-
-.menu-pop-leave-active {
-  pointer-events: none;
-}
-
-.menu-pop-enter-from,
-.menu-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-4px) scale(0.98);
-}
-
-.menu-separator {
-  height: 1px;
-  margin: 5px 8px;
-  background: var(--shell-divider);
-}
-
-.menu-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  width: 100%;
-  padding: 7px 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--shell-menu-text);
-  font: inherit;
-  font-size: var(--font-size-dense);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-
-.menu-option:hover,
-.menu-option.active {
-  background: var(--shell-menu-hover-bg);
-  color: var(--shell-menu-hover-text);
-}
-
-.menu-option-label {
-  flex: 1;
-  min-width: 0;
-}
-
-.menu-option-shortcut {
-  flex-shrink: 0;
-  color: var(--shell-menu-shortcut);
-  font-size: var(--font-size-xs);
-  letter-spacing: 0.2px;
-}
-
-.menu-option:hover .menu-option-shortcut,
-.menu-option.active .menu-option-shortcut {
-  color: var(--shell-menu-shortcut-hover);
-}
-
-.titlebar-spacer {
-  flex: 1;
-  min-width: 8px;
-}
-
-.attention-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  flex-shrink: 0;
-  padding: 0 9px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--shell-hover-bg);
-  color: var(--shell-text-strong);
-  font: inherit;
-  font-size: calc(11px * var(--font-scale));
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.attention-pill:hover {
-  background: var(--shell-menu-hover-bg);
-}
-
-.attention-pill:focus-visible {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 1px;
-}
-
-.attention-pill.warning {
-  border-color: rgba(var(--warning-rgb), 0.5);
-  color: var(--warning-color);
-}
-
-.attention-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.attention-pill.unread .attention-dot {
-  background: var(--warning-color);
-}
-
-.attention-pill.running .attention-dot {
-  width: 8px;
-  height: 8px;
-  border: 2px solid rgba(var(--accent-rgb), 0.3);
-  border-top-color: var(--accent-color);
-  background: transparent;
-}
-
-.attention-pill .attention-dot.spin {
-  animation: attention-spin 0.9s linear infinite;
-}
-
-@keyframes attention-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .attention-pill .attention-dot.spin {
-    animation-duration: 3s;
-  }
-}
-</style>
+<style module lang="scss" src="./AppTitleBar.module.scss"></style>

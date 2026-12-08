@@ -1,37 +1,35 @@
 <template>
   <div
     ref="rootRef"
-    class="app-select"
-    :class="[`is-${sizeClass}`, { 'is-open': open, 'is-disabled': disabled, 'is-block': block }]"
+    :class="[$style['app-select'], 'app-select', $style[`is-${sizeClass}`], { [$style['is-open']]: open, [$style['is-disabled']]: disabled, [$style['is-block']]: block }]"
   >
     <button
       type="button"
-      class="app-select-trigger"
+      :class="$style['app-select-trigger']"
       :disabled="disabled"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="toggle"
       @keydown="onTriggerKeydown"
     >
-      <span class="app-select-main" :style="optionStyle(selectedOption)">
-        <AppIcon v-if="selectedOption?.icon" :name="selectedOption.icon" :size="iconSize" class="app-select-lead" />
-        <span class="app-select-value" :class="{ placeholder: !selectedOption }">
+      <span :class="$style['app-select-main']" :style="optionStyle(selectedOption)">
+        <AppIcon v-if="selectedOption?.icon" :name="selectedOption.icon" :size="iconSize" :class="$style['app-select-lead']" />
+        <span   :class="[$style['app-select-value'], { [$style.placeholder]: !selectedOption }]">
           {{ selectedOption ? optionLabel(selectedOption) : t(placeholderText) }}
         </span>
       </span>
-      <AppIcon name="chevron-down" class="app-select-chevron" :class="{ open }" />
+      <AppIcon name="chevron-down" :class="[$style['app-select-chevron'], { [$style.open]: open }]" />
     </button>
     <Teleport to="body">
       <div
         v-if="open"
         ref="panelRef"
-        class="app-select-panel"
-        :class="`is-${sizeClass}`"
+        :class="[$style['app-select-panel'], $style[`is-${sizeClass}`]]"
         role="listbox"
         :style="panelStyle"
         data-floating-layer
       >
-        <div v-if="searchEnabled" class="app-select-search">
+        <div v-if="searchEnabled" :class="$style['app-select-search']">
           <AppInput
             ref="searchRef"
             v-model="filterText"
@@ -42,13 +40,12 @@
             @keydown="onSearchKeydown"
           />
         </div>
-        <div class="app-select-list">
+        <div :class="$style['app-select-list']">
           <button
             v-for="(option, index) in visibleOptions"
             :key="`${option.value}`"
             type="button"
-            class="app-select-option"
-            :class="{ 'is-active': option.value === modelValue, 'is-highlighted': index === highlighted }"
+            :class="[$style['app-select-option'], { [$style['is-active']]: option.value === modelValue, [$style['is-highlighted']]: index === highlighted }]"
             :style="optionStyle(option)"
             role="option"
             :aria-selected="option.value === modelValue"
@@ -62,28 +59,28 @@
               v-if="option.icon"
               :name="option.icon"
               :size="iconSize"
-              class="app-select-option-icon"
+              :class="$style['app-select-option-icon']"
               :style="optionStyle(option)"
             />
             <span
               v-else-if="hasIcons"
-              class="app-select-option-icon is-empty"
+              :class="[$style['app-select-option-icon'], $style['is-empty']]"
               aria-hidden="true"
               :style="{ width: `${iconSize}px`, height: `${iconSize}px` }"
             />
-            <span class="app-select-option-text">
-              <span class="app-select-option-label">{{ optionLabel(option) }}</span>
-              <span v-if="option.description" class="app-select-option-desc">{{ optionHint(option) }}</span>
+            <span :class="$style['app-select-option-text']">
+              <span :class="$style['app-select-option-label']">{{ optionLabel(option) }}</span>
+              <span v-if="option.description" :class="$style['app-select-option-desc']">{{ optionHint(option) }}</span>
             </span>
             <AppIcon
               v-if="option.value === modelValue"
               name="check"
               :stroke-width="2.4"
-              class="app-select-check"
+              :class="$style['app-select-check']"
               :style="optionStyle(option)"
             />
           </button>
-          <div v-if="!visibleOptions.length" class="app-select-empty">
+          <div v-if="!visibleOptions.length" :class="$style['app-select-empty']">
             {{ hasQuery ? t('无匹配选项') : t('没有可选项') }}
           </div>
         </div>
@@ -331,268 +328,4 @@ function onSearchKeydown(event) {
 onBeforeUnmount(closePanel)
 </script>
 
-<style scoped>
-.app-select {
-  --select-height: var(--control-height);
-  --select-font: var(--font-size-sm);
-  --select-pad-left: 10px;
-  --select-pad-right: 30px;
-  --select-chevron: var(--icon-size-2xs);
-  --select-option-pad-y: 7px;
-  --select-option-pad-x: 8px;
-  --select-option-font: var(--font-size-sm);
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-  vertical-align: middle;
-}
-
-.app-select.is-block {
-  display: flex;
-  width: 100%;
-}
-
-.app-select.is-xl {
-  --select-height: var(--control-height-xl);
-  --select-font: var(--font-size-base);
-  --select-pad-left: 12px;
-  --select-pad-right: 34px;
-  --select-chevron: var(--icon-size-sm);
-  --select-option-pad-y: 9px;
-  --select-option-pad-x: 10px;
-  --select-option-font: var(--font-size-base);
-}
-
-.app-select.is-lg {
-  --select-height: var(--control-height-lg);
-  --select-font: var(--font-size-base);
-  --select-pad-left: 12px;
-  --select-pad-right: 32px;
-  --select-chevron: var(--icon-size-xs);
-  --select-option-pad-y: 8px;
-  --select-option-pad-x: 9px;
-  --select-option-font: var(--font-size-base);
-}
-
-.app-select.is-sm {
-  --select-height: var(--control-height-sm);
-  --select-pad-right: 26px;
-  --select-option-pad-y: 6px;
-}
-
-.app-select.is-xs {
-  --select-height: var(--control-height-xs);
-  --select-font: var(--font-size-xs);
-  --select-pad-left: 8px;
-  --select-pad-right: 22px;
-  --select-option-pad-y: 5px;
-  --select-option-pad-x: 6px;
-  --select-option-font: var(--font-size-xs);
-}
-
-.app-select-trigger {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  height: var(--select-height);
-  padding: 0 var(--select-pad-right) 0 var(--select-pad-left);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: var(--select-font);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.app-select-trigger:hover:not(:disabled) {
-  border-color: var(--border-strong);
-}
-
-.app-select.is-open .app-select-trigger,
-.app-select-trigger:focus-visible {
-  outline: none;
-  border-color: var(--accent-color);
-  box-shadow: var(--shadow-glow);
-}
-
-.app-select.is-disabled .app-select-trigger {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.app-select-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-
-.app-select-lead {
-  flex-shrink: 0;
-}
-
-.app-select-value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-select-value.placeholder {
-  color: var(--text-tertiary);
-}
-
-.app-select-chevron {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  width: var(--select-chevron);
-  height: var(--select-chevron);
-  transform: translateY(-50%);
-  color: var(--text-tertiary);
-  transition: transform 0.15s ease;
-}
-
-.app-select-chevron.open {
-  transform: translateY(-50%) rotate(180deg);
-}
-
-.app-select-panel {
-  --panel-option-pad-y: 7px;
-  --panel-option-pad-x: 8px;
-  --panel-option-font: var(--font-size-sm);
-  --panel-hint-font: var(--font-size-xs);
-  --panel-chevron: var(--icon-size-2xs);
-  position: fixed;
-  z-index: 1200;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow: hidden;
-  padding: 4px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  overscroll-behavior: contain;
-}
-
-.app-select-panel.is-xl {
-  --panel-option-pad-y: 9px;
-  --panel-option-pad-x: 10px;
-  --panel-option-font: var(--font-size-base);
-  --panel-hint-font: var(--font-size-sm);
-  --panel-chevron: var(--icon-size-sm);
-}
-
-.app-select-panel.is-lg {
-  --panel-option-pad-y: 8px;
-  --panel-option-pad-x: 9px;
-  --panel-option-font: var(--font-size-base);
-  --panel-hint-font: var(--font-size-sm);
-  --panel-chevron: var(--icon-size-xs);
-}
-
-.app-select-panel.is-sm {
-  --panel-option-pad-y: 6px;
-}
-
-.app-select-panel.is-xs {
-  --panel-option-pad-y: 5px;
-  --panel-option-pad-x: 6px;
-  --panel-option-font: var(--font-size-xs);
-}
-
-.app-select-search {
-  flex-shrink: 0;
-}
-
-.app-select-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.app-select-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: var(--panel-option-pad-y) var(--panel-option-pad-x);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--panel-option-font);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.app-select-option.is-highlighted {
-  background: var(--surface-hover);
-}
-
-.app-select-option.is-active {
-  color: var(--accent-color);
-}
-
-.app-select-option:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.app-select-option-icon {
-  flex-shrink: 0;
-  color: var(--text-tertiary);
-}
-
-.app-select-option-icon.is-empty {
-  flex-shrink: 0;
-}
-
-.app-select-option-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.app-select-option-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-select-option-desc {
-  font-size: var(--panel-hint-font);
-  color: var(--text-tertiary);
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.app-select-check {
-  width: var(--panel-chevron);
-  height: var(--panel-chevron);
-  flex-shrink: 0;
-  color: var(--accent-color);
-}
-
-.app-select-empty {
-  padding: 10px 8px;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-</style>
+<style module lang="scss" src="./AppSelect.module.scss"></style>

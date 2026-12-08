@@ -283,4 +283,4 @@ const {
 } = useYamlEditor()
 </script>
 
-<style scoped src="./yaml-editor/styles/yaml-editor.css"></style>
+<style scoped lang="scss" src="./yaml-editor/styles/yaml-editor.scss"></style>

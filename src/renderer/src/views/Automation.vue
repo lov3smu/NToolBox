@@ -421,7 +421,7 @@ onMounted(async () => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .auto-page {
   flex: 1;
   min-height: 0;

@@ -1,0 +1,36 @@
+:global(.radio-option).is-xl {
+  font-size: var(--font-size-base);
+}
+
+:global(.radio-option).is-lg {
+  font-size: var(--font-size-dense);
+}
+
+:global(.radio-option).is-sm {
+  font-size: var(--font-size-xs);
+}
+
+:global(.radio-option).is-xs {
+  font-size: var(--font-size-xs);
+  gap: 6px;
+}
+
+:global(.radio-option-pill).is-xl {
+  height: var(--control-height-lg);
+  padding: 0 16px;
+}
+
+:global(.radio-option-pill).is-lg {
+  height: var(--control-height);
+  padding: 0 14px;
+}
+
+:global(.radio-option-pill).is-sm {
+  height: var(--control-height-sm);
+  padding: 0 10px;
+}
+
+:global(.radio-option-pill).is-xs {
+  height: var(--control-height-xs);
+  padding: 0 8px;
+}

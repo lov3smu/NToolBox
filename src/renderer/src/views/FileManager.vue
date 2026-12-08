@@ -37,7 +37,7 @@ async function pickRoot() {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .file-manager-root {
   max-width: 420px;
   overflow: hidden;

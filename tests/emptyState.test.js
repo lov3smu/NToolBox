@@ -7,7 +7,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(root, 'src/renderer/src')
 const COMPONENT = path.join(SRC, 'components/base/EmptyState.vue')
 const COMPONENT_SOURCE = fs.readFileSync(COMPONENT, 'utf8')
-const TEXT_FILE = /\.(js|vue)$/
+const MODULE_SOURCE = fs.readFileSync(path.join(SRC, 'components/base/EmptyState.module.scss'), 'utf8')
+const TEXT_FILE = /\.(js|ts|vue)$/
 const RAW_MARKUP = /empty-state-(icon|title|hint|actions)/
 
 function collectFiles(dir, out = []) {
@@ -26,15 +27,18 @@ describe('empty state component', () => {
   it('supports the five shared sizes and defaults to md', () => {
     expect(COMPONENT_SOURCE).toContain("const SIZES = ['xl', 'lg', 'md', 'sm', 'xs']")
     expect(COMPONENT_SOURCE).toMatch(/size:\s*\{\s*type:\s*String,\s*default:\s*'md'\s*\}/)
+    expect(COMPONENT_SOURCE).toContain('src="./EmptyState.module.scss"')
     expect(COMPONENT_SOURCE).toContain('`is-${sizeClass}`')
   })
 
   it('scales padding and icon size through design tokens', () => {
     for (const size of ['xl', 'lg', 'sm', 'xs']) {
-      const rule = COMPONENT_SOURCE.match(new RegExp(`\\.empty-state\\.is-${size} \\{[^}]*\\}`))
+      const rule = MODULE_SOURCE.match(new RegExp(`:global\\(\\.empty-state\\)\\.is-${size} \\{[^}]*\\}`))
       expect(rule, size).toBeTruthy()
       expect(rule[0]).toContain('padding:')
-      const iconRule = COMPONENT_SOURCE.match(new RegExp(`\\.empty-state\\.is-${size} \\.empty-state-icon \\{[^}]*\\}`))
+      const iconRule = MODULE_SOURCE.match(
+        new RegExp(`:global\\(\\.empty-state\\)\\.is-${size} :global\\(\\.empty-state-icon\\) \\{[^}]*\\}`)
+      )
       expect(iconRule, `icon ${size}`).toBeTruthy()
       expect(iconRule[0]).toContain('width:')
     }

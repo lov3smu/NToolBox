@@ -47,4 +47,4 @@ const { editorContainer, editorApi } = useSqlEditor(props, emit)
 defineExpose(editorApi)
 </script>
 
-<style scoped src="./sql-editor/styles/sql-editor.css"></style>
+<style scoped lang="scss" src="./sql-editor/styles/sql-editor.scss"></style>

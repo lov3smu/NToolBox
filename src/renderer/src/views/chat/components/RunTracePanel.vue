@@ -365,4 +365,4 @@ const {
 } = useRunTrace(props)
 </script>
 
-<style scoped src="../styles/run-trace.css"></style>
+<style scoped lang="scss" src="../styles/run-trace.scss"></style>

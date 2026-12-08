@@ -2,8 +2,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 // 下拉/浮层由控件自身 Teleport 到 body，点击它们仍属于弹窗内交互
-const FLOATING_LAYER =
-  '[data-floating-layer], .app-select-panel, .setting-model-panel, .hover-popover, .app-color-panel'
+const FLOATING_LAYER = '[data-floating-layer], .setting-model-panel'
 
 const stack = []
 let previousOverflow = ''

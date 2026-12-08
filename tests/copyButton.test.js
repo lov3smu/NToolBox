@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = path.join(root, 'src/renderer/src')
 const componentSource = fs.readFileSync(path.join(SRC, 'components/base/CopyButton.vue'), 'utf8')
+const styleSource = fs.readFileSync(path.join(SRC, 'components/base/CopyButton.module.scss'), 'utf8')
 
 const MIGRATED_VIEWS = [
   'views/UnixTimestamp.vue',
@@ -29,10 +30,10 @@ describe('copy button', () => {
 
   it('scales height and icon size through design tokens', () => {
     for (const size of ['xl', 'lg', 'sm', 'xs']) {
-      const rule = componentSource.match(new RegExp(`\\.copy-button\\.is-${size} \\{[^}]*\\}`))
+      const rule = styleSource.match(new RegExp(`\\.copy-button\\.is-${size} \\{[^}]*\\}`))
       expect(rule, size).toBeTruthy()
       expect(rule[0]).toContain('var(--control-height')
-      const widthRule = componentSource.match(new RegExp(`\\.copy-button\\.is-icon\\.is-${size} \\{[^}]*\\}`))
+      const widthRule = styleSource.match(new RegExp(`\\.copy-button\\.is-icon\\.is-${size} \\{[^}]*\\}`))
       expect(widthRule, `icon ${size}`).toBeTruthy()
       expect(widthRule[0]).toContain('var(--control-height')
     }

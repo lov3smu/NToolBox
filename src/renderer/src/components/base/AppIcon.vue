@@ -1,6 +1,6 @@
 <template>
   <svg
-    class="app-icon"
+    :class="$style['app-icon']"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -27,8 +27,4 @@ const props = defineProps({
 const markup = computed(() => ICON_MARKUP[props.name] || '')
 </script>
 
-<style scoped>
-.app-icon {
-  flex-shrink: 0;
-}
-</style>
+<style module lang="scss" src="./AppIcon.module.scss"></style>
