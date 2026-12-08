@@ -227,13 +227,10 @@ async function openPanel() {
   const current = visibleOptions.value.findIndex((option) => option.value === props.modelValue && !option.disabled)
   highlighted.value = current >= 0 ? current : visibleOptions.value.findIndex((option) => !option.disabled)
   await nextTick()
-  if (searchEnabled.value) searchRef.value?.focus()
+  // 必须先定位浮层再聚焦搜索框：聚焦未定位的浮层可能触发页面滚动，导致首次定位偏移
   measure()
-  if (highlighted.value >= 0) {
-    panelRef.value
-      ?.querySelectorAll(`.${css.appSelectOption}`)
-      ?.[highlighted.value]?.scrollIntoView({ block: 'nearest' })
-  }
+  if (searchEnabled.value) searchRef.value?.focus()
+  scrollOptionIntoView(highlighted.value)
   window.addEventListener('pointerdown', onWindowPointerdown, true)
   window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true })
   window.addEventListener('resize', closePanel)
@@ -247,10 +244,20 @@ function moveHighlight(step) {
     index = (index + step + total) % total
     if (!visibleOptions.value[index].disabled) {
       highlighted.value = index
-      panelRef.value?.querySelectorAll(`.${css.appSelectOption}`)?.[index]?.scrollIntoView({ block: 'nearest' })
+      scrollOptionIntoView(index)
       return
     }
   }
+}
+
+function scrollOptionIntoView(index: number): void {
+  const option = panelRef.value?.querySelectorAll('.' + css.appSelectOption)?.[index]
+  const list = option?.closest('.' + css.appSelectList)
+  if (!option || !list) return
+  const optionRect = option.getBoundingClientRect()
+  const listRect = list.getBoundingClientRect()
+  if (optionRect.top < listRect.top) list.scrollTop -= listRect.top - optionRect.top
+  else if (optionRect.bottom > listRect.bottom) list.scrollTop += optionRect.bottom - listRect.bottom
 }
 
 function closePanel() {
