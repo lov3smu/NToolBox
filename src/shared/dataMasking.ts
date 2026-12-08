@@ -79,7 +79,7 @@ export function findMaskPreset(key) {
   return PRESET_MAP.get(String(key || '')) || null
 }
 
-export function normalizeMaskPresetKeys(keys) {
+export function normalizeMaskPresetKeys(keys = undefined) {
   const result: any[] = []
   for (const key of Array.isArray(keys) ? keys : []) {
     const preset = findMaskPreset(key)

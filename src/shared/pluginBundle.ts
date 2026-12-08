@@ -39,7 +39,7 @@ function cleanText(value, max) {
   return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
-export function normalizePluginCommand(raw) {
+export function normalizePluginCommand(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const id = cleanText(raw.id, 32).toLowerCase()
   if (!PLUGIN_COMMAND_ID_PATTERN.test(id)) return null
@@ -63,7 +63,7 @@ export function normalizePluginCommand(raw) {
   return { ...base, target }
 }
 
-export function normalizePluginTemplate(raw) {
+export function normalizePluginTemplate(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const id = cleanText(raw.id, 32).toLowerCase()
   if (!PLUGIN_COMMAND_ID_PATTERN.test(id)) return null
@@ -119,7 +119,7 @@ function normalizePluginPermissions(raw, used) {
   return { permissions }
 }
 
-export function normalizePluginManifest(raw) {
+export function normalizePluginManifest(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'plugin.json 格式无效' }
   }

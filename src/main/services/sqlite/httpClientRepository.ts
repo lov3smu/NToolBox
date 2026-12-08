@@ -175,7 +175,7 @@ export async function saveHttpHistory(rawHistory) {
     const db = await getStorage()
     const statements = [{ type: 'run', sql: 'DELETE FROM http_history', params: [] }]
     list.forEach((entry, index) => {
-      const row = {
+      const row: any = {
         id: randomUUID(),
         method: entry.method,
         url: entry.url,

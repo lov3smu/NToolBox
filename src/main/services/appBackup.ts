@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 // 应用级备份/恢复：数据库快照（VACUUM INTO）+ 配置（含 .dbkey）+ 用户数据目录
 // 备份写入用户选择的目录；恢复只接受白名单条目，并先把当前数据快照到 restore-safety
 import { createHash } from 'node:crypto'
@@ -130,7 +129,7 @@ async function dirMetrics(dir) {
   for (const row of rows) {
     aggregate.update(row.relative)
     aggregate.update('\0')
-    aggregate.update(await hashFile(row.file))
+    aggregate.update(String(await hashFile(row.file)))
     aggregate.update('\n')
   }
   return { files: rows.length, bytes, sha256: aggregate.digest('hex') }
@@ -326,7 +325,7 @@ export async function inspectAppBackup(dir) {
   }
   const stat = await statSafe(dir)
   if (!stat?.isDirectory()) return { success: false, error: t('请选择有效的备份目录') }
-  const parsed = await readManifest(dir)
+  const parsed: any = await readManifest(dir)
   if (!parsed.success) return parsed
   const summary = summarize(parsed.manifest)
   if (summary.fileCount === 0) return { success: false, error: t('所选备份目录为空') }
@@ -384,7 +383,7 @@ export async function restoreAppBackup() {
     return { success: false, error: t('请先选择并检查备份目录') }
   }
   const { dir } = pendingRestore
-  const parsed = await readManifest(dir)
+  const parsed: any = await readManifest(dir)
   if (!parsed.success) return parsed
   // 检查与恢复之间文件可能被改动，恢复前再校验一次
   const integrity = await verifyBackup(dir, parsed.manifest)
@@ -504,7 +503,7 @@ export async function runAutoBackup(config = getConfig(), { force = false, now =
   if (!force && latest && now - latest < APP_BACKUP_AUTO_INTERVAL_MS) {
     return { success: false, skipped: true, reason: 'interval' }
   }
-  const result = await createAppBackup(settings.directory)
+  const result: any = await createAppBackup(settings.directory)
   if (!result.success) return result
   const pruned = await pruneAppBackups(settings.directory, settings.keep)
   return { ...result, pruned }

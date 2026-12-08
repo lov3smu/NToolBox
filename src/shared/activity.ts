@@ -23,13 +23,13 @@ export const ACTIVITY_DEFAULT_RANGE = '7d'
 export const ACTIVITY_DEFAULT_LIMIT = 50
 export const ACTIVITY_MAX_LIMIT = 200
 
-export function normalizeActivityKinds(input) {
+export function normalizeActivityKinds(input = undefined) {
   if (!Array.isArray(input)) return [...ACTIVITY_KINDS]
   const picked = new Set(input.filter((kind) => ACTIVITY_KINDS.includes(kind)))
   return picked.size > 0 ? ACTIVITY_KINDS.filter((kind) => picked.has(kind)) : [...ACTIVITY_KINDS]
 }
 
-export function normalizeActivityRange(range) {
+export function normalizeActivityRange(range = undefined) {
   const found = ACTIVITY_RANGES.find((item) => item.id === range)
   return found ? found.id : ACTIVITY_DEFAULT_RANGE
 }
@@ -41,13 +41,13 @@ export function activitySince(range, now = Date.now()) {
   return now - entry.hours * 3600 * 1000
 }
 
-export function normalizeActivityLimit(limit) {
+export function normalizeActivityLimit(limit = undefined) {
   const size = Math.floor(Number(limit))
   if (!Number.isFinite(size) || size <= 0) return ACTIVITY_DEFAULT_LIMIT
   return Math.min(size, ACTIVITY_MAX_LIMIT)
 }
 
-export function normalizeActivityEvent(input) {
+export function normalizeActivityEvent(input = undefined) {
   if (!input || typeof input !== 'object') return null
   const kind = ACTIVITY_EVENT_KINDS.includes(input.kind) ? input.kind : ''
   if (!kind) return null

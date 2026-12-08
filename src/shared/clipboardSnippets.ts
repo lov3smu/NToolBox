@@ -14,7 +14,7 @@ function normalizeSnippetText(value) {
   return value.slice(0, CLIPBOARD_SNIPPET_LIMITS.textLength).replace(/\r\n/g, '\n')
 }
 
-export function normalizeClipboardSnippet(raw) {
+export function normalizeClipboardSnippet(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const text = normalizeSnippetText(raw.text)
   if (!text.trim()) return null
@@ -27,7 +27,7 @@ export function normalizeClipboardSnippet(raw) {
   }
 }
 
-export function normalizeClipboardSnippets(raw) {
+export function normalizeClipboardSnippets(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const snippets: any[] = []
   for (const item of raw) {

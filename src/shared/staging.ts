@@ -25,7 +25,7 @@ function firstLineOf(text) {
   return (line || '').slice(0, STAGING_LIMITS.titleLength)
 }
 
-export function normalizeStagingItem(raw) {
+export function normalizeStagingItem(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const text = normalizeText(raw.text)
   if (!text.trim()) return null
@@ -53,7 +53,7 @@ export function trimStagingItems(items) {
   return list
 }
 
-export function normalizeStagingItems(raw) {
+export function normalizeStagingItems(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const items: any[] = []
   const seen = new Set()

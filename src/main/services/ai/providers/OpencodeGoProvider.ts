@@ -1,11 +1,10 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { randomUUID } from 'crypto'
 import BaseProvider from './BaseProvider'
 import { GO_CATALOG } from '../catalogs/go'
 
 class OpencodeGoProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout } = {}) {
+  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
     super({
       name: 'OpenCode Go',
       apiKey,
@@ -23,7 +22,7 @@ class OpencodeGoProvider extends BaseProvider {
     this.sessionId = `ses_${randomUUID().replace(/-/g, '')}`
   }
 
-  getHeaders(extra = {}, apiKey = this.apiKey, options = {}) {
+  getHeaders(extra: any = {}, apiKey = this.apiKey, options: any = {}) {
     const conversationId = typeof options?.conversationId === 'string' ? options.conversationId.trim() : ''
     const sessionId = conversationId ? `ses_${conversationId.replace(/-/g, '')}` : this.sessionId
     return super.getHeaders({ 'x-opencode-session': sessionId, ...extra }, apiKey)

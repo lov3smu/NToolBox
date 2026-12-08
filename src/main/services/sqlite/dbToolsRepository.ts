@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   createWriteQueue,
@@ -52,7 +51,7 @@ function historyPruneStatement(limit) {
   return retentionStatement('db_query_history', { orderBy: 'created_at DESC, id DESC', limit })
 }
 
-export async function listDbQueryHistory({ limit, offset } = {}) {
+export async function listDbQueryHistory({ limit, offset }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, DB_HISTORY_PAGE_SIZE, MAX_PAGE_SIZE)
   return queryPage(db, {
@@ -281,7 +280,7 @@ export async function replaceMemoryEntries(scope, workspace, entries) {
   })
 }
 
-export async function listMemoryEntries({ scope, workspace, limit, offset } = {}) {
+export async function listMemoryEntries({ scope, workspace, limit, offset }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, 50, MAX_PAGE_SIZE)
   const filters: any[] = []

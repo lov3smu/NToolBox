@@ -144,7 +144,7 @@ export async function createDatabaseUser(name, user, host, password) {
     conn = await entry.pool.getConnection()
     await conn.query(`CREATE USER ${account.quoted} IDENTIFIED BY ${escapeSqlLiteral(password)}`)
     log.info(`已创建数据库用户: ${name}, ${account.quoted}`)
-    const result = { success: true, message: t('用户已创建') }
+    const result: any = { success: true, message: t('用户已创建') }
     auditWrite(name, '', 'CREATE USER', `CREATE USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
@@ -170,7 +170,7 @@ export async function dropDatabaseUser(name, user, host) {
     }
     await conn.query(`DROP USER ${account.quoted}`)
     log.info(`已删除数据库用户: ${name}, ${account.quoted}`)
-    const result = { success: true, message: t('用户已删除') }
+    const result: any = { success: true, message: t('用户已删除') }
     auditWrite(name, '', 'DROP USER', `DROP USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
@@ -193,7 +193,7 @@ export async function setDatabaseUserPassword(name, user, host, password) {
     conn = await entry.pool.getConnection()
     await conn.query(`ALTER USER ${account.quoted} IDENTIFIED BY ${escapeSqlLiteral(password)}`)
     log.info(`已修改用户密码: ${name}, ${account.quoted}`)
-    const result = { success: true, message: t('密码已更新') }
+    const result: any = { success: true, message: t('密码已更新') }
     auditWrite(name, '', 'ALTER USER', `ALTER USER ${account.user}@${account.host}`, result, { source: 'user' })
     return result
   } catch (error) {
@@ -222,7 +222,7 @@ export async function setDatabaseUserPrivileges(name, action, user, host, privil
     conn = await entry.pool.getConnection()
     await conn.query(`${keyword} ${privilegeList.join(', ')} ON ${scope} ${target} ${account.quoted}`)
     log.info(`已${action === 'grant' ? '授予' : '撤销'}用户权限: ${name}, ${account.quoted}, ${scope}`)
-    const result = {
+    const result: any = {
       success: true,
       message: action === 'grant' ? t('权限已授予') : t('权限已撤销')
     }

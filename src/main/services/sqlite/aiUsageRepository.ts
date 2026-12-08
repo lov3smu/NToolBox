@@ -77,7 +77,7 @@ export async function insertAiUsageEvent(event) {
   })
 }
 
-export async function loadAiUsageEvents({ since = 0, limit = DEFAULT_MAX_EVENTS } = {}) {
+export async function loadAiUsageEvents({ since = 0, limit = DEFAULT_MAX_EVENTS }: any = {}) {
   try {
     const db = await getStorage()
     const rows = await db.all(`SELECT * FROM ai_usage_events WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?`, [
@@ -104,7 +104,7 @@ export async function pruneAiUsageEvents({
   retentionDays = DEFAULT_RETENTION_DAYS,
   maxEvents = DEFAULT_MAX_EVENTS,
   now = Date.now()
-} = {}) {
+}: any = {}) {
   const days = Math.min(3650, Math.max(1, Math.floor(Number(retentionDays)) || DEFAULT_RETENTION_DAYS))
   const cap = Math.min(100000, Math.max(1000, Math.floor(Number(maxEvents)) || DEFAULT_MAX_EVENTS))
   const cutoff = Math.max(0, Number(now) || Date.now()) - days * 86400000
@@ -112,7 +112,7 @@ export async function pruneAiUsageEvents({
     const db = await getStorage()
     const expired = await db.run('DELETE FROM ai_usage_events WHERE created_at < ?', [cutoff])
     const overflow = retentionStatement('ai_usage_events', { orderBy: 'created_at DESC', limit: cap })
-    const result = await db.run(overflow.sql, overflow.params)
+    const result: any = await db.run(overflow.sql, overflow.params)
     return (Number(expired?.changes) || 0) + (Number(result?.changes) || 0)
   })
 }

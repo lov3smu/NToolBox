@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import os from 'os'
 import { t } from '../i18n'
@@ -295,7 +294,7 @@ async function fetchBuffer(target, options: any = {}) {
 }
 
 async function fetchNpmMetadata(name, registry) {
-  const headers = { accept: 'application/vnd.npm.install-v1+json, application/json' }
+  const headers: any = { accept: 'application/vnd.npm.install-v1+json, application/json' }
   const token = readNpmToken(registry)
   if (token) headers.authorization = `Bearer ${token}`
   const text = await fetchText(`${registry}/${name.replace('/', '%2f')}`, {
@@ -369,7 +368,7 @@ async function writeArchiveEntries(entries, root) {
   }
 }
 
-export async function installPluginSource(input, { registry } = {}) {
+export async function installPluginSource(input, { registry }: any = {}) {
   let source
   try {
     source = parsePluginSource(input)
@@ -422,7 +421,7 @@ export async function installPluginSource(input, { registry } = {}) {
   }
 }
 
-export async function installPluginBundleSource(input, { registry, overwrite = false } = {}) {
+export async function installPluginBundleSource(input, { registry, overwrite = false }: any = {}) {
   let source
   try {
     source = parsePluginSource(input)
@@ -478,7 +477,7 @@ export async function installPluginBundleSource(input, { registry, overwrite = f
   }
 }
 
-export async function checkPluginUpdates({ registry } = {}) {
+export async function checkPluginUpdates({ registry }: any = {}) {
   let registryUrl
   try {
     registryUrl = normalizeRegistry(registry)
@@ -533,7 +532,7 @@ export async function checkPluginUpdates({ registry } = {}) {
   return { success: true, items, checkedAt: new Date().toISOString() }
 }
 
-export async function updatePlugin(name, { registry } = {}) {
+export async function updatePlugin(name, { registry }: any = {}) {
   const record = await getPluginRecord(name)
   if (!record) {
     return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }

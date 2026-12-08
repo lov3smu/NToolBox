@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
@@ -56,7 +55,6 @@ function applyPragmas(db) {
 
 // 优先使用 worker_threads 执行 SQL，避免大结果集阻塞主进程；worker 不可用时退回主进程内执行
 export class SqliteClient {
-  [key: string]: any
   [key: string]: any
 
   constructor(filePath) {
@@ -150,7 +148,7 @@ export class SqliteClient {
     if (ensureOpen) await this.open()
     const params = normalizeParams(statement.params)
     if (this.mode === 'inline') return executeInline(this.inline, { ...statement, params })
-    const response = await this._send({ op: statement.type, sql: statement.sql, params })
+    const response: any = await this._send({ op: statement.type, sql: statement.sql, params })
     return response?.result || { type: statement.type }
   }
 
@@ -195,7 +193,7 @@ export class SqliteClient {
       },
       REQUEST_TIMEOUT
     )
-    return response?.results || []
+    return (response as any)?.results || []
   }
 
   async _migrate() {

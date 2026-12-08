@@ -36,7 +36,7 @@ export function createHttpItemId(prefix = 'h') {
   return `${prefix}-${Date.now().toString(36)}-${random}`
 }
 
-export function normalizeHttpVariableKey(raw) {
+export function normalizeHttpVariableKey(raw = undefined) {
   const key = clampText(raw, HTTP_COLLECTION_LIMITS.variableKeyLength).trim()
   return /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(key) ? key : ''
 }
@@ -103,7 +103,7 @@ export function substituteHttpVariables(text, variables) {
   return { ok: missing.size === 0, value, missing: [...missing] }
 }
 
-export function normalizeHttpEnvironment(raw) {
+export function normalizeHttpEnvironment(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const name = clampText(raw.name, HTTP_COLLECTION_LIMITS.nameLength).trim()
   if (!name) return null
@@ -123,7 +123,7 @@ export function normalizeHttpEnvironment(raw) {
   }
 }
 
-export function normalizeHttpRequest(raw) {
+export function normalizeHttpRequest(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const url = clampText(raw.url, HTTP_COLLECTION_LIMITS.urlLength).trim()
   const name = clampText(raw.name, HTTP_COLLECTION_LIMITS.nameLength).trim() || url
@@ -139,7 +139,7 @@ export function normalizeHttpRequest(raw) {
   }
 }
 
-export function normalizeHttpCollection(raw) {
+export function normalizeHttpCollection(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const name = clampText(raw.name, HTTP_COLLECTION_LIMITS.nameLength).trim()
   if (!name) return null
@@ -158,7 +158,7 @@ export function normalizeHttpCollection(raw) {
   }
 }
 
-export function normalizeHttpClientState(raw) {
+export function normalizeHttpClientState(raw = undefined) {
   const state = { collections: [], environments: [], activeEnvironmentId: '' }
   if (!raw || typeof raw !== 'object') return state
 

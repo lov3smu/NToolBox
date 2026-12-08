@@ -10,7 +10,7 @@ export const ATTACHMENT_IMAGE_NOTE = {
   tooLarge: '[图片已省略：图片体积超过上限]'
 }
 
-export function normalizeModelInputTypes(inputTypes) {
+export function normalizeModelInputTypes(inputTypes = undefined) {
   if (!Array.isArray(inputTypes)) return ['text']
   const normalized = [...new Set(inputTypes.filter((type) => INPUT_TYPES.includes(type)))]
   return normalized.length > 0 ? normalized : ['text']

@@ -43,7 +43,7 @@ export async function openEngineSession(entry, database) {
   return getEngineAdapter(engineOf(entry)).openSession(entry, database)
 }
 
-export async function queryEngineSession(session, sql, params: any[] = [], timeout) {
+export async function queryEngineSession(session, sql, params: any[] = [], timeout = undefined) {
   return getEngineAdapter(session.engine).querySession(session, sql, params, timeout)
 }
 

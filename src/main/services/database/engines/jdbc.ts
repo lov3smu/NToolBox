@@ -127,7 +127,7 @@ function rowsToObjects(columns, rows) {
 }
 
 export async function queryJdbcSession(session, sql, params: any[] = [], timeout) {
-  const result = await jdbcRequest(
+  const result: any = await jdbcRequest(
     session.entry,
     'query',
     { sql, params: params.map((value) => (value === undefined ? null : value)) },
@@ -149,12 +149,12 @@ function rememberScope(entry, tableName, ref, isView) {
 }
 
 export async function listJdbcDatabases(entry) {
-  const result = await jdbcRequest(entry, 'databases')
+  const result: any = await jdbcRequest(entry, 'databases')
   return Array.isArray(result.names) ? result.names : []
 }
 
 export async function listJdbcTables(entry, database) {
-  const result = await jdbcRequest(entry, 'tables', { database: database || '' })
+  const result: any = await jdbcRequest(entry, 'tables', { database: database || '' })
   const list = Array.isArray(result.tables) ? result.tables : []
   entry.tableScopes?.clear()
   const details = list.map((item) => {
@@ -186,7 +186,7 @@ async function fetchColumns(entry, database, tableName) {
   if (entry.columnsCache.size >= 50) entry.columnsCache.clear()
   entry.columnsCache.set(key, { promise, expiresAt: Date.now() + 1000 })
   try {
-    const result = await promise
+    const result: any = await promise
     rememberScope(entry, tableName, result.ref, false)
     return result
   } finally {
@@ -196,12 +196,12 @@ async function fetchColumns(entry, database, tableName) {
 }
 
 export async function loadJdbcColumns(entry, database, tableName) {
-  const result = await fetchColumns(entry, database, tableName)
+  const result: any = await fetchColumns(entry, database, tableName)
   return Array.isArray(result.columns) ? result.columns : []
 }
 
 export async function loadJdbcPrimaryKeys(entry, database, tableName) {
-  const result = await fetchColumns(entry, database, tableName)
+  const result: any = await fetchColumns(entry, database, tableName)
   return Array.isArray(result.primaryKeys) ? result.primaryKeys : []
 }
 

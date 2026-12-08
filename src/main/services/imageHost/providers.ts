@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'crypto'
 import { netFetch } from '../network'
 import { t } from '../i18n'
@@ -7,7 +6,10 @@ import { buildObjectKey, encodeKeyPath, joinUrl, resolveJsonPath, toAbsoluteUrl 
 const REQUEST_TIMEOUT = 60000
 
 function hmacSha1(key, value, encoding = 'base64') {
-  return crypto.createHmac('sha1', key).update(value).digest(encoding)
+  return crypto
+    .createHmac('sha1', key)
+    .update(value)
+    .digest(encoding as any)
 }
 
 function hmacSha1Hex(key, value) {
@@ -371,7 +373,7 @@ async function uploadS3(file, settings, key, fetchImpl) {
 
 async function uploadWebdav(file, settings, key, fetchImpl) {
   const uploadUrl = joinUrl(settings.url, key)
-  const headers = { 'Content-Type': file.mime || 'application/octet-stream' }
+  const headers: any = { 'Content-Type': file.mime || 'application/octet-stream' }
   const auth = basicAuth(settings.username, settings.password)
   if (auth) headers.Authorization = auth
 
@@ -572,7 +574,7 @@ async function testS3(settings, fetchImpl) {
 }
 
 async function testWebdav(settings, fetchImpl) {
-  const headers = { Depth: '0', 'Content-Type': 'application/xml' }
+  const headers: any = { Depth: '0', 'Content-Type': 'application/xml' }
   const auth = basicAuth(settings.username, settings.password)
   if (auth) headers.Authorization = auth
   const response = await performFetch(

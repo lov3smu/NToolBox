@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { t } from '../../i18n'
 import { log } from '../../../utils'
 import { netFetch } from '../../network'
@@ -16,7 +15,6 @@ import { readEventStream } from './sse'
 import { spawnServer } from './stdio'
 
 export class McpClient {
-  [key: string]: any
   [key: string]: any
 
   constructor(server) {
@@ -41,7 +39,7 @@ export class McpClient {
     if (this.type === 'stdio') await this._startStdio()
     else if (this.type === 'sse') await this._startSse()
 
-    const init = await this.request('initialize', {
+    const init: any = await this.request('initialize', {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {},
       clientInfo: CLIENT_INFO
@@ -52,7 +50,7 @@ export class McpClient {
     const tools: any[] = []
     let cursor = ''
     for (let page = 0; page < 10; page += 1) {
-      const result = await this.request('tools/list', cursor ? { cursor } : {})
+      const result: any = await this.request('tools/list', cursor ? { cursor } : {})
       if (Array.isArray(result?.tools)) tools.push(...result.tools)
       cursor = typeof result?.nextCursor === 'string' ? result.nextCursor : ''
       if (!cursor || tools.length >= MAX_TOOLS_PER_SERVER) break
@@ -66,7 +64,7 @@ export class McpClient {
   }
 
   async _startStdio() {
-    const child = await spawnServer(this.server)
+    const child: any = await spawnServer(this.server)
     this.child = child
 
     child.stdout.setEncoding('utf8')

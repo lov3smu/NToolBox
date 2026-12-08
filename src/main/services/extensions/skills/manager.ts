@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { fileMethods } from './helpers'
 import { loadingMethods } from './loading'
 import { listingMethods } from './listing'
@@ -7,7 +6,6 @@ import { lifecycleMethods } from './lifecycle'
 import { marketMethods } from './market'
 
 class SkillsManager {
-  [key: string]: any
   [key: string]: any
 
   constructor() {

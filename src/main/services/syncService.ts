@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -516,7 +515,7 @@ async function runSync(options: any = {}) {
   }
 }
 
-let syncChain = Promise.resolve()
+let syncChain: Promise<any> = Promise.resolve()
 
 export function syncNow(options: any = {}) {
   const task = syncChain.then(() => runSync(options))
@@ -524,13 +523,13 @@ export function syncNow(options: any = {}) {
   return task
 }
 
-export function startAutoSync({ onApplied } = {}) {
+export function startAutoSync({ onApplied }: any = {}) {
   if (autoSyncTimer || autoSyncStartTimer) return
   const runOnce = async () => {
     try {
       const state = await readState()
       if (!state.auto_sync || !state.directory) return
-      const result = await syncNow()
+      const result: any = await syncNow()
       if (result?.success && result.applied?.length > 0) onApplied?.(result)
     } catch (error) {
       log.warn('自动同步失败:', error.message)

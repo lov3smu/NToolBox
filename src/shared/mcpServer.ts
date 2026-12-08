@@ -213,7 +213,7 @@ export function getMcpServerTool(name) {
   return MCP_SERVER_TOOL_DEFINITIONS.find((tool) => tool.name === name) || null
 }
 
-export function normalizeMcpServerConfig(raw) {
+export function normalizeMcpServerConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const port = Math.floor(Number(source.port))
   return {

@@ -62,7 +62,7 @@ function trimText(value, limit) {
 
 const TAG_SPLIT_PATTERN = /[,，、;；/|\s]+/
 
-export function normalizeSqlTemplateTags(tags) {
+export function normalizeSqlTemplateTags(tags = undefined) {
   const list = typeof tags === 'string' ? tags.split(TAG_SPLIT_PATTERN) : Array.isArray(tags) ? tags : []
   const result: any[] = []
   for (const raw of list) {
@@ -232,7 +232,7 @@ function normalizeHistory(history) {
     .slice(-SQL_TEMPLATE_LIMITS.history)
 }
 
-export function normalizeSqlTemplate(input) {
+export function normalizeSqlTemplate(input = undefined) {
   if (!input || typeof input !== 'object') return null
   const body = typeof input.body === 'string' ? input.body.trim().slice(0, SQL_TEMPLATE_LIMITS.body) : ''
   const variables = extractTemplateVariables(body)
@@ -361,7 +361,7 @@ export function buildSqlTemplateExport(templates) {
   }
 }
 
-export function normalizeSqlTemplateImport(payload) {
+export function normalizeSqlTemplateImport(payload = undefined) {
   const list = Array.isArray(payload) ? payload : payload?.templates
   if (!Array.isArray(list)) return { ok: false, error: '导入内容不是有效的 SQL 模板文件', templates: [], invalid: [] }
   const templates: any[] = []

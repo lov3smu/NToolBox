@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { t } from '../i18n'
 import { getEntry } from './state'
@@ -167,10 +166,10 @@ export async function getSessionInfo(name) {
     const lockMap = new Map(locks.map((lock) => [lock.lockId, lock]))
 
     const waits = waitRows.map((row) => {
-      const waiting = trxMap.get(normalizeTrxId(row.waitingTrxId))
-      const blocking = trxMap.get(normalizeTrxId(row.blockingTrxId))
-      const waitingLock = lockMap.get(String(row.waitingLockId || ''))
-      const blockingLock = lockMap.get(String(row.blockingLockId || ''))
+      const waiting: any = trxMap.get(normalizeTrxId(row.waitingTrxId))
+      const blocking: any = trxMap.get(normalizeTrxId(row.blockingTrxId))
+      const waitingLock: any = lockMap.get(String(row.waitingLockId || ''))
+      const blockingLock: any = lockMap.get(String(row.blockingLockId || ''))
       return {
         waitingTrxId: normalizeTrxId(row.waitingTrxId),
         blockingTrxId: normalizeTrxId(row.blockingTrxId),

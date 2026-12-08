@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { getConfig } from '../config'
 import { t } from '../i18n'
@@ -38,7 +37,7 @@ export async function runOneShotAi({
   thinking = false,
   shouldStop,
   source = 'inline'
-}) {
+}: any) {
   if (!Array.isArray(messages) || !messages.length) return fail(t('缺少 AI 消息'), 'config')
   const config = getConfig()
   const { provider, type: providerType, model } = resolveInlineRoute(config)
@@ -51,7 +50,7 @@ export async function runOneShotAi({
   }
 
   try {
-    const result = await provider.chat(messages, [], {
+    const result: any = await provider.chat(messages, [], {
       model,
       max_tokens: maxTokens,
       temperature,

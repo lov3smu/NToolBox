@@ -24,7 +24,7 @@ export function getSkill(name) {
   return skillsManager.getSkill(name)
 }
 
-export async function executeSkill(name, params, runtime) {
+export async function executeSkill(name, params, runtime: any = {}) {
   return await skillsManager.executeSkill(name, params, runtime)
 }
 
@@ -32,7 +32,7 @@ export function getSkillToolDefinitions() {
   return skillsManager.getToolDefinitions()
 }
 
-export async function installSkill(skillPath, options) {
+export async function installSkill(skillPath, options: any = {}) {
   return await skillsManager.installSkill(skillPath, options)
 }
 
@@ -48,7 +48,7 @@ export async function uninstallSkill(name) {
   return await skillsManager.uninstallSkill(name)
 }
 
-export async function getMarketSkills() {
+export async function getMarketSkills(_options: any = {}) {
   return await skillsManager.getMarketSkills()
 }
 

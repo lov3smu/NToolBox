@@ -36,7 +36,7 @@ export function createRecipeId() {
   return `recipe-${Date.now().toString(36)}-${random}`
 }
 
-export function normalizeRecipeStep(raw) {
+export function normalizeRecipeStep(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   if (raw.type === 'text') {
     if (!TEXT_OPERATION_IDS.includes(raw.operation)) return null
@@ -51,7 +51,7 @@ export function normalizeRecipeStep(raw) {
   return { type: 'codec', mode, direction }
 }
 
-export function normalizeRecipeSteps(raw) {
+export function normalizeRecipeSteps(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const steps: any[] = []
   for (const entry of raw) {
@@ -82,7 +82,7 @@ export function createRecipeStep(type = 'codec') {
   return { type: 'codec', mode: CODEC_MODES[0].id, direction: 'decode' }
 }
 
-export function normalizeRecipe(raw) {
+export function normalizeRecipe(raw = undefined) {
   if (!raw || typeof raw !== 'object') return null
   const steps = normalizeRecipeSteps(raw.steps)
   if (!steps.length) return null
@@ -98,7 +98,7 @@ export function normalizeRecipe(raw) {
   }
 }
 
-export function normalizeRecipes(raw) {
+export function normalizeRecipes(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const recipes: any[] = []
   const seen = new Set()

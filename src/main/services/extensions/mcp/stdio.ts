@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'path'
 import fs from 'fs'
 import os from 'os'
@@ -70,7 +69,7 @@ function migrateLegacyMemoryFile(target, server) {
 
 export function spawnServer(server) {
   return new Promise((resolve, reject) => {
-    const attempt = (command, overrideArgs) => {
+    const attempt = (command, overrideArgs?: any) => {
       let child
       try {
         child = spawn(command, overrideArgs ?? server.args, {

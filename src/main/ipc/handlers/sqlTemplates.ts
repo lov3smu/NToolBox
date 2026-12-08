@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'node:fs'
 import path from 'node:path'
 import { dialog } from 'electron'
@@ -52,7 +51,7 @@ export function registerSqlTemplateHandlers(handle) {
     let values = payload?.values && typeof payload.values === 'object' ? { ...payload.values } : {}
     let inferred = null
     if (payload?.intent) {
-      const result = await inferSqlTemplateValues({
+      const result: any = await inferSqlTemplateValues({
         templateId: id,
         intent: payload.intent,
         connection: payload.connection || '',
@@ -63,7 +62,7 @@ export function registerSqlTemplateHandlers(handle) {
       values = { ...result.values, ...values }
       inferred = result.values
     }
-    const result = await generateSqlTemplate({ id, values, allowDraft: payload?.allowDraft === true })
+    const result: any = await generateSqlTemplate({ id, values, allowDraft: payload?.allowDraft === true })
     return inferred ? { ...result, inferred } : result
   })
 
@@ -76,7 +75,7 @@ export function registerSqlTemplateHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.sqlTemplateExport, async (_event, ids: any[] = []) => {
-    const result = await dialog.showSaveDialog(parentWindow(), {
+    const result: any = await dialog.showSaveDialog(parentWindow(), {
       title: t('导出 SQL 模板'),
       defaultPath: exportFileName(),
       filters: [{ name: t('SQL 模板文件'), extensions: ['json'] }]
@@ -93,7 +92,7 @@ export function registerSqlTemplateHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.sqlTemplateImport, async () => {
-    const result = await dialog.showOpenDialog(parentWindow(), {
+    const result: any = await dialog.showOpenDialog(parentWindow(), {
       title: t('导入 SQL 模板'),
       properties: ['openFile'],
       filters: [{ name: t('SQL 模板文件'), extensions: ['json'] }]

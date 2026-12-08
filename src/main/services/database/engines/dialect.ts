@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { normalizeDatabaseEngine } from '../../../../shared/databaseEngines'
 import { convertQuestionMarksToDollar } from '../../../../shared/sqlPlaceholders'
 
@@ -10,7 +9,7 @@ function backtickIdentifier(value) {
   return `\`${String(value).replace(/`/g, '``')}\``
 }
 
-const DIALECTS = {
+const DIALECTS: any = {
   mysql: {
     engine: 'mysql',
     quote: backtickIdentifier,

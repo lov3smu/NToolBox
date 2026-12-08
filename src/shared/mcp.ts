@@ -12,7 +12,7 @@ const MAX_HEADERS = 16
 const MAX_URL_LENGTH = 2048
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
 
-export function normalizeMcpTransport(value) {
+export function normalizeMcpTransport(value = undefined) {
   const text = typeof value === 'string' ? value.trim().toLowerCase() : ''
   // streamable-http 是官方对 HTTP 传输的另一种写法
   if (text === 'http' || text === 'streamable-http' || text === 'streamable_http') return 'http'
@@ -125,7 +125,7 @@ function normalizeHeaders(raw) {
   return headers
 }
 
-export function normalizeMcpServer(raw) {
+export function normalizeMcpServer(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
 
   const name = typeof raw.name === 'string' ? raw.name.trim().toLowerCase() : ''
@@ -170,7 +170,7 @@ export function normalizeMcpServer(raw) {
   return server
 }
 
-export function normalizeMcpServers(raw) {
+export function normalizeMcpServers(raw = undefined) {
   if (!Array.isArray(raw)) return []
   const result: any[] = []
   const seen = new Set()

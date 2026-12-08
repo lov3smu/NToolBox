@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   clampLimit,
@@ -55,7 +54,7 @@ export async function addNotification(entry) {
   })
 }
 
-export async function listNotifications({ limit, offset } = {}) {
+export async function listNotifications({ limit, offset }: any = {}) {
   const db = await getStorage()
   const size = clampLimit(limit, 30, MAX_PAGE_SIZE)
   const start = Math.max(0, Math.floor(Number(offset)) || 0)

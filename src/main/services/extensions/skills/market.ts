@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import path from 'path'
 import fs from 'fs'
 import { log } from '../../../utils'

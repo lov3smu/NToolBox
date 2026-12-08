@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getMcpRegistryBase } from '../../../shared/network'
 import { netFetch } from '../network'
 
@@ -107,7 +106,7 @@ async function requestPage(url) {
   }
 }
 
-export async function fetchMcpRegistryServers({ search = '', maxPages = DEFAULT_MAX_PAGES, base } = {}) {
+export async function fetchMcpRegistryServers({ search = '', maxPages = DEFAULT_MAX_PAGES, base }: any = {}) {
   const pages = Math.min(Math.max(Number(maxPages) || DEFAULT_MAX_PAGES, 1), 10)
   const root = (String(base || '').trim() || getMcpRegistryBase()).replace(/\/+$/, '')
   const servers: any[] = []

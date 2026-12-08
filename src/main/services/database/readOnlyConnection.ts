@@ -22,7 +22,7 @@ export async function ensureReadOnlyConnection(name) {
       .finally(() => connecting.delete(name))
     connecting.set(name, task)
   }
-  const result = await connecting.get(name)
+  const result: any = await connecting.get(name)
   if (!result?.success) return { ok: false, error: result?.error || t('数据库连接失败') }
   return { ok: true, saved }
 }

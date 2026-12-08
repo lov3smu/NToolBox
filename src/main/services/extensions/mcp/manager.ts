@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { t } from '../../i18n'
 import { log } from '../../../utils'
 import { normalizeMcpServers, parseMcpToolName } from '../../../../shared/mcp'
@@ -9,7 +8,6 @@ import { buildToolDefinitions, buildToolSkill, normalizeTools } from './tools'
 import { recordMcpToolCall } from './audit'
 
 class McpManager {
-  [key: string]: any
   [key: string]: any
 
   constructor() {
@@ -236,7 +234,7 @@ class McpManager {
   }
 
   getStatus() {
-    return Array.from(this.entries.values()).map((entry) => ({
+    return Array.from(this.entries.values()).map((entry: any) => ({
       name: entry.config.name,
       type: entry.config.type || 'stdio',
       command: entry.config.command,

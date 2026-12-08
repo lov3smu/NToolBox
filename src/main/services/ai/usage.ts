@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { normalizeAiUsageSource } from '../../../shared/costReport'
 import { insertAiUsageEvent } from '../sqlite/aiUsageRepository'
@@ -22,7 +21,7 @@ export async function recordAiUsage({
   usage = null,
   costUSD = 0,
   calls
-} = {}) {
+}: any = {}) {
   const amount = Math.max(0, Number(costUSD) || 0)
   const status = await recordUsageCost(amount)
   if (!shouldPersistEvents()) return status

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { pathToFileURL } from 'url'
 import { log } from '../../../utils'
 import { t } from '../../i18n'
@@ -79,7 +78,7 @@ export const executionMethods = {
     }
   },
 
-  async _executeHandler(skill, params, runtime = {}) {
+  async _executeHandler(skill, params, runtime: any = {}) {
     try {
       const config = getConfig()
       const builtinHandler = resolveBuiltinHandler(skill)
@@ -89,7 +88,7 @@ export const executionMethods = {
         skill.sandbox !== 'inline' &&
         process.env.NTB_SKILL_SANDBOX !== 'off'
       ) {
-        const sandbox = await runSkillInSandbox({
+        const sandbox: any = await runSkillInSandbox({
           skill,
           params,
           runtime: { ...runtime, config },
@@ -120,7 +119,7 @@ export const executionMethods = {
         return { success: false, error: t('Handler 不是有效的函数') }
       }
 
-      const context = {
+      const context: any = {
         config,
         log,
         skill,
@@ -166,7 +165,7 @@ export const executionMethods = {
     }
   },
 
-  async _executePrompt(skill, params, runtime = {}) {
+  async _executePrompt(skill, params, runtime: any = {}) {
     const rendered = renderPromptTemplate(skill.promptContent, params)
     if (rendered.error) {
       return { success: false, error: rendered.error }

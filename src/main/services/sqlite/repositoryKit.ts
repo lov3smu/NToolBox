@@ -65,7 +65,7 @@ export async function queryPage(db, { table, where = '', params = [], orderBy, s
   }
 }
 
-export function insertStatement(table, row, columns, { conflict = '', update = columns, mode = 'insert' } = {}) {
+export function insertStatement(table, row, columns, { conflict = '', update = columns, mode = 'insert' }: any = {}) {
   const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : mode === 'replace' ? 'INSERT OR REPLACE' : 'INSERT'
   const placeholders = columns.map(() => '?').join(', ')
   let sql = `${verb} INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`

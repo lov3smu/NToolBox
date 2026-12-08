@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../../utils'
 import { t } from '../../i18n'
 import { inlineSqlParameters } from '../../../../shared/sqlPlaceholders'
@@ -198,7 +197,7 @@ export async function getEngineTableData(entry, database, tableName, options: an
   }
 }
 
-export async function getEngineCellValue(entry, database, tableName, columnName, keys: any = {}, options = {}) {
+export async function getEngineCellValue(entry, database, tableName, columnName, keys: any = {}, options: any = {}) {
   const dialect = dialectOf(entry)
   const session = await openEngineSession(entry, database)
 
@@ -246,7 +245,7 @@ export async function getEngineCellValue(entry, database, tableName, columnName,
 function buildInsertSql(entry, database, tableName, rows, columns) {
   const dialect = dialectOf(entry)
   const columnNames = new Set(columns.map((column) => column.name))
-  const keys = Array.from(
+  const keys: any[] = Array.from(
     rows.reduce((set, row) => {
       Object.keys(row || {}).forEach((key) => set.add(key))
       return set
@@ -440,7 +439,7 @@ export async function applyEngineTableChanges(entry, database, tableName, change
 
     log.info(`保存表数据: ${name}.${database}.${tableName}, 更新: ${updated}, 删除: ${deleted}, 新增: ${inserted}`)
 
-    const result = { success: true, updated, deleted, inserted }
+    const result: any = { success: true, updated, deleted, inserted }
     auditWrite(name, database, 'DATA', '', result, {
       rows: updated + deleted + inserted,
       table: tableName,

@@ -21,7 +21,7 @@ const LEGACY_TOOL_POLICIES = {
   auto: 'auto'
 }
 
-export function normalizeToolPolicy(value, fallback = 'all') {
+export function normalizeToolPolicy(value = undefined, fallback = 'all') {
   const raw = typeof value === 'string' ? value.trim() : ''
   const aliased = LEGACY_TOOL_POLICIES[raw] || raw
   if (TOOL_POLICIES.includes(aliased)) return aliased
@@ -54,7 +54,7 @@ function migrateToolName(name) {
   return Object.hasOwn(LEGACY_TOOL_NAMES, name) ? LEGACY_TOOL_NAMES[name] : name
 }
 
-export function normalizeToolAllowlist(value) {
+export function normalizeToolAllowlist(value = undefined) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
   const result: any[] = []
@@ -106,14 +106,14 @@ export const CORE_TOOL_NAMES = Object.freeze([
   'tool-search'
 ])
 
-export function normalizeToolLoading(value, fallback = TOOL_LOADING_DEFAULT) {
+export function normalizeToolLoading(value = undefined, fallback = TOOL_LOADING_DEFAULT) {
   const raw = typeof value === 'string' ? value.trim() : ''
   return TOOL_LOADING_MODES.includes(raw) ? raw : fallback
 }
 
 export const MCP_GRANT_PATTERN = /^mcp:[^:]+:.+$/
 
-export function normalizeMcpToolGrants(value) {
+export function normalizeMcpToolGrants(value = undefined) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
   const result: any[] = []
@@ -128,7 +128,7 @@ export function normalizeMcpToolGrants(value) {
 }
 
 // run-command 始终逐次确认，不进入长期授权
-export function normalizeToolGrants(value) {
+export function normalizeToolGrants(value = undefined) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
   const result: any[] = []
@@ -143,12 +143,12 @@ export function normalizeToolGrants(value) {
   return result
 }
 
-export function normalizeAiPersona(value) {
+export function normalizeAiPersona(value = undefined) {
   if (typeof value !== 'string') return ''
   return value.trim().slice(0, DEFAULT_AI_PERSONA_MAX_CHARS)
 }
 
-export function normalizeAiTemperature(value) {
+export function normalizeAiTemperature(value = undefined) {
   if (value === null || value === undefined || value === '') return null
   const num = Number(value)
   if (!Number.isFinite(num)) return null
@@ -167,7 +167,7 @@ export function parseScenarioModel(value) {
   return { provider, model }
 }
 
-export function normalizeScenarioModels(raw) {
+export function normalizeScenarioModels(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const result: any = {}
   for (const key of SCENARIO_MODEL_KEYS) {
@@ -206,15 +206,15 @@ export const AI_RETRY_BASE_DELAY_MIN = 200
 export const AI_RETRY_BASE_DELAY_MAX = 5000
 export const AI_RETRY_BASE_DELAY_DEFAULT = 800
 
-export function normalizeAiRetryAttempts(value) {
+export function normalizeAiRetryAttempts(value = undefined) {
   return clampInt(value, AI_RETRY_ATTEMPTS_MIN, AI_RETRY_ATTEMPTS_MAX, AI_RETRY_ATTEMPTS_DEFAULT)
 }
 
-export function normalizeAiRetryBaseDelay(value) {
+export function normalizeAiRetryBaseDelay(value = undefined) {
   return clampInt(value, AI_RETRY_BASE_DELAY_MIN, AI_RETRY_BASE_DELAY_MAX, AI_RETRY_BASE_DELAY_DEFAULT)
 }
 
-export function normalizeAiRetryConfig(raw) {
+export function normalizeAiRetryConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     attempts: normalizeAiRetryAttempts(source.attempts),
@@ -222,7 +222,7 @@ export function normalizeAiRetryConfig(raw) {
   }
 }
 
-export function normalizeAiUsageConfig(raw) {
+export function normalizeAiUsageConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     show: source.show !== false
@@ -291,31 +291,31 @@ function clampInt(value, min, max, fallback) {
   return Math.min(max, Math.max(min, Math.round(num)))
 }
 
-export function normalizeAiTimeout(value) {
+export function normalizeAiTimeout(value = undefined) {
   return clampInt(value, AI_TIMEOUT_MIN, AI_TIMEOUT_MAX, AI_TIMEOUT_DEFAULT)
 }
 
-export function normalizeAiCompressThreshold(value) {
+export function normalizeAiCompressThreshold(value = undefined) {
   return clampInt(value, AI_COMPRESS_THRESHOLD_MIN, AI_COMPRESS_THRESHOLD_MAX, AI_COMPRESS_THRESHOLD_DEFAULT)
 }
 
-export function normalizeAiCompressKeepRecent(value) {
+export function normalizeAiCompressKeepRecent(value = undefined) {
   return clampInt(value, AI_COMPRESS_KEEP_RECENT_MIN, AI_COMPRESS_KEEP_RECENT_MAX, AI_COMPRESS_KEEP_RECENT_DEFAULT)
 }
 
-export function normalizeAiMaxAttachments(value) {
+export function normalizeAiMaxAttachments(value = undefined) {
   return clampInt(value, AI_MAX_ATTACHMENTS_MIN, AI_MAX_ATTACHMENTS_MAX, AI_MAX_ATTACHMENTS_DEFAULT)
 }
 
-export function normalizeAiMaxImageMb(value) {
+export function normalizeAiMaxImageMb(value = undefined) {
   return clampInt(value, AI_MAX_IMAGE_MB_MIN, AI_MAX_IMAGE_MB_MAX, AI_MAX_IMAGE_MB_DEFAULT)
 }
 
-export function normalizeAiMaxTextKb(value) {
+export function normalizeAiMaxTextKb(value = undefined) {
   return clampInt(value, AI_MAX_TEXT_KB_MIN, AI_MAX_TEXT_KB_MAX, AI_MAX_TEXT_KB_DEFAULT)
 }
 
-export function normalizeAiRuntimeLimits(raw) {
+export function normalizeAiRuntimeLimits(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     compressThreshold: normalizeAiCompressThreshold(source.compressThreshold),
@@ -410,35 +410,35 @@ export const AI_TOOL_RESULT_RETENTION_MIN = 1
 export const AI_TOOL_RESULT_RETENTION_MAX = 30
 export const AI_TOOL_RESULT_RETENTION_DEFAULT = 7
 
-export function normalizeAiAgentMaxIterations(value) {
+export function normalizeAiAgentMaxIterations(value = undefined) {
   return clampInt(value, AI_AGENT_MAX_ITERATIONS_MIN, AI_AGENT_MAX_ITERATIONS_MAX, AI_AGENT_MAX_ITERATIONS_DEFAULT)
 }
 
-export function normalizeAiAgentTimeoutMin(value) {
+export function normalizeAiAgentTimeoutMin(value = undefined) {
   return clampInt(value, AI_AGENT_TIMEOUT_MIN_MIN, AI_AGENT_TIMEOUT_MIN_MAX, AI_AGENT_TIMEOUT_MIN_DEFAULT)
 }
 
-export function normalizeAiAgentPlanSteps(value) {
+export function normalizeAiAgentPlanSteps(value = undefined) {
   return clampInt(value, AI_AGENT_PLAN_STEPS_MIN, AI_AGENT_PLAN_STEPS_MAX, AI_AGENT_PLAN_STEPS_DEFAULT)
 }
 
-export function normalizeAiAgentParallelTools(value) {
+export function normalizeAiAgentParallelTools(value = undefined) {
   return clampInt(value, AI_AGENT_PARALLEL_TOOLS_MIN, AI_AGENT_PARALLEL_TOOLS_MAX, AI_AGENT_PARALLEL_TOOLS_DEFAULT)
 }
 
-export function normalizeAiToolResultMaxKb(value) {
+export function normalizeAiToolResultMaxKb(value = undefined) {
   return clampInt(value, AI_TOOL_RESULT_MAX_KB_MIN, AI_TOOL_RESULT_MAX_KB_MAX, AI_TOOL_RESULT_MAX_KB_DEFAULT)
 }
 
-export function normalizeAiToolResultRunKb(value) {
+export function normalizeAiToolResultRunKb(value = undefined) {
   return clampInt(value, AI_TOOL_RESULT_RUN_KB_MIN, AI_TOOL_RESULT_RUN_KB_MAX, AI_TOOL_RESULT_RUN_KB_DEFAULT)
 }
 
-export function normalizeAiToolResultRetentionDays(value) {
+export function normalizeAiToolResultRetentionDays(value = undefined) {
   return clampInt(value, AI_TOOL_RESULT_RETENTION_MIN, AI_TOOL_RESULT_RETENTION_MAX, AI_TOOL_RESULT_RETENTION_DEFAULT)
 }
 
-export function normalizeAiAgentRuntime(raw) {
+export function normalizeAiAgentRuntime(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     maxIterations: normalizeAiAgentMaxIterations(source.maxIterations),
@@ -448,7 +448,7 @@ export function normalizeAiAgentRuntime(raw) {
   }
 }
 
-export function normalizeAiToolResultBudget(raw) {
+export function normalizeAiToolResultBudget(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     maxKb: normalizeAiToolResultMaxKb(source.maxKb),

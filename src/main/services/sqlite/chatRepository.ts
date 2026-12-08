@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   clampLimit,
@@ -52,7 +51,7 @@ function toSessionRow(session) {
 
 function fromSessionRow(row) {
   const meta = parseJsonObject(row.meta_json)
-  const session = {
+  const session: any = {
     id: row.id,
     title: row.title,
     messages: [],
@@ -199,7 +198,7 @@ export async function loadChatSessionMetaRows() {
   return rows.map((row) => fromSessionRow(row))
 }
 
-export async function loadChatSessionSummaries({ limit, offset, keyword, includeArchived = true } = {}) {
+export async function loadChatSessionSummaries({ limit, offset, keyword, includeArchived = true }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, SUMMARY_PAGE_SIZE, MAX_SUMMARY_PAGE)
   const search = String(keyword || '')
@@ -301,7 +300,7 @@ export async function clearChatSessionMessages(id) {
   })
 }
 
-export async function loadChatMessagePage({ sessionId, limit, beforeSeq } = {}) {
+export async function loadChatMessagePage({ sessionId, limit, beforeSeq }: any = {}) {
   const id = String(sessionId || '')
   if (!id) return { items: [], total: 0, hasMore: false, nextBeforeSeq: null }
   const db = await getStorage()
@@ -377,7 +376,7 @@ function buildSnippet(text, keyword) {
   return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
 }
 
-export async function searchChatMessages({ keyword, limit } = {}) {
+export async function searchChatMessages({ keyword, limit }: any = {}) {
   const search = String(keyword || '').trim()
   if (!search) return { success: true, items: [], total: 0 }
   const max = Math.min(50, Math.max(1, Math.floor(Number(limit)) || 20))

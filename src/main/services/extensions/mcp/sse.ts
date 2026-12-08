@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { t } from '../../i18n'
 import { MAX_BUFFER_SIZE } from './constants'
 
@@ -31,7 +30,7 @@ function createSseParser(onEvent) {
   }
 }
 
-export async function readEventStream(response, onEvent, { signal, shouldStop } = {}) {
+export async function readEventStream(response, onEvent, { signal, shouldStop }: any = {}) {
   const reader = response.body?.getReader()
   if (!reader) throw new Error(t('MCP 服务未返回事件流'))
   const decoder = new TextDecoder()

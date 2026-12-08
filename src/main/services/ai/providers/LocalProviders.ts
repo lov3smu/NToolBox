@@ -1,11 +1,10 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import BaseProvider from './BaseProvider'
 import { t } from '../../i18n'
 
 // 本地服务走 OpenAI 兼容接口，无需 API Key，也不参与内置模型目录
 class LocalProvider extends BaseProvider {
   [key: string]: any
-  constructor(config) {
+  constructor(config: any) {
     super({
       requiresApiKey: false,
       protocol: 'http:',
@@ -41,7 +40,7 @@ class LocalProvider extends BaseProvider {
 
 class OllamaProvider extends LocalProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout } = {}) {
+  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
     super({
       name: 'Ollama',
       apiKey,
@@ -57,7 +56,7 @@ class OllamaProvider extends LocalProvider {
 
 class LmStudioProvider extends LocalProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout } = {}) {
+  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
     super({
       name: 'LM Studio',
       apiKey,

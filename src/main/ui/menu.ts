@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { BrowserWindow, Menu, app } from 'electron'
 import { log } from '../utils'
 import { getConfig } from '../services/config'
@@ -65,7 +64,7 @@ export function handleMenuAction(event, action) {
       if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen())
       return true
     case 'quit':
-      app.isQuitting = true
+      ;(app as any).isQuitting = true
       destroyTray()
       app.quit()
       return true
@@ -123,7 +122,7 @@ export function createAppMenu(mainWindow, checkForUpdatesFn, createSettingsWindo
                 label: t('退出'),
                 accelerator: 'Command+Q',
                 click: () => {
-                  app.isQuitting = true
+                  ;(app as any).isQuitting = true
                   destroyTray()
                   app.quit()
                 }
@@ -216,7 +215,7 @@ export function createAppMenu(mainWindow, checkForUpdatesFn, createSettingsWindo
     }
   ]
 
-  const menu = Menu.buildFromTemplate(template)
+  const menu = Menu.buildFromTemplate(template as any)
   Menu.setApplicationMenu(menu)
   if (!isMac && mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setMenuBarVisibility(false)

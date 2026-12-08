@@ -250,7 +250,7 @@ function normalizeDevice(raw) {
   return { id, name }
 }
 
-export function normalizeSyncDevice(raw) {
+export function normalizeSyncDevice(raw = undefined) {
   return normalizeDevice(raw)
 }
 

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { getStorage } from './index'
 import {
   countRows,
@@ -51,7 +50,7 @@ function pruneStatement(retentionLimit) {
   })
 }
 
-export async function listImageUploads({ limit, offset } = {}) {
+export async function listImageUploads({ limit, offset }: any = {}) {
   const db = await getStorage()
   const { size, start } = resolvePage(limit, offset, IMAGE_HISTORY_PAGE_SIZE, MAX_PAGE_SIZE)
   return queryPage(db, {

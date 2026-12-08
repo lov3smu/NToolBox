@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -113,8 +112,8 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
-        const error = new Error(t('请求体过大'))
-        error.status = 413
+        const error = new (globalThis as any).Error(t('请求体过大'))
+        ;(error as any).status = 413
         req.destroy()
         reject(error)
         return
@@ -125,8 +124,8 @@ function readJsonBody(req) {
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
       } catch {
-        const error = new Error(t('请求格式错误'))
-        error.status = 400
+        const error = new (globalThis as any).Error(t('请求格式错误'))
+        ;(error as any).status = 400
         reject(error)
       }
     })
@@ -153,7 +152,7 @@ async function runTool(name, input) {
     if (!prepared.ok) return { ok: false, error: prepared.error }
   }
 
-  const result = await executeSkill(definition.skill, params)
+  const result: any = await executeSkill(definition.skill, params)
   if (!result || typeof result !== 'object') return { ok: false, error: t('工具执行失败') }
   if (result.success === false) {
     return { ok: false, error: String(result.error || result.content || t('工具执行失败')) }
@@ -174,7 +173,7 @@ async function handleToolCall(id, params) {
     })
   }
   try {
-    const result = await runTool(name, params?.arguments)
+    const result: any = await runTool(name, params?.arguments)
     if (!result.ok) {
       return rpcResult(id, {
         content: [{ type: 'text', text: result.error }],
@@ -182,7 +181,7 @@ async function handleToolCall(id, params) {
       })
     }
     const content = result.content || JSON.stringify(result.metadata || {})
-    const payload = {
+    const payload: any = {
       content: [{ type: 'text', text: content }],
       isError: false
     }
@@ -264,7 +263,7 @@ async function handleRequest(req, res) {
   try {
     payload = await readJsonBody(req)
   } catch (error) {
-    sendJson(res, error.status || 400, { error: error.message || t('请求格式错误') })
+    sendJson(res, (error as any).status || 400, { error: error.message || t('请求格式错误') })
     return
   }
 

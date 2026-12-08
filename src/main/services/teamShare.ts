@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -107,7 +106,7 @@ async function importEmailTemplates(incoming) {
       skipped += 1
       continue
     }
-    const result = await saveEmailTemplate({ ...item, id: '' })
+    const result: any = await saveEmailTemplate({ ...item, id: '' })
     if (result.success) {
       keys.add(key)
       imported += 1
@@ -142,7 +141,7 @@ async function importKnowledge(incoming) {
       skipped += 1
       continue
     }
-    const result = await addKnowledgeSource({ type, targetPath: item.path })
+    const result: any = await addKnowledgeSource({ type, targetPath: item.path })
     if (result.success) {
       keys.add(key)
       if (result.duplicated) skipped += 1
@@ -178,7 +177,7 @@ async function readTeamShareFile() {
 }
 
 function createPreviewBucket() {
-  return { total: 0, newCount: 0, duplicateCount: 0, missingCount: 0, items: [] }
+  return { total: 0, newCount: 0, duplicateCount: 0, missingCount: 0, invalidCount: 0, items: [] as any[] }
 }
 
 function addPreviewItem(bucket, item) {

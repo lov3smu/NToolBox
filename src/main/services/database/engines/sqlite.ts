@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { t } from '../../i18n'
@@ -371,7 +370,7 @@ export async function querySqliteObjects(entry, _database, keyword = '') {
 }
 
 export async function getSqliteErData(entry, _database, limit = 200) {
-  const tableLimit = Math.min(Math.max(Number.parseInt(limit, 10) || 200, 1), 1000)
+  const tableLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000)
   const tables = entry.db
     .prepare(
       `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name LIMIT ${tableLimit}`

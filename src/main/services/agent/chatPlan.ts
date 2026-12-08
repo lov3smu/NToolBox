@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { AI_AGENT_PLAN_STEPS_DEFAULT } from '../../../shared/aiBehavior'
 import { buildContextSummaryBlock, extractLastUserText } from './prompts'
@@ -267,8 +266,8 @@ async function reflectOnProgress({ provider, model, messages, state, entries, on
     const text = t('已调整执行计划：{p0}', { p0: note })
     state.reflections.push({ name: 'plan', status: 'warning', text })
     if (onChunk) onChunk({ kind: 'reflection', name: 'plan', status: 'warning', text })
-    if (typeof options.trace?.addReflection === 'function') {
-      options.trace.addReflection({ name: 'plan', status: 'warning', text })
+    if (typeof (options as any).trace?.addReflection === 'function') {
+      ;(options as any).trace.addReflection({ name: 'plan', status: 'warning', text })
     }
     const remaining = state.plan.steps
       .filter((step) => step.state === 'pending')

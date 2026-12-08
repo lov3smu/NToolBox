@@ -77,7 +77,7 @@ export async function pruneAuditRecordsBefore(cutoff) {
   if (!Number.isFinite(threshold)) return 0
   return enqueue(async () => {
     const db = await getStorage()
-    const result = await db.run('DELETE FROM db_audit_log WHERE created_at < ?', [threshold])
+    const result: any = await db.run('DELETE FROM db_audit_log WHERE created_at < ?', [threshold])
     return Number(result?.changes) || 0
   })
 }
@@ -97,7 +97,7 @@ export async function countAuditRecords() {
   return Number(row?.total) || 0
 }
 
-export async function listAuditRecords({ limit = 200, connection = '', keyword = '' } = {}) {
+export async function listAuditRecords({ limit = 200, connection = '', keyword = '' }: any = {}) {
   const db = await getStorage()
   const size = Math.min(MAX_QUERY_LIMIT, Math.max(1, Math.floor(Number(limit)) || 200))
   const filters: any[] = []

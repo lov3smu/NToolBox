@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { CORE_TOOL_NAMES } from '../../../shared/aiBehavior'
 import { matchKeyword } from '../../../shared/keywordMatch'
 import { isMcpToolName, parseMcpToolName } from '../../../shared/mcp'
@@ -94,7 +93,7 @@ export function selectToolDefinitions(definitions, options: any = {}) {
   const activeNames = Array.isArray(options.activeNames) ? options.activeNames : []
   const extras = Array.from(new Set(activeNames))
     .filter((name) => typeof name === 'string' && name && !coreSet.has(name) && byName.has(name))
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a: string, b: string) => a.localeCompare(b))
     .slice(0, maxExtra)
     .map((name) => byName.get(name))
   let selected = [...core, ...extras]

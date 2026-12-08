@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
@@ -157,7 +156,7 @@ function buildPinnedResponse(request, response) {
   const status = response.statusCode || 0
   const noBody = request.method === 'HEAD' || status === 204 || status === 205 || status === 304
   const body = noBody ? null : Readable.toWeb(response)
-  const result = new Response(body, {
+  const result = new Response(body as any, {
     status,
     statusText: response.statusMessage || '',
     headers: response.headers

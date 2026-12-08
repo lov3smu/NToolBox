@@ -7,14 +7,14 @@ export const UPDATE_CHECK_INTERVAL_OPTIONS = Object.freeze([
 export const UPDATE_CHECK_INTERVALS = UPDATE_CHECK_INTERVAL_OPTIONS.map((option) => option.value)
 export const DEFAULT_UPDATE_CHECK_INTERVAL_HOURS = 1
 
-export function normalizeUpdateCheckInterval(value) {
+export function normalizeUpdateCheckInterval(value = undefined) {
   const num = Number(value)
   return UPDATE_CHECK_INTERVALS.includes(num) ? num : DEFAULT_UPDATE_CHECK_INTERVAL_HOURS
 }
 
 const VERSION_PATTERN = /^[0-9][0-9A-Za-z.+-]{0,31}$/
 
-export function normalizeUpdateSkipVersion(value) {
+export function normalizeUpdateSkipVersion(value = undefined) {
   if (typeof value !== 'string') return ''
   const version = value.trim().replace(/^v/i, '')
   return VERSION_PATTERN.test(version) ? version : ''

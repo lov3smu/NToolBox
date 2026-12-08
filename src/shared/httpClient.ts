@@ -45,7 +45,7 @@ function normalizeTimeout(value) {
   return Math.min(HTTP_MAX_TIMEOUT_MS, Math.max(HTTP_MIN_TIMEOUT_MS, Math.round(num)))
 }
 
-export function normalizeHttpRequest(raw) {
+export function normalizeHttpRequest(raw = undefined) {
   if (!raw || typeof raw !== 'object') return { ok: false, error: HTTP_ERROR_CODES.URL }
 
   const method = String(raw.method || 'GET').toUpperCase()

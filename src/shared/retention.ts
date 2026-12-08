@@ -19,7 +19,7 @@ export const DEFAULT_RETENTION_CONFIG = Object.freeze({
   audit_days: 180
 })
 
-export function normalizeRetentionDays(value, fallback, { allowZero = true } = {}) {
+export function normalizeRetentionDays(value = undefined, fallback, { allowZero = true } = {}) {
   if (value === null || value === undefined || value === '') return fallback
   const num = Number(value)
   if (!RETENTION_DAY_VALUES.includes(num)) return fallback
@@ -27,7 +27,7 @@ export function normalizeRetentionDays(value, fallback, { allowZero = true } = {
   return num
 }
 
-export function normalizeRetentionConfig(raw) {
+export function normalizeRetentionConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return {
     chat_days: normalizeRetentionDays(source.chat_days, DEFAULT_RETENTION_CONFIG.chat_days),

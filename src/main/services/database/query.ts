@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { t } from '../i18n'
 import { splitSqlStatements } from '../../../shared/sqlStatements'
@@ -103,7 +102,7 @@ async function executeEngineQuery(entry, name, sql, params, options, startedAt) 
 
         log.info(`执行查询成功: ${name} (${entry.engine}), 耗时: ${duration}ms`)
 
-        const result = normalizeResult(raw, fields, duration)
+        const result: any = normalizeResult(raw, fields, duration)
         if (reconnected) result.reconnected = true
         emitQueryEvent(name, options.database, sql, result, duration)
         return auditSqlResult(name, options.database, sql, result, duration, 'query')
@@ -195,7 +194,7 @@ export async function executeQuery(name, sql, params: any[] = [], options: any =
 
         log.info(`执行查询成功: ${name}, 耗时: ${duration}ms`)
 
-        const result = normalizeResult(rows, fields, duration)
+        const result: any = normalizeResult(rows, fields, duration)
         if (reconnected) result.reconnected = true
         emitQueryEvent(name, options.database, sql, result, duration)
         return auditSqlResult(name, options.database, sql, result, duration, 'query')
@@ -292,7 +291,7 @@ export async function executeScript(name, sql, options: any = {}) {
 
   try {
     const entry = getEntry(name)
-    const blocked = readOnlyBlock(entry, sql, { multiple: true })
+    const blocked = readOnlyBlock(entry, sql)
     if (blocked) {
       return auditSqlResult(
         name,
@@ -307,7 +306,7 @@ export async function executeScript(name, sql, options: any = {}) {
     const outcome = await executeEngineScript(entry, name, sql, options)
     const duration = Date.now() - startedAt
     log.info(`执行脚本成功: ${name} (${entry.engine}), 语句: ${outcome.statementCount}, 耗时: ${duration}ms`)
-    const result = {
+    const result: any = {
       success: true,
       duration,
       statementCount: outcome.statementCount,

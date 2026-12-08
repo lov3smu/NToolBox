@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../../utils'
 import { getConfig } from '../config'
 import {
@@ -165,7 +164,7 @@ async function chatWithToolsInternal(messages, options: any = {}, iteration = 0)
   if (result.tool_calls && result.tool_calls.length > 0) {
     log.debug(`[chatWithTools] tool_calls=${result.tool_calls.length}`)
 
-    const assistantMessage = {
+    const assistantMessage: any = {
       role: 'assistant',
       content: result.content || '',
       tool_calls: result.tool_calls
@@ -623,7 +622,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
   if (result.tool_calls && result.tool_calls.length > 0) {
     log.debug(`[chatStream] tool_calls=${result.tool_calls.length}`)
 
-    const assistantMessage = {
+    const assistantMessage: any = {
       role: 'assistant',
       content: result.content || '',
       tool_calls: result.tool_calls

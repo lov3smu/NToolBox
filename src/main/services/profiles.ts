@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import fs from 'fs'
 import path from 'path'
 import { log } from '../utils'
@@ -73,7 +72,7 @@ function publicState(vaultEntries) {
     activeProjectId: state.activeProjectId,
     credentials: state.credentials.map((credential) => ({
       ...credential,
-      entryTitle: index.get(credential.entryId)?.title || ''
+      entryTitle: (index.get(credential.entryId) as any)?.title || ''
     }))
   }
 }

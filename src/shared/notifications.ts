@@ -40,7 +40,7 @@ export const NOTIFICATION_KEYS = NOTIFICATION_ITEMS.map((item) => item.key)
 
 export const NOTIFICATION_LEVELS = Object.freeze(['info', 'success', 'warning', 'error'])
 
-export function normalizeNotificationChannel(value) {
+export function normalizeNotificationChannel(value = undefined) {
   if (value === true) return 'system'
   if (value === false) return 'off'
   return NOTIFICATION_CHANNELS.includes(value) ? value : 'system'

@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { toolWriteScope } from './toolPolicy'
 
 const READ_PARALLEL_MAX = 8
@@ -57,7 +56,7 @@ export async function runToolCalls(tasks, configuredLimit, worker) {
     return -1
   }
 
-  await new Promise((resolve) => {
+  await new Promise<void>((resolve) => {
     const pump = () => {
       while (running < limit) {
         const index = findNext()

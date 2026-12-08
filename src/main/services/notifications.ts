@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { log } from '../utils'
 import { getConfig } from './config'
 import { getNotificationLevel, normalizeNotificationConfig } from '../../shared/notifications'
@@ -63,7 +62,7 @@ async function showSystemNotification(electron, { title, body, silent, target })
   }
 }
 
-export async function notify(key, { title, body, silent = false, level, target = '' } = {}) {
+export async function notify(key, { title, body, silent = false, level, target = '' }: any = {}) {
   const channel = getNotificationChannel(key)
   if (channel === 'off') return false
 

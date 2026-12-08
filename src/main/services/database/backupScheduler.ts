@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { app } from 'electron'
 import fs from 'fs'
 import path from 'path'
@@ -40,7 +39,7 @@ function resolveBackupDirectory(directory) {
 function buildConnectionConfig(conn) {
   const engine = conn.engine || 'mysql'
   const defaultPort = engine === 'postgres' ? 5432 : 3306
-  const config = {
+  const config: any = {
     engine,
     host: conn.host || 'localhost',
     port: Number(conn.port) || defaultPort,
@@ -82,7 +81,7 @@ async function executeBackupTask(task, notifyOnFinish = true) {
       temporaryConnection = true
     }
 
-    const exported = task.table
+    const exported: any = task.table
       ? await exportTableData(task.connection, task.database, task.table, {
           format: task.format,
           maxRows: task.maxRows,

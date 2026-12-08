@@ -16,12 +16,12 @@ export const AI_USAGE_SOURCES = Object.freeze([
 const RANGE_VALUES = new Set(COST_REPORT_RANGES.map((item) => item.value))
 const SOURCE_VALUES = new Set(AI_USAGE_SOURCES.map((item) => item.value))
 
-export function normalizeCostRange(value) {
+export function normalizeCostRange(value = undefined) {
   const normalized = value === null || value === undefined ? '' : String(value)
   return RANGE_VALUES.has(normalized) ? normalized : 'all'
 }
 
-export function normalizeAiUsageSource(value) {
+export function normalizeAiUsageSource(value = undefined) {
   const normalized = value === null || value === undefined ? '' : String(value)
   return SOURCE_VALUES.has(normalized) ? normalized : 'inline'
 }

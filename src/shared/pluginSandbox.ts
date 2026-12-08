@@ -55,7 +55,7 @@ export function isPrivateHost(hostname) {
   return false
 }
 
-export function normalizeSandboxHost(value) {
+export function normalizeSandboxHost(value = undefined) {
   const raw = cleanText(value, 253).toLowerCase().replace(/\.$/, '')
   if (!raw) return ''
   const host = raw.startsWith('*.') ? raw.slice(2) : raw
@@ -172,7 +172,7 @@ export function sandboxPermissionsFor(action) {
   return [...permissions]
 }
 
-export function normalizeSandboxAction(raw) {
+export function normalizeSandboxAction(raw = undefined) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const id = cleanText(raw.id, 32).toLowerCase()
   if (!ACTION_ID_RE.test(id)) return null
@@ -199,7 +199,7 @@ export function normalizeSandboxAction(raw) {
   return action
 }
 
-export function normalizeSandbox(raw) {
+export function normalizeSandbox(raw = undefined) {
   const empty = { actions: [], permissions: [] }
   if (raw === undefined || raw === null) return { sandbox: empty }
   if (typeof raw !== 'object' || Array.isArray(raw)) {

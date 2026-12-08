@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { t } from '../../i18n'
 
 export function trimError(error) {
@@ -27,6 +26,6 @@ export function httpStatusError(status, statusText, detail) {
       p1: text || '-'
     })
   )
-  error.isHttpStatus = true
+  ;(error as any).isHttpStatus = true
   return error
 }

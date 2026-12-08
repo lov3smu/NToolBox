@@ -1,4 +1,3 @@
-// @ts-nocheck — TODO(types): 主进程历史动态边界，迁移期暂缓类型检查
 import { t } from '../i18n'
 
 const TYPE_VALIDATORS = {
@@ -39,7 +38,8 @@ export function normalizeSkillParams(schema, params) {
   const normalized: any = {}
   const errors: any[] = []
 
-  for (const [key, property] of Object.entries(properties)) {
+  for (const [key, rawProperty] of Object.entries(properties)) {
+    const property: any = rawProperty
     let value = input[key]
 
     if (isMissing(value)) {
@@ -80,7 +80,7 @@ export function normalizeSkillParams(schema, params) {
     normalized[key] = value
   }
 
-  for (const key of required) {
+  for (const key of required as Set<string>) {
     if (!(key in normalized) && !errors.some((error) => error.includes(key))) {
       errors.push(t('缺少必填参数：{p0}', { p0: key }))
     }
