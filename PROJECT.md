@@ -419,6 +419,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 11. AI 助手模块约束
 
+- 系统提示只保留全局规则与安全约束，领域细节交给工具 schema；`SYSTEM_PROMPT` 保持在 1200 字符/900 tokens 内，由 `agent/prompts.spec.ts` 守卫；MCP 连接器在 core 模式通过 tool-search 按需加载。
 - 单 Agent 循环位于 `src/main/services/agent/chat.ts`；新流式事件必须同时实现主进程发射端与 `Chat.vue` 的 `handleStreamChunk`
 - 轮次预算在 `services/agent/budget.ts`：`computeIterationBudget` 取 `max(计划步数 + 4, ceil(上限 × 0.7))`，下限 6，封顶 `ai_agent_max_iterations`；重规划后直接提升到配置上限，预算不回缩；工具自动晋升后的重试轮不消耗预算；已用轮次达到 80% 时向模型注入一次收束提醒。任务截止时间统一并入 `shouldStop`（模型流、工具批次、规划请求都会中止），审批等待时长不计入截止时间；超时后仍执行一次无工具收尾总结（`TIMEOUT_FINAL_PROMPT`），停止操作会立即结算该请求的全部待审批项
 - 审批生命周期对渲染层完全可见：`chatApprovalRequest` 携带 `expiresAt`/`timeoutMs`（卡片倒计时），主进程无论允许、拒绝、超时还是随停止结算都必须推送 `chatApprovalResolved { approvalId, reason }`，reason 为 `allowed | denied | timeout | cancelled`，卡片据此区分「已超时未确认」与「已随任务停止」；`approval_needed` 通知每次运行最多一次，且仅窗口不在前台时触发，点击直达对应会话
@@ -468,7 +469,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ## 15. 测试与验证
 
-- 每次交付前运行完整 `npm run test`（当前 232 个测试文件 / 1663 项，全绿为准）
+- 每次交付前运行完整 `npm run test`（当前 233 个测试文件 / 1665 项，全绿为准）
 - 主进程模块禁止在 import 时访问 `electron` 的 `app`（vitest node 环境无 electron mock）
 - 共享契约（`src/shared/*.ts` 的 `normalize*`）必须有单元测试；IPC 契约由 `tests/ipcContract.spec.ts`、注册由 `tests/ipcRegistration.spec.ts` 兜底
 - 多语言改动必须通过 `tests/i18n.spec.ts`：`src/renderer/src` 与 `src/main` 中所有字面量 `t('…')` 键都要有 en-US 词条，且占位符一致；新增或修改文案时同步补词条
