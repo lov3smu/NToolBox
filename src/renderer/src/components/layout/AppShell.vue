@@ -115,7 +115,7 @@ import { t } from '@/i18n'
 import SplitHandle from '@/components/layout/SplitHandle.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppTitleBar from './AppTitleBar.vue'
-import iconUrl from '@assets/icon.png'
+import iconUrl from '@resources/icon.png'
 
 const isMac = platform === 'darwin'
 

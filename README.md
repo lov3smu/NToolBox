@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon.png" width="120" height="120" alt="NToolBox Logo">
+  <img src="resources/icon.png" width="120" height="120" alt="NToolBox Logo">
 </p>
 
 <p align="center">
@@ -253,7 +253,7 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（187 个文件 / 1587 个用例）
+npm run test          # 运行全部测试（188 个文件 / 1595 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
@@ -282,7 +282,7 @@ NToolBox/
 │   │   ├── imageHosts.ts   # 图床服务商与链接格式
 │   │   ├── mcpServer.ts    # 对外 MCP 服务的工具目录与默认配置
 │   │   └── …               # i18n、pluginBundle、notifications 等
-│   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler 保留 JS 资源）
+│   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler.ts 构建为 handler.js）
 │   │   ├── ipc/            # IPC 注册（handlers/ 按域拆分）
 │   │   ├── services/
 │   │   │   ├── ai/         # Provider 注册、能力、重试、降级、用量
@@ -304,8 +304,8 @@ NToolBox/
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
 │       └── …               # api、utils、router、i18n
-├── tests/                  # vitest 测试（187 文件 / 1587 用例）
-├── assets/jdbc/            # JDBC 桥接产物与 Java 源码
+├── tests/                  # vitest 测试（188 文件 / 1595 用例）
+├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 架构速览与实现要点
 ├── PROJECT.md              # 开发规范（权威来源）
 └── …

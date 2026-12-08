@@ -2,7 +2,7 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import readline from 'readline'
-import { getAssetsDir } from '../../../utils/path'
+import { getResourcesDir } from '../../../utils/path'
 import { t } from '../../i18n'
 import log from '../../../utils/logger'
 
@@ -36,7 +36,7 @@ function resolveJavaCommand() {
 }
 
 function resolveClasspath(driverPaths) {
-  const bridgeDir = path.join(getAssetsDir(), 'jdbc')
+  const bridgeDir = path.join(getResourcesDir(), 'jdbc')
   const classFile = path.join(bridgeDir, `${BRIDGE_CLASS}.class`)
   if (!fs.existsSync(classFile)) {
     throw new JdbcBridgeError(t('找不到 JDBC 桥接程序，请重新安装应用'))

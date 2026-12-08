@@ -94,7 +94,7 @@ import { t } from '@/i18n'
 import { MARKET_PATH, normalizePinnedTools } from '@shared/navTools'
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
-import iconUrl from '@assets/icon.png'
+import iconUrl from '@resources/icon.png'
 
 const props = defineProps({
   visible: {

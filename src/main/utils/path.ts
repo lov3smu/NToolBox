@@ -11,8 +11,8 @@ export function getProjectRoot() {
   return path.join(__dirname, '..', '..')
 }
 
-export function getAssetsDir() {
-  return app.isPackaged ? path.join(process.resourcesPath, 'assets') : path.join(getProjectRoot(), 'assets')
+export function getResourcesDir() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'resources') : path.join(getProjectRoot(), 'resources')
 }
 
 // nativeImage 不支持 .icns；Windows 优先多尺寸 .ico，macOS/Linux 使用 .png
@@ -23,10 +23,10 @@ const ICON_CANDIDATES = {
 }
 
 export function getIconPath() {
-  const assetsDir = getAssetsDir()
+  const resourcesDir = getResourcesDir()
   const candidates = ICON_CANDIDATES[process.platform] || ICON_CANDIDATES.linux
   for (const name of candidates) {
-    const iconPath = path.join(assetsDir, name)
+    const iconPath = path.join(resourcesDir, name)
     if (fs.existsSync(iconPath)) return iconPath
   }
   return null

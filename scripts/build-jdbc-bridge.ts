@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const sourceDir = path.join(root, 'assets', 'jdbc')
+const sourceDir = path.join(root, 'resources', 'jdbc')
 const sourceFile = path.join(sourceDir, 'NtbJdbcBridge.java')
 const javacName = process.platform === 'win32' ? 'javac.exe' : 'javac'
 const javac = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', javacName) : javacName

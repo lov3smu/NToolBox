@@ -52,7 +52,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getPackageInfo, openExternal } from '@/api'
 import { t, getLocale } from '@/i18n'
-import iconUrl from '@assets/icon.png'
+import iconUrl from '@resources/icon.png'
 
 import AppIcon from '@/components/base/AppIcon.vue'
 import AppButton from '@/components/base/AppButton.vue'
