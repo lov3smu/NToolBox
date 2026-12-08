@@ -110,7 +110,7 @@ All code must work on Windows, Linux, and macOS. Platform-specific behavior need
 - **Shell commands**: branch on `process.platform`; see `src/main/utils/elevate/command.ts` for the POSIX counterpart.
 - **Path guards**: every renderer-supplied path must pass `isPathWithinBase` (`src/main/utils/sanitize.ts`) before filesystem access.
 - **Platform-limited APIs**: `app.setLoginItemSettings` only works on Windows/macOS; guard it and document the Linux fallback.
-- **App identity**: top-level `package.json` `name` is `NToolBox` (do not reintroduce `productName`). Keep builder `appId` in sync with `APP_ID` in `src/main/constants/index.ts`.
+- **App identity**: top-level `package.json` `name` is `NToolBox` (do not reintroduce `productName`). Keep builder `appId` in sync with `APP_ID` in `src/main/constants.ts`.
 - **Icons**: resolve through `getAssetsDir()`, `getIconPath()`, `getWindowIcon()`; packaged assets in `process.resourcesPath/assets`. Windows `.ico`, macOS/Linux `.png`; Linux window icons resized to 128×128; tray icons 18px (macOS) / 22px (Linux).
 
 ## Settings & UI System

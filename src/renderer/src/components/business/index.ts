@@ -9,7 +9,6 @@ export { default as RecipeStepsEditor } from './RecipeStepsEditor/RecipeStepsEdi
 export { default as SearchModal } from './SearchModal/SearchModal.vue'
 export { default as SendToMenu } from './SendToMenu/SendToMenu.vue'
 export { default as SkillDetailDialog } from './SkillDetailDialog/SkillDetailDialog.vue'
-export { default as SqlHighlight } from './SqlHighlight/SqlHighlight.vue'
 export { default as AppShell } from './AppShell/AppShell.vue'
 export { default as AppTitleBar } from './AppTitleBar/AppTitleBar.vue'
 export { default as SplitPane } from './SplitPane/SplitPane.vue'

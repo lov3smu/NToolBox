@@ -138,7 +138,7 @@
           </div>
 
           <div v-show="activeTab === 'image-hosting'" class="settings-tab" data-settings-tab="image-hosting">
-            <ImageHostingPanel />
+            <ImageHostSettingsPanel />
           </div>
 
           <div v-show="activeTab === 'network'" class="settings-tab" data-settings-tab="network">
@@ -181,7 +181,7 @@ import ModelsPanel from './panels/ModelsPanel.vue'
 import AssistantPanel from './panels/AssistantPanel.vue'
 import DatabasePanel from './panels/DatabasePanel.vue'
 import SqlGeneratorPanel from './panels/SqlGeneratorPanel.vue'
-import ImageHostingPanel from './panels/ImageHostingPanel.vue'
+import ImageHostSettingsPanel from './components/ImageHostSettingsPanel/ImageHostSettingsPanel.vue'
 import NetworkPanel from './panels/NetworkPanel.vue'
 import ShortcutsPanel from './panels/ShortcutsPanel.vue'
 import StoragePanel from './panels/StoragePanel.vue'

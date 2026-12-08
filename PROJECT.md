@@ -251,7 +251,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 设置页禁止使用原生 `<select>`、`datalist`（系统弹层无法主题化，长列表卡顿）
 - 单选下拉统一用 `components/base/AppSelect.vue`（选项支持标题 + 副说明、图标与色调，当前项打勾，支持键盘方向键 / Enter / Esc；选项达到 8 项自动开启搜索，也可用 `searchable` 强制开关）
-- 模型选择用 `components/business/Settings/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
+- 模型选择用 `components/business/SettingModelPicker/SettingModelPicker.vue`（`provider:model`，输入即过滤、允许自由文本、无匹配时提示）
 - 弹层统一 Teleport 到 `body`、`position: fixed`、z-index 1200，宽度跟随触发器，空间不足自动向上翻转；Esc / 点击外部 / 弹层滚动均关闭；弹层内容超出可用空间时内部滚动，不得超出窗口（见 §7.13）
 
 ### 7.9 主题与字体缩放
@@ -298,7 +298,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 - 两个及以上页面出现相同或近似的结构、交互或视觉（列表行、卡片、工具条、表单行、选择器、空态、步骤向导、弹窗等），必须抽成通用组件，页面只传数据与事件；禁止复制模板与样式。已有通用组件优先扩展，不为同一效果再写一套
 - **现有组件不满足需求时，必须考虑并优先实现更通用的解决方案**：先评估为该组件补充可选 props / slots / 事件（新增能力必须有默认值，现有调用行为与渲染保持不变），在隔离实例中验证可行后再落地；通用性的判断标准是其他页面无需页面专属参数即可直接复用。禁止为该页面写一次性变体、复制一份组件、在页面覆盖基础样式或加页面专属特判。只有当通用化会破坏既有语义、显著增加维护成本或引入不可控耦合时，才允许新增独立组件，并在提交说明中写明取舍理由
-- 组件放置：跨页面复用按 §7.16 四层放入 `components/base|layout|business|electron`，设置页面板在 `components/business/Settings/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
+- 组件放置：跨页面复用按 §7.16 四层放入 `components/base|layout|business|electron`，设置页面板在 `views/settings/components/`，仅数据库页用 `views/database/components/`；通用组件不得依赖页面作用域样式
 - 所有通用组件统一通过 `size` prop 支持五档：`xl` 特大 / `lg` 大 / `md` 中（默认）/ `sm` 小 / `xs` 特小；根节点输出对应 `is-xl` / `is-lg` / `is-md` / `is-sm` / `is-xs` 修饰类，未传 `size` 时保持 `md`，向后兼容
 - 档位只影响高度、字号、内边距与图标大小，不改变结构、配色与交互；尺寸取自 token，禁止组件内硬编码：
 
@@ -343,7 +343,7 @@ tests/                    # 跨模块集成测试与 fixtures
 | --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
 | `components/layout/`  | 纯页面骨架与分栏把手；不发起业务请求。应用壳层导航已上移 `business/AppShell`、`business/AppTitleBar`、`business/SplitPane`；`SplitPicker` 通过 props/emits 接收分栏状态，不依赖 router | `base`、`electron`                                         | `PageLayout`、`SplitHandle`、`SplitPicker`                                                   |
-| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、设置面板、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/Settings/SettingModelPicker` |
+| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、模型选择、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/SettingModelPicker` |
 | `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
 
 - **`electron/` 单独隔离的原因**：
@@ -487,7 +487,7 @@ tests/                    # 跨模块集成测试与 fixtures
 
 ### 17.1 发布清单
 
-- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants/index.ts`），不得随版本变化
+- 版本号只改 `package.json` 的 `version`；`appId` 固定为 `APP_ID`（`src/main/constants.ts`），不得随版本变化
 - 必须全绿：`npm run test`、`npm run lint:check`、`npm run format:check`、`npm run test:e2e`（真实业务流：HTTP 请求、HTTP 工作区、计划任务、暂存架、文件管理器）
 - 三平台分别 `npm run build:win` / `build:linux` / `build:mac`，产物在 `release/`；构建前确认 `npm run build:jdbc` 产出的 `resources/jdbc` 为最新
 - 发布说明必须覆盖：新功能、修复、安全/权限变化、配置或数据迁移、回滚须知；涉及配置键、SQLite schema、存储布局的改动必须单独列出

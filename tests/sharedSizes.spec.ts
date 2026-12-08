@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const COMPONENTS = [
   'src/renderer/src/components/base/MessageDialog/MessageDialog.vue',
-  'src/renderer/src/components/business/Settings/SettingModelPicker/SettingModelPicker.vue',
+  'src/renderer/src/components/business/SettingModelPicker/SettingModelPicker.vue',
   'src/renderer/src/components/base/RadioOption/RadioOption.vue',
   'src/renderer/src/components/base/AppSelect/AppSelect.vue',
   'src/renderer/src/components/base/AppInput/AppInput.vue',

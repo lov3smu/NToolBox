@@ -41,5 +41,4 @@ export { default as SearchModal } from './business/SearchModal/SearchModal.vue'
 export { default as SendToMenu } from './business/SendToMenu/SendToMenu.vue'
 export { default as SkillDetailDialog } from './business/SkillDetailDialog/SkillDetailDialog.vue'
 
-export { default as ImageHostSettingsPanel } from './business/Settings/ImageHostSettingsPanel/ImageHostSettingsPanel.vue'
-export { default as SettingModelPicker } from './business/Settings/SettingModelPicker/SettingModelPicker.vue'
+export { default as SettingModelPicker } from './business/SettingModelPicker/SettingModelPicker.vue'
