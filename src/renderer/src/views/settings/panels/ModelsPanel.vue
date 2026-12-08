@@ -40,9 +40,8 @@
               <button v-if="provider.docsUrl" type="button" class="link-btn" @click.stop="openProviderDocs(provider)">
                 {{ t('服务商文档') }}
               </button>
-              <button
-                type="button"
-                class="provider-edit-btn"
+              <AppButton
+                size="xs"
                 :aria-expanded="isProviderExpanded(provider.type)"
                 @click.stop="toggleProviderExpanded(provider.type)"
               >
@@ -53,7 +52,7 @@
                   class="provider-chevron"
                   :class="{ rotated: isProviderExpanded(provider.type) }"
                 />
-              </button>
+              </AppButton>
             </div>
           </div>
 
