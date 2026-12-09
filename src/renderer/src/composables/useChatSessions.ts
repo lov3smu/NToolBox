@@ -551,8 +551,31 @@ export function useChatSessions({
   function updateAgentTask(patch = {}) {
     const session = currentSession.value
     if (!session) return
-    session.task = normalizeAgentTaskMeta({ ...session.task, ...patch, updatedAt: Date.now() })
+    const previous = normalizeAgentTaskMeta(session.task)
+    const next = normalizeAgentTaskMeta({ ...previous, ...patch, updatedAt: Date.now() })
+    const changed = next.goal !== previous.goal || next.status !== previous.status
+    if (changed && (previous.goal || previous.status)) {
+      next.history = [
+        ...previous.history,
+        { goal: previous.goal, status: previous.status, updatedAt: previous.updatedAt }
+      ].slice(-20)
+    }
+    session.task = next
     session.updatedAt = Date.now()
+    saveSessions(session.id)
+  }
+
+  function createTaskFromTemplate(template) {
+    if (!template || typeof template !== 'object') return
+    createNewChat(currentSession.value?.workspace || '')
+    const session = currentSession.value
+    if (!session) return
+    session.title = String(template.name || template.goal || t('未命名任务')).slice(0, 80)
+    session.task = normalizeAgentTaskMeta({
+      goal: template.goal,
+      status: 'draft',
+      updatedAt: Date.now()
+    })
     saveSessions(session.id)
   }
 
@@ -725,6 +748,7 @@ export function useChatSessions({
     recoverStreamState,
     createNewChat,
     updateAgentTask,
+    createTaskFromTemplate,
     selectSession,
     requestDeleteSession,
     confirmDeleteSession,

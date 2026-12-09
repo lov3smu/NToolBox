@@ -17,6 +17,7 @@ import { estimateToolsTokens } from '../ai/tokens'
 import { buildMemoryPrompt } from './memory'
 import { getProviderConfig, resolveScenarioRoute } from './providerRoutes'
 import { buildSystemPrompt, extractLastUserText } from './prompts'
+import { buildTaskContextBlock } from './taskContext'
 import { buildRepoMap } from './repoMap'
 import { collectRemainingSteps, computeIterationBudget } from './budget'
 import { recordAiUsage } from '../ai/usage'
@@ -234,6 +235,7 @@ async function chatWithTools(messages, options: any = {}) {
   const behavior = getAiBehavior()
   const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
   const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
+  const taskContextBlock = await buildTaskContextBlock(options.workspacePath, options.taskContext)
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
@@ -242,7 +244,8 @@ async function chatWithTools(messages, options: any = {}) {
     memoryBlock,
     behavior.persona,
     repoMap,
-    toolsHintForContext(toolContext)
+    toolsHintForContext(toolContext),
+    taskContextBlock
   )
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...messages]
   const behaviorOptions = behavior.temperature === null ? options : { ...options, temperature: behavior.temperature }
@@ -296,6 +299,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const behavior = getAiBehavior()
   const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
   const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
+  const taskContextBlock = await buildTaskContextBlock(options.workspacePath, options.taskContext)
   const systemPrompt = buildSystemPrompt(
     toolsEnabled,
     options.contextSummary,
@@ -304,7 +308,8 @@ export async function chatStream(messages, options: any = {}, onChunk) {
     memoryBlock,
     behavior.persona,
     repoMap,
-    toolsHintForContext(toolContext)
+    toolsHintForContext(toolContext),
+    taskContextBlock
   )
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...safeMessages]
 

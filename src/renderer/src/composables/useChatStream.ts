@@ -670,7 +670,10 @@ export function useChatStream({
         allowedTools: Array.isArray(session.toolAllowlist) ? session.toolAllowlist.slice() : [],
         thinking,
         workspacePath: session.workspace || '',
-        contextSummary: session.context?.summary || ''
+        contextSummary: session.context?.summary || '',
+        taskContext: session.task
+          ? { goal: session.task.goal || '', status: session.task.status || '', history: session.task.history || [] }
+          : null
       })
       if (result && result.success === false && !result.cancelled) {
         throw new Error(result.error || t('请求失败'))

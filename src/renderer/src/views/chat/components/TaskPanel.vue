@@ -78,6 +78,43 @@
       <p v-else class="task-empty">{{ t('当前筛选下没有任务') }}</p>
     </article>
 
+    <article class="task-card task-template-card">
+      <div class="task-card-head">
+        <span class="task-label">{{ t('任务模板') }}</span>
+        <AppButton size="xs" :disabled="templateBusy || !task.goal" @click="saveTemplate">
+          {{ t('保存为模板') }}
+        </AppButton>
+      </div>
+      <p v-if="templateMessage" class="task-template-message">{{ templateMessage }}</p>
+      <div v-if="taskTemplates.length" class="task-template-list">
+        <div v-for="template in taskTemplates" :key="template.id" class="task-template-item">
+          <button type="button" class="task-template-main" @click="emit('create-task', template)">
+            <span>{{ template.name }}</span>
+            <small>{{ template.goal }}</small>
+          </button>
+          <button
+            type="button"
+            class="task-template-remove"
+            :title="t('删除模板')"
+            @click="removeTemplate(template.id)"
+          >
+            <AppIcon name="trash" :size="12" />
+          </button>
+        </div>
+      </div>
+      <p v-else class="task-empty">{{ t('暂无任务模板') }}</p>
+    </article>
+
+    <article v-if="taskHistory.length" class="task-card">
+      <span class="task-label">{{ t('任务历史') }}</span>
+      <ul class="task-history">
+        <li v-for="entry in taskHistory" :key="entry.updatedAt">
+          <span>{{ entry.goal || t('未命名任务') }}</span>
+          <small>{{ taskStatusLabel(entry.status) }}</small>
+        </li>
+      </ul>
+    </article>
+
     <article class="task-card task-context-card">
       <span class="task-label">{{ t('上下文来源') }}</span>
       <div class="task-context-grid">
@@ -152,7 +189,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useConfig } from '@/composables'
 import { t } from '@/i18n'
-import { httpStateLoad, listRunTraces, readRunTrace } from '@/ipc'
+import { httpStateLoad, listRunTraces, patchConfig, readRunTrace } from '@/ipc'
 import { deriveAgentTask, normalizeAgentTaskMeta } from '@shared/agentTask'
 import { AppButton, AppIcon, AppSelect, AppTextarea } from '@/components'
 
@@ -189,6 +226,7 @@ const emit = defineEmits<{
   rollback: [message: any]
   'update-task': [patch: { goal: string; status: string }]
   'select-session': [id: string]
+  'create-task': [template: any]
 }>()
 
 const runs = ref<any[]>([])
@@ -201,6 +239,8 @@ const editStatus = ref('')
 const taskFilter = ref('all')
 const httpContext = ref(null)
 const { config } = useConfig()
+const templateMessage = ref('')
+const templateBusy = ref(false)
 
 const task = computed(() =>
   deriveAgentTask({
@@ -315,6 +355,51 @@ async function loadContext() {
   } catch {
     httpContext.value = null
   }
+}
+
+const taskTemplates = computed(() => {
+  const list = config.value?.ai?.task_templates
+  return Array.isArray(list) ? list : []
+})
+
+const taskHistory = computed(() => {
+  const history = props.task?.history
+  return Array.isArray(history) ? history.slice(-5).reverse() : []
+})
+
+async function saveTemplate() {
+  const goal = task.value.goal.trim()
+  if (!goal) {
+    templateMessage.value = t('请先填写任务目标')
+    return
+  }
+  templateBusy.value = true
+  templateMessage.value = ''
+  const name = (task.value.title || goal).slice(0, 80)
+  const next = [
+    {
+      id: `task-template-${Date.now().toString(36)}`,
+      name,
+      goal,
+      status: task.value.status,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    },
+    ...taskTemplates.value.filter((item) => item.goal !== goal)
+  ].slice(0, 20)
+  try {
+    const ok = await patchConfig({ ai: { task_templates: next } })
+    templateMessage.value = ok ? t('已保存任务模板') : t('保存任务模板失败')
+  } catch {
+    templateMessage.value = t('保存任务模板失败')
+  } finally {
+    templateBusy.value = false
+  }
+}
+
+async function removeTemplate(id) {
+  const next = taskTemplates.value.filter((item) => item.id !== id)
+  await patchConfig({ ai: { task_templates: next } }).catch(() => {})
 }
 
 function stepStateLabel(status) {
@@ -607,6 +692,109 @@ onMounted(() => {
   flex-shrink: 0;
   color: var(--text-tertiary);
   font-size: var(--font-size-xs);
+}
+
+.task-template-card,
+.task-template-message {
+  grid-column: 1 / -1;
+}
+
+.task-template-message {
+  margin: 6px 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.task-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.task-template-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-template-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-template-main:hover {
+  border-color: var(--border-color);
+  background: var(--surface-hover);
+}
+
+.task-template-main span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-sm);
+}
+
+.task-template-main small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.task-template-remove {
+  flex-shrink: 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.task-template-remove:hover {
+  color: var(--error-color);
+}
+
+.task-history {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-history li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.task-history li span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.task-history li small {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
 }
 
 .task-context-grid {

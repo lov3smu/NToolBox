@@ -14,6 +14,7 @@ import {
   restoreMaskedProxyUrl,
   transformImageHostSecrets
 } from '../../../shared/secrets'
+import { normalizeAgentTaskTemplates } from '../../../shared/agentTask'
 import { validateConfig, normalizeShortcuts } from './configValidation'
 import { CONFIG_VERSION, migrateConfig, mergeConfig } from './configMigrations'
 import { t } from '.././i18n'
@@ -428,6 +429,7 @@ function getDefaultConfigContent() {
         mcp_tool_grants: normalizeMcpToolGrants(),
         tool_grants: normalizeToolGrants()
       },
+      task_templates: [],
       tool_result: {
         max_kb: normalizeAiToolResultMaxKb(),
         run_kb: normalizeAiToolResultRunKb(),
@@ -600,6 +602,7 @@ function normalizeAiConfig(raw, defaults) {
       mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants),
       tool_grants: normalizeToolGrants(agent.tool_grants)
     },
+    task_templates: normalizeAgentTaskTemplates(source.task_templates),
     tool_result: {
       max_kb: normalizeAiToolResultMaxKb(toolResult.max_kb),
       run_kb: normalizeAiToolResultRunKb(toolResult.run_kb),

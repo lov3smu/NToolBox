@@ -74,7 +74,8 @@ const SECTION_FIELDS = Object.freeze({
     'tool_result',
     'monthly_budget',
     'retry',
-    'usage'
+    'usage',
+    'task_templates'
   ],
   memory: ['auto_capture']
 })

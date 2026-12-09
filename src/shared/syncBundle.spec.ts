@@ -42,6 +42,7 @@ function createConfig() {
       models: { openai: { default: 'gpt', models: [{ id: 'gpt' }] } },
       persona: '简洁',
       temperature: 0.3,
+      task_templates: [{ id: 't1', name: '发布', goal: '发布版本', status: 'draft', updatedAt: 5 }],
       agent: {
         max_iterations: 10,
         timeout_min: 5,
@@ -77,6 +78,9 @@ describe('跨设备同步契约', () => {
     expect(sections.ai.base_urls).toBeUndefined()
     expect(sections.ai.agent.scenario_models).toBeUndefined()
     expect(sections.ai.agent.tool_policy).toBe('high-risk')
+    expect(sections.ai.task_templates).toEqual([
+      { id: 't1', name: '发布', goal: '发布版本', status: 'draft', updatedAt: 5 }
+    ])
     expect(sections.memory.auto_capture).toBe(true)
   })
 

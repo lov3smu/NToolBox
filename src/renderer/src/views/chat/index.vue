@@ -25,6 +25,7 @@
         @toggle-workspace="workspaceSectionOpen = !workspaceSectionOpen"
         @toggle-group="toggleGroup"
         @select-session="selectSession"
+        @create-task="createTaskFromTemplate"
         @session-menu="toggleSessionMenu"
         @workspace-menu="toggleWorkspaceMenu"
         @workspace-new-chat="createWorkspaceChat"
@@ -1460,6 +1461,7 @@ const {
   selectedModelLabel,
   selectedModelValue,
   sessions,
+  createTaskFromTemplate,
   selectSession,
   sendMenu,
   sendMessage,

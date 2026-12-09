@@ -6,15 +6,17 @@ import TaskPanel from './TaskPanel.vue'
 const listRunTraces = vi.fn()
 const readRunTrace = vi.fn()
 const httpStateLoad = vi.fn()
+const patchConfig = vi.fn()
 
 vi.mock('@/ipc', () => ({
   listRunTraces: (...args) => listRunTraces(...args),
   readRunTrace: (...args) => readRunTrace(...args),
-  httpStateLoad: (...args) => httpStateLoad(...args)
+  httpStateLoad: (...args) => httpStateLoad(...args),
+  patchConfig: (...args) => patchConfig(...args)
 }))
 
 vi.mock('@/composables', () => ({
-  useConfig: () => ({ config: { value: { database: { connections: [] } } } })
+  useConfig: () => ({ config: { value: { database: { connections: [] }, ai: { task_templates: [] } } } })
 }))
 
 const messages = [
@@ -56,6 +58,21 @@ describe('TaskPanel', () => {
     await save.trigger('click')
 
     expect(wrapper.emitted('update-task')?.[0]?.[0]).toMatchObject({ goal: '新目标', status: 'failed' })
+  })
+
+  it('saves the current task as a template', async () => {
+    listRunTraces.mockResolvedValue({ items: [], total: 0 })
+    readRunTrace.mockResolvedValue({ success: false })
+    patchConfig.mockResolvedValue(true)
+    const wrapper = mountPanel()
+    await flushPromises()
+
+    const save = wrapper.findAll('button').find((button) => button.text().includes('保存为模板'))
+    await save.trigger('click')
+    await flushPromises()
+
+    expect(patchConfig).toHaveBeenCalled()
+    expect(patchConfig.mock.calls[0][0].ai.task_templates[0].goal).toBe('修复登录')
   })
 
   it('shows task list filters and context sources', async () => {

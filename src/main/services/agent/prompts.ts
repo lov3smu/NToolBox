@@ -67,9 +67,10 @@ export function buildSystemPrompt(
   memoryBlock = '',
   persona = '',
   repoMap = '',
-  toolsHint = ''
+  toolsHint = '',
+  taskContextBlock = ''
 ) {
   const base = toolsEnabled ? SYSTEM_PROMPT : CHAT_ONLY_SYSTEM_PROMPT
   const toolsSection = toolsEnabled ? buildToolsSection(tools, toolsHint) : ''
-  return `${base}${toolsSection}${buildWorkspaceBlock(workspacePath)}${repoMap}${memoryBlock}${buildPersonaBlock(persona)}${buildContextSummaryBlock(contextSummary)}`
+  return `${base}${toolsSection}${buildWorkspaceBlock(workspacePath)}${repoMap}${taskContextBlock}${memoryBlock}${buildPersonaBlock(persona)}${buildContextSummaryBlock(contextSummary)}`
 }
