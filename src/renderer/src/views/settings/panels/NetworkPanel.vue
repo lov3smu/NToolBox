@@ -13,7 +13,7 @@
           <span class="setting-row-desc">{{ t(proxyModeHint) }}</span>
         </div>
         <div class="setting-row-control">
-          <SettingSelect v-model="proxyMode" :options="proxyModeOptions" :placeholder="t('选择连接方式')" />
+          <AppSelect v-model="proxyMode" :options="proxyModeOptions" :placeholder="t('选择连接方式')" />
         </div>
       </div>
       <template v-if="proxyMode === 'manual'">
@@ -21,7 +21,7 @@
           <div class="setting-row-text">
             <span class="setting-row-label">{{ t('代理地址') }}</span>
             <span class="setting-row-desc">
-              {{ t('支持 http:// 、https:// 与 socks5://；代理凭据会以明文保存在本地 config.json') }}
+              {{ t('支持 http:// 、https:// 与 socks5://；代理用户名和密码会加密保存在本地，界面中仅显示掩码') }}
             </span>
           </div>
           <div class="setting-row-control">
@@ -107,13 +107,11 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
-import AppButton from '@/components/AppButton.vue'
+import { AppButton, AppSelect, AppInput } from '@/components'
 import { t } from '@/i18n'
-import SettingSelect from '@/components/settings/SettingSelect.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
-import AppInput from '@/components/AppInput.vue'
 
 const {
   defaultUpdateFeed,
@@ -127,5 +125,5 @@ const {
   proxyModeOptions,
   proxyUrl,
   runNetworkTest
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 </script>

@@ -106,16 +106,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { DATABASE_IMPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-const databaseStore = inject('database')
+import { AppIcon, AppButton, AppSelect, AppCheckbox } from '@/components'
+const databaseStore: any = inject('database')
 const {
   closeImportDialog,
   executeImport,

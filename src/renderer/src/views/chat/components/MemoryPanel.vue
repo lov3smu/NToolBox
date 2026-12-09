@@ -102,16 +102,13 @@
   </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/api'
+import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/ipc'
 import { useConfig, useToast } from '@/composables'
-import MessageDialog from '@/components/MessageDialog.vue'
+import { MessageDialog, AppIcon, AppButton, AppInput } from '@/components'
 import { t } from '@/i18n'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
 const props = defineProps({
   workspace: { type: String, default: '' }
 })
@@ -260,7 +257,7 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .memory-panel {
   flex: 1;
   min-height: 0;

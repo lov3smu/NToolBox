@@ -12,10 +12,10 @@
   />
 </template>
 
-<script setup>
-import MessageDialog from '@/components/MessageDialog.vue'
+<script setup lang="ts">
+import { MessageDialog } from '@/components'
 import { inject } from 'vue'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { messageDialog, onMessageCancel, onMessageConfirm } = databaseStore
 </script>

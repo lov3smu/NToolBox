@@ -1,0 +1,162 @@
+.appColorTrigger {
+  --color-size: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--color-size);
+  height: var(--color-size);
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.appColorTrigger:hover {
+  border-color: var(--border-strong);
+}
+
+.appColorTrigger.isOpen,
+.appColorTrigger:focus-visible {
+  outline: none;
+  border-color: var(--accent-color);
+  box-shadow: var(--shadow-glow);
+}
+
+.appColorTrigger.isXl {
+  --color-size: var(--control-height-xl);
+}
+
+.appColorTrigger.isLg {
+  --color-size: var(--control-height-lg);
+}
+
+.appColorTrigger.isSm {
+  --color-size: var(--control-height-sm);
+}
+
+.appColorTrigger.isXs {
+  --color-size: var(--control-height-xs);
+}
+
+.appColorSwatch {
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  border-radius: calc(var(--radius-sm) - 1px);
+  background: var(--swatch-color);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+/* 取色器的黑/白/色相渐变是颜色模型本身，不是主题色 */
+.appColorPanel {
+  position: fixed;
+  z-index: 1200;
+  overflow-y: auto;
+  width: 240px;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  overscroll-behavior: contain;
+}
+
+.appColorGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.appColorSpectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appColorSv {
+  position: relative;
+  height: 140px;
+  border-radius: var(--radius-sm);
+  background-color: hsl(var(--hue, 0), 100%, 50%);
+  background-image:
+    linear-gradient(to top, #000, rgb(0 0 0 / 0)), linear-gradient(to right, #fff, rgb(255 255 255 / 0));
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.appColorSvCursor {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+
+.appColorHue {
+  position: relative;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.appColorHueCursor {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
+  pointer-events: none;
+}
+
+.appColorChip {
+  aspect-ratio: 1;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  background: var(--chip-color);
+  cursor: pointer;
+}
+
+.appColorChip.isActive {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3px var(--accent-color);
+}
+
+.appColorCustom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.appColorPreview {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  background: var(--preview-color);
+}
+
+.appColorHex {
+  flex: 1;
+  min-width: 0;
+}
+
+.appColorActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}

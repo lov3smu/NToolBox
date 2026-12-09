@@ -25,13 +25,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-const databaseStore = inject('database')
+import { AppIcon, AppButton, AppInput } from '@/components'
+const databaseStore: any = inject('database')
 const { closeGroupDialog, editingGroup, newGroupName, saveGroup, showGroupDialog } = databaseStore
 </script>

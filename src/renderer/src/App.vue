@@ -36,22 +36,36 @@
     @search="searchVisible = true"
   />
   <ImagePreviewDialog />
+  <div v-if="fatalError" class="fatal-overlay" role="alertdialog" aria-modal="true">
+    <div class="fatal-card">
+      <div class="fatal-icon" aria-hidden="true"><AppIcon name="alert-triangle" :size="28" /></div>
+      <h2 class="fatal-title">{{ t('界面资源已更新') }}</h2>
+      <p class="fatal-text">{{ t('当前窗口仍在加载旧版本资源，重新加载页面即可继续使用。') }}</p>
+      <p class="fatal-detail">{{ fatalError.message }}</p>
+      <AppButton size="md" @click="reloadWindow">{{ t('重新加载') }}</AppButton>
+    </div>
+  </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppShell from '@/layouts/AppShell.vue'
-import SearchModal from '@/components/SearchModal.vue'
-import SplitHandle from '@/components/SplitHandle.vue'
-import SplitPane from '@/components/SplitPane.vue'
-import UpdateDialog from '@/components/UpdateDialog.vue'
-import AboutDialog from '@/components/AboutDialog.vue'
-import OnboardingDialog from '@/components/OnboardingDialog.vue'
-import ImagePreviewDialog from '@/components/ImagePreviewDialog.vue'
-import Toast from '@/components/Toast.vue'
-import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/api'
+import {
+  AppShell,
+  SearchModal,
+  SplitHandle,
+  SplitPane,
+  UpdateDialog,
+  AboutDialog,
+  OnboardingDialog,
+  ImagePreviewDialog,
+  Toast,
+  AppIcon,
+  AppButton
+} from '@/components'
+import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/ipc'
 import { usePaneResize, useSplitView, useToast } from '@/composables'
+import { fatalError } from '@/utils/globalErrors'
 import {
   syncThemeFromConfig,
   syncThemeStyleFromConfig,
@@ -106,6 +120,10 @@ watch(
 function swapSplit() {
   if (!secondaryPath.value) return
   router.push(secondaryPath.value)
+}
+
+function reloadWindow() {
+  window.location.reload()
 }
 let removeNavigateListener = null
 let removeConfigListener = null
@@ -201,6 +219,58 @@ function handleKeydown(e) {
 
 .page-enter-active {
   animation: page-in var(--motion-base) var(--motion-ease);
+}
+
+/* 覆盖 global/elements.css 的 #app > * { position: relative; z-index: 1 } */
+#app > .fatal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim-bg);
+}
+
+.fatal-card {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.fatal-icon {
+  display: inline-flex;
+  color: var(--warning-color);
+}
+
+.fatal-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--text-primary);
+}
+
+.fatal-text {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.fatal-detail {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
 }
 
 @keyframes page-in {

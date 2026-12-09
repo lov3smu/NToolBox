@@ -19,7 +19,7 @@ Skills 是 AI 助手的可扩展工具模块。每个 Skill 就是一条 functio
 builtin/                 # 或 market/、<dataDir>/skills/
 └── skill-name/
     ├── skill.json       # 必需：工具定义
-    ├── handler.js       # 可选：本地执行逻辑（与 promptTemplate 二选一）
+    ├── handler.ts       # 可选：本地执行逻辑源码（构建时转译为 out/skills/**/handler.js）
     └── prompt.txt       # 可选：Prompt 模板（与 handler 二选一）
 ```
 
@@ -55,7 +55,7 @@ builtin/                 # 或 market/、<dataDir>/skills/
     "required": ["input"],
     "additionalProperties": false
   },
-  "handler": "handler.js",
+  "handler": "handler.js",  // 运行时文件；源码为同目录 handler.ts
   "examples": [
     {
       "input": "示例输入",

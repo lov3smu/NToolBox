@@ -46,12 +46,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-const databaseStore = inject('database')
+import { AppIcon } from '@/components'
+const databaseStore: any = inject('database')
 const {
   connections,
   copyLastSql,

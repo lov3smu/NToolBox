@@ -30,13 +30,11 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from 'vue'
 import { t } from '@/i18n'
-import { agentToolResult } from '@/api'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
-import CopyButton from '@/components/CopyButton.vue'
+import { agentToolResult } from '@/ipc'
+import { AppButton, AppIcon, CopyButton } from '@/components'
 
 const PAGE_CHARS = 8000
 
@@ -94,7 +92,7 @@ watch(
 )
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .tool-result-overlay {
   position: fixed;
   inset: 0;

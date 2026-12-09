@@ -1,0 +1,117 @@
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: var(--transition-fast);
+}
+
+.copyButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.copyButton.isXl {
+  height: var(--control-height-xl);
+  padding: 0 16px;
+  font-size: var(--font-size-base);
+}
+
+.copyButton.isLg {
+  height: var(--control-height-lg);
+  padding: 0 16px;
+  font-size: var(--font-size-base);
+}
+
+.copyButton.isSm {
+  height: var(--control-height-sm);
+  padding: 0 10px;
+}
+
+.copyButton.isXs {
+  height: var(--control-height-xs);
+  padding: 0 8px;
+  font-size: var(--font-size-xs);
+}
+
+.copyButton.isIcon {
+  width: var(--control-height);
+  padding: 0;
+  border-color: var(--border-color);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.copyButton.isIcon.isXl {
+  width: var(--control-height-xl);
+}
+
+.copyButton.isIcon.isLg {
+  width: var(--control-height-lg);
+}
+
+.copyButton.isIcon.isSm {
+  width: var(--control-height-sm);
+}
+
+.copyButton.isIcon.isXs {
+  width: var(--control-height-xs);
+}
+
+.copyButton.isIcon:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.copyButton.isPrimary {
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.copyButton.isPrimary:hover:not(:disabled) {
+  background: var(--btn-primary-bg-hover);
+}
+
+.copyButton.isSecondary {
+  border-color: var(--border-color);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.copyButton.isSecondary:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.copyButton.isGhost {
+  color: var(--text-secondary);
+}
+
+.copyButton.isGhost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.copyButton.isCopied {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--accent-color);
+}
+
+.copyButton.isFailed {
+  border-color: rgba(var(--error-rgb), 0.45);
+  color: var(--error-dark);
+}

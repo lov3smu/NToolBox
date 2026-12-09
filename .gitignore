@@ -11,6 +11,8 @@ release/
 **/.project
 **/.settings/
 **/bin/
+!bin/
+!bin/ntb-cli.mjs
 
 # MacOS
 .DS_Store
@@ -41,3 +43,9 @@ config.json
 config.json.bak
 plugins.json
 plugins/
+ntoolbox.db
+ntoolbox.db-shm
+ntoolbox.db-wal
+
+# Test artifacts
+.tmp-mcp-test/

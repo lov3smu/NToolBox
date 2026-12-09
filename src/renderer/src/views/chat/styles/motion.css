@@ -1,0 +1,152 @@
+/* 标签页、菜单、气泡与编辑态的进入动效 */
+.messages-wrap,
+.runs-panel,
+.memory-panel {
+  animation: tab-in var(--motion-fast) var(--motion-ease);
+}
+
+@keyframes tab-in {
+  from {
+    opacity: 0;
+    translate: 0 2px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.menu-pop {
+  animation: menu-pop var(--motion-fast) var(--motion-ease);
+  transform-origin: var(--menu-origin, center top);
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.usage-pop.menu-pop {
+  --menu-origin: center bottom;
+}
+
+.model-menu.menu-pop {
+  --menu-origin: right bottom;
+}
+
+.session-menu.menu-pop {
+  --menu-origin: left top;
+}
+
+.session-menu.menu-pop.is-clamped-x {
+  --menu-origin: right top;
+}
+
+.session-menu.menu-pop.is-clamped-y {
+  --menu-origin: left bottom;
+}
+
+.session-menu.menu-pop.is-clamped-x.is-clamped-y {
+  --menu-origin: right bottom;
+}
+
+.rail-more-menu.menu-pop {
+  --menu-origin: left bottom;
+}
+
+.question-tip.menu-pop {
+  --menu-origin: right center;
+}
+
+.pop-fade-enter-active,
+.pop-fade-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    translate var(--motion-fast) var(--motion-ease);
+}
+
+.pop-fade-enter-from,
+.pop-fade-leave-to {
+  opacity: 0;
+  translate: 0 -4px;
+}
+
+.attachment-chip {
+  animation: chip-in var(--motion-fast) var(--motion-ease);
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* 切换字号时关闭动画，避免布局抖动 */
+:root[data-font-size-changing] .message.is-enter,
+:root[data-font-size-changing] .agent-plan,
+:root[data-font-size-changing] .agent-step,
+:root[data-font-size-changing] .agent-reflection,
+:root[data-font-size-changing] .messages-wrap,
+:root[data-font-size-changing] .runs-panel,
+:root[data-font-size-changing] .memory-panel,
+:root[data-font-size-changing] .menu-pop,
+:root[data-font-size-changing] .attachment-chip,
+:root[data-font-size-changing] .step-reveal,
+:root[data-font-size-changing] .plan-reveal,
+:root[data-font-size-changing] .reflection-reveal,
+:root[data-font-size-changing] .approval-reveal,
+:root[data-font-size-changing] .rail-group-body {
+  animation: none;
+  transition: none;
+}
+
+/* 减弱动效：统一关闭新增的入场动画与面板过渡（放在最后以覆盖同权重规则） */
+@media (prefers-reduced-motion: reduce) {
+  .message.is-enter,
+  .is-motion .agent-plan,
+  .is-motion .agent-step,
+  .is-motion .agent-reflection,
+  .messages-wrap,
+  .runs-panel,
+  .memory-panel,
+  .menu-pop,
+  .attachment-chip,
+  .chat-message-text .stream-caret,
+  .thought-live span,
+  .ctx-live-dot.active,
+  .ctx-run.running .ctx-run-dot,
+  .loading-indicator span {
+    animation: none;
+  }
+
+  .is-motion .step-reveal,
+  .is-motion .plan-reveal,
+  .is-motion .reflection-reveal,
+  .is-motion .approval-reveal,
+  .rail-group-body,
+  .context-panel,
+  .context-scrim,
+  .context-resize-handle,
+  .approval-item-enter-active,
+  .approval-item-leave-active,
+  .dot-swap-enter-active,
+  .dot-swap-leave-active,
+  .pop-fade-enter-active,
+  .pop-fade-leave-active {
+    transition: none;
+  }
+}

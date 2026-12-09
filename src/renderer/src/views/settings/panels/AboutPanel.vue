@@ -12,16 +12,42 @@
     <div class="about-copyright">{{ year }} {{ author }}. All rights reserved.</div>
     <div class="about-buttons">
       <AppButton @click="checkUpdate">{{ t('检查更新') }}</AppButton>
+      <AppButton :disabled="exporting" @click="exportDiagnostics">{{ t('导出诊断信息') }}</AppButton>
+    </div>
+    <div v-if="lastIpcError" class="about-ipc-error" role="status">
+      {{ t('最近 IPC 错误：{message}', { message: lastIpcError }) }}
     </div>
   </div>
 </template>
 
-<script setup>
-import { inject } from 'vue'
-import AppButton from '@/components/AppButton.vue'
+<script setup lang="ts">
+import { inject, onMounted, ref } from 'vue'
+import { AppButton } from '@/components'
 import { t } from '@/i18n'
-import iconUrl from '@assets/icon.png'
+import { diagnosticsExport, getLastIpcError } from '@/ipc'
+import { useToast } from '@/composables'
+import iconUrl from '@resources/icon.png'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
-const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT)
+const { author, checkUpdate, version, year } = inject(SETTINGS_CONTEXT) as any
+const toast = useToast()
+const exporting = ref(false)
+const lastIpcError = ref(getLastIpcError())
+
+onMounted(() => {
+  lastIpcError.value = getLastIpcError()
+})
+
+async function exportDiagnostics() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const result = await diagnosticsExport()
+    if (result?.canceled) return
+    if (result?.success) toast.showSuccess(t('诊断信息已导出'))
+    else toast.showError(result?.error || t('导出诊断信息失败'))
+  } finally {
+    exporting.value = false
+  }
+}
 </script>

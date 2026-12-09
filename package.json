@@ -1,13 +1,14 @@
 {
   "name": "NToolBox",
-  "version": "1.3.5",
+  "version": "1.4.0",
   "description": "NToolBox - 一款面向开发人员的多端工具集合平台，集成丰富工具 + AI大模型能力，启动快、功能全、更智能。",
   "desktopName": "ntoolbox.desktop",
   "main": "./out/main/index.js",
   "author": "lov3smu <imancoka@gmail.com>",
   "license": "MIT",
   "bin": {
-    "ntb": "bin/ntb-cli.mjs"
+    "ntb": "bin/ntb-cli.mjs",
+    "ntb-plugin": "bin/ntb-plugin-init.mjs"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -17,20 +18,31 @@
     "build:mac": "electron-vite build && electron-builder --mac --x64",
     "preview": "electron-vite preview",
     "test": "vitest run",
+    "check:structure": "vitest run tests/projectStructure.spec.ts",
+    "check:docs": "node scripts/check-doc-counts.ts",
+    "test:report": "vitest run --reporter=default --reporter=json --outputFile=node_modules/.cache/vitest-report.json",
     "test:watch": "vitest",
-    "eval": "vitest run tests/agentEval.test.js --reporter=verbose",
-    "lint": "eslint src --ext .js,.vue,.ts --fix",
-    "lint:check": "eslint src --ext .js,.vue,.ts",
-    "format": "prettier --write \"src/**/*.{js,vue,ts,json,css,html}\"",
-    "format:check": "prettier --check \"src/**/*.{js,vue,ts,json,css,html}\""
+    "test:e2e": "node scripts/e2e-smoke.ts",
+    "eval": "vitest run src/shared/agentEval.spec.ts --reporter=verbose",
+    "build:jdbc": "node scripts/build-jdbc-bridge.ts",
+    "typecheck": "vue-tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "typecheck:watch": "vue-tsc -p tsconfig.web.json --noEmit --watch",
+    "lint": "eslint src tests scripts --ext .js,.ts,.vue --fix",
+    "lint:check": "eslint src tests scripts --ext .js,.ts,.vue",
+    "format": "prettier --write \"src/**/*.{js,vue,ts,json,css,scss,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{js,vue,ts,json,css,scss,html}\" \"tests/**/*.ts\" \"scripts/**/*.ts\" \"*.ts\""
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
+    "docx": "^9.16.2",
     "electron-log": "^5.0.1",
     "electron-updater": "^6.1.7",
+    "exceljs": "^4.4.0",
     "js-yaml": "^4.1.1",
     "mysql2": "^3.22.1",
     "pg": "^8.23.1",
+    "pinia": "^4.1.0",
+    "pptxgenjs": "^4.0.1",
     "sudo-prompt": "^9.2.1"
   },
   "devDependencies": {
@@ -47,7 +59,11 @@
     "@eslint/js": "^10.0.1",
     "@lezer/highlight": "^1.2.5",
     "@marimo-team/codemirror-sql": "^0.3.1",
-    "@vitejs/plugin-vue": "^6.0.6",
+    "@types/node": "^26.6.11",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
     "codemirror": "^6.0.2",
     "dompurify": "^3.4.17",
     "electron": "^41.2.0",
@@ -57,14 +73,19 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-vue": "^10.8.0",
     "highlight.js": "^11.12.0",
+    "jiti": "^2.7.0",
+    "jsdom": "^31.0.1",
     "marked": "^18.2.0",
     "mathjax-full": "^3.2.2",
     "mermaid": "^11.17.2",
     "prettier": "^3.8.3",
+    "sass": "^1.108.2",
+    "typescript": "^6.0.3",
     "vite": "^7.3.2",
     "vitest": "^3.2.7",
     "vue": "^3.4.21",
-    "vue-router": "^4.3.0"
+    "vue-router": "^4.3.0",
+    "vue-tsc": "^3.4.1"
   },
   "build": {
     "appId": "com.ancoka.ntoolbox",
@@ -87,8 +108,8 @@
     ],
     "extraResources": [
       {
-        "from": "assets/",
-        "to": "assets/",
+        "from": "resources/",
+        "to": "resources/",
         "filter": [
           "**/*"
         ]
@@ -109,7 +130,7 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico",
+      "icon": "resources/icon.ico",
       "signtoolOptions": {
         "publisherName": "lov3smu"
       }
@@ -134,7 +155,7 @@
       "category": "public.app-category.developer-tools",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
-      "icon": "assets/icon.icns"
+      "icon": "resources/icon.icns"
     },
     "linux": {
       "target": [
@@ -143,7 +164,7 @@
         "rpm",
         "tar.gz"
       ],
-      "icon": "assets/icon.png",
+      "icon": "resources/icon.png",
       "category": "Development",
       "syncDesktopName": true
     },
@@ -154,7 +175,7 @@
       "createStartMenuShortcut": true,
       "runAfterFinish": true,
       "perMachine": true,
-      "installerHeaderIcon": "assets/icon.ico",
+      "installerHeaderIcon": "resources/icon.ico",
       "license": "LICENSE.txt",
       "deleteAppDataOnUninstall": true
     },

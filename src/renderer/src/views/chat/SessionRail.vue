@@ -140,24 +140,28 @@
                 ]"
                 @click="$emit('select-session', session.id)"
               >
-                <span class="session-dot" :class="{ 'is-unread': session.unread }" aria-hidden="true" />
+                <span v-if="session.active" class="session-dot is-run" :title="t('运行中')" aria-hidden="true" />
+                <span v-else class="session-dot" :class="{ 'is-unread': session.unread }" aria-hidden="true" />
                 <div class="session-info">
-                  <div v-if="editingSessionId !== session.id" class="session-title">
-                    <AppIcon v-if="session.pinned" name="pin" class="session-pin" />
-                    <span class="session-title-text">{{ session.title || t('新会话') }}</span>
+                  <div class="session-info-row">
+                    <div v-if="editingSessionId !== session.id" class="session-title">
+                      <AppIcon v-if="session.pinned" name="pin" class="session-pin" />
+                      <span class="session-title-text">{{ session.title || t('新会话') }}</span>
+                    </div>
+                    <AppInput
+                      v-else
+                      v-model="editingTitleModel"
+                      class="session-edit-input"
+                      plain
+                      @keydown.enter="$emit('save-title', session.id, $event)"
+                      @keydown.escape="$emit('cancel-title')"
+                      @blur="$emit('save-title', session.id)"
+                    />
+                    <span v-if="editingSessionId !== session.id" class="session-time">
+                      {{ formatTime(session.updatedAt) }}
+                    </span>
                   </div>
-                  <AppInput
-                    v-else
-                    v-model="editingTitleModel"
-                    class="session-edit-input"
-                    plain
-                    @keydown.enter="$emit('save-title', session.id, $event)"
-                    @keydown.escape="$emit('cancel-title')"
-                    @blur="$emit('save-title', session.id)"
-                  />
-                  <span v-if="editingSessionId !== session.id" class="session-time">
-                    {{ formatTime(session.updatedAt) }}
-                  </span>
+                  <span v-if="session.searchSnippet" class="session-snippet">{{ session.searchSnippet }}</span>
                 </div>
                 <div class="chat-session-actions">
                   <button
@@ -202,22 +206,20 @@
   </aside>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { WORKSPACE_ICONS } from '@/utils/workspaceIcons'
 import WorkspaceHoverCard from './components/WorkspaceHoverCard.vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import EmptyState from '@/components/EmptyState.vue'
+import { AppIcon, AppInput, EmptyState } from '@/components'
 const props = defineProps({
   width: { type: Number, default: 260 },
-  workspaceGroups: { type: Array, default: () => [] },
-  collapsedGroups: { type: Object, default: () => ({}) },
+  workspaceGroups: { type: Array as any, default: () => [] },
+  collapsedGroups: { type: Object as any, default: () => ({}) },
   currentSessionId: { type: String, default: '' },
-  sessionMenu: { type: Object, default: null },
-  workspaceMenu: { type: Object, default: null },
+  sessionMenu: { type: Object as any, default: null },
+  workspaceMenu: { type: Object as any, default: null },
   editingSessionId: { type: String, default: '' },
   editingTitle: { type: String, default: '' },
   search: { type: String, default: '' },
@@ -225,7 +227,7 @@ const props = defineProps({
   workspaceOpen: { type: Boolean, default: true },
   railMoreOpen: { type: Boolean, default: false },
   showArchived: { type: Boolean, default: false },
-  formatTime: { type: Function, required: true }
+  formatTime: { type: Function as any, required: true }
 })
 
 const emit = defineEmits([

@@ -15,10 +15,16 @@
         </button>
       </div>
       <div class="runs-toolbar-actions">
-        <button type="button" class="runs-btn" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</button>
-        <button type="button" class="runs-btn" :disabled="!selectedId || exporting" @click="handleExport">
+        <AppButton size="sm" :disabled="loading" @click="loadRuns()">{{ t('刷新') }}</AppButton>
+        <AppButton size="sm" :disabled="!selectedId || evaluating" @click="handleEvaluate">
+          {{ evaluating ? t('评测中…') : t('评测') }}
+        </AppButton>
+        <AppButton size="sm" :disabled="evaluating || importingEval" @click="handleImportEval">
+          {{ importingEval ? t('导入中…') : t('导入评测') }}
+        </AppButton>
+        <AppButton size="sm" :disabled="!selectedId || exporting" @click="handleExport">
           {{ exporting ? t('导出中…') : t('导出 JSON') }}
-        </button>
+        </AppButton>
       </div>
     </div>
 
@@ -146,7 +152,7 @@
             <div class="run-section-title">{{ t('执行计划') }}</div>
             <ol class="run-plan">
               <li v-for="(step, index) in trace.plan.steps" :key="index" :class="planState(step)">
-                <span class="run-plan-index">{{ index + 1 }}</span>
+                <span class="run-plan-index">{{ Number(index) + 1 }}</span>
                 <span class="run-plan-text">{{ planText(step) }}</span>
                 <span class="run-plan-state">{{ planStateLabel(step) }}</span>
               </li>
@@ -236,16 +242,65 @@
         </div>
       </section>
     </div>
+
+    <Teleport to="body">
+      <div v-if="evalOpen" v-modal-shell="closeEval" class="runs-eval-overlay">
+        <section class="runs-eval-dialog" role="dialog" aria-modal="true" aria-labelledby="runs-eval-title">
+          <header class="runs-eval-head">
+            <div class="runs-eval-head-text">
+              <h2 id="runs-eval-title">{{ t('轨迹评测') }}</h2>
+              <span v-if="evalSource" class="runs-eval-source">{{ evalSource }}</span>
+            </div>
+            <AppButton type="button" icon :title="t('关闭')" @click="closeEval">
+              <AppIcon name="close" :size="14" />
+            </AppButton>
+          </header>
+
+          <div v-if="evalError" class="runs-eval-error">{{ evalError }}</div>
+          <div v-else-if="evaluation" class="runs-eval-body">
+            <div class="runs-eval-score">
+              <div class="runs-eval-score-value" :class="`grade-${evaluation.grade.toLowerCase()}`">
+                {{ evaluation.score }}
+              </div>
+              <div class="runs-eval-score-meta">
+                <strong>{{ t('等级 {grade}', { grade: evaluation.grade }) }}</strong>
+                <span>{{ evaluation.metrics.goal || t('未记录目标') }}</span>
+              </div>
+            </div>
+
+            <ul class="runs-eval-checks">
+              <li v-for="check in evaluation.checks" :key="check.id" :class="check.level">
+                <span class="runs-eval-dot" aria-hidden="true" />
+                <div class="runs-eval-check-main">
+                  <strong>{{ evalCheckLabel(check) }}</strong>
+                  <span>{{ evalCheckDetail(check) }}</span>
+                </div>
+                <span class="runs-eval-level">{{ evalLevelLabel(check.level) }}</span>
+              </li>
+            </ul>
+
+            <div class="runs-eval-metrics">
+              <span>{{ t('工具调用') }}：{{ evaluation.metrics.steps.tools }}</span>
+              <span>{{ t('失败率') }}：{{ Math.round(evaluation.metrics.steps.failureRate * 100) }}%</span>
+              <span>{{ t('审批等待') }}：{{ formatDurationMs(evaluation.metrics.approvals.waitMs) }}</span>
+              <span>Token：{{ evaluation.metrics.usage.totalTokens || '—' }}</span>
+            </div>
+          </div>
+
+          <footer class="runs-eval-footer">
+            <AppButton type="button" variant="primary" @click="closeEval">{{ t('关闭') }}</AppButton>
+          </footer>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
 
-<script setup>
-import AppIcon from '@/components/AppIcon.vue'
-import AppInput from '@/components/AppInput.vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { AppButton, AppIcon, AppInput } from '@/components'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
-import { listRunTraces, readRunTrace, exportRunTrace } from '@/api'
+import { useRunTrace } from '../composables/useRunTrace'
 
 const props = defineProps({
   focusRunId: {
@@ -258,1016 +313,56 @@ const props = defineProps({
   }
 })
 
-const TERMINATION_LABELS = {
-  get goal_reached() {
-    return t('目标完成')
-  },
-  get cancelled() {
-    return t('用户停止')
-  },
-  get max_steps() {
-    return t('达到最大轮次')
-  },
-  get timeout() {
-    return t('执行超时')
-  },
-  get error() {
-    return t('执行异常')
-  },
-  get running() {
-    return t('进行中')
-  },
-  get ended() {
-    return t('已结束')
-  }
-}
-const APPROVAL_LABELS = {
-  get ask() {
-    return t('写操作前询问')
-  },
-  get auto() {
-    return t('自动执行')
-  },
-  get chat() {
-    return t('仅对话')
-  }
-}
-const RISK_LABELS = {
-  get read() {
-    return t('只读')
-  },
-  get write() {
-    return t('写入')
-  },
-  get destructive() {
-    return t('破坏性')
-  }
-}
-const PLAN_STATE_LABELS = {
-  get pending() {
-    return t('未开始')
-  },
-  get running() {
-    return t('进行中')
-  },
-  get done() {
-    return t('已完成')
-  },
-  get failed() {
-    return t('失败')
-  },
-  get skipped() {
-    return t('未执行')
-  }
-}
-
-const runs = ref([])
-const runsTotal = ref(0)
-const runsHasMore = ref(false)
-const loadingMore = ref(false)
-const selectedId = ref('')
-const trace = ref(null)
-const keyword = ref('')
-const scope = ref('session')
-const statusFilter = ref('all')
-const loading = ref(false)
-const detailLoading = ref(false)
-const exporting = ref(false)
-const listError = ref('')
-const detailError = ref('')
-const exportNote = ref('')
-
-const STATUS_FILTERS = [
-  {
-    value: 'all',
-    get label() {
-      return t('全部')
-    }
-  },
-  {
-    value: 'done',
-    get label() {
-      return t('完成')
-    }
-  },
-  {
-    value: 'error',
-    get label() {
-      return t('异常')
-    }
-  },
-  {
-    value: 'stopped',
-    get label() {
-      return t('停止')
-    }
-  }
-]
-
-const filteredRuns = computed(() => runs.value)
-
-function dayStart(offset = 0) {
-  const date = new Date()
-  date.setHours(0, 0, 0, 0)
-  date.setDate(date.getDate() - offset)
-  return date.getTime()
-}
-
-function groupFor(timestamp) {
-  const value = Number(timestamp) || 0
-  if (!value) return 'earlier'
-  if (value >= dayStart(0)) return 'today'
-  if (value >= dayStart(1)) return 'yesterday'
-  return 'earlier'
-}
-
-const groupedRuns = computed(() => {
-  const order = ['today', 'yesterday', 'earlier']
-  const labels = { today: t('今天'), yesterday: t('昨天'), earlier: t('更早') }
-  const buckets = new Map(order.map((key) => [key, []]))
-  for (const run of filteredRuns.value) buckets.get(groupFor(run.startedAt)).push(run)
-  return order
-    .filter((key) => buckets.get(key).length)
-    .map((key) => ({ key, label: labels[key], runs: buckets.get(key) }))
-})
-
-const successCount = computed(() => (trace.value?.steps || []).filter((step) => step.success).length)
-const failCount = computed(() => (trace.value?.steps || []).filter((step) => step.success === false).length)
-const longestStep = computed(() => Math.max(0, ...(trace.value?.steps || []).map((step) => Number(step.duration) || 0)))
-
-let keywordTimer = null
-watch(keyword, () => {
-  clearTimeout(keywordTimer)
-  keywordTimer = setTimeout(() => {
-    loadRuns(selectedId.value)
-  }, 250)
-})
-
-onUnmounted(() => {
-  clearTimeout(keywordTimer)
-})
-
-async function setScope(value) {
-  const next = value === 'all' ? 'all' : 'session'
-  if (scope.value === next) return
-  scope.value = next
-  selectedId.value = ''
-  trace.value = null
-  await loadRuns()
-}
-
-function setStatusFilter(value) {
-  if (statusFilter.value === value) return
-  statusFilter.value = value
-  loadRuns(selectedId.value)
-}
-
-function terminationLabel(value) {
-  return t(TERMINATION_LABELS[value] || t('已结束'))
-}
-
-function approvalLabel(value) {
-  return t(APPROVAL_LABELS[value] || t('未记录'))
-}
-
-function riskLabel(value) {
-  return RISK_LABELS[value] ? t(RISK_LABELS[value]) : value
-}
-
-function planText(step) {
-  return typeof step === 'string' ? step : step?.text || ''
-}
-
-function planState(step) {
-  return (step && typeof step === 'object' && step.state) || 'pending'
-}
-
-function planStateLabel(step) {
-  const state = planState(step)
-  return PLAN_STATE_LABELS[state] ? t(PLAN_STATE_LABELS[state]) : state
-}
-
-function formatTime(timestamp) {
-  const value = Number(timestamp) || 0
-  if (!value) return '—'
-  return new Date(value).toLocaleString('zh-CN', { hour12: false })
-}
-
-function workspaceName(value) {
-  const parts = String(value || '')
-    .split(/[\\/]/)
-    .filter(Boolean)
-  return parts[parts.length - 1] || ''
-}
-
-function stepBarWidth(step) {
-  const max = longestStep.value
-  const value = Number(step.duration) || 0
-  if (!max || !value) return '4px'
-  return `${Math.max(4, Math.round((value / max) * 100))}%`
-}
-
-async function loadTrace(id) {
-  if (!id) {
-    trace.value = null
-    return
-  }
-  detailLoading.value = true
-  detailError.value = ''
-  exportNote.value = ''
-  try {
-    const result = await readRunTrace(id)
-    if (result?.success) {
-      trace.value = result.trace
-    } else {
-      trace.value = null
-      detailError.value = result?.error || t('读取运行轨迹失败')
-    }
-  } catch (error) {
-    trace.value = null
-    detailError.value = error?.message || t('读取运行轨迹失败')
-  } finally {
-    detailLoading.value = false
-  }
-}
-
-function runQuery({ offset = 0 } = {}) {
-  const requestedScope = scope.value === 'session' && props.conversationId ? 'session' : 'all'
-  return {
-    limit: 30,
-    offset,
-    keyword: keyword.value.trim(),
-    status: statusFilter.value,
-    conversationId: requestedScope === 'session' ? props.conversationId : ''
-  }
-}
-
-async function loadRuns(preferredId) {
-  loading.value = true
-  listError.value = ''
-  try {
-    const requestedScope = scope.value === 'session' && props.conversationId ? 'session' : 'all'
-    let page = await listRunTraces(runQuery())
-    let list = Array.isArray(page?.items) ? page.items : []
-    if (preferredId && requestedScope === 'session' && !list.some((item) => item.id === preferredId)) {
-      page = await listRunTraces({ ...runQuery(), conversationId: '' })
-      list = Array.isArray(page?.items) ? page.items : []
-      if (list.some((item) => item.id === preferredId)) scope.value = 'all'
-    }
-    runs.value = list
-    runsTotal.value = Number(page?.total) || list.length
-    runsHasMore.value = page?.hasMore === true
-    const preferred = runs.value.find((item) => item.id === (preferredId || selectedId.value))
-    const visible = filteredRuns.value
-    const target = visible.some((item) => item.id === preferred?.id) ? preferred.id : visible[0]?.id || ''
-    selectedId.value = target
-    if (!target && !detailLoading.value) trace.value = null
-  } catch (error) {
-    runs.value = []
-    runsTotal.value = 0
-    runsHasMore.value = false
-    listError.value = error?.message || t('加载运行轨迹失败')
-  } finally {
-    loading.value = false
-  }
-  if (selectedId.value) await loadTrace(selectedId.value)
-}
-
-async function loadMoreRuns() {
-  if (loadingMore.value || !runsHasMore.value) return
-  loadingMore.value = true
-  listError.value = ''
-  try {
-    const page = await listRunTraces(runQuery({ offset: runs.value.length }))
-    const list = Array.isArray(page?.items) ? page.items : []
-    const seen = new Set(runs.value.map((item) => item.id))
-    runs.value = [...runs.value, ...list.filter((item) => !seen.has(item.id))]
-    runsTotal.value = Number(page?.total) || runsTotal.value
-    runsHasMore.value = page?.hasMore === true
-  } catch (error) {
-    listError.value = error?.message || t('加载运行轨迹失败')
-  } finally {
-    loadingMore.value = false
-  }
-}
-
-function selectRun(id) {
-  selectedId.value = id
-  loadTrace(id)
-}
-
-async function handleExport() {
-  if (!selectedId.value || exporting.value) return
-  exporting.value = true
-  detailError.value = ''
-  exportNote.value = ''
-  try {
-    const result = await exportRunTrace(selectedId.value)
-    if (result?.canceled) return
-    if (result?.success) exportNote.value = t('已导出到 {path}', { path: result.filePath })
-    else detailError.value = result?.error || t('导出失败')
-  } catch (error) {
-    detailError.value = error?.message || t('导出失败')
-  } finally {
-    exporting.value = false
-  }
-}
-
-watch(
-  () => props.conversationId,
-  (next, prev) => {
-    if (next === prev || scope.value !== 'session') return
-    selectedId.value = ''
-    trace.value = null
-    loadRuns()
-  }
-)
-
-onMounted(() => {
-  loadRuns(props.focusRunId)
-})
+const {
+  STATUS_FILTERS,
+  runs,
+  runsTotal,
+  runsHasMore,
+  loadingMore,
+  selectedId,
+  trace,
+  keyword,
+  scope,
+  statusFilter,
+  loading,
+  detailLoading,
+  listError,
+  detailError,
+  exportNote,
+  filteredRuns,
+  groupedRuns,
+  successCount,
+  failCount,
+  longestStep,
+  setScope,
+  setStatusFilter,
+  terminationLabel,
+  approvalLabel,
+  riskLabel,
+  planText,
+  planState,
+  planStateLabel,
+  formatTime,
+  workspaceName,
+  stepBarWidth,
+  loadRuns,
+  loadMoreRuns,
+  selectRun,
+  exporting,
+  evaluating,
+  importingEval,
+  evalOpen,
+  evaluation,
+  evalError,
+  evalSource,
+  handleExport,
+  closeEval,
+  handleEvaluate,
+  handleImportEval,
+  evalCheckLabel,
+  evalLevelLabel,
+  evalCheckDetail
+} = useRunTrace(props)
 </script>
 
-<style scoped>
-.runs-panel {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-}
-
-.runs-toolbar {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  row-gap: 6px;
-  padding: 8px 14px 6px;
-  border-bottom: 0;
-}
-
-.runs-scope {
-  flex-shrink: 0;
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-}
-
-.runs-status-filter {
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 14px 8px;
-  border-bottom: 1px dashed var(--border-color);
-}
-
-.runs-chip {
-  min-height: 22px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.runs-chip:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.runs-chip.active {
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--accent-color);
-}
-
-.runs-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-height);
-  padding: 0 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-tertiary);
-}
-
-.runs-search input {
-  width: 220px;
-  max-width: 30vw;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: var(--font-size-sm);
-}
-
-.runs-count {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.runs-toolbar-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.runs-btn {
-  height: var(--control-height);
-  padding: 0 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.runs-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.runs-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.runs-more {
-  align-self: center;
-  margin: 6px 0 2px;
-  height: var(--control-height-sm);
-  font-size: var(--font-size-xs);
-}
-
-.runs-body {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
-  gap: 12px;
-  padding: 10px 14px 14px;
-}
-
-.runs-list,
-.runs-detail {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.runs-list-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-}
-
-.runs-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.runs-group + .runs-group {
-  margin-top: 8px;
-}
-
-.runs-group-label {
-  padding: 2px 4px;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--text-tertiary);
-}
-
-.run-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 9px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.run-item:hover {
-  background: var(--surface-hover);
-}
-
-.run-item.active {
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.08);
-}
-
-.run-item-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.run-item-time {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.run-item-goal {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-}
-
-.run-item-error {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-xs);
-  color: var(--error-dark);
-}
-
-.run-item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.run-badge {
-  flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-}
-
-.run-badge.goal_reached {
-  background: rgba(var(--success-rgb), 0.12);
-  color: var(--success-dark);
-}
-
-.run-badge.error,
-.run-badge.timeout,
-.run-badge.max_steps {
-  background: rgba(var(--warning-rgb), 0.14);
-  color: var(--warning-darker);
-}
-
-.run-badge.cancelled,
-.run-badge.running {
-  background: rgba(var(--accent-rgb), 0.1);
-  color: var(--accent-color);
-}
-
-.runs-detail-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 16px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.run-detail-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.run-detail-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.run-detail-title h2 {
-  margin: 0;
-  font-size: var(--font-size-md);
-  color: var(--text-primary);
-  word-break: break-word;
-}
-
-.run-detail-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.run-detail-workspace {
-  max-width: 340px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  color: var(--text-tertiary);
-}
-
-.run-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
-}
-
-.run-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-}
-
-.run-stat-label {
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.run-stat strong {
-  font-size: var(--font-size-md);
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.run-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.run-section-title {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--text-secondary);
-}
-
-.run-plan {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.run-plan li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-}
-
-.run-plan-index {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--surface-muted);
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.run-plan li.done .run-plan-index {
-  background: rgba(var(--success-rgb), 0.14);
-  color: var(--success-dark);
-}
-
-.run-plan li.failed .run-plan-index {
-  background: rgba(var(--error-rgb), 0.14);
-  color: var(--error-dark);
-}
-
-.run-plan li.running .run-plan-index {
-  background: rgba(var(--accent-rgb), 0.14);
-  color: var(--accent-color);
-}
-
-.run-plan-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.run-plan-state {
-  flex-shrink: 0;
-  padding: 0 7px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.run-timeline {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.run-step {
-  display: flex;
-  gap: 10px;
-}
-
-.run-step-rail {
-  position: relative;
-  flex-shrink: 0;
-  width: 22px;
-  display: flex;
-  justify-content: center;
-}
-
-.run-step-rail::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--border-color);
-}
-
-.run-step:first-child .run-step-rail::before {
-  top: 12px;
-}
-
-.run-step:last-child .run-step-rail::before {
-  bottom: calc(100% - 24px);
-}
-
-.run-step-dot {
-  position: relative;
-  z-index: 1;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: 1px solid var(--border-color);
-  background: var(--surface);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.run-step-dot.ok {
-  border-color: rgba(var(--success-rgb), 0.4);
-  color: var(--success-dark);
-}
-
-.run-step-dot.fail {
-  border-color: rgba(var(--error-rgb), 0.4);
-  color: var(--error-dark);
-}
-
-.run-step-main {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 10px;
-  padding: 9px 11px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-}
-
-.run-step-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.run-step-tool {
-  flex-shrink: 0;
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-}
-
-.run-step-args {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-}
-
-.run-step-duration {
-  flex-shrink: 0;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.run-step-bar {
-  height: 3px;
-  margin: 6px 0;
-  border-radius: var(--radius-pill);
-  background: var(--border-color);
-  overflow: hidden;
-}
-
-.run-step-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent-color);
-}
-
-.run-step.fail .run-step-bar-fill {
-  background: var(--error-dark);
-}
-
-.run-step-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.run-tag {
-  padding: 1px 7px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.run-tag.write {
-  border-color: rgba(var(--warning-rgb), 0.35);
-  color: var(--warning-darker);
-}
-
-.run-tag.destructive,
-.run-tag.denied,
-.run-tag.fail {
-  border-color: rgba(var(--error-rgb), 0.35);
-  color: var(--error-dark);
-}
-
-.run-tag.ok {
-  border-color: rgba(var(--success-rgb), 0.35);
-  color: var(--success-dark);
-}
-
-.run-tag.muted {
-  color: var(--text-tertiary);
-}
-
-.run-step-result summary,
-.run-preview summary {
-  margin-top: 8px;
-  font-size: var(--font-size-xs);
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-.run-step-result pre,
-.run-preview pre {
-  margin: 6px 0 0;
-  max-height: 240px;
-  overflow: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  font-size: var(--font-size-xs);
-  line-height: 1.6;
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.run-preview pre {
-  max-height: 320px;
-}
-
-.run-injection {
-  margin: 6px 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--warning-darker);
-}
-
-.run-reflections,
-.run-limitations {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.run-reflections li {
-  display: flex;
-  gap: 6px;
-}
-
-.run-reflections li.error strong {
-  color: var(--error-dark);
-}
-
-.run-reflections li.warning strong {
-  color: var(--warning-darker);
-}
-
-.run-error {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--error-dark);
-}
-
-.runs-note {
-  flex-shrink: 0;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border-color);
-  font-size: var(--font-size-xs);
-  color: var(--success-dark);
-}
-
-.runs-hint {
-  padding: 24px 16px;
-  text-align: center;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-}
-
-.runs-hint p {
-  margin: 0 0 8px;
-}
-
-.runs-link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent-color);
-  font-family: inherit;
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.runs-link:hover {
-  text-decoration: underline;
-}
-
-.runs-hint.error {
-  color: var(--error-dark);
-}
-
-@media (max-width: 900px) {
-  .runs-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(140px, 30%) minmax(0, 1fr);
-  }
-
-  .runs-search input {
-    width: 150px;
-  }
-}
-</style>
+<style scoped lang="scss" src="../styles/run-trace.scss"></style>

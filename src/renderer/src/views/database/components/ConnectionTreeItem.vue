@@ -486,14 +486,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { computed, inject, ref } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
+import { AppIcon } from '@/components'
 import EngineLogo from './EngineLogo.vue'
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const {
   connectionDatabases,
   databaseObjectsMap,
@@ -529,7 +529,7 @@ const {
 } = databaseStore
 
 const props = defineProps({
-  conn: { type: Object, required: true },
+  conn: { type: Object as any, required: true },
   filterKeyword: { type: String, default: '' }
 })
 

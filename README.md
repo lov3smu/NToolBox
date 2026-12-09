@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon.png" width="120" height="120" alt="NToolBox Logo">
+  <img src="resources/icon.png" width="120" height="120" alt="NToolBox Logo">
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 
 ## ✨ 简介
 
-NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
+NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
 
 - **一个窗口** — 数据库、AI、编码、正则、Markdown、图床、剪贴板等日常工具不再开一堆网页
 - **AI 贯穿全局** — 独立的 Agent 助手，同时可对 Markdown / SQL 选中内容就地润色与转换
@@ -44,7 +44,8 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个�
 | :--------- | :----------------------------- | :------------------------------------------------------------ |
 | 概览       | 首页                           | 工作台入口：常用工具、最近使用与全部工具一览                  |
 | 核心       | [AI 助手](#-ai-助手)           | 多模型 Agent 对话与工具调用                                   |
-| 核心       | [数据库客户端](#-数据库客户端) | MySQL、PostgreSQL、SQLite 连接、查询、ER 图与数据传输         |
+| 核心       | 外挂知识库                     | 导入本地资料建立知识库，AI 检索后按来源路径与行号引用         |
+| 核心       | [数据库客户端](#-数据库客户端) | MySQL、PostgreSQL、SQLite、JDBC 连接与查询，ER 图与数据传输   |
 | 核心       | SQL 脚本生成                   | 快速生成规范化的 SQL 脚本文件（FIX / PUBLISH / QUERY）        |
 | 文件       | 文件管理器                     | 浏览脚本存储目录，列表 / 平铺 / 紧凑视图与排序搜索            |
 | 文件       | 图片浏览器                     | 本地图片缩放、平移与旋转                                      |
@@ -67,7 +68,8 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个�
 | 系统与资源 | 项目与环境                     | 按项目维护环境变量，密钥统一以 `{{secret:别名}}` 占位         |
 | 系统与资源 | 图床                           | GitHub、Gitee、SM.MS、Imgur、七牛云、OSS、COS、S3 / MinIO     |
 | 系统与资源 | 剪贴板管理                     | 文本与图片历史、置顶、类型筛选、持久化开关                    |
-| 系统与资源 | 计划任务                       | 定时 HTTP 请求、Recipe 处理写入文件、清理剪贴板历史           |
+| 系统与资源 | 计划任务                       | 定时 HTTP 请求、Recipe / AI 处理写入文件、清理剪贴板历史       |
+| 系统与资源 | 本地自动化                     | 剪贴板变化、上传完成或查询成功时触发 Recipe / AI / HTTP 动作   |
 | 系统与资源 | 活动时间线                     | 聚合查询、上传、备份、AI 运行与文件改动，可按范围筛选         |
 | 系统与资源 | 系统工具                       | 监听端口与进程占用、SSL 证书检查                              |
 | 扩展       | [扩展市场](#-扩展系统)         | 插件、技能与连接器（MCP）的发现、安装与管理                   |
@@ -77,21 +79,22 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个�
 
 内置单 Agent 闭环（规划 → 工具调用 → 反思 → 总结），并支持随时中断。
 
-- **多模型** — 百炼、Moonshot、智谱、MiniMax、火山引擎、DeepSeek、小米 MiMo、OpenCode / OpenCode Go、OpenAI、Google、Anthropic；本地 Ollama 与 LM Studio 免 Key
+- **多模型** — 百炼、Kimi（Moonshot）、智谱AI、MiniMax、火山方舟、DeepSeek、小米 MiMo、OpenCode / OpenCode Go、OpenAI、Google、Anthropic；本地 Ollama 与 LM Studio 免 Key
 - **Agent 能力** — 执行计划（步骤状态实时更新）、并行工具调用、结果反思、成功反思与重规划、执行总结；超过轮次预算可续跑
-- **执行链路** — 流式展示思考过程、计划、工具参数与结果，可折叠收起；独立「轨迹」标签页记录每次运行
+- **执行链路** — 流式展示思考过程、计划、工具参数与结果，可折叠收起；对话 / 轨迹 / 成本 / 记忆四个标签页分别承载运行记录、按入口与会话的花费统计（含月度预算提醒）与全局 / 项目记忆
 - **多模态** — 图片与文本附件，Auto / 思考 / 快速三档模式；各服务商的 thinking 参数按厂商规则自动适配
 - **工具审批** — 三档策略（写操作前询问 / 仅高危询问 / 自动执行）；文件写入先出 dry-run 差异预览，保留快照可回滚；每次运行有审计轨迹
 - **工具结果预算** — 超限结果截断落盘，支持分页读取；预算与保留天数可配
 - **上下文管理** — 达到窗口 70% 自动压缩历史为摘要并保留最近消息；输入框下方展示上下文占比、速率与 token 用量
 - **稳定性** — 请求重试退避、备用模型自动切换、上下文窗口按服务商与模型识别
 - **会话与记忆** — 会话绑定项目工作区，支持置顶、重命名、分叉、归档；全局 / 项目记忆自动沉淀并可注入对话
+- **知识库引用** — 本地资料建库后按关键词检索，引用带来源路径、行号与摘要，可随会话导出 Markdown
 - **场景预设** — 省钱 / 长任务 / 严格审批三套预设，一键调整温度、压缩、轮次与工具预算
 - **就地 AI** — Markdown 与 SQL 编辑器选中内容后直接润色、摘要、翻译或解释
 
 ## 🗄️ 数据库客户端
 
-面向 MySQL、PostgreSQL、SQLite 的连接管理与日常运维工作台，按引擎能力自动隐藏不可用功能。
+面向 MySQL、PostgreSQL、SQLite 与通用 JDBC 的连接管理与日常运维工作台，按引擎能力自动隐藏不可用功能。
 
 | 能力                                         | MySQL | PostgreSQL |  SQLite  |
 | :------------------------------------------- | :---: | :--------: | :------: |
@@ -109,10 +112,11 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个�
 | 定时备份、表结构对比                         |  ✅   |     —      |    —     |
 | 事件（Events）                               |  ✅   |     —      |    —     |
 
+- **JDBC 引擎** — 运行需 JRE 8+ 与自备驱动 JAR；连接、查询、表浏览、数据编辑、导出与事务经本地桥接执行，SQL 按驱动方言生成
 - **查询工作台** — SQL 编辑器、参数化查询、执行历史与收藏夹
 - **表数据** — 分页复用总数、筛选排序、字段管理、JSON / 二进制单元格展示
 - **安全与审计** — 安全模式、只读连接、SQL 审核规则、操作日志
-- **结果可视化** — 当前页数据一键切换表格 / 图表，支持上下拖拽调高结果区
+- **结果可视化** — 当前页数据一键切换表格 / 图表（柱状 / 折线 / 饼图），可拖拽调高结果区；结果网格支持行号、全量搜索与「仅匹配」、冻结列、整行 / 选区 JSON 复制与选区统计
 
 ## 🧩 扩展系统
 
@@ -122,7 +126,10 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 桌面工具箱：30 个�
 - **声明式贡献点** — `plugin.json` 可声明命令（跳转工具 / 打开设置 / 发送内容）与模板，安装后进入命令面板与模板中心，不执行任意脚本
 - **沙箱动作** — 声明由应用内置能力执行的动作（文本与编码转换、HTTP 请求、插件本地存储），按动作派生最小权限，首次运行逐项确认，主机访问受白名单限制
 - **技能** — 内置技能离线可用，可安装 ClawHub 开源技能，支持单技能覆盖与禁用
+- **Office 文档** — 内置 `word` / `ppt` / `excel` 技能，AI 可按结构化内容生成 DOCX、PPTX、XLSX 到当前工作区
+- **Git worktree** — 内置 `git-worktree` 技能可列出/创建/移除隔离工作树；绑定 linked worktree 时工作区面板显示 worktree 标记
 - **连接器** — 接入官方 MCP registry，为 AI 助手提供外部工具
+- **MCP Server** — 应用自身也可作为 MCP 服务器（仅监听 127.0.0.1 + Bearer 令牌），向外部 AI 客户端提供工具箱、时间戳、Cron、密码生成、网页搜索 / 抓取、知识库检索与只读数据库查询等 9 个工具
 
 ## ⌨️ 终端 CLI
 
@@ -135,11 +142,14 @@ echo hello | ntb codec base64          # 编码 / 解码、文本转换、正则
 ntb regex "\d+" "订单 42 与 7"
 ntb json --file package.json --indent 2
 ntb db query local "SELECT * FROM users" --limit 20   # 复用已保存连接，只读
+ntb db export local users --out users.csv             # 导出表数据（csv / json / sql / markdown）
+ntb sql-template list --status active                 # 列出团队 SQL 模板
+ntb recipe list                        # 列出 Recipe 链，recipe run 可直接执行
 cat changelog.md | ntb ai summarize
 ntb open database                      # 在应用中打开对应页面
 ```
 
-文本省略或传 `-` 时从标准输入读取；`--json` 输出完整结果；打包版可用 `NTB_APP` 指定可执行文件。CLI 只能调用内置技能、就地 AI 与页面跳转，不提供文件操作、配置写入或凭据读取。
+文本省略或传 `-` 时从标准输入读取；`--json` 输出完整结果；打包版可用 `NTB_APP` 指定可执行文件。CLI 只能调用内置技能（编码转换、正则、数据查询 / 导出、SQL 模板、Recipe 等）、就地 AI 与页面跳转，不提供文件操作、配置写入或凭据读取。
 
 ## 📦 安装
 
@@ -179,7 +189,7 @@ npm run dev
 1. `Ctrl+K` 打开全局搜索，按分类查找工具或命令；也可从左侧导航进入
 2. 在 设置 →「模型」中填写服务商 API Key 并选择模型，即可使用 AI 助手与就地 AI
 3. 在 设置 →「AI 助手」中调整人设、温度、场景模型、审批策略与 Agent 运行参数
-4. 数据库客户端新建连接：选择引擎 → 填写地址 / 账户（SQLite 直接选择文件）→ 测试并保存
+4. 数据库客户端新建连接：选择引擎 → 填写地址 / 账户（SQLite 直接选择文件；JDBC 选择驱动 JAR）→ 测试并保存
 
 ### 常用配置入口
 
@@ -219,7 +229,7 @@ npm run dev
 
 ### 数据与日志
 
-配置目录之外的平台数据目录保存运行数据：`ntoolbox.db`（会话、历史、轨迹等 SQLite 数据）、`memory/`、`skills/`、`plugins/`、`agent/`、`mcp/`、`password-vault.json`；缓存与日志分别位于平台 cache / logs 目录。首次启动会自动完成旧目录结构迁移。
+配置目录之外的平台数据目录保存运行数据：`ntoolbox.db`（会话、历史、轨迹等 SQLite 数据）、`memory/`、`skills/`、`plugins/`、`agent/`、`mcp/`、`password-vault.json`、MCP Server 访问令牌（`mcp-server.json`）等；缓存与日志分别位于平台 cache / logs 目录。首次启动会自动完成旧目录结构迁移。
 
 ### 备份、同步与托管
 
@@ -245,8 +255,9 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（136 个文件 / 1138 个用例）
+npm run test          # 运行全部测试（244 个文件 / 1708 个用例）
 npm run test:watch    # 监听模式
+npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
 npm run lint:check    # ESLint 检查
 npm run format:check  # Prettier 检查
@@ -254,44 +265,61 @@ npm run build         # 构建全部平台
 npm run build:win     # 构建 Windows (x64)
 npm run build:linux   # 构建 Linux (x64)
 npm run build:mac     # 构建 macOS (x64)
+npm run build:jdbc    # 重新编译 JDBC 桥接（目标 Java 8）
 ```
+
+### 常量管理
+
+- 跨进程应用常量（应用标识、更新间隔、配置枚举/范围）统一放在 `src/shared/constants/app.ts`。
+- 渲染层 UI 尺寸、图标尺寸与 `normalizeComponentSize` 统一放在 `src/renderer/src/constants/`。
+- 领域常量与对应 `normalizeXxx` 保持在领域模块内，不建立巨型常量 barrel。
 
 ### 项目结构
 
 ```
 NToolBox/
 ├── bin/ntb-cli.mjs         # 终端 CLI 瘦客户端
+├── scripts/                # e2e 冒烟与 JDBC 桥接构建脚本
 ├── src/
 │   ├── shared/             # 主进程与渲染进程共享契约
-│   │   ├── ipc.js          # IPC 通道与方法定义
-│   │   ├── navTools.js     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
-│   │   ├── databaseEngines.js  # 数据库引擎与能力矩阵
-│   │   ├── aiBehavior.js   # 人设、温度、场景模型、审批策略
-│   │   ├── network.js      # 代理模式与镜像源
-│   │   ├── imageHosts.js   # 图床服务商与链接格式
+│   │   ├── constants/app.ts    # 应用标识、更新间隔、配置枚举/范围
+│   │   ├── ipc.ts          # IPC 通道与方法定义
+│   │   ├── navTools.ts     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
+│   │   ├── databaseEngines.ts  # 数据库引擎与能力矩阵
+│   │   ├── aiBehavior.ts   # 人设、温度、场景模型、审批策略
+│   │   ├── network.ts      # 代理模式与镜像源
+│   │   ├── imageHosts.ts   # 图床服务商与链接格式
+│   │   ├── mcpServer.ts    # 对外 MCP 服务的工具目录与默认配置
 │   │   └── …               # i18n、pluginBundle、notifications 等
-│   ├── main/               # Electron 主进程（ESM）
+│   ├── main/               # Electron 主进程（ESM / TypeScript；技能 handler.ts 构建为 handler.js）
 │   │   ├── ipc/            # IPC 注册（handlers/ 按域拆分）
 │   │   ├── services/
 │   │   │   ├── ai/         # Provider 注册、能力、重试、降级、用量
 │   │   │   ├── agent/      # Agent 循环、上下文压缩、记忆、工作区、工具策略 / 预览 / 结果、轨迹、快照
-│   │   │   ├── database/   # 多引擎驱动与方言、连接 / 查询 / 传输 / 会话、SSH 隧道、审计、备份调度
+│   │   │   ├── database/   # 多引擎驱动与方言、连接 / 查询 / 传输 / 会话、SSH 隧道、审计、备份调度、JDBC 桥接
 │   │   │   ├── extensions/ # 技能、插件安装、ClawHub、MCP 注册与连接
-│   │   │   ├── config.js   # 配置读写、归一化与迁移
-│   │   │   ├── network.js  # 代理应用、netFetch / createRequest
-│   │   │   └── …           # imageHost、templates、clipboard、updater 等
-│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.js）
+│   │   │   ├── config/     # 配置读写、归一化、校验、迁移、导入导出
+│   │   │   ├── network/    # 代理应用、netFetch / createRequest、HTTP 客户端
+│   │   │   ├── clipboard/  # 剪贴板采集、历史与路径
+│   │   │   ├── sync/       # 跨设备同步与快照加密
+│   │   │   ├── servers/    # 对外 MCP 服务与 CLI 本机接口
+│   │   │   ├── activity/   # 活动事件
+│   │   │   ├── automation/ # 自动化引擎与计划任务
+│   │   │   └── …           # imageHost、templates、updater 等
+│   │   ├── skills/builtin/ # 内置 AI 技能（skill.json + handler.ts，构建为 handler.js）
 │   │   ├── utils/          # 路径、存储布局、图标、日志、加解密
 │   │   ├── windows/        # 窗口管理
 │   │   └── ui/             # 菜单、托盘
-│   ├── preload/            # 预加载脚本（由 shared/ipc.js 生成桥接）
+│   ├── preload/            # 预加载脚本（由 shared/ipc.ts 生成桥接）
 │   └── renderer/src/
-│       ├── views/          # 页面组件（database/、settings/ 子目录拆分）
-│       ├── components/     # 公共组件（设计系统、对话框、编辑器）
+│       ├── views/          # 页面组件（<domain>/index.vue；database/、settings/ 等域内拆分）
+│       ├── constants/      # UI 尺寸/图标常量与 normalizeComponentSize
+│       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
-│       ├── layouts/        # AppShell、标题栏、页面壳层
-│       └── …               # api、styles、utils、router、i18n
-├── tests/                  # vitest 测试
+│       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
+│       └── …               # api、utils、router、i18n
+├── tests/                  # vitest 测试（244 文件 / 1708 用例）
+├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 架构速览与实现要点
 ├── PROJECT.md              # 开发规范（权威来源）
 └── …
@@ -310,11 +338,14 @@ NToolBox/
 | [Electron](https://www.electronjs.org/)                                                                             | 跨平台桌面应用框架        |
 | [Vue 3](https://vuejs.org/) / [Vue Router](https://router.vuejs.org/)                                               | 渐进式框架与路由          |
 | [electron-vite](https://electron-vite.org/) / [Vite](https://vitejs.dev/)                                           | 构建方案与构建工具        |
+| [TypeScript](https://www.typescriptlang.org/) / [vue-tsc](https://github.com/vuejs/language-tools)                   | 类型系统（全层已迁移）     |
+| [Sass](https://sass-lang.com/) / CSS Modules                                                                        | 四层样式体系              |
 | [electron-builder](https://www.electron.build/)                                                                     | 应用打包                  |
 | [electron-updater](https://github.com/electron-userland/electron-updater)                                           | 自动更新                  |
 | [mysql2](https://github.com/sidorares/node-mysql2)                                                                  | MySQL 客户端              |
 | [pg](https://github.com/brianc/node-postgres)                                                                       | PostgreSQL 客户端         |
 | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3)                                                       | SQLite 驱动（N-API）      |
+| [JDBC](https://docs.oracle.com/javase/tutorial/jdbc/)                                                               | 通用数据库接入（JRE 8+，自备驱动 JAR） |
 | [CodeMirror 6](https://codemirror.net/)                                                                             | 代码编辑器                |
 | [marked](https://github.com/markedjs/marked) / [DOMPurify](https://github.com/cure53/DOMPurify)                     | Markdown 渲染与 HTML 过滤 |
 | [highlight.js](https://highlightjs.org/) / [Mermaid](https://mermaid.js.org/) / [MathJax](https://www.mathjax.org/) | 高亮、图表与公式          |

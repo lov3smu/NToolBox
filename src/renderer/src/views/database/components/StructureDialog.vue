@@ -296,18 +296,15 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
+import { buildDesignColumnPayload as buildColumnPayload } from '@shared/databaseTableDesign'
 import { getEngineCapabilities } from '@shared/databaseEngines'
 import { computed, inject, ref, watch } from 'vue'
-import SqlHighlight from '@/components/SqlHighlight.vue'
+import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppInput from '@/components/AppInput.vue'
-import AppSelect from '@/components/AppSelect.vue'
-import AppCheckbox from '@/components/AppCheckbox.vue'
-const databaseStore = inject('database')
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+const databaseStore: any = inject('database')
 const {
   applyStructureChanges,
   closeStructureDialog,
@@ -364,19 +361,6 @@ watch(
     structureDialog.value.section = 'columns'
   }
 )
-
-function buildColumnPayload(column) {
-  const payload = {
-    name: column.name,
-    type: column.type,
-    nullable: Boolean(column.nullable),
-    autoIncrement: Boolean(column.autoIncrement)
-  }
-  if (column.defaultValue !== '') payload.defaultValue = column.defaultValue
-  if (column.comment) payload.comment = column.comment
-  if (column.after) payload.after = column.after
-  return payload
-}
 
 function startEditColumn(column) {
   editingColumn.value = {

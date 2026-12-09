@@ -139,14 +139,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject, watch } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppSelect from '@/components/AppSelect.vue'
-const databaseStore = inject('database')
+import { AppIcon, AppButton, AppSelect } from '@/components'
+const databaseStore: any = inject('database')
 const {
   closeSchemaDiffDialog,
   compareSchemaDiff,

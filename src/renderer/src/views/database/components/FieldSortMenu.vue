@@ -9,6 +9,12 @@
     @click.stop
     @keydown="onMenuKeydown"
   >
+    <div class="menu-title">
+      <span class="menu-title-field">{{ fieldSortMenu.fieldName }}</span>
+      <span v-if="sortRank >= 0" class="menu-title-value">
+        {{ sortOrder === 'ASC' ? t('升序') : t('降序') }} · {{ t('排序优先级 {p0}', { p0: sortRank + 1 }) }}
+      </span>
+    </div>
     <div role="menuitem" class="menu-item" @click="sortFieldAsc()">
       <AppIcon name="chevron-up" />
       {{ t('升序排序') }}
@@ -27,6 +33,15 @@
       {{ t('追加降序排序') }}
     </div>
     <div class="menu-divider" role="separator" />
+    <div role="menuitem" class="menu-item" @click="filterField()">
+      <AppIcon name="filter" />
+      {{ t('筛选此列…') }}
+    </div>
+    <div v-if="fieldFilterCount > 0" role="menuitem" class="menu-item" @click="clearFieldFilter()">
+      <AppIcon name="close" />
+      {{ t('清除此列筛选') }}
+    </div>
+    <div class="menu-divider" role="separator" />
     <div role="menuitem" class="menu-item" @click="clearFieldSort()">
       <AppIcon name="close" />
       {{ t('移除所有排序') }}
@@ -34,24 +49,43 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
-import { inject, nextTick, ref, watch } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 
-import AppIcon from '@/components/AppIcon.vue'
-const databaseStore = inject('database')
+import { AppIcon } from '@/components'
+const databaseStore: any = inject('database')
 const {
   appendFieldSortAsc,
   appendFieldSortDesc,
+  clearFieldFilter,
   clearFieldSort,
   fieldSortMenu,
+  filterField,
   hideFieldSortMenu,
   sortFieldAsc,
   sortFieldDesc
 } = databaseStore
 
 const menuRef = ref(null)
+
+const sortRank = computed(() => {
+  const { tab, fieldName } = fieldSortMenu.value
+  if (!tab || !fieldName) return -1
+  return (tab.sorts || []).findIndex((item) => item.field === fieldName)
+})
+
+const sortOrder = computed(() => {
+  const { tab, fieldName } = fieldSortMenu.value
+  return (tab.sorts || []).find((item) => item.field === fieldName)?.order || ''
+})
+
+const fieldFilterCount = computed(() => {
+  const { tab, fieldName } = fieldSortMenu.value
+  if (!tab || !fieldName) return 0
+  return (tab.filters || []).filter((filter) => filter.field === fieldName).length
+})
 
 watch(
   () => fieldSortMenu.value.show,

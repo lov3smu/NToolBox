@@ -51,13 +51,13 @@
   </div>
 </template>
 
-<script setup>
-import AppIcon from '@/components/AppIcon.vue'
+<script setup lang="ts">
+import { AppIcon } from '@/components'
 import { t } from '@/i18n'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { applyCellFilter, cellFilterMenu, hideCellFilterMenu } = databaseStore
 const menuRef = ref(null)
 

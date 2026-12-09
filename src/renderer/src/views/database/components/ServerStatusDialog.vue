@@ -160,13 +160,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import AppIcon from '@/components/AppIcon.vue'
-import AppButton from '@/components/AppButton.vue'
-const databaseStore = inject('database')
+import { AppIcon, AppButton } from '@/components'
+const databaseStore: any = inject('database')
 const {
   serverStatusDialog,
   closeServerStatusDialog,

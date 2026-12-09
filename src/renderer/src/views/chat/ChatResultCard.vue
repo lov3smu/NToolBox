@@ -36,20 +36,31 @@
         <span v-if="item.snippet" class="result-link-snippet">{{ item.snippet }}</span>
       </button>
     </div>
+    <ul v-else-if="kind === 'citations'" class="result-card-citations">
+      <li v-for="citation in citations" :key="citation.id || `${citation.path}:${citation.line}`">
+        <div class="citation-head">
+          <span class="citation-label">{{ citation.label || citation.path }}</span>
+          <span class="citation-source">{{ citation.sourceLabel }}</span>
+          <span class="citation-line">{{ t('第 {line} 行', { line: citation.line || 1 }) }}</span>
+        </div>
+        <div class="citation-path" :title="citation.path">{{ citation.path }}</div>
+        <p class="citation-excerpt">{{ citation.excerpt }}</p>
+      </li>
+    </ul>
     <ul v-else class="result-card-files">
       <li v-for="file in files" :key="file">{{ file }}</li>
     </ul>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
-import { openExternal } from '@/api'
+import { openExternal } from '@/ipc'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
 
 const props = defineProps({
-  metadata: { type: Object, default: null }
+  metadata: { type: Object as any, default: null }
 })
 
 const MAX_ROWS = 8
@@ -66,6 +77,11 @@ const files = computed(() =>
     .map((item) => (typeof item === 'string' ? item : item?.name || item?.path || ''))
     .filter(Boolean)
 )
+const citations = computed(() =>
+  (Array.isArray(props.metadata?.citations) ? props.metadata.citations : []).filter(
+    (item) => item && typeof item === 'object' && typeof item.path === 'string' && item.path
+  )
+)
 
 const columns = computed(() => {
   const fields = Array.isArray(props.metadata?.fields) ? props.metadata.fields : []
@@ -78,6 +94,7 @@ const columns = computed(() => {
 const kind = computed(() => {
   if (rows.value.length && columns.value.length) return 'table'
   if (links.value.length) return 'links'
+  if (citations.value.length) return 'citations'
   if (files.value.length) return 'files'
   return ''
 })
@@ -85,6 +102,7 @@ const kind = computed(() => {
 const title = computed(() => {
   if (kind.value === 'table') return t('查询结果')
   if (kind.value === 'links') return t('搜索结果')
+  if (kind.value === 'citations') return t('知识库引用')
   return t('产出文件')
 })
 
@@ -96,6 +114,9 @@ const chips = computed(() => {
   } else if (kind.value === 'links') {
     list.push(t('{count} 条结果', { count: links.value.length }))
     if (props.metadata?.engine) list.push(String(props.metadata.engine))
+  } else if (kind.value === 'citations') {
+    list.push(t('{count} 条引用', { count: citations.value.length }))
+    if (props.metadata?.index?.partial) list.push(t('索引不完整'))
   } else if (kind.value === 'files') {
     list.push(t('{count} 个文件', { count: files.value.length }))
     if (typeof props.metadata?.exitCode === 'number') {

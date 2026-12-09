@@ -3,6 +3,13 @@
     <div class="approval-head">
       <span class="approval-risk" :class="approval.risk">{{ riskLabel(approval.risk) }}</span>
       <span class="approval-title">{{ approval.tool }}</span>
+      <span
+        v-if="countdownText"
+        class="approval-countdown"
+        :class="{ urgent: remainingSeconds > 0 && remainingSeconds <= 15 }"
+      >
+        {{ countdownText }}
+      </span>
       <button
         v-if="compact && (hasApprovalArgs(approval) || approval.preview)"
         type="button"
@@ -74,26 +81,26 @@
       <div v-else-if="approval.preview.text" class="preview-note">{{ approval.preview.text }}</div>
     </div>
     <div v-if="approval.status === 'pending'" class="approval-actions">
-      <button type="button" class="ghost" @click="emit('respond', approval, 'deny')">{{ t('拒绝') }}</button>
-      <button
-        v-if="approval.allowRemember !== false"
-        type="button"
-        class="ghost"
-        @click="emit('respond', approval, 'allow_always')"
-      >
+      <AppButton size="xs" @click="emit('respond', approval, 'deny')">{{ t('拒绝') }}</AppButton>
+      <AppButton v-if="approval.allowRemember !== false" size="xs" @click="emit('respond', approval, 'allow_session')">
+        {{ t('本会话允许') }}
+      </AppButton>
+      <AppButton v-if="approval.allowPersistent" size="xs" @click="emit('respond', approval, 'allow_always')">
         {{ t('总是允许') }}
-      </button>
-      <button type="button" class="primary" @click="emit('respond', approval, 'allow_once')">{{ t('允许') }}</button>
+      </AppButton>
+      <AppButton size="xs" variant="primary" @click="emit('respond', approval, 'allow_once')">{{
+        t('允许')
+      }}</AppButton>
     </div>
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { formatBytes } from '@shared/format'
 
-import AppIcon from '@/components/AppIcon.vue'
+import { AppButton, AppIcon } from '@/components'
 const RISK_LABELS = {
   get read() {
     return t('只读')
@@ -112,17 +119,26 @@ const STATUS_LABELS = {
   get always() {
     return t('已允许')
   },
+  get session() {
+    return t('已允许（本会话）')
+  },
   get denied() {
     return t('已拒绝')
   },
   get expired() {
     return t('已失效')
+  },
+  get expired_timeout() {
+    return t('已超时未确认')
+  },
+  get expired_cancel() {
+    return t('已随任务停止')
   }
 }
 
-defineProps({
+const props = defineProps({
   approval: {
-    type: Object,
+    type: Object as any,
     required: true
   },
   compact: {
@@ -132,6 +148,40 @@ defineProps({
 })
 
 const detailsOpen = ref(false)
+const now = ref(Date.now())
+let ticker = null
+
+function stopTicker() {
+  if (ticker) clearInterval(ticker)
+  ticker = null
+}
+
+watch(
+  () => props.approval.status === 'pending' && Number(props.approval.expiresAt) > 0,
+  (active) => {
+    stopTicker()
+    if (!active) return
+    now.value = Date.now()
+    ticker = setInterval(() => {
+      now.value = Date.now()
+    }, 1000)
+  },
+  { immediate: true }
+)
+
+onUnmounted(stopTicker)
+
+const remainingSeconds = computed(() => {
+  const expiresAt = Number(props.approval.expiresAt) || 0
+  if (props.approval.status !== 'pending' || !expiresAt) return 0
+  return Math.max(0, Math.ceil((expiresAt - now.value) / 1000))
+})
+
+const countdownText = computed(() => {
+  if (props.approval.status !== 'pending' || !Number(props.approval.expiresAt)) return ''
+  if (remainingSeconds.value <= 0) return t('等待超时')
+  return t('剩余 {count}s', { count: remainingSeconds.value })
+})
 
 const emit = defineEmits(['respond'])
 
@@ -167,7 +217,7 @@ function pretty(value) {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .approval-card {
   border: 1px solid rgba(var(--warning-rgb), 0.35);
   border-radius: var(--radius-lg);
@@ -213,6 +263,21 @@ function pretty(value) {
   color: var(--text-primary);
 }
 
+.approval-countdown {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text-tertiary);
+  font-size: calc(11px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.approval-countdown.urgent {
+  background: rgba(var(--error-rgb), 0.12);
+  color: var(--error-dark);
+}
+
 .approval-status {
   margin-left: auto;
   font-size: var(--font-size-xs);
@@ -220,7 +285,8 @@ function pretty(value) {
 }
 
 .approval-status.allowed,
-.approval-status.always {
+.approval-status.always,
+.approval-status.session {
   color: var(--success-dark);
 }
 
@@ -440,34 +506,6 @@ function pretty(value) {
   gap: 8px;
   padding: 8px 11px 10px;
   border-top: 1px solid var(--border-color);
-}
-
-.approval-actions button {
-  padding: 4px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  transition: var(--transition-fast);
-}
-
-.approval-actions button:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.approval-actions button.primary {
-  border-color: var(--btn-primary-bg);
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
-}
-
-.approval-actions button.primary:hover {
-  background: var(--btn-primary-bg-hover);
-  border-color: var(--btn-primary-bg-hover);
-  color: var(--btn-primary-text);
 }
 
 @keyframes step-in {

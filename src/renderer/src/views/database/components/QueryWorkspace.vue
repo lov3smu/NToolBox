@@ -7,12 +7,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import QueryTabView from './QueryTabView.vue'
 import TableTabView from './TableTabView.vue'
 import { computed, inject } from 'vue'
 
-const databaseStore = inject('database')
+const databaseStore: any = inject('database')
 const { activeTabId, tabs } = databaseStore
 
 const activeTab = computed(() => tabs.value.find((tab) => tab.id === activeTabId.value) || null)

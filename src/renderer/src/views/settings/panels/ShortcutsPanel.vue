@@ -99,12 +99,11 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
-import ShortcutRecorderDialog from '@/components/ShortcutRecorderDialog.vue'
-import AppButton from '@/components/AppButton.vue'
-import AppIcon from '@/components/AppIcon.vue'
+import { AppButton, AppIcon } from '@/components'
+import ShortcutRecorderDialog from '../components/ShortcutRecorderDialog/ShortcutRecorderDialog.vue'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {
@@ -121,5 +120,5 @@ const {
   shortcutLabel,
   shortcutTools,
   shortcuts
-} = inject(SETTINGS_CONTEXT)
+} = inject(SETTINGS_CONTEXT) as any
 </script>
