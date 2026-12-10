@@ -18,21 +18,15 @@
           </AppButton>
         </div>
       </div>
-      <div class="dialog-tabs">
-        <div
-          :class="['dialog-tab', { active: sessionDialog.tab === 'sessions' }]"
-          @click="sessionDialog.tab = 'sessions'"
-        >
-          {{ t('会话') }}
-          <span class="session-tab-count">{{ sessionDialog.sessions.length }}</span>
-        </div>
-        <div :class="['dialog-tab', { active: sessionDialog.tab === 'locks' }]" @click="sessionDialog.tab = 'locks'">
-          {{ t('锁与等待') }}
-          <span v-if="sessionDialog.waits.length" class="session-tab-count danger">{{
-            sessionDialog.waits.length
-          }}</span>
-        </div>
-      </div>
+      <TabBar v-model="sessionDialog.tab" class="dialog-tabs" size="lg" :tabs="sessionTabs" :aria-label="t('会话视图')">
+        <template #tab="{ tab }">
+          {{ tab.label }}
+          <span v-if="tab.key === 'sessions'" class="session-tab-count">{{ sessionDialog.sessions.length }}</span>
+          <span v-else-if="sessionDialog.waits.length" class="session-tab-count danger">
+            {{ sessionDialog.waits.length }}
+          </span>
+        </template>
+      </TabBar>
 
       <div class="dialog-content session-body">
         <div class="session-toolbar">
@@ -119,7 +113,7 @@
                     </AppButton>
                     <AppButton
                       size="xs"
-                      class="danger"
+                      variant="danger"
                       :disabled="session.isSelf || sessionDialog.killingId === session.id"
                       @click="killSessionById(session, 'connection')"
                     >
@@ -173,7 +167,7 @@
                       <AppButton
                         v-if="wait.blockingThreadId"
                         size="xs"
-                        class="danger"
+                        variant="danger"
                         :disabled="sessionDialog.killingId === wait.blockingThreadId"
                         @click="killBlockingSession(wait)"
                       >
@@ -225,7 +219,7 @@
                       <AppButton
                         v-if="trx.threadId"
                         size="xs"
-                        class="danger"
+                        variant="danger"
                         :disabled="trx.threadId === sessionDialog.selfId || sessionDialog.killingId === trx.threadId"
                         @click="killTrxSession(trx)"
                       >
@@ -299,9 +293,9 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const {
   closeSessionDialog,
@@ -313,6 +307,11 @@ const {
   toggleAutoRefresh,
   waitingTransactions
 } = databaseStore
+
+const sessionTabs = computed(() => [
+  { key: 'sessions', label: t('会话') },
+  { key: 'locks', label: t('锁与等待') }
+])
 
 function formatSessionTime(seconds) {
   const total = Number(seconds) || 0

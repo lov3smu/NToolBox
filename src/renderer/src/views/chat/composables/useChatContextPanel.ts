@@ -10,7 +10,7 @@ export function useChatContextPanel({ currentSession, sessions, contextPanelOpen
   const contextPanelState = ref<Record<string, any>>({})
   const storedContextWidth = Number(localStorage.getItem('chatContextWidth'))
   const contextPanelWidth = ref(
-    Number.isFinite(storedContextWidth) && storedContextWidth >= 240 ? storedContextWidth : 300
+    Number.isFinite(storedContextWidth) && storedContextWidth >= 240 ? storedContextWidth : 280
   )
   const isResizingContext = ref(false)
 
@@ -114,10 +114,12 @@ export function useChatContextPanel({ currentSession, sessions, contextPanelOpen
     document.body.style.userSelect = 'none'
 
     const layout = document.querySelector('.chat-layout')
+    const railWidth = document.querySelector('.chat-rail')?.getBoundingClientRect().width || 0
     const handleMove = (moveEvent) => {
       if (!layout) return
       const rect = layout.getBoundingClientRect()
-      const maxWidth = Math.min(480, Math.max(260, rect.width - 560))
+      // 对话主区至少保留 560px（扣除会话侧栏宽度）
+      const maxWidth = Math.min(480, Math.max(260, rect.width - railWidth - 560))
       const next = Math.min(Math.max(rect.right - moveEvent.clientX, 260), maxWidth)
       contextPanelWidth.value = Math.round(next)
     }

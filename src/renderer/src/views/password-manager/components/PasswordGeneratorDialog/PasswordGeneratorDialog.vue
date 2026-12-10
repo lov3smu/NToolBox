@@ -619,8 +619,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
   width: 0%;
   border-radius: var(--radius-xs);
   transition:
-    width 0.25s ease,
-    background-color 0.25s ease;
+    width var(--motion-slow) ease,
+    background-color var(--motion-slow) ease;
 }
 
 .strength-progress.very-weak {

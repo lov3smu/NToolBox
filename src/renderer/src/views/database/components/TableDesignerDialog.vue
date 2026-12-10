@@ -56,7 +56,7 @@
               :class="['create-column-grid', { 'table-designer-row-deleted': column.deleted }]"
             >
               <AppInput v-model="column.name" type="text" :placeholder="t('字段名')" />
-              <AppInput v-model="column.type" type="text" list="table-designer-types" placeholder="INT" />
+              <AppAutocomplete v-model="column.type" :options="columnTypes" placeholder="INT" />
               <label class="create-column-check">
                 <AppCheckbox v-model="column.nullable" :disabled="column.primaryKey || column.autoIncrement" />
               </label>
@@ -84,9 +84,6 @@
                 <AppCheckbox v-model="column.deleted" />
               </label>
             </div>
-            <datalist id="table-designer-types">
-              <option v-for="type in columnTypes" :key="type" :value="type" />
-            </datalist>
           </div>
 
           <div class="create-table-section">
@@ -212,7 +209,7 @@ import {
 import { computed, inject, ref, watch } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppAutocomplete, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore: any = inject('database')
 const {
   applyTableDesigner,

@@ -48,7 +48,7 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { validateCellInput } from '../cellEditing'
-import AppDateTimePicker from '@/components/base/AppDateTimePicker/AppDateTimePicker.vue'
+import { AppDateTimePicker } from '@/components'
 
 const props = defineProps({
   kind: { type: String, default: 'text' },

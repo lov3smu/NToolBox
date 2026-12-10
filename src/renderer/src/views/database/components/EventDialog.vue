@@ -12,16 +12,13 @@
         </AppButton>
       </div>
 
-      <div class="dialog-tabs event-tabs">
-        <div
-          v-for="tab in tabs"
-          :key="tab.key"
-          :class="['dialog-tab', { active: eventDialog.tab === tab.key }]"
-          @click="eventDialog.tab = tab.key"
-        >
-          {{ tab.label }}
-        </div>
-      </div>
+      <TabBar
+        v-model="eventDialog.tab"
+        class="dialog-tabs event-tabs"
+        size="lg"
+        :tabs="tabs"
+        :aria-label="t('事件配置')"
+      />
 
       <div class="dialog-content event-content">
         <div v-if="eventDialog.loading" class="event-loading">{{ t('正在读取事件...') }}</div>
@@ -134,7 +131,7 @@ import { t } from '@/i18n'
 import { inject } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, AppDateTimePicker, AppInput, AppSelect, AppTextarea } from '@/components'
+import { AppIcon, AppButton, AppDateTimePicker, AppInput, AppSelect, AppTextarea, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore
 

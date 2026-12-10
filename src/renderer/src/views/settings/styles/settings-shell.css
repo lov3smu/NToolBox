@@ -46,7 +46,7 @@
     padding: 10px 8px;
     flex-shrink: 0;
     overflow: hidden;
-    transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: width var(--motion-slow) cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   :scope.is-resizing .settings-sidebar {
@@ -98,7 +98,7 @@
   }
 
   .settings-nav-collapse-icon {
-    transition: transform 0.22s;
+    transition: transform var(--motion-slow);
   }
 
   .settings-nav-collapse-icon.collapsed {

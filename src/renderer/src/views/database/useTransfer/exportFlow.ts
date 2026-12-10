@@ -2,6 +2,7 @@
 import { t } from '@/i18n'
 import { dbExportTableFile, dbSaveExportFile } from '@/ipc'
 import { normalizeMaskPresetKeys } from '@shared/dataMasking'
+import { cloneFilterTree } from '../filterTree'
 import { buildExportContent, EXPORT_FORMATS, timestamp } from './exportFormat'
 import { loadStoredMaskPresets, storeMaskPresets } from './masking'
 
@@ -58,7 +59,7 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
           includeStructure: dialog.includeStructure,
           maskPresets,
           maxRows: exportMaxRows.value,
-          filters: (tab.filters || []).map((filter) => ({ ...filter })),
+          filters: cloneFilterTree(tab.filters),
           search: tab.searchKeyword || '',
           sort: (tab.sorts || []).map((item) => ({ ...item })),
           ...csvOptions

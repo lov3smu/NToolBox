@@ -3,6 +3,7 @@ export interface SqlEditorProps {
   tables?: any[]
   databases?: any[]
   schema?: Record<string, any>
+  snippets?: Array<{ name?: string; sql?: string }>
   placeholder?: string
   connectionName?: string
   database?: string

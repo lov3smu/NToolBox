@@ -19,8 +19,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-base) ease,
+    box-shadow var(--motion-base) ease;
 }
 
 .trigger:hover {
@@ -120,7 +120,7 @@
 .monthLabel {
   flex: 1;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--font-size-dense);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -154,7 +154,7 @@
 .weekday {
   padding: 4px 0;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   text-align: center;
 }
 
@@ -170,7 +170,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
@@ -208,7 +208,7 @@
 .timeHeader {
   margin-bottom: 6px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: 600;
 }
 
@@ -241,7 +241,7 @@
   background: transparent;
   color: var(--text-primary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -277,7 +277,7 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
@@ -304,8 +304,8 @@
 :global(.date-picker-pop-enter-active),
 :global(.date-picker-pop-leave-active) {
   transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 :global(.date-picker-pop-enter-from),

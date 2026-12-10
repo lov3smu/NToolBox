@@ -92,6 +92,11 @@
     color: var(--error-dark);
   }
 
+  .tab-close-btn svg {
+    width: var(--icon-size-2xs);
+    height: var(--icon-size-2xs);
+  }
+
   .object-panel {
     flex: 1;
     display: flex;

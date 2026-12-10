@@ -2,7 +2,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 import { escapeSqlValue, quoteIdentifier } from '../rowEditing'
-import { buildRowJsonText, buildSelectionJsonText } from '../resultGrid'
+import { buildRowJsonText, buildSelectionJsonText, buildSelectionMarkdown } from '../resultGrid'
 
 // 结果单元格右键菜单：复制（单元格/选区/整行/JSON/INSERT）、设为 NULL、恢复原值
 export function useResultCellMenu(props, grid, { isEditableResultField }) {
@@ -93,6 +93,17 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     await copyWithToast(text, t('已复制 {p0} 行 {p1} 列为 JSON', { p0: rows.length, p1: fields.length }))
   }
 
+  async function copyMenuSelectionMarkdown() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    closeResultCellMenu()
+    if (!bounds || !result) return
+    const fields = visibleFields.value.slice(bounds.minColumn, bounds.maxColumn + 1).map((field) => field.name)
+    const rows = displayRows.value.slice(bounds.minRow, bounds.maxRow + 1)
+    const text = buildSelectionMarkdown(rows, fields, (row, field) => getResultCellValue(result, row, field))
+    await copyWithToast(text, t('已复制 {p0} 行 {p1} 列为 Markdown 表格', { p0: rows.length, p1: fields.length }))
+  }
+
   const menuInsertSql = computed(() => Boolean(props.tab.queryResult?.editSource?.tableName))
 
   async function copyMenuInsertSql() {
@@ -175,6 +186,7 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     copyMenuRow,
     copyMenuRowJson,
     copyMenuSelectionJson,
+    copyMenuSelectionMarkdown,
     menuInsertSql,
     copyMenuInsertSql,
     isMenuCellEditable,

@@ -507,7 +507,7 @@ onMounted(load)
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .mcp-preset:hover:not(:disabled) {
@@ -683,7 +683,7 @@ onMounted(load)
   padding: 7px 12px;
   font-size: var(--font-size-sm);
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: all var(--motion-base) ease;
 }
 
 .mcp-add:hover:not(:disabled) {

@@ -1,6 +1,7 @@
 // 公共出口：仅导出跨目录复用的组件；页面子树专用或层内专用组件按具体路径直引
 
 export { default as AppButton } from './base/AppButton/AppButton.vue'
+export { default as AppAutocomplete } from './base/AppAutocomplete/AppAutocomplete.vue'
 export { default as AppCheckbox } from './base/AppCheckbox/AppCheckbox.vue'
 export { default as AppColorPicker } from './base/AppColorPicker/AppColorPicker.vue'
 export { default as AppDateTimePicker } from './base/AppDateTimePicker/AppDateTimePicker.vue'

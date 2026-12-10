@@ -140,6 +140,7 @@
         :tables="getTabTables(tab)"
         :databases="getTabDatabases(tab)"
         :schema="getTabSchema(tab)"
+        :snippets="querySnippets"
         :placeholder="getTabPlaceholder(tab)"
         :connection-name="tab.connectionName"
         :database="tab.database"
@@ -603,64 +604,22 @@
               {{ t('均值 {p0}', { p0: formatStatNumber(selectionStats.average) }) }}
             </template>
           </span>
-          <div
+          <ResultPagination
             v-if="
               tab.queryResult.success &&
               tab.queryResult.isSelect &&
               tab.queryResult.rows &&
               tab.queryResult.rows.length > 0
             "
-            class="footer-pagination"
-          >
-            <button
-              class="pagination-btn"
-              :disabled="!tab.queryResult.currentPage || tab.queryResult.currentPage <= 1"
-              :title="t('首页')"
-              @click="firstPage(tab)"
-            >
-              <AppIcon name="chevrons-left" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="!tab.queryResult.currentPage || tab.queryResult.currentPage <= 1"
-              :title="t('上一页')"
-              @click="prevPage(tab)"
-            >
-              <AppIcon name="chevron-left" />
-            </button>
-            <AppInput
-              v-model.number="tab.queryResult.jumpPage"
-              type="number"
-              class="pagination-input"
-              plain
-              min="1"
-              :max="tab.queryResult.totalPages || 1"
-              :title="t('输入页码回车跳转')"
-              @keyup.enter="jumpToPage(tab)"
-            />
-            <span class="pagination-separator">/</span>
-            <span class="pagination-total">{{ tab.queryResult.totalPages || 1 }}</span>
-            <button
-              class="pagination-btn"
-              :disabled="
-                !tab.queryResult.currentPage || tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)
-              "
-              :title="t('下一页')"
-              @click="nextPage(tab)"
-            >
-              <AppIcon name="chevron-right" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="
-                !tab.queryResult.currentPage || tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)
-              "
-              :title="t('末页')"
-              @click="lastPage(tab)"
-            >
-              <AppIcon name="chevrons-right" />
-            </button>
-          </div>
+            v-model:jump-page="tab.queryResult.jumpPage"
+            :page="tab.queryResult.currentPage"
+            :total-pages="tab.queryResult.totalPages"
+            @first="firstPage(tab)"
+            @prev="prevPage(tab)"
+            @next="nextPage(tab)"
+            @last="lastPage(tab)"
+            @jump="jumpToPage(tab)"
+          />
         </div>
         <div class="footer-right">
           <div v-if="limitSettingsDialog.show && limitSettingsDialog.tabId === tab.id" class="footer-settings-panel">
@@ -745,6 +704,10 @@
         <AppIcon name="code" />
         {{ t('复制选区为 JSON') }}
       </div>
+      <div v-if="selectionCellCount > 1" role="menuitem" class="menu-item" @click="copyMenuSelectionMarkdown()">
+        <AppIcon name="table" />
+        {{ t('复制选区为 Markdown 表格') }}
+      </div>
       <div v-if="menuInsertSql" role="menuitem" class="menu-item" @click="copyMenuInsertSql()">
         <AppIcon name="code" />
         {{ t('复制为 INSERT') }}
@@ -768,6 +731,7 @@ import { inject } from 'vue'
 import { t } from '@/i18n'
 import SqlEditor from './SqlEditor/SqlEditor.vue'
 import QueryChart from './QueryChart/QueryChart.vue'
+import ResultPagination from './ResultPagination.vue'
 import { SendToMenu, InlineAiDialog, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
 import { formatCellInput } from '../cellFormat'
@@ -821,6 +785,7 @@ const {
   getTabDatabases,
   getTabSchema,
   getTabPlaceholder,
+  querySnippets,
   openHistoryDialog,
   saveSnippetFromTab,
   openAiDialog,
@@ -904,6 +869,7 @@ const {
   copyMenuRow,
   copyMenuRowJson,
   copyMenuSelectionJson,
+  copyMenuSelectionMarkdown,
   menuInsertSql,
   copyMenuInsertSql,
   isMenuCellEditable,

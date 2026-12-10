@@ -2,6 +2,33 @@ import { computed } from 'vue'
 import { snippetCompletion } from '@codemirror/autocomplete'
 import { t } from '@/i18n'
 
+const MAX_USER_SNIPPETS = 40
+
+// 用户保存的 SQL 片段转为补全候选：跳过空项、按名称去重、限制数量
+export function buildUserSnippetCompletions(snippets, limit = MAX_USER_SNIPPETS) {
+  const list = Array.isArray(snippets) ? snippets : []
+  const options = []
+  const seen = new Set<string>()
+  for (const item of list) {
+    if (options.length >= limit) break
+    const name = String(item?.name || '').trim()
+    const sql = String(item?.sql || '').trim()
+    if (!name || !sql || seen.has(name)) continue
+    seen.add(name)
+    options.push(
+      snippetCompletion(sql.replace(/\$/g, '\\$'), {
+        label: name,
+        type: 'text',
+        get detail() {
+          return t('我的片段')
+        },
+        boost: 78
+      })
+    )
+  }
+  return options
+}
+
 // 自动补全候选：SQL 代码片段、MySQL 函数、数据库名与表名（含列信息）
 export function useSqlCompletion(props) {
   const customFunctions = [
@@ -253,6 +280,7 @@ export function useSqlCompletion(props) {
 
   const completionOptions = computed(() => [
     ...SQL_SNIPPETS,
+    ...buildUserSnippetCompletions(props.snippets),
     ...customFunctions.map((name) => ({
       label: name.replace('()', ''),
       type: 'function',
@@ -280,8 +308,12 @@ export function useSqlCompletion(props) {
     }))
   ])
 
+  // 中文片段名/关键词也要能触发补全：匹配范围包含常用汉字
+  const WORD_PATTERN = /[\w$\u4e00-\u9fff]*/
+  const VALID_PATTERN = /^[\w$\u4e00-\u9fff]*$/
+
   const myCompletions = (context) => {
-    const word = context.matchBefore(/[\w$]*/)
+    const word = context.matchBefore(WORD_PATTERN)
     if (!word || (word.from === word.to && !context.explicit)) return null
 
     // 表名/别名限定符之后交给 SQL 方言做列补全，避免自定义项挤掉列
@@ -291,7 +323,7 @@ export function useSqlCompletion(props) {
     return {
       from: word.from,
       options: completionOptions.value,
-      validFor: /^[\w$]*$/
+      validFor: VALID_PATTERN
     }
   }
 

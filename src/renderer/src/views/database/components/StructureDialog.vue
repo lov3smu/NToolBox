@@ -16,16 +16,13 @@
           </AppButton>
         </div>
       </div>
-      <div class="dialog-tabs">
-        <div
-          v-for="section in sections"
-          :key="section.key"
-          :class="['dialog-tab', { active: structureDialog.section === section.key }]"
-          @click="structureDialog.section = section.key"
-        >
-          {{ section.label }}
-        </div>
-      </div>
+      <TabBar
+        v-model="structureDialog.section"
+        class="dialog-tabs"
+        size="lg"
+        :tabs="sections"
+        :aria-label="t('表结构分区')"
+      />
       <div class="dialog-content structure-content">
         <div v-if="structureDialog.loading" class="structure-loading">{{ t('加载中...') }}</div>
         <template v-else-if="structureDialog.meta">
@@ -58,7 +55,7 @@
                         <AppButton size="xs" @click="startEditColumn(column)">
                           {{ t('修改') }}
                         </AppButton>
-                        <AppButton size="xs" class="danger" @click="dropColumn(column)">
+                        <AppButton size="xs" variant="danger" @click="dropColumn(column)">
                           {{ t('删除') }}
                         </AppButton>
                       </template>
@@ -173,7 +170,7 @@
                       <AppButton
                         v-if="structureEditable && !index.primary"
                         size="xs"
-                        class="danger"
+                        variant="danger"
                         @click="dropIndex(index)"
                       >
                         {{ t('删除') }}
@@ -303,7 +300,7 @@ import { getEngineCapabilities } from '@shared/databaseEngines'
 import { computed, inject, ref, watch } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const {
   applyStructureChanges,

@@ -23,7 +23,7 @@
   --md-syn-attr: #7c3aed;
 
   background: var(--md-bg);
-  transition: background 0.2s ease;
+  transition: background var(--motion-slow) ease;
 }
 
 .md-preview-scroll[data-md-theme='paper'] {

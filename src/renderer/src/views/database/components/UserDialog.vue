@@ -79,7 +79,12 @@
                   >
                     {{ t('复制账户') }}
                   </AppButton>
-                  <AppButton size="xs" class="danger" :disabled="userDialog.actionLoading" @click="deleteSelectedUser">
+                  <AppButton
+                    size="xs"
+                    variant="danger"
+                    :disabled="userDialog.actionLoading"
+                    @click="deleteSelectedUser"
+                  >
                     {{ t('删除') }}
                   </AppButton>
                 </div>
@@ -124,10 +129,9 @@
                     </label>
                     <label v-if="userDialog.form.scope !== 'global'" class="user-form-field">
                       <span>{{ t('数据库') }}</span>
-                      <AppInput
+                      <AppAutocomplete
                         v-model="userDialog.form.database"
-                        type="text"
-                        list="user-db-options"
+                        :options="databases"
                         :placeholder="t('数据库名')"
                       />
                     </label>
@@ -175,9 +179,6 @@
                     {{ t('取消') }}
                   </AppButton>
                 </div>
-                <datalist id="user-db-options">
-                  <option v-for="database in databases" :key="database" :value="database" />
-                </datalist>
               </div>
 
               <div class="user-grants">
@@ -210,7 +211,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect } from '@/components'
+import { AppIcon, AppAutocomplete, AppButton, AppInput, AppSelect } from '@/components'
 const databaseStore: any = inject('database')
 const {
   userDialog,

@@ -51,8 +51,8 @@
   }
 
   .audit-rule-level.error {
-    background: rgba(var(--danger-rgb), 0.14);
-    color: var(--danger-color);
+    background: rgba(var(--error-rgb), 0.14);
+    color: var(--error-color);
   }
 
   .audit-rule-level.warn {

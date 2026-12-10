@@ -225,6 +225,10 @@
     --motion-panel: 1ms;
     --motion-slow: 1ms;
     --motion-pulse: 1ms;
+    /* 复合过渡同样降级，覆盖 transition: var(--transition-*) 用法 */
+    --transition-fast: all 1ms ease;
+    --transition-normal: all 1ms ease;
+    --transition-slow: all 1ms ease;
   }
 }
 

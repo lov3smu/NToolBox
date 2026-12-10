@@ -255,7 +255,7 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (244 files / 1708 cases)
+npm run test          # run the full test suite (247 files / 1734 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
 npm run eval          # Agent evaluation suite
@@ -314,21 +314,21 @@ NToolBox/
 │   └── renderer/src/
 │       ├── views/          # page components (<domain>/index.vue; database/, settings/ split by domain)
 │       ├── constants/      # UI size/icon constants and normalizeComponentSize
-│       ├── components/     # layered shared components (base/layout/business/electron, see PROJECT.md §7.16)
+│       ├── components/     # layered shared components (base/layout/business/electron, see components/AGENTS.md)
 │       ├── composables/    # useConfig, useSidebar, useToast, etc.
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
 ├── resources/              # app icons, JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (244 files / 1708 cases)
-├── AGENTS.md               # architecture overview and implementation notes
-├── PROJECT.md              # development standards (authoritative source)
+├── tests/                  # vitest tests (247 files / 1734 cases)
+├── AGENTS.md               # standards index (commands, architecture, rule routing)
+├── .agents/                # detailed standards (conventions / constraints / rules/)
 └── …
 ```
 
 ### Documentation
 
-- [PROJECT.md](./PROJECT.md) — development standards, design system and code conventions (takes precedence over AGENTS.md)
-- [AGENTS.md](./AGENTS.md) — architecture overview, commands and implementation notes
+- [AGENTS.md](./AGENTS.md) — standards index: commands, architecture tree, rule routing
+- [.agents/](./.agents) — detailed standards: code & docs conventions, constraints, per-domain rules
 - [README.md](./README.md) — 简体中文 README
 
 ## 🔧 Tech Stack

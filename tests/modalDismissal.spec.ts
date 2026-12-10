@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const RENDERER_DIR = path.join(root, 'src/renderer/src')
 
-// 只读 / 筛选型弹窗：允许点外关闭（PROJECT.md §7.10 例外）
+// 只读 / 筛选型弹窗：允许点外关闭（.agents/rules/ui-design.md 弹窗例外）
 const READ_ONLY_DIALOGS = new Set([
   'src/renderer/src/views/database/components/CellViewerDialog.vue',
   'src/renderer/src/views/database/components/ErDialog.vue',

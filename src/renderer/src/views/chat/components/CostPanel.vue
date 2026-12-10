@@ -330,7 +330,7 @@ onMounted(load)
 
 .cost-card-value {
   color: var(--text-primary);
-  font-size: 20px;
+  font-size: var(--font-size-lg);
   font-weight: 600;
 }
 

@@ -19,7 +19,7 @@
   }
 
   .editable-table tbody tr {
-    transition: background 0.12s;
+    transition: background var(--motion-fast);
   }
 
   .editable-table tbody tr:nth-child(even):not(.deleted-row):not(.insert-row) {
@@ -92,8 +92,8 @@
     font-size: inherit;
     box-sizing: border-box;
     transition:
-      background 0.12s,
-      border-color 0.12s;
+      background var(--motion-fast),
+      border-color var(--motion-fast);
   }
 
   .cell-editor:hover {
@@ -170,9 +170,9 @@
     cursor: pointer;
     opacity: 0.45;
     transition:
-      opacity 0.12s,
-      background 0.12s,
-      color 0.12s;
+      opacity var(--motion-fast),
+      background var(--motion-fast),
+      color var(--motion-fast);
   }
 
   .editable-table tr:hover .row-action-btn,

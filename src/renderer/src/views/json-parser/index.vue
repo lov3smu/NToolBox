@@ -300,7 +300,7 @@ const {
   font-size: var(--font-size-xs);
   border-radius: var(--radius-xs);
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--motion-slow);
   z-index: 1;
 }
 

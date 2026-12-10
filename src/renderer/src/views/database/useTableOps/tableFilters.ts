@@ -1,4 +1,12 @@
 import { t } from '@/i18n'
+import {
+  collectInvalidConditions,
+  createFilterCondition,
+  createFilterGroup,
+  findConditionByField,
+  pruneEmptyGroups,
+  removeConditionsByField
+} from '../filterTree'
 
 export function createTableFilters({
   api,
@@ -17,32 +25,31 @@ export function createTableFilters({
     return isComparisonColumn(column) ? '=' : 'LIKE'
   }
 
-  function addTableFilter(tab) {
+  function addTableFilter(tab, nodes) {
     ensureTableState(tab)
+    const target = Array.isArray(nodes) ? nodes : tab.filters
     const column = tab.columns[0]
-    tab.filters.push({
-      field: column?.name || '',
-      operator: defaultFilterOperator(column),
-      value: '',
-      connector: 'AND'
-    })
+    target.push(createFilterCondition(column?.name || '', defaultFilterOperator(column)))
   }
 
-  function removeTableFilter(tab, index) {
-    tab.filters.splice(index, 1)
+  function addTableFilterGroup(tab, nodes) {
+    ensureTableState(tab)
+    const target = Array.isArray(nodes) ? nodes : tab.filters
+    target.push(createFilterGroup())
+  }
+
+  function removeTableFilter(tab, nodes, index) {
+    const target = Array.isArray(nodes) ? nodes : tab.filters
+    target.splice(index, 1)
+    tab.filters = pruneEmptyGroups(tab.filters)
   }
 
   function prepareTableFilter(tab, fieldName) {
     ensureTableState(tab)
     if (!fieldName) return
-    if (!tab.filters.some((filter) => filter.field === fieldName)) {
+    if (!findConditionByField(tab.filters, fieldName)) {
       const column = tab.columns.find((item) => item.name === fieldName)
-      tab.filters.push({
-        field: fieldName,
-        operator: defaultFilterOperator(column),
-        value: '',
-        connector: 'AND'
-      })
+      tab.filters.push(createFilterCondition(fieldName, defaultFilterOperator(column)))
     }
     tab.filterSortOpen = true
     tab.filterFocus = { field: fieldName, token: Date.now() }
@@ -50,26 +57,23 @@ export function createTableFilters({
 
   async function clearTableFieldFilters(tab, fieldName) {
     ensureTableState(tab)
-    const remaining = tab.filters.filter((filter) => filter.field !== fieldName)
+    const remaining = removeConditionsByField(tab.filters, fieldName)
     if (remaining.length === tab.filters.length) return
     if (!(await confirmDiscardPending(tab))) return
-    tab.filters = remaining
+    tab.filters = pruneEmptyGroups(remaining)
     await executeTableQuery(tab, 1)
   }
 
   async function applyTableFilters(tab) {
     ensureTableState(tab)
-    for (const filter of tab.filters) {
-      if (!filter.field) {
-        await api.showMessage(t('请选择筛选字段'), 'warning')
-        return
-      }
-      if (!['IS NULL', 'IS NOT NULL'].includes(filter.operator) && filter.value === '') {
-        await api.showMessage(t('请填写筛选值'), 'warning')
-        return
-      }
+    const invalid = collectInvalidConditions(tab.filters)
+    if (invalid.length) {
+      const missingField = invalid.some((filter) => !filter.field)
+      await api.showMessage(missingField ? t('请选择筛选字段') : t('请填写筛选值'), 'warning')
+      return
     }
     if (!(await confirmDiscardPending(tab))) return
+    tab.filters = pruneEmptyGroups(tab.filters)
     await executeTableQuery(tab, 1)
   }
 
@@ -113,7 +117,7 @@ export function createTableFilters({
     const raw = value === null || value === undefined ? '' : String(value)
     const filterValue = operator === 'LIKE' ? `%${raw}%` : raw
     tab.filters = [
-      ...tab.filters.filter((filter) => filter.field !== fieldName),
+      ...pruneEmptyGroups(removeConditionsByField(tab.filters, fieldName)),
       { connector: 'AND', field: fieldName, operator, value: filterValue }
     ]
     await executeTableQuery(tab, 1)
@@ -123,6 +127,7 @@ export function createTableFilters({
     isComparisonColumn,
     defaultFilterOperator,
     addTableFilter,
+    addTableFilterGroup,
     removeTableFilter,
     prepareTableFilter,
     clearTableFieldFilters,

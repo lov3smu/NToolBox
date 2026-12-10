@@ -35,6 +35,20 @@ export function buildSelectionJsonText(rows, fieldNames, valueOf = (source, fiel
   return JSON.stringify(items, null, 2)
 }
 
+function escapeMarkdownCell(value) {
+  const text = value === null || value === undefined ? '' : String(value)
+  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>')
+}
+
+export function buildSelectionMarkdown(rows, fieldNames, valueOf = (source, field) => source?.[field]) {
+  const header = `| ${fieldNames.map(escapeMarkdownCell).join(' | ')} |`
+  const divider = `| ${fieldNames.map(() => '---').join(' | ')} |`
+  const lines = rows.map(
+    (row) => `| ${fieldNames.map((field) => escapeMarkdownCell(valueOf(row, field))).join(' | ')} |`
+  )
+  return [header, divider, ...lines].join('\n')
+}
+
 export function computeSelectionStats(rows, fieldNames, bounds, valueOf = (source, field) => source?.[field]) {
   if (!bounds) return null
   const rowCount = bounds.maxRow - bounds.minRow + 1

@@ -252,10 +252,7 @@
                 }"
                 @click.stop="toggleObjectCategory(conn.name, db, 'functions')"
               />
-              <svg class="category-type-icon function-icon" viewBox="0 0 32 18" fill="currentColor" stroke="none">
-                <text x="0" y="14" font-size="12" font-style="italic" font-weight="600">f</text>
-                <text x="14" y="17" font-size="8">(x)</text>
-              </svg>
+              <AppIcon name="function" class="category-type-icon function-icon" />
               <span class="category-name">{{ t('函数') }}</span>
               <span class="category-count">{{ categoryCount(db, 'functions') }}</span>
             </div>
@@ -276,10 +273,7 @@
                 @keydown.enter.prevent="handleSelectConnectionDatabaseFunction(conn, db, func)"
                 @keydown.space.prevent="handleSelectConnectionDatabaseFunction(conn, db, func)"
               >
-                <svg class="object-icon function-icon" viewBox="0 0 32 18" fill="currentColor" stroke="none">
-                  <text x="0" y="14" font-size="12" font-style="italic" font-weight="600">f</text>
-                  <text x="14" y="17" font-size="8">(x)</text>
-                </svg>
+                <AppIcon name="function" class="object-icon function-icon" />
                 <span class="object-name">{{ func }}</span>
               </div>
               <div

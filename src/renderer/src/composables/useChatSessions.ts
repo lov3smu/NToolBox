@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import { normalizeAgentTaskMeta } from '@shared/agentTask'
 
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   chatDeleteSession,
   chatExportMarkdown,
@@ -20,13 +20,16 @@ const PENDING_STREAM_KEY = 'chat_pending_stream'
 const DRAFT_SAVE_DELAY = 300
 const SCROLL_SAVE_DELAY = 250
 const SESSIONS_KEY = 'chat_sessions'
+// 与 context-panel.css 中窄屏 overlay 的媒体查询保持一致
+const CONTEXT_PANEL_BREAKPOINT = '(max-width: 1100px)'
 
 function emptyViewState() {
   return {
     activeSessionId: '',
     drafts: {},
     scrolls: {},
-    contextOpen: true,
+    contextOpenWide: false,
+    contextOpenNarrow: false,
     sidebarCollapsed: false,
     showArchived: false,
     collapsedGroups: {},
@@ -60,7 +63,28 @@ export function useChatSessions({
   const railMoreOpen = ref(false)
   const collapsedGroups = ref<Record<string, any>>({})
   const chatSidebarCollapsed = ref(false)
-  const contextPanelOpen = ref(true)
+  const contextPanelOpen = ref(false)
+  const narrowContextQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(CONTEXT_PANEL_BREAKPOINT)
+      : null
+
+  function isNarrowContextViewport() {
+    return Boolean(narrowContextQuery?.matches)
+  }
+
+  function applyStoredContextPanel() {
+    contextPanelOpen.value = isNarrowContextViewport()
+      ? viewState.value.contextOpenNarrow
+      : viewState.value.contextOpenWide
+  }
+
+  function handleContextBreakpointChange() {
+    applyStoredContextPanel()
+  }
+
+  onMounted(() => narrowContextQuery?.addEventListener('change', handleContextBreakpointChange))
+  onUnmounted(() => narrowContextQuery?.removeEventListener('change', handleContextBreakpointChange))
   const editingSessionId = ref('')
   const editingTitle = ref('')
   const pendingStream = ref(null)
@@ -96,7 +120,8 @@ export function useChatSessions({
           activeSessionId: typeof parsed.activeSessionId === 'string' ? parsed.activeSessionId : '',
           drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
           scrolls: parsed.scrolls && typeof parsed.scrolls === 'object' ? parsed.scrolls : {},
-          contextOpen: parsed.contextOpen !== false,
+          contextOpenWide: parsed.contextOpenWide === true,
+          contextOpenNarrow: parsed.contextOpenNarrow === true,
           sidebarCollapsed: parsed.sidebarCollapsed === true,
           showArchived: parsed.showArchived === true,
           collapsedGroups:
@@ -107,7 +132,7 @@ export function useChatSessions({
     } catch {
       viewState.value = emptyViewState()
     }
-    contextPanelOpen.value = viewState.value.contextOpen !== false
+    applyStoredContextPanel()
     chatSidebarCollapsed.value = viewState.value.sidebarCollapsed === true
     showArchived.value = viewState.value.showArchived === true
     collapsedGroups.value = { ...viewState.value.collapsedGroups }
@@ -115,7 +140,8 @@ export function useChatSessions({
 
   function persistViewState() {
     try {
-      viewState.value.contextOpen = contextPanelOpen.value
+      if (isNarrowContextViewport()) viewState.value.contextOpenNarrow = contextPanelOpen.value
+      else viewState.value.contextOpenWide = contextPanelOpen.value
       viewState.value.sidebarCollapsed = chatSidebarCollapsed.value
       viewState.value.showArchived = showArchived.value
       viewState.value.collapsedGroups = { ...collapsedGroups.value }

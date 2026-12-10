@@ -50,8 +50,8 @@
 :global(.hover-popover-enter-active),
 :global(.hover-popover-leave-active) {
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    opacity var(--motion-base) ease,
+    transform var(--motion-base) ease;
 }
 
 :global(.hover-popover-enter-from),

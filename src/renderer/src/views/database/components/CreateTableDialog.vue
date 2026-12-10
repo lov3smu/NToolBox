@@ -44,7 +44,7 @@
           </div>
           <div v-for="(column, index) in form.columns" :key="index" class="create-column-grid">
             <AppInput v-model="column.name" type="text" :placeholder="t('字段名')" />
-            <AppInput v-model="column.type" type="text" list="create-table-types" placeholder="INT" />
+            <AppAutocomplete v-model="column.type" :options="columnTypes" placeholder="INT" />
             <label class="create-column-check">
               <AppCheckbox v-model="column.nullable" :disabled="column.primaryKey" />
             </label>
@@ -60,9 +60,6 @@
               <AppIcon name="close" />
             </AppButton>
           </div>
-          <datalist id="create-table-types">
-            <option v-for="type in columnTypes" :key="type" :value="type" />
-          </datalist>
         </div>
 
         <div class="create-table-section">
@@ -111,7 +108,7 @@ import {
 } from '@shared/databaseTableDesign'
 import { inject, ref, watch } from 'vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppAutocomplete, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
 const databaseStore: any = inject('database')
 const { closeCreateTableDialog, createTableDialog, submitCreateTable } = databaseStore
 

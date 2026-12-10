@@ -12,20 +12,13 @@
           <AppIcon name="close" />
         </AppButton>
       </div>
-      <div class="dialog-tabs">
-        <div
-          :class="['dialog-tab', { active: historyDialog.section === 'history' }]"
-          @click="historyDialog.section = 'history'"
-        >
-          {{ t('查询历史 (') }}{{ historyTotal }})
-        </div>
-        <div
-          :class="['dialog-tab', { active: historyDialog.section === 'snippets' }]"
-          @click="historyDialog.section = 'snippets'"
-        >
-          {{ t('SQL 片段 (') }}{{ querySnippets.length }})
-        </div>
-      </div>
+      <TabBar
+        v-model="historyDialog.section"
+        class="dialog-tabs"
+        size="lg"
+        :tabs="historyTabs"
+        :aria-label="t('历史与片段')"
+      />
       <div class="dialog-content history-dialog-content">
         <AppInput v-model="historyDialog.keyword" type="text" :placeholder="t('筛选 SQL、注释或数据库名')" />
         <div v-if="historyDialog.section === 'history'" class="history-list">
@@ -46,7 +39,7 @@
               </AppButton>
               <AppButton size="xs" @click="copySql(item.sql)">{{ t('复制') }}</AppButton>
               <AppButton size="xs" @click="saveSnippetSql(item.sql)">{{ t('存为片段') }}</AppButton>
-              <AppButton size="xs" class="danger" @click="removeHistoryItem(item.id)">
+              <AppButton size="xs" variant="danger" @click="removeHistoryItem(item.id)">
                 {{ t('删除') }}
               </AppButton>
             </div>
@@ -95,7 +88,7 @@
                 {{ t('载入编辑器') }}
               </AppButton>
               <AppButton size="xs" @click="copySql(item.sql)">{{ t('复制') }}</AppButton>
-              <AppButton size="xs" class="danger" @click="deleteSnippet(item.id)">{{ t('删除') }}</AppButton>
+              <AppButton size="xs" variant="danger" @click="deleteSnippet(item.id)">{{ t('删除') }}</AppButton>
             </div>
           </div>
         </div>
@@ -116,7 +109,7 @@
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import { AppIcon, AppButton, AppInput, AppSelect } from '@/components'
+import { AppIcon, AppButton, AppInput, AppSelect, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const {
   clearHistory,
@@ -137,6 +130,11 @@ const {
   saveSnippetSql,
   setSnippetFolder
 } = databaseStore
+
+const historyTabs = computed(() => [
+  { key: 'history', label: `${t('查询历史 (')}${historyTotal.value})` },
+  { key: 'snippets', label: `${t('SQL 片段 (')}${querySnippets.value.length})` }
+])
 
 const filteredHistory = computed(() => {
   const keyword = historyDialog.value.keyword.trim().toLowerCase()

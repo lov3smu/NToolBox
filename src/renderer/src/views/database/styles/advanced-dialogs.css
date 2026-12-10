@@ -34,16 +34,6 @@
     color: var(--text-secondary);
   }
 
-  .btn.danger {
-    color: var(--danger-bg);
-  }
-
-  .btn.danger:hover:not(:disabled) {
-    color: var(--text-inverse);
-    background: var(--danger-bg);
-    border-color: var(--danger-bg);
-  }
-
   .toolbar-icon-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;

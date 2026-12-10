@@ -45,12 +45,6 @@
         @keydown="onChatSidebarKeydown"
       />
       <main class="chat-main">
-        <div v-if="showKeyWarning" class="api-key-banner">
-          <span>{{
-            t('{provider} 尚未配置 API Key，AI 助手暂不可用', { provider: currentProvider?.name || t('当前服务商') })
-          }}</span>
-          <AppButton size="sm" @click="openSettings('api')">{{ t('去设置') }}</AppButton>
-        </div>
         <div class="chat-header">
           <button
             v-if="chatSidebarCollapsed"
@@ -150,8 +144,6 @@
             @edit="startEditMessage"
             @send="openMessageSendMenu"
             @rollback="requestRollback"
-            @update-task="updateAgentTask"
-            @select-session="selectSession"
             @continue="handleContinue"
             @retry="handleRetryRun"
             @retry-step="handleRetryStep"
@@ -203,6 +195,8 @@
           @open-trace="openRunTrace"
           @retry="handleRetryRun"
           @rollback="requestRollback"
+          @update-task="updateAgentTask"
+          @select-session="selectSession"
         />
         <RunTracePanel
           v-if="chatTab === 'traces'"
@@ -358,10 +352,22 @@
                       <AppIcon name="chevron-down" :size="11" class="chevron" :class="{ open: modelMenuOpen }" />
                     </button>
                   </template>
-                  <span v-else class="model-chip disabled" :title="t('请先在设置 > 模型中配置 API Key 与模型')">
+                  <button
+                    v-else
+                    type="button"
+                    class="model-chip disabled is-warning"
+                    :title="
+                      showKeyWarning
+                        ? t('{provider} 尚未配置 API Key，AI 助手暂不可用', {
+                            provider: currentProvider?.name || t('当前服务商')
+                          })
+                        : t('请先在设置 > 模型中配置 API Key 与模型')
+                    "
+                    @click="openSettings('api')"
+                  >
                     <AppIcon name="maximize" size="14" />
-                    {{ t('未配置模型') }}
-                  </span>
+                    {{ showKeyWarning ? t('未配置 API Key') : t('未配置模型') }}
+                  </button>
                   <div v-if="modelMenuOpen" v-clamp-viewport class="model-menu menu-pop" role="menu" @click.stop>
                     <div class="model-menu-list">
                       <button
@@ -633,11 +639,7 @@
         <div class="context-head">
           <div class="context-head-title">
             <span class="context-head-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M4 5h16M4 12h10M4 19h7" />
-                <circle cx="18" cy="12" r="2" />
-                <circle cx="15" cy="19" r="2" />
-              </svg>
+              <AppIcon name="list-tree" />
             </span>
             <span>{{ t('上下文') }}</span>
           </div>

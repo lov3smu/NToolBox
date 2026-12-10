@@ -20,33 +20,20 @@
             {{ explainDialog.result.error }}
           </div>
           <template v-else>
-            <div class="dialog-tabs explain-tabs">
-              <div v-if="planTree" :class="['dialog-tab', { active: viewMode === 'tree' }]" @click="viewMode = 'tree'">
-                {{ t('可视化') }}
-              </div>
-              <div
-                v-if="explainRows.length"
-                :class="['dialog-tab', { active: viewMode === 'table' }]"
-                @click="viewMode = 'table'"
-              >
-                {{ t('表格') }}
-              </div>
-              <div
-                v-if="assertions"
-                :class="['dialog-tab', { active: viewMode === 'advice' }]"
-                @click="viewMode = 'advice'"
-              >
-                {{ t('建议') }}
-                <span v-if="advice.items.length" class="explain-advice-badge">{{ advice.items.length }}</span>
-              </div>
-              <div
-                v-if="explainDialog.result.json"
-                :class="['dialog-tab', { active: viewMode === 'json' }]"
-                @click="viewMode = 'json'"
-              >
-                JSON
-              </div>
-            </div>
+            <TabBar
+              v-model="viewMode"
+              class="dialog-tabs explain-tabs"
+              size="lg"
+              :tabs="explainTabs"
+              :aria-label="t('执行计划视图')"
+            >
+              <template #tab="{ tab }">
+                {{ tab.label }}
+                <span v-if="tab.key === 'advice' && advice.items.length" class="explain-advice-badge">
+                  {{ advice.items.length }}
+                </span>
+              </template>
+            </TabBar>
             <div v-if="viewMode === 'tree'" class="explain-tree">
               <ExplainPlanNode v-if="planTree" :node="planTree" />
               <div v-else class="explain-empty">{{ t('当前引擎不支持可视化执行计划') }}</div>
@@ -132,7 +119,7 @@ import { buildExplainAdvice } from '@shared/explainAdvice'
 import { INLINE_AI_MAX_CHARS } from '@shared/inlineAi'
 import { computed, inject, ref, watch } from 'vue'
 
-import { AppIcon, AppButton, InlineAiDialog } from '@/components'
+import { AppIcon, AppButton, InlineAiDialog, TabBar } from '@/components'
 import ExplainPlanNode from './ExplainPlanNode.vue'
 const databaseStore: any = inject('database')
 const { closeExplainDialog, copySql, explainDialog } = databaseStore
@@ -160,6 +147,15 @@ const explainFields = computed(() => {
 
 const viewMode = ref('tree')
 const aiVisible = ref(false)
+
+const explainTabs = computed(() => {
+  const tabs = []
+  if (planTree.value) tabs.push({ key: 'tree', label: t('可视化') })
+  if (explainRows.value.length) tabs.push({ key: 'table', label: t('表格') })
+  if (assertions.value) tabs.push({ key: 'advice', label: t('建议') })
+  if (explainDialog.value.result?.json) tabs.push({ key: 'json', label: 'JSON' })
+  return tabs
+})
 
 const aiText = computed(() => {
   const result = explainDialog.value.result

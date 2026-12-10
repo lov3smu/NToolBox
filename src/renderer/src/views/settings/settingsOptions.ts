@@ -155,28 +155,28 @@ export const themeStyleOptions = [
     get label() {
       return t('森林')
     },
-    swatch: { accent: '#2f7d5c', surface: '#fbfdfb', app: '#ebf2ed', sidebar: '#1b2b22' }
+    swatch: { accent: '#2f7d5c', surface: '#fbfdfb', app: '#ebf2ed', sidebar: '#23493a' }
   },
   {
     value: 'mint',
     get label() {
       return t('薄荷')
     },
-    swatch: { accent: '#0e9c88', surface: '#fbfefd', app: '#e9f4f1', sidebar: '#15302b' }
+    swatch: { accent: '#0e9c88', surface: '#fbfefd', app: '#e9f4f1', sidebar: '#16443d' }
   },
   {
     value: 'bee',
     get label() {
       return t('蜜蜂')
     },
-    swatch: { accent: '#b77900', surface: '#fffdf7', app: '#f7f0dc', sidebar: '#2f2716' }
+    swatch: { accent: '#b77900', surface: '#fffdf7', app: '#f7f0dc', sidebar: '#4a3a14' }
   },
   {
     value: 'parchment',
     get label() {
       return t('羊皮纸')
     },
-    swatch: { accent: '#9c6a3c', surface: '#fbf7ee', app: '#f0e8d6', sidebar: '#352a1d' }
+    swatch: { accent: '#9c6a3c', surface: '#fbf7ee', app: '#f0e8d6', sidebar: '#4a3726' }
   }
 ]
 

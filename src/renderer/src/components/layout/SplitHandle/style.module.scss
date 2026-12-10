@@ -26,8 +26,8 @@
   border-radius: var(--radius-xs);
   background: var(--border-color);
   transition:
-    background 0.15s ease,
-    box-shadow 0.15s ease;
+    background var(--motion-base) ease,
+    box-shadow var(--motion-base) ease;
 }
 
 .splitHandle.isVertical::before {

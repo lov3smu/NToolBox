@@ -70,13 +70,21 @@ function classTokens(text) {
   return tokens
 }
 
+// 品牌/可视化资源允许内联 SVG（引擎 logo、ER 图、趋势图、图表）
+const SVG_VISUALIZATIONS = new Set([
+  'views/database/components/EngineLogo.vue',
+  'views/database/components/ErDialog.vue',
+  'views/database/components/QueryChart/QueryChart.vue',
+  'views/database/components/ServerStatusDialog.vue'
+])
+
 describe('native controls are wrapped by shared components', () => {
-  it('only shared control components render native input/select/textarea', () => {
+  it('only shared control components render native input/select/textarea/datalist', () => {
     const offenders = []
     for (const rel of vueFiles) {
       if (CONTROL_COMPONENTS.has(rel)) continue
       const { templateChunk } = classify(rel)
-      if (/<(input|select|textarea)\b/.test(templateChunk)) offenders.push(rel)
+      if (/<(input|select|textarea|datalist)\b/.test(templateChunk)) offenders.push(rel)
     }
     expect(offenders).toEqual([])
   })
@@ -88,6 +96,16 @@ describe('native controls are wrapped by shared components', () => {
       const tokens = classTokens(classify(rel).templateChunk)
       const hits = tokens.filter((token) => BUTTON_TOKENS.has(token))
       if (hits.length) offenders.push(`${rel}: ${[...new Set(hits)].join(', ')}`)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('database page uses AppIcon instead of inline svg outside brand/visualization files', () => {
+    const offenders = []
+    for (const rel of vueFiles) {
+      if (!rel.startsWith('views/database/')) continue
+      if (SVG_VISUALIZATIONS.has(rel)) continue
+      if (/<svg\b/.test(classify(rel).templateChunk)) offenders.push(rel)
     }
     expect(offenders).toEqual([])
   })

@@ -3,45 +3,7 @@
     <div v-if="selectedObject" class="object-content">
       <div class="object-header">
         <div class="object-title">
-          <svg
-            class="object-type-icon"
-            :class="selectedObject.type"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <template v-if="selectedObject.type === 'database'">
-              <ellipse cx="12" cy="5" rx="9" ry="3" />
-              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-            </template>
-            <template v-else-if="selectedObject.type === 'table'">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="3" y1="9" x2="21" y2="9" />
-              <line x1="9" y1="21" x2="9" y2="9" />
-            </template>
-            <template v-else-if="selectedObject.type === 'view'">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-              <circle cx="12" cy="12" r="3" />
-            </template>
-            <template v-else-if="selectedObject.type === 'function'">
-              <path
-                d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"
-              />
-            </template>
-            <template v-else-if="selectedObject.type === 'procedure'">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <polygon points="10 9 15 12 10 15" />
-            </template>
-            <template v-else-if="selectedObject.type === 'trigger'">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-            </template>
-            <template v-else-if="selectedObject.type === 'event'">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </template>
-          </svg>
+          <AppIcon :name="objectIconName" class="object-type-icon" :class="selectedObject.type" />
           <span>{{ selectedObject.name }}</span>
           <span class="object-type-label">{{ objectTypeLabel }}</span>
         </div>
@@ -159,7 +121,7 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
 import { AppIcon, AppButton, AppInput, EmptyState } from '@/components'
@@ -181,4 +143,15 @@ const {
   tableStructure,
   viewDefinition
 } = databaseStore
+
+const OBJECT_ICONS: Record<string, string> = {
+  database: 'database',
+  table: 'table',
+  view: 'eye',
+  function: 'function',
+  procedure: 'procedure',
+  trigger: 'zap',
+  event: 'history'
+}
+const objectIconName = computed(() => OBJECT_ICONS[selectedObject.value?.type] || 'database')
 </script>

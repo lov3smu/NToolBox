@@ -62,7 +62,7 @@
 }
 
 .titlebarCollapseIcon {
-  transition: transform 0.22s;
+  transition: transform var(--motion-slow);
 }
 
 .titlebarCollapseIcon.collapsed {
@@ -98,8 +98,8 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--motion-base),
+    color var(--motion-base);
 }
 
 .menuTrigger:hover,
@@ -170,8 +170,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.12s,
-    color 0.12s;
+    background var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .menuOption:hover,

@@ -11,14 +11,13 @@
           <AppIcon name="close" />
         </AppButton>
       </div>
-      <div class="dialog-tabs">
-        <div :class="['dialog-tab', { active: importDialog.format === 'csv' }]" @click="importDialog.format = 'csv'">
-          CSV
-        </div>
-        <div :class="['dialog-tab', { active: importDialog.format === 'json' }]" @click="importDialog.format = 'json'">
-          JSON
-        </div>
-      </div>
+      <TabBar
+        v-model="importDialog.format"
+        class="dialog-tabs"
+        size="lg"
+        :tabs="importTabs"
+        :aria-label="t('导入格式')"
+      />
       <div class="dialog-content import-dialog-content">
         <div class="import-options-row">
           <label class="import-option-field">
@@ -111,8 +110,13 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { DATABASE_IMPORT_ENCODING_OPTIONS } from '@shared/databaseClient'
 
-import { AppIcon, AppButton, AppSelect, AppCheckbox } from '@/components'
+import { AppIcon, AppButton, AppSelect, AppCheckbox, TabBar } from '@/components'
 const databaseStore: any = inject('database')
+
+const importTabs = [
+  { key: 'csv', label: 'CSV' },
+  { key: 'json', label: 'JSON' }
+]
 const {
   closeImportDialog,
   executeImport,

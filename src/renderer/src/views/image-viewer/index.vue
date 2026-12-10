@@ -832,7 +832,7 @@ onBeforeUnmount(() => {
 
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .fade-enter-from,

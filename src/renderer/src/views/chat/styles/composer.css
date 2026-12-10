@@ -636,6 +636,18 @@
   cursor: not-allowed;
 }
 
+/* 未配置 API Key 的警示胶囊：保持可点击以跳转设置 */
+.model-chip.is-warning {
+  opacity: 1;
+  cursor: pointer;
+  color: var(--warning-darker);
+  background: rgba(var(--warning-rgb), 0.12);
+}
+
+.model-chip.is-warning:hover {
+  background: rgba(var(--warning-rgb), 0.2);
+}
+
 .model-menu {
   position: absolute;
   right: 0;

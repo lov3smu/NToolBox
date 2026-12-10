@@ -63,4 +63,56 @@ describe('buildWhereClause', () => {
       '无效的筛选字段'
     )
   })
+
+  it('builds nested filter groups with parentheses', () => {
+    const result = buildWhereClause(columns, {
+      filters: [
+        { field: 'status', operator: '=', value: 1 },
+        {
+          connector: 'OR',
+          children: [
+            { field: 'name', operator: 'LIKE', value: '%a%' },
+            { field: 'amount', operator: '>', value: 10, connector: 'AND' }
+          ]
+        }
+      ]
+    })
+
+    expect(expectWhere(result)).toBe('(`status` = ? OR (CAST(`name` AS CHAR) LIKE ? AND `amount` > ?))')
+    expect(result.params).toEqual([1, '%a%', 10])
+  })
+
+  it('ignores empty groups and validates fields inside groups', () => {
+    const emptyGroup = buildWhereClause(columns, {
+      filters: [
+        { field: 'status', operator: '=', value: 1 },
+        { connector: 'OR', children: [] }
+      ]
+    })
+    expect(expectWhere(emptyGroup)).toBe('`status` = ?')
+
+    expect(() =>
+      buildWhereClause(columns, {
+        filters: [{ children: [{ field: 'missing', operator: '=', value: 1 }] }]
+      })
+    ).toThrow('无效的筛选字段')
+  })
+
+  it('rejects excessively nested filter groups', () => {
+    let node: any = { field: 'status', operator: '=', value: 1 }
+    for (let index = 0; index < 7; index += 1) node = { children: [node] }
+
+    expect(() => buildWhereClause(columns, { filters: [node] })).toThrow('筛选分组嵌套层级过深')
+  })
+
+  it('combines search with nested groups using AND', () => {
+    const result = buildWhereClause(columns, {
+      filters: [{ children: [{ field: 'status', operator: '=', value: 1 }] }],
+      search: 'foo'
+    })
+
+    expect(result.params).toEqual([1, '%foo%', '%foo%', '%foo%'])
+    expect(expectWhere(result)).toContain('`status` = ?')
+    expect(expectWhere(result)).toContain('AND (')
+  })
 })

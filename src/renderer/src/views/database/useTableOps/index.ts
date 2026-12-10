@@ -99,6 +99,7 @@ export function createTableOps(state, api, options: any = {}) {
     isComparisonColumn,
     defaultFilterOperator,
     addTableFilter,
+    addTableFilterGroup,
     removeTableFilter,
     prepareTableFilter,
     clearTableFieldFilters,
@@ -117,6 +118,7 @@ export function createTableOps(state, api, options: any = {}) {
     clearTableSort,
     changeTableSortOrder,
     changeTableSortField,
+    moveTableSort,
     removeTableSort
   } = sorting
   const {
@@ -166,6 +168,7 @@ export function createTableOps(state, api, options: any = {}) {
     previewChanges,
     saveTableChanges,
     addTableFilter,
+    addTableFilterGroup,
     removeTableFilter,
     prepareTableFilter,
     clearTableFieldFilters,
@@ -181,6 +184,7 @@ export function createTableOps(state, api, options: any = {}) {
     clearTableSort,
     changeTableSortOrder,
     changeTableSortField,
+    moveTableSort,
     removeTableSort,
     toggleColumnVisibility,
     setColumnWidth,

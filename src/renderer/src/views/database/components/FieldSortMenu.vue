@@ -53,6 +53,7 @@
 import { t } from '@/i18n'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
+import { fieldFilterCount as countFieldConditions } from '../filterTree'
 
 import { AppIcon } from '@/components'
 const databaseStore: any = inject('database')
@@ -84,7 +85,7 @@ const sortOrder = computed(() => {
 const fieldFilterCount = computed(() => {
   const { tab, fieldName } = fieldSortMenu.value
   if (!tab || !fieldName) return 0
-  return (tab.filters || []).filter((filter) => filter.field === fieldName).length
+  return countFieldConditions(tab.filters, fieldName)
 })
 
 watch(

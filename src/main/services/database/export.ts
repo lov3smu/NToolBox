@@ -122,22 +122,28 @@ async function loadBaseTables(session, entry, database) {
   return rows.map((row) => row.name)
 }
 
-function normalizeExportFilters(filters) {
+function normalizeExportFilterNodes(filters) {
   return (Array.isArray(filters) ? filters : [])
-    .filter((filter) => filter?.field && filter?.operator)
     .map((filter) => {
+      if (!filter || typeof filter !== 'object') return null
+      if (Array.isArray(filter.children)) {
+        const children = normalizeExportFilterNodes(filter.children)
+        return children.length ? { ...filter, children } : null
+      }
+      if (!filter.field || !filter.operator) return null
       if (filter.operator === 'BETWEEN' && typeof filter.value === 'string') {
         const [start, end] = filter.value.split(/[,~]/).map((value) => value.trim())
         return { ...filter, value: [start ?? null, end ?? null] }
       }
       return { ...filter }
     })
+    .filter(Boolean)
 }
 
 function buildExportSqlParts(columns, options, dialect) {
   const { whereSql, params } = buildWhereClause(
     columns,
-    { filters: normalizeExportFilters(options.filters), search: options.search },
+    { filters: normalizeExportFilterNodes(options.filters), search: options.search },
     dialect
   )
   return { whereSql, params, sortSql: buildOrderBy(columns, options.sort, dialect) }

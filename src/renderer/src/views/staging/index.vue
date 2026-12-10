@@ -464,8 +464,8 @@ onMounted(async () => {
   background: var(--surface);
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color var(--motion-base) ease,
+    background var(--motion-base) ease;
 }
 
 .staging-item:hover,
@@ -543,7 +543,7 @@ onMounted(async () => {
   gap: 2px;
   flex-shrink: 0;
   opacity: 0.35;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .staging-item:hover .staging-actions,

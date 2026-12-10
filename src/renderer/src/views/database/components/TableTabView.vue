@@ -140,55 +140,19 @@
         <span v-if="!tab.filters.length" class="filter-section-hint">{{
           t('暂无筛选条件，可按字段过滤当前表数据')
         }}</span>
-        <span v-else-if="tab.filters.length > 1" class="filter-section-hint">
-          {{ t('每行可选 且 / 或，条件按从上到下顺序组合') }}
-        </span>
-        <AppButton class="filter-add-btn" size="sm" :disabled="!tab.columns.length" @click="addTableFilter(tab)">
-          {{ t('添加条件') }}
-        </AppButton>
+        <span v-else class="filter-section-hint">{{ t('条件按顺序组合，可添加分组实现嵌套') }}</span>
+        <span v-if="activeFilterCount" class="filter-section-badge">{{ activeFilterCount }}</span>
       </div>
-      <div v-for="(filter, index) in tab.filters" :key="index" class="table-filter-row">
-        <span v-if="index === 0" class="filter-prefix">{{ t('当') }}</span>
-        <AppSelect
-          v-else
-          v-model="filter.connector"
-          class="filter-select filter-connector"
-          size="xs"
-          :options="connectorOptions"
-          :title="t('与上一条件的组合方式')"
-        />
-        <AppSelect
-          v-model="filter.field"
-          class="filter-select filter-field"
-          size="sm"
-          :options="fieldOptions"
-          @change="onFilterFieldChange(tab, filter)"
-        />
-        <AppSelect
-          v-model="filter.operator"
-          class="filter-select filter-operator"
-          size="sm"
-          :options="operatorOptionsFor(filter.field)"
-        />
-        <AppInput
-          v-if="!['IS NULL', 'IS NOT NULL'].includes(filter.operator)"
-          :ref="(el) => setFilterInputRef(filter, el)"
-          v-model="filter.value"
-          type="text"
-          class="filter-value"
-          size="sm"
-          plain
-          :placeholder="filterPlaceholder(filter.operator)"
-          @keyup.enter="applyTableFilters(tab)"
-        />
-        <button
-          class="toolbar-icon-btn filter-remove-btn"
-          :title="t('移除条件')"
-          @click="removeTableFilter(tab, index)"
-        >
-          <AppIcon name="close" />
-        </button>
-      </div>
+      <FilterGroupEditor
+        :tab="tab"
+        :nodes="tab.filters"
+        :field-options="fieldOptions"
+        :connector-options="connectorOptions"
+        :operator-options-for="operatorOptionsFor"
+        :placeholder-for="filterPlaceholder"
+        :register-input="setFilterInputRef"
+        :on-field-change="onFilterFieldChange"
+      />
       <div class="table-filter-actions">
         <AppButton variant="primary" size="sm" :disabled="tab.executing" @click="applyTableFilters(tab)">
           {{ t('应用筛选') }}
@@ -197,6 +161,9 @@
           {{ t('重置全部') }}
         </AppButton>
         <span class="filter-action-hint">{{ t('输入后按回车可直接应用') }}</span>
+        <span v-if="filterExpressionText" class="filter-expression-preview" :title="filterExpressionText">
+          {{ filterExpressionText }}
+        </span>
       </div>
     </div>
 
@@ -239,6 +206,24 @@
             @click="changeTableSortOrder(tab, sortItem.field, 'DESC')"
           >
             {{ t('降序') }}
+          </button>
+        </div>
+        <div class="sort-move-group">
+          <button
+            class="toolbar-icon-btn"
+            :disabled="index === 0"
+            :title="t('提高排序优先级')"
+            @click="moveTableSort(tab, index, -1)"
+          >
+            <AppIcon name="chevron-up" />
+          </button>
+          <button
+            class="toolbar-icon-btn"
+            :disabled="index === (tab.sorts || []).length - 1"
+            :title="t('降低排序优先级')"
+            @click="moveTableSort(tab, index, 1)"
+          >
+            <AppIcon name="chevron-down" />
           </button>
         </div>
         <button class="toolbar-icon-btn" :title="t('移除该排序')" @click="removeTableSort(tab, sortItem.field)">
@@ -563,55 +548,17 @@
           >
             {{ t('只读') }}
           </span>
-          <div
+          <ResultPagination
             v-if="tab.queryResult && tab.queryResult.success && tab.queryResult.totalPages && rows.length > 0"
-            class="footer-pagination"
-          >
-            <button
-              class="pagination-btn"
-              :disabled="tab.queryResult.currentPage <= 1"
-              :title="t('首页')"
-              @click="firstPage(tab)"
-            >
-              <AppIcon name="chevrons-left" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="tab.queryResult.currentPage <= 1"
-              :title="t('上一页')"
-              @click="prevPage(tab)"
-            >
-              <AppIcon name="chevron-left" />
-            </button>
-            <AppInput
-              v-model.number="tab.queryResult.jumpPage"
-              type="number"
-              class="pagination-input"
-              plain
-              min="1"
-              :max="tab.queryResult.totalPages || 1"
-              :title="t('输入页码回车跳转')"
-              @keyup.enter="jumpToPage(tab)"
-            />
-            <span class="pagination-separator">/</span>
-            <span class="pagination-total">{{ tab.queryResult.totalPages || 1 }}</span>
-            <button
-              class="pagination-btn"
-              :disabled="tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)"
-              :title="t('下一页')"
-              @click="nextPage(tab)"
-            >
-              <AppIcon name="chevron-right" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)"
-              :title="t('末页')"
-              @click="lastPage(tab)"
-            >
-              <AppIcon name="chevrons-right" />
-            </button>
-          </div>
+            v-model:jump-page="tab.queryResult.jumpPage"
+            :page="tab.queryResult.currentPage"
+            :total-pages="tab.queryResult.totalPages"
+            @first="firstPage(tab)"
+            @prev="prevPage(tab)"
+            @next="nextPage(tab)"
+            @last="lastPage(tab)"
+            @jump="jumpToPage(tab)"
+          />
         </div>
         <div class="footer-right">
           <label class="page-size-group">
@@ -634,6 +581,8 @@
 import { t } from '@/i18n'
 import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, OverflowMenu } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
+import FilterGroupEditor from './FilterGroupEditor.vue'
+import ResultPagination from './ResultPagination.vue'
 import { formatCellInput } from '../cellFormat'
 import { cellEditorKind } from '../cellEditing'
 import { useTableTab } from '../table/useTableTab'
@@ -702,7 +651,6 @@ const {
   cellInputValue,
   notifyInvalidCell,
   showCellViewer,
-  addTableFilter,
   addTableSort,
   applyTableFilters,
   changeTableSortField,
@@ -711,6 +659,7 @@ const {
   connectorOptions,
   fieldOptions,
   activeFilterCount,
+  filterExpressionText,
   fieldFilterCount,
   setFilterInputRef,
   sortIndex,
@@ -724,11 +673,11 @@ const {
   onFieldDrop,
   openCellFilterMenu,
   prepareTableFilter,
-  removeTableFilter,
   removeTableSort,
   resetTableFilters,
   showFieldSortMenu,
   toggleFieldSort,
+  moveTableSort,
   pageSizeOptions,
   rows,
   colSpan,

@@ -1,5 +1,6 @@
 import { dbGetTableData } from '@/ipc'
 import { logError } from '@/utils/log'
+import { serializeFilterTree } from '../filterTree'
 
 export function createTableData({
   api,
@@ -35,15 +36,7 @@ export function createTableData({
     const startedAt = Date.now()
 
     try {
-      const filters = tab.filters
-        .filter((filter) => filter.field && filter.operator)
-        .map((filter) => {
-          if (filter.operator === 'BETWEEN' && typeof filter.value === 'string') {
-            const [start, end] = filter.value.split(/[,~]/).map((value) => value.trim())
-            return { ...filter, value: [start ?? null, end ?? null] }
-          }
-          return { ...filter }
-        })
+      const filters = serializeFilterTree(tab.filters)
       const countSignature = JSON.stringify({ filters, search: tab.searchKeyword })
       const previousResult = tab.queryResult?.success ? tab.queryResult : null
       const reuseTotal =
