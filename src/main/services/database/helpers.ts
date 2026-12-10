@@ -89,10 +89,26 @@ export function readOnlyBlock(entry, sql) {
   return isWriteSqlStatement(sql) ? READONLY_BLOCK_MESSAGE : null
 }
 
-function toQueryTimeout(seconds) {
+function toQueryTimeoutSeconds(seconds) {
   const value = Number(seconds)
   if (!Number.isFinite(value) || value <= 0) return 0
-  return Math.min(3600, Math.floor(value)) * 1000
+  return Math.min(3600, Math.floor(value))
+}
+
+function toQueryTimeout(seconds) {
+  return toQueryTimeoutSeconds(seconds) * 1000
+}
+
+// 连接设置中的读取/写入超时作为语句级上限；与调用方/全局超时取较小值
+export function resolveConnectionTimeout(config, kind, timeoutSeconds) {
+  const base = toQueryTimeoutSeconds(timeoutSeconds)
+  const connectionTimeout = toQueryTimeoutSeconds(kind === 'write' ? config?.writeTimeout : config?.readTimeout)
+  if (!connectionTimeout) return base
+  return base > 0 ? Math.min(base, connectionTimeout) : connectionTimeout
+}
+
+export function resolveSqlTimeout(config, sql, timeoutSeconds) {
+  return resolveConnectionTimeout(config, isWriteSqlStatement(sql) ? 'write' : 'read', timeoutSeconds)
 }
 
 export function runQuery(conn, sql, params: any[] = [], timeoutSeconds) {

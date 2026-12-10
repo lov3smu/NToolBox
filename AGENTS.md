@@ -56,7 +56,7 @@ npm run build:jdbc   # Rebuild resources/jdbc/NtbJdbcBridge.class (Java 8 target
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (247 files, 1734 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout (see [.agents/rules/structure.md](.agents/rules/structure.md)). SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` and take table columns/relations from `tableCatalog.ts` — do not reintroduce per-repository copies (see [.agents/rules/config-storage.md](.agents/rules/config-storage.md)).
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (251 files, 1762 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout (see [.agents/rules/structure.md](.agents/rules/structure.md)). SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` and take table columns/relations from `tableCatalog.ts` — do not reintroduce per-repository copies (see [.agents/rules/config-storage.md](.agents/rules/config-storage.md)).
 
 ## Architecture
 
@@ -170,6 +170,6 @@ src/
 
 ## 文档维护
 
-- 测试计数标记（`(247 files, 1734 cases)` 等）由 `npm run check:docs` 校验，测试数变化后运行 `npm run check:docs -- --update` 自动同步全部位置
+- 测试计数标记（`(251 files, 1762 cases)` 等）由 `npm run check:docs` 校验，测试数变化后运行 `npm run check:docs -- --update` 自动同步全部位置
 - `README.md` / `README.en.md` 为手工维护文档，不要对其运行 Prettier 格式化
 - 新增/移动规范文件时同步更新本文件的索引表与相关相对链接

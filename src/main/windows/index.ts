@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, app, nativeTheme, shell } from 'electron'
+import { BrowserWindow, dialog, app, nativeTheme, screen, shell } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'node:url'
@@ -212,12 +212,25 @@ function createMainWindow() {
     const delay = Math.max(0, minSplashTime - elapsed)
 
     setTimeout(async () => {
-      closeSplashWindow()
+      if (!mainWindow || mainWindow.isDestroyed()) return
+
       const startupElapsed = Date.now() - startupStartedAt
       if (startHidden) {
+        closeSplashWindow()
         log.info(`主窗口已在后台就绪（${reason}，启动 ${startupElapsed} ms）`)
         return
       }
+
+      if (process.platform === 'linux') {
+        // 先按目标显示器工作区撑满窗口再显示，避免 reveal 后尺寸跳变产生闪烁
+        try {
+          mainWindow.setBounds(screen.getDisplayMatching(mainWindow.getBounds()).workArea)
+        } catch {
+          // 取不到显示器信息时退回常规 show + maximize
+        }
+      }
+
+      // 先显示主窗口（splash 此时被盖住），完成首帧与最大化后再关闭 splash，避免关闭瞬间的空白/黑块闪烁
       mainWindow.show()
 
       if (process.platform === 'linux') {
@@ -237,6 +250,7 @@ function createMainWindow() {
 
       if (!mainWindow || mainWindow.isDestroyed()) return
       mainWindow.maximize()
+      closeSplashWindow()
       log.info(`主窗口已显示（${reason}，启动 ${startupElapsed} ms）`)
       if (startupElapsed > STARTUP_BUDGET_MS) {
         log.warn(`启动耗时 ${startupElapsed} ms 超出预算 ${STARTUP_BUDGET_MS} ms（${reason}）`)

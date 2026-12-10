@@ -1,75 +1,65 @@
 <template>
-  <div
-    v-if="resultCompareDialog.show"
-    v-modal-shell="closeResultCompare"
-    class="dialog-overlay"
-    @click.self="closeResultCompare"
-  >
-    <div class="dialog dialog-wide">
-      <div class="dialog-header">
-        <h3>{{ t('结果对比') }}</h3>
-        <AppButton icon size="sm" :title="t('关闭')" @click="closeResultCompare">
-          <AppIcon name="close" />
-        </AppButton>
+  <DialogShell :show="resultCompareDialog.show" :close-on-outside="true" size="wide" @close="closeResultCompare">
+    <template #header>
+      <h3>{{ t('结果对比') }}</h3>
+    </template>
+
+    <div class="dialog-content result-compare-content">
+      <div class="result-compare-summary">
+        <span class="compare-chip">{{ t('本次') }} {{ currentRows.length }} {{ t('行') }}</span>
+        <span class="compare-chip">{{ t('上次') }} {{ previousRows.length }} {{ t('行') }}</span>
+        <span class="compare-chip added">{{ t('新增') }} {{ summary.added }}</span>
+        <span class="compare-chip removed">{{ t('删除') }} {{ summary.removed }}</span>
+        <span class="compare-chip modified">{{ t('修改') }} {{ summary.modified }}</span>
+        <span class="compare-chip">{{ t('未变') }} {{ summary.unchanged }}</span>
       </div>
-      <div class="dialog-content result-compare-content">
-        <div class="result-compare-summary">
-          <span class="compare-chip">{{ t('本次') }} {{ currentRows.length }} {{ t('行') }}</span>
-          <span class="compare-chip">{{ t('上次') }} {{ previousRows.length }} {{ t('行') }}</span>
-          <span class="compare-chip added">{{ t('新增') }} {{ summary.added }}</span>
-          <span class="compare-chip removed">{{ t('删除') }} {{ summary.removed }}</span>
-          <span class="compare-chip modified">{{ t('修改') }} {{ summary.modified }}</span>
-          <span class="compare-chip">{{ t('未变') }} {{ summary.unchanged }}</span>
-        </div>
-        <div class="result-compare-meta">
-          <span v-if="matchMode === 'key'" class="compare-mode"
-            >{{ t('按首列「') }}{{ keyField }}{{ t('」匹配') }}</span
-          >
-          <span v-else class="compare-mode">{{ t('按行号匹配（首列不唯一）') }}</span>
-          <span v-if="previous?.capturedAt" class="compare-time">
-            {{ t('上次执行：') }}{{ formatTime(previous.capturedAt) }}
-          </span>
-        </div>
-        <div class="result-compare-scroll">
-          <table class="result-table compare-table">
-            <thead>
-              <tr>
-                <th class="compare-status-col">{{ t('状态') }}</th>
-                <th v-for="field in fields" :key="field">{{ field }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(entry, index) in entries" :key="index" :class="`compare-row-${entry.status}`">
-                <td class="compare-status-col">
-                  <span :class="['compare-status', entry.status]">{{ statusLabel(entry.status) }}</span>
-                </td>
-                <td
-                  v-for="field in fields"
-                  :key="field"
-                  :class="{ 'compare-cell-changed': entry.changedFields.includes(field) }"
-                >
-                  {{ displayCell(entry.row, field) }}
-                </td>
-              </tr>
-              <tr v-if="entries.length === 0" class="compare-empty-row">
-                <td :colspan="fields.length + 1">{{ t('两次结果完全一致') }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="result-compare-meta">
+        <span v-if="matchMode === 'key'" class="compare-mode">{{ t('按首列「') }}{{ keyField }}{{ t('」匹配') }}</span>
+        <span v-else class="compare-mode">{{ t('按行号匹配（首列不唯一）') }}</span>
+        <span v-if="previous?.capturedAt" class="compare-time">
+          {{ t('上次执行：') }}{{ formatTime(previous.capturedAt) }}
+        </span>
       </div>
-      <div class="dialog-footer">
-        <AppButton variant="primary" @click="closeResultCompare">{{ t('关闭') }}</AppButton>
+      <div class="result-compare-scroll">
+        <table class="result-table compare-table">
+          <thead>
+            <tr>
+              <th class="compare-status-col">{{ t('状态') }}</th>
+              <th v-for="field in fields" :key="field">{{ field }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(entry, index) in entries" :key="index" :class="`compare-row-${entry.status}`">
+              <td class="compare-status-col">
+                <span :class="['compare-status', entry.status]">{{ statusLabel(entry.status) }}</span>
+              </td>
+              <td
+                v-for="field in fields"
+                :key="field"
+                :class="{ 'compare-cell-changed': entry.changedFields.includes(field) }"
+              >
+                {{ displayCell(entry.row, field) }}
+              </td>
+            </tr>
+            <tr v-if="entries.length === 0" class="compare-empty-row">
+              <td :colspan="fields.length + 1">{{ t('两次结果完全一致') }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
-  </div>
+    <div class="dialog-footer">
+      <AppButton variant="primary" @click="closeResultCompare">{{ t('关闭') }}</AppButton>
+    </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 
-import { AppIcon, AppButton } from '@/components'
+import { AppButton } from '@/components'
 const databaseStore: any = inject('database')
 const { closeResultCompare, formatCellValue, resultCompareDialog } = databaseStore
 

@@ -10,9 +10,11 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
   const {
     canEditResult,
     clearResultCellEdit,
+    deleteResultRow,
     getResultCellValue,
     isResultCellEdited,
     isResultRowDeleted,
+    openExportDialog,
     setResultCellNull,
     setResultNewRowNull
   } = databaseStore
@@ -49,6 +51,29 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
 
   function onResultMenuKeydown(event) {
     handleMenuKeydown(event, resultCellMenuRef.value, closeResultCellMenu)
+  }
+
+  // 行号右键：未处于选区时先整行选中，菜单针对选区行操作
+  function openResultRowMenu(event, rowIndex) {
+    const result = props.tab.queryResult
+    if (!result || !displayRows.value[rowIndex]) return
+    const bounds = selectionBounds.value
+    const inside = bounds && rowIndex >= bounds.minRow && rowIndex <= bounds.maxRow
+    if (!inside) {
+      const columnCount = visibleFields.value.length
+      if (!columnCount) return
+      selection.value = { anchorRow: rowIndex, anchorColumn: 0, focusRow: rowIndex, focusColumn: columnCount - 1 }
+    }
+    resultCellMenu.value = {
+      show: true,
+      x: event.clientX,
+      y: event.clientY,
+      kind: 'rows',
+      row: displayRows.value[rowIndex],
+      rowIndex,
+      field: ''
+    }
+    nextTick(() => focusFirstMenuItem(resultCellMenuRef.value))
   }
 
   async function copyMenuCell() {
@@ -124,6 +149,61 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     await copyWithToast(`INSERT INTO ${tableRef} (${columns}) VALUES (${values});`, t('已复制 INSERT 语句'))
   }
 
+  const menuRowsInsertVisible = computed(
+    () => resultCellMenu.value.kind === 'rows' && Boolean(props.tab.queryResult?.editSource?.tableName)
+  )
+
+  // 选区多行 → 多条 INSERT 语句
+  async function copyMenuRowsInsert() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    const source = result?.editSource
+    closeResultCellMenu()
+    if (!bounds || !source?.tableName || !result) return
+    const engine = source.engine || 'mysql'
+    const table = quoteIdentifier(source.tableName, engine)
+    const tableRef =
+      engine === 'mysql' && source.database ? `${quoteIdentifier(source.database, engine)}.${table}` : table
+    const fields = result.fields || []
+    const columns = fields.map((field) => quoteIdentifier(field.name, engine)).join(', ')
+    const rows = displayRows.value.slice(bounds.minRow, bounds.maxRow + 1)
+    const lines = rows.map(
+      (row) =>
+        `INSERT INTO ${tableRef} (${columns}) VALUES (${fields
+          .map((field) => escapeSqlValue(getResultCellValue(result, row, field.name), engine))
+          .join(', ')});`
+    )
+    await copyWithToast(lines.join('\n'), t('已复制 {p0} 行 INSERT 语句', { p0: rows.length }))
+  }
+
+  const isMenuRowsDeletable = computed(() => {
+    const result = props.tab.queryResult
+    if (resultCellMenu.value.kind !== 'rows' || !result?.editMode || !canEditResult(result)) return false
+    const bounds = selectionBounds.value
+    if (!bounds) return false
+    for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+      const row = displayRows.value[rowIndex]
+      if (row && !isResultRowDeleted(result, row)) return true
+    }
+    return false
+  })
+
+  function deleteMenuRows() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    closeResultCellMenu()
+    if (!bounds || !result?.editMode || !canEditResult(result)) return
+    for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+      const row = displayRows.value[rowIndex]
+      if (row && !isResultRowDeleted(result, row)) deleteResultRow(result, row)
+    }
+  }
+
+  function exportFromRowMenu() {
+    closeResultCellMenu()
+    openExportDialog(props.tab)
+  }
+
   const isMenuCellEditable = computed(() => {
     const menu = resultCellMenu.value
     const result = props.tab.queryResult
@@ -180,6 +260,7 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     resultCellMenu,
     closeResultCellMenu,
     openResultCellMenu,
+    openResultRowMenu,
     onResultMenuKeydown,
     copyMenuCell,
     copyMenuSelection,
@@ -189,6 +270,11 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     copyMenuSelectionMarkdown,
     menuInsertSql,
     copyMenuInsertSql,
+    menuRowsInsertVisible,
+    copyMenuRowsInsert,
+    isMenuRowsDeletable,
+    deleteMenuRows,
+    exportFromRowMenu,
     isMenuCellEditable,
     isMenuCellEdited,
     applyMenuSetNull,

@@ -171,6 +171,18 @@
     color: var(--info-dark);
   }
 
+  .object-type-icon.connection {
+    color: var(--accent-color);
+  }
+
+  .object-type-icon.group {
+    color: var(--warning-darker);
+  }
+
+  .object-type-icon.category {
+    color: var(--info-dark);
+  }
+
   .object-type-label {
     font-size: var(--font-size-sm);
     font-weight: 400;
@@ -205,12 +217,18 @@
   .object-tables,
   .object-detail {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
     padding: 8px;
+    display: flex;
+    flex-direction: column;
   }
 
-  .object-loading,
-  .object-empty-list {
+  .object-detail .info-value {
+    max-width: none;
+  }
+
+  .object-loading {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -222,6 +240,7 @@
   .tables-list,
   .structure-list {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;

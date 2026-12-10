@@ -22,7 +22,7 @@
 
     <div class="info-panel-content">
       <div v-if="!selectedInfoType" class="info-empty">
-        <p>{{ t('请选择对象查看信息') }}</p>
+        <EmptyState size="sm" :title="t('请选择对象查看信息')" />
       </div>
 
       <div v-else-if="selectedInfoType === 'group'" class="info-content">
@@ -217,7 +217,7 @@ import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, TabBar } from '@/components'
+import { AppIcon, AppButton, EmptyState, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const {
   connectionInfo,

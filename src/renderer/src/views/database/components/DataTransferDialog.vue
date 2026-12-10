@@ -1,415 +1,400 @@
 <template>
-  <div
-    v-if="dataTransferDialog.show"
-    v-modal-shell="{ onClose: closeDataTransferDialog, closeOnOutside: false }"
-    class="dialog-overlay"
+  <DialogShell
+    :show="dataTransferDialog.show"
+    :close-disabled="dataTransferDialog.transferring"
+    dialog-class="data-transfer-dialog"
+    size="wide"
+    @close="closeDataTransferDialog"
   >
-    <div class="dialog dialog-wide data-transfer-dialog">
-      <div class="dialog-header">
-        <h3 class="transfer-heading">
-          <AppIcon name="swap-horizontal" />
-          {{ t('数据传输') }}
-        </h3>
-        <AppButton
-          icon
-          size="sm"
-          :title="t('关闭')"
-          :disabled="dataTransferDialog.transferring"
-          @click="closeDataTransferDialog"
-        >
-          <AppIcon name="close" />
-        </AppButton>
-      </div>
+    <template #header>
+      <h3 class="transfer-heading">
+        <AppIcon name="swap-horizontal" />
+        {{ t('数据传输') }}
+      </h3>
+    </template>
 
-      <div class="transfer-shell">
-        <aside class="transfer-tasks">
-          <div class="transfer-tasks-head">
-            <span>{{ t('传输任务') }}</span>
-            <div class="transfer-tasks-actions">
-              <AppButton
-                icon
-                size="sm"
-                :title="t('新建任务')"
-                :disabled="dataTransferDialog.transferring"
-                @click="openDataTransferDialog"
-              >
-                <AppIcon name="plus" />
-              </AppButton>
-              <AppButton
-                icon
-                size="sm"
-                :title="t('从配置重新加载任务')"
-                :disabled="dataTransferDialog.transferring"
-                @click="refreshTransferTasks"
-              >
-                <AppIcon name="folder" />
-              </AppButton>
-            </div>
-          </div>
-
-          <AppInput
-            v-model="dataTransferDialog.taskKeyword"
-            class="transfer-task-search"
-            :placeholder="t('搜索任务...')"
-          />
-
-          <div class="transfer-task-list">
-            <div v-if="!filteredTasks.length" class="transfer-task-empty">
-              <AppIcon name="swap-horizontal" :stroke-width="1.5" />
-              <span>{{ dataTransferDialog.tasks.length ? t('没有匹配的任务') : t('暂无已保存的传输任务') }}</span>
-            </div>
-            <template v-else>
-              <div
-                v-for="task in filteredTasks"
-                :key="task.name"
-                class="transfer-task-item"
-                :class="{ disabled: dataTransferDialog.transferring }"
-                @click="applyTransferTask(task)"
-              >
-                <div class="transfer-task-info">
-                  <span class="transfer-task-name" :title="task.name">{{ task.name }}</span>
-                  <span class="transfer-task-meta"> {{ task.sourceDatabase }} → {{ task.targetDatabase }} </span>
-                </div>
-                <AppButton
-                  icon
-                  size="sm"
-                  class="transfer-task-delete"
-                  :title="t('删除任务')"
-                  :disabled="dataTransferDialog.transferring"
-                  @click.stop="deleteTransferTask(task)"
-                >
-                  <AppIcon name="trash" />
-                </AppButton>
-              </div>
-            </template>
-          </div>
-        </aside>
-
-        <div class="transfer-main">
-          <div class="transfer-sides">
-            <section class="transfer-side">
-              <div class="transfer-side-title transfer-side-title-source">{{ t('源') }}</div>
-              <label class="transfer-field">
-                <span>{{ t('源连接') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.sourceConnection"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[{ value: '', label: t('选择连接') }, ...activeConnections.map((conn) => conn.name)]"
-                  @change="loadTransferDatabases('source')"
-                />
-              </label>
-              <label class="transfer-field">
-                <span>{{ t('源数据库') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.sourceDatabase"
-                  block
-                  :disabled="
-                    dataTransferDialog.transferring ||
-                    !dataTransferDialog.sourceConnection ||
-                    dataTransferDialog.loadingDatabases
-                  "
-                  :options="[{ value: '', label: t('选择数据库') }, ...dataTransferDialog.sourceDatabases]"
-                  @change="loadTransferObjects"
-                />
-              </label>
-            </section>
-
+    <div class="transfer-shell">
+      <aside class="transfer-tasks">
+        <div class="transfer-tasks-head">
+          <span>{{ t('传输任务') }}</span>
+          <div class="transfer-tasks-actions">
             <AppButton
               icon
-              class="transfer-swap"
-              :title="t('交换源和目标')"
+              size="sm"
+              :title="t('新建任务')"
               :disabled="dataTransferDialog.transferring"
-              @click="swapTransferSides"
+              @click="openDataTransferDialog"
             >
-              <AppIcon name="swap-horizontal" />
+              <AppIcon name="plus" />
             </AppButton>
-
-            <section class="transfer-side">
-              <div class="transfer-side-title transfer-side-title-target">{{ t('目标') }}</div>
-              <label class="transfer-field">
-                <span>{{ t('目标连接') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.targetConnection"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[{ value: '', label: t('选择连接') }, ...activeConnections.map((conn) => conn.name)]"
-                  @change="loadTransferDatabases('target')"
-                />
-              </label>
-              <label class="transfer-field">
-                <span>{{ t('目标数据库') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.targetDatabase"
-                  block
-                  :disabled="
-                    dataTransferDialog.transferring ||
-                    !dataTransferDialog.targetConnection ||
-                    dataTransferDialog.loadingDatabases
-                  "
-                  :options="[{ value: '', label: t('选择数据库') }, ...dataTransferDialog.targetDatabases]"
-                />
-              </label>
-            </section>
-          </div>
-
-          <section class="transfer-objects">
-            <div class="transfer-section-head">
-              <span>{{ t('传输对象') }}</span>
-              <span v-if="dataTransferDialog.objects.length" class="transfer-count">
-                {{ selectedCount }}/{{ dataTransferDialog.objects.length }}
-              </span>
-            </div>
-
-            <div
-              v-if="!dataTransferDialog.sourceConnection || !dataTransferDialog.sourceDatabase"
-              class="transfer-object-hint"
+            <AppButton
+              icon
+              size="sm"
+              :title="t('从配置重新加载任务')"
+              :disabled="dataTransferDialog.transferring"
+              @click="refreshTransferTasks"
             >
-              {{ t('请先选择源连接和数据库') }}
-            </div>
-            <template v-else>
-              <div class="transfer-object-toolbar">
-                <AppInput
-                  v-model="dataTransferDialog.objectKeyword"
-                  :placeholder="t('搜索对象名...')"
-                  :disabled="dataTransferDialog.transferring"
-                />
-                <button
-                  class="transfer-link"
-                  :disabled="dataTransferDialog.transferring"
-                  @click="dataTransferDialog.bulkOpen = !dataTransferDialog.bulkOpen"
-                >
-                  {{ t('批量录入') }}
-                </button>
-                <button
-                  class="transfer-link"
-                  :disabled="dataTransferDialog.transferring || !dataTransferDialog.objects.length"
-                  @click="toggleAllTransferObjects"
-                >
-                  {{ allSelected ? t('取消全选') : t('全选') }}
-                </button>
-              </div>
-
-              <div v-if="dataTransferDialog.bulkOpen" class="transfer-bulk">
-                <AppTextarea
-                  v-model="dataTransferDialog.bulkText"
-                  class="transfer-bulk-input"
-                  :placeholder="t('输入对象名称，每行一个；可用 table:orders 指定类型')"
-                  :disabled="dataTransferDialog.transferring"
-                />
-                <div class="transfer-bulk-actions">
-                  <AppButton
-                    size="sm"
-                    :disabled="dataTransferDialog.transferring"
-                    @click="dataTransferDialog.bulkOpen = false"
-                  >
-                    {{ t('取消') }}
-                  </AppButton>
-                  <AppButton
-                    variant="primary"
-                    size="sm"
-                    :disabled="dataTransferDialog.transferring"
-                    @click="applyBulkTransferObjects"
-                  >
-                    {{ t('应用') }}
-                  </AppButton>
-                </div>
-              </div>
-
-              <div v-if="dataTransferDialog.loadingObjects" class="transfer-object-empty">
-                {{ t('正在读取对象...') }}
-              </div>
-              <div v-else-if="!filteredObjects.length" class="transfer-object-empty">
-                {{ dataTransferDialog.objects.length ? t('没有匹配的对象') : t('暂无对象') }}
-              </div>
-              <div v-else class="transfer-object-list">
-                <div v-for="group in objectGroups" :key="group.type" class="transfer-object-group">
-                  <label class="transfer-group-head">
-                    <AppCheckbox
-                      :model-value="groupState(group.type).all"
-                      :indeterminate="groupState(group.type).some && !groupState(group.type).all"
-                      :disabled="dataTransferDialog.transferring"
-                      @change="toggleTransferGroup(group.type)"
-                    />
-                    <span>{{ group.label }}</span>
-                    <span class="transfer-group-count">{{ groupSelectedCount(group) }}/{{ group.items.length }}</span>
-                  </label>
-                  <div class="transfer-object-items">
-                    <label
-                      v-for="item in group.items"
-                      :key="transferObjectKey(item)"
-                      class="transfer-object-item"
-                      :title="item.detail || item.name"
-                    >
-                      <AppCheckbox
-                        :model-value="isSelected(item)"
-                        :disabled="dataTransferDialog.transferring"
-                        @change="toggleTransferObject(transferObjectKey(item))"
-                      />
-                      <span class="transfer-object-name">{{ item.name }}</span>
-                      <span v-if="item.detail" class="transfer-object-detail">{{ item.detail }}</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </template>
-          </section>
-
-          <div class="transfer-options">
-            <div class="transfer-option-block">
-              <div class="transfer-option-title">{{ t('传输内容') }}</div>
-              <RadioOption
-                v-for="mode in contentModes"
-                :key="mode.value"
-                v-model="dataTransferDialog.contentMode"
-                class="transfer-radio"
-                name="transfer-content"
-                :value="mode.value"
-                :disabled="dataTransferDialog.transferring"
-              >
-                <span class="transfer-radio-label">{{ mode.label }}</span>
-                <span v-if="mode.hint" class="transfer-radio-hint">{{ mode.hint }}</span>
-              </RadioOption>
-            </div>
-
-            <div v-if="dataTransferDialog.contentMode !== 'structure'" class="transfer-option-block">
-              <div class="transfer-option-title">{{ t('数据脱敏') }}</div>
-              <div class="mask-preset-group">
-                <button
-                  v-for="preset in MASK_PRESETS"
-                  :key="preset.key"
-                  type="button"
-                  :class="['mask-preset-chip', { active: dataTransferDialog.maskPresets.includes(preset.key) }]"
-                  :aria-pressed="dataTransferDialog.maskPresets.includes(preset.key)"
-                  :disabled="dataTransferDialog.transferring"
-                  @click="toggleMaskPreset(preset.key)"
-                >
-                  {{ t(preset.label) }}
-                </button>
-              </div>
-              <p class="transfer-option-hint">
-                {{ t('仅影响写入目标表的数据：按字段名关键词匹配，命中的列写入掩码。') }}
-              </p>
-            </div>
-
-            <div class="transfer-option-grid">
-              <label class="transfer-field">
-                <span>{{ t('目标表处理方式') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.targetMode"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[
-                    { value: 'append', label: t('追加（INSERT）') },
-                    { value: 'truncate', label: t('清空后写入（TRUNCATE）') },
-                    { value: 'skip', label: t('跳过已存在') }
-                  ]"
-                />
-              </label>
-              <p class="transfer-option-hint transfer-option-full">
-                {{ t('目标对象不存在时自动创建；已存在的视图、存储过程等对象在非跳过模式下会重建。') }}
-              </p>
-
-              <label class="transfer-field">
-                <span>{{ t('目标表名大小写') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.tableNameCase"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[
-                    { value: 'keep', label: t('保持原样') },
-                    { value: 'lower', label: t('转为小写') },
-                    { value: 'upper', label: t('转为大写') }
-                  ]"
-                />
-              </label>
-              <label class="transfer-field">
-                <span>{{ t('目标字段名大小写') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.columnNameCase"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[
-                    { value: 'keep', label: t('保持原样') },
-                    { value: 'lower', label: t('转为小写') },
-                    { value: 'upper', label: t('转为大写') }
-                  ]"
-                />
-              </label>
-
-              <label class="transfer-field">
-                <span>{{ t('每批行数') }}</span>
-                <AppInput
-                  v-model.number="dataTransferDialog.batchSize"
-                  type="number"
-                  min="1"
-                  max="10000"
-                  :disabled="dataTransferDialog.transferring"
-                />
-              </label>
-              <label class="transfer-field">
-                <span>{{ t('操作超时（秒）') }}</span>
-                <AppSelect
-                  v-model="dataTransferDialog.timeoutMode"
-                  block
-                  :disabled="dataTransferDialog.transferring"
-                  :options="[
-                    { value: 'inherit', label: t('继承连接') },
-                    { value: '30', label: t('30 秒') },
-                    { value: '60', label: t('60 秒') },
-                    { value: '120', label: t('120 秒') },
-                    { value: '300', label: t('300 秒') }
-                  ]"
-                />
-              </label>
-              <p class="transfer-option-hint transfer-option-full">{{ timeoutHint }}</p>
-            </div>
-          </div>
-
-          <div v-if="dataTransferDialog.error" class="dialog-alert error">{{ dataTransferDialog.error }}</div>
-          <div v-if="dataTransferDialog.progress" class="transfer-hint">{{ dataTransferDialog.progress }}</div>
-
-          <div v-if="dataTransferDialog.summary" class="data-transfer-summary">
-            <p>
-              {{ t('成功') }} {{ summary.transferred.length }} {{ t('个对象，跳过') }} {{ summary.skipped.length
-              }}{{ t('，失败') }}
-              {{ summary.failed.length }}
-            </p>
-            <p v-for="item in summary.failed" :key="'failed-' + summaryKey(item)" class="data-transfer-failure">
-              {{ summaryLabel(item) }}：{{ item.error
-              }}<template v-if="item.rows">{{ t('（已写入') }} {{ item.rows }} {{ t('行）') }}</template>
-            </p>
-            <p v-for="item in summary.skipped" :key="'skipped-' + summaryKey(item)">
-              {{ summaryLabel(item) }}：{{ item.reason }}
-            </p>
+              <AppIcon name="folder" />
+            </AppButton>
           </div>
         </div>
-      </div>
 
-      <div class="dialog-footer">
-        <AppButton :disabled="dataTransferDialog.transferring" @click="closeDataTransferDialog">
-          {{ t('取消') }}
-        </AppButton>
-        <AppButton :disabled="!canSaveTask || dataTransferDialog.transferring" @click="saveTransferTask">
-          {{ t('保存为任务') }}
-        </AppButton>
-        <AppButton
-          variant="primary"
-          :disabled="!canTransfer || dataTransferDialog.transferring"
-          @click="executeDataTransfer"
-        >
-          {{ dataTransferDialog.transferring ? t('传输中...') : t('开始传输') }}
-        </AppButton>
+        <AppInput
+          v-model="dataTransferDialog.taskKeyword"
+          class="transfer-task-search"
+          :placeholder="t('搜索任务...')"
+        />
+
+        <div class="transfer-task-list">
+          <EmptyState
+            v-if="!filteredTasks.length"
+            size="xs"
+            icon="swap-horizontal"
+            :title="dataTransferDialog.tasks.length ? t('没有匹配的任务') : t('暂无已保存的传输任务')"
+          />
+          <template v-else>
+            <div
+              v-for="task in filteredTasks"
+              :key="task.name"
+              class="transfer-task-item"
+              :class="{ disabled: dataTransferDialog.transferring }"
+              @click="applyTransferTask(task)"
+            >
+              <div class="transfer-task-info">
+                <span class="transfer-task-name" :title="task.name">{{ task.name }}</span>
+                <span class="transfer-task-meta"> {{ task.sourceDatabase }} → {{ task.targetDatabase }} </span>
+              </div>
+              <AppButton
+                icon
+                size="sm"
+                class="transfer-task-delete"
+                :title="t('删除任务')"
+                :disabled="dataTransferDialog.transferring"
+                @click.stop="deleteTransferTask(task)"
+              >
+                <AppIcon name="trash" />
+              </AppButton>
+            </div>
+          </template>
+        </div>
+      </aside>
+
+      <div class="transfer-main">
+        <div class="transfer-sides">
+          <TransferSidePanel
+            side="source"
+            :title="t('源')"
+            :connection-label="t('源连接')"
+            :database-label="t('源数据库')"
+            :connection="dataTransferDialog.sourceConnection"
+            :database="dataTransferDialog.sourceDatabase"
+            :connection-options="connectionOptions"
+            :database-options="sourceDatabaseOptions"
+            :disabled="dataTransferDialog.transferring"
+            :loading-databases="dataTransferDialog.loadingDatabases"
+            @update:connection="dataTransferDialog.sourceConnection = $event"
+            @update:database="dataTransferDialog.sourceDatabase = $event"
+            @connection-change="loadTransferDatabases('source')"
+            @database-change="loadTransferObjects"
+          />
+
+          <AppButton
+            icon
+            class="transfer-swap"
+            :title="t('交换源和目标')"
+            :disabled="dataTransferDialog.transferring"
+            @click="swapTransferSides"
+          >
+            <AppIcon name="swap-horizontal" />
+          </AppButton>
+
+          <TransferSidePanel
+            side="target"
+            :title="t('目标')"
+            :connection-label="t('目标连接')"
+            :database-label="t('目标数据库')"
+            :connection="dataTransferDialog.targetConnection"
+            :database="dataTransferDialog.targetDatabase"
+            :connection-options="connectionOptions"
+            :database-options="targetDatabaseOptions"
+            :disabled="dataTransferDialog.transferring"
+            :loading-databases="dataTransferDialog.loadingDatabases"
+            @update:connection="dataTransferDialog.targetConnection = $event"
+            @update:database="dataTransferDialog.targetDatabase = $event"
+            @connection-change="loadTransferDatabases('target')"
+            @database-change="loadTransferObjects"
+          />
+        </div>
+
+        <section class="transfer-objects">
+          <div class="transfer-section-head">
+            <span>{{ t('传输对象') }}</span>
+            <span v-if="dataTransferDialog.objects.length" class="transfer-count">
+              {{ selectedCount }}/{{ dataTransferDialog.objects.length }}
+            </span>
+          </div>
+
+          <div
+            v-if="!dataTransferDialog.sourceConnection || !dataTransferDialog.sourceDatabase"
+            class="transfer-object-hint"
+          >
+            {{ t('请先选择源连接和数据库') }}
+          </div>
+          <template v-else>
+            <div class="transfer-object-toolbar">
+              <AppInput
+                v-model="dataTransferDialog.objectKeyword"
+                :placeholder="t('搜索对象名...')"
+                :disabled="dataTransferDialog.transferring"
+              />
+              <button
+                class="transfer-link"
+                :disabled="dataTransferDialog.transferring"
+                @click="dataTransferDialog.bulkOpen = !dataTransferDialog.bulkOpen"
+              >
+                {{ t('批量录入') }}
+              </button>
+              <button
+                class="transfer-link"
+                :disabled="dataTransferDialog.transferring || !dataTransferDialog.objects.length"
+                @click="toggleAllTransferObjects"
+              >
+                {{ allSelected ? t('取消全选') : t('全选') }}
+              </button>
+            </div>
+
+            <div v-if="dataTransferDialog.bulkOpen" class="transfer-bulk">
+              <AppTextarea
+                v-model="dataTransferDialog.bulkText"
+                class="transfer-bulk-input"
+                :placeholder="t('输入对象名称，每行一个；可用 table:orders 指定类型')"
+                :disabled="dataTransferDialog.transferring"
+              />
+              <div class="transfer-bulk-actions">
+                <AppButton
+                  size="sm"
+                  :disabled="dataTransferDialog.transferring"
+                  @click="dataTransferDialog.bulkOpen = false"
+                >
+                  {{ t('取消') }}
+                </AppButton>
+                <AppButton
+                  variant="primary"
+                  size="sm"
+                  :disabled="dataTransferDialog.transferring"
+                  @click="applyBulkTransferObjects"
+                >
+                  {{ t('应用') }}
+                </AppButton>
+              </div>
+            </div>
+
+            <div v-if="dataTransferDialog.loadingObjects" class="transfer-object-empty">
+              {{ t('正在读取对象...') }}
+            </div>
+            <EmptyState
+              v-else-if="!filteredObjects.length"
+              size="xs"
+              :title="dataTransferDialog.objects.length ? t('没有匹配的对象') : t('暂无对象')"
+            />
+            <div v-else class="transfer-object-list">
+              <div v-for="group in objectGroups" :key="group.type" class="transfer-object-group">
+                <label class="transfer-group-head">
+                  <AppCheckbox
+                    :model-value="groupState(group.type).all"
+                    :indeterminate="groupState(group.type).some && !groupState(group.type).all"
+                    :disabled="dataTransferDialog.transferring"
+                    @change="toggleTransferGroup(group.type)"
+                  />
+                  <span>{{ group.label }}</span>
+                  <span class="transfer-group-count">{{ groupSelectedCount(group) }}/{{ group.items.length }}</span>
+                </label>
+                <div class="transfer-object-items">
+                  <label
+                    v-for="item in group.items"
+                    :key="transferObjectKey(item)"
+                    class="transfer-object-item"
+                    :title="item.detail || item.name"
+                  >
+                    <AppCheckbox
+                      :model-value="isSelected(item)"
+                      :disabled="dataTransferDialog.transferring"
+                      @change="toggleTransferObject(transferObjectKey(item))"
+                    />
+                    <span class="transfer-object-name">{{ item.name }}</span>
+                    <span v-if="item.detail" class="transfer-object-detail">{{ item.detail }}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </template>
+        </section>
+
+        <div class="transfer-options">
+          <div class="transfer-option-block">
+            <div class="transfer-option-title">{{ t('传输内容') }}</div>
+            <RadioOption
+              v-for="mode in contentModes"
+              :key="mode.value"
+              v-model="dataTransferDialog.contentMode"
+              class="transfer-radio"
+              name="transfer-content"
+              :value="mode.value"
+              :disabled="dataTransferDialog.transferring"
+            >
+              <span class="transfer-radio-label">{{ mode.label }}</span>
+              <span v-if="mode.hint" class="transfer-radio-hint">{{ mode.hint }}</span>
+            </RadioOption>
+          </div>
+
+          <div v-if="dataTransferDialog.contentMode !== 'structure'" class="transfer-option-block">
+            <div class="transfer-option-title">{{ t('数据脱敏') }}</div>
+            <div class="mask-preset-group">
+              <button
+                v-for="preset in MASK_PRESETS"
+                :key="preset.key"
+                type="button"
+                :class="['mask-preset-chip', { active: dataTransferDialog.maskPresets.includes(preset.key) }]"
+                :aria-pressed="dataTransferDialog.maskPresets.includes(preset.key)"
+                :disabled="dataTransferDialog.transferring"
+                @click="toggleMaskPreset(preset.key)"
+              >
+                {{ t(preset.label) }}
+              </button>
+            </div>
+            <p class="transfer-option-hint">
+              {{ t('仅影响写入目标表的数据：按字段名关键词匹配，命中的列写入掩码。') }}
+            </p>
+          </div>
+
+          <div class="transfer-option-grid">
+            <label class="transfer-field">
+              <span>{{ t('目标表处理方式') }}</span>
+              <AppSelect
+                v-model="dataTransferDialog.targetMode"
+                block
+                :disabled="dataTransferDialog.transferring"
+                :options="[
+                  { value: 'append', label: t('追加（INSERT）') },
+                  { value: 'truncate', label: t('清空后写入（TRUNCATE）') },
+                  { value: 'skip', label: t('跳过已存在') }
+                ]"
+              />
+            </label>
+            <p class="transfer-option-hint transfer-option-full">
+              {{ t('目标对象不存在时自动创建；已存在的视图、存储过程等对象在非跳过模式下会重建。') }}
+            </p>
+
+            <label class="transfer-field">
+              <span>{{ t('目标表名大小写') }}</span>
+              <AppSelect
+                v-model="dataTransferDialog.tableNameCase"
+                block
+                :disabled="dataTransferDialog.transferring"
+                :options="[
+                  { value: 'keep', label: t('保持原样') },
+                  { value: 'lower', label: t('转为小写') },
+                  { value: 'upper', label: t('转为大写') }
+                ]"
+              />
+            </label>
+            <label class="transfer-field">
+              <span>{{ t('目标字段名大小写') }}</span>
+              <AppSelect
+                v-model="dataTransferDialog.columnNameCase"
+                block
+                :disabled="dataTransferDialog.transferring"
+                :options="[
+                  { value: 'keep', label: t('保持原样') },
+                  { value: 'lower', label: t('转为小写') },
+                  { value: 'upper', label: t('转为大写') }
+                ]"
+              />
+            </label>
+
+            <label class="transfer-field">
+              <span>{{ t('每批行数') }}</span>
+              <AppInput
+                v-model.number="dataTransferDialog.batchSize"
+                type="number"
+                min="1"
+                max="10000"
+                :disabled="dataTransferDialog.transferring"
+              />
+            </label>
+            <label class="transfer-field">
+              <span>{{ t('操作超时（秒）') }}</span>
+              <AppSelect
+                v-model="dataTransferDialog.timeoutMode"
+                block
+                :disabled="dataTransferDialog.transferring"
+                :options="[
+                  { value: 'inherit', label: t('继承连接') },
+                  { value: '30', label: t('30 秒') },
+                  { value: '60', label: t('60 秒') },
+                  { value: '120', label: t('120 秒') },
+                  { value: '300', label: t('300 秒') }
+                ]"
+              />
+            </label>
+            <p class="transfer-option-hint transfer-option-full">{{ timeoutHint }}</p>
+          </div>
+        </div>
+
+        <div v-if="dataTransferDialog.error" class="dialog-alert error">{{ dataTransferDialog.error }}</div>
+        <div v-if="dataTransferDialog.progress" class="transfer-hint">{{ dataTransferDialog.progress }}</div>
+
+        <div v-if="dataTransferDialog.summary" class="data-transfer-summary">
+          <p>
+            {{ t('成功') }} {{ summary.transferred.length }} {{ t('个对象，跳过') }} {{ summary.skipped.length
+            }}{{ t('，失败') }}
+            {{ summary.failed.length }}
+          </p>
+          <p v-for="item in summary.failed" :key="'failed-' + summaryKey(item)" class="data-transfer-failure">
+            {{ summaryLabel(item) }}：{{ item.error
+            }}<template v-if="item.rows">{{ t('（已写入') }} {{ item.rows }} {{ t('行）') }}</template>
+          </p>
+          <p v-for="item in summary.skipped" :key="'skipped-' + summaryKey(item)">
+            {{ summaryLabel(item) }}：{{ item.reason }}
+          </p>
+        </div>
       </div>
     </div>
-  </div>
+
+    <div class="dialog-footer">
+      <AppButton :disabled="dataTransferDialog.transferring" @click="closeDataTransferDialog">
+        {{ t('取消') }}
+      </AppButton>
+      <AppButton :disabled="!canSaveTask || dataTransferDialog.transferring" @click="saveTransferTask">
+        {{ t('保存为任务') }}
+      </AppButton>
+      <AppButton
+        variant="primary"
+        :disabled="!canTransfer || dataTransferDialog.transferring"
+        @click="executeDataTransfer"
+      >
+        {{ dataTransferDialog.transferring ? t('传输中...') : t('开始传输') }}
+      </AppButton>
+    </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
+import TransferSidePanel from './TransferSidePanel.vue'
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { MASK_PRESETS } from '@shared/dataMasking'
-import { RadioOption, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, AppTextarea } from '@/components'
+import {
+  RadioOption,
+  AppIcon,
+  AppButton,
+  AppInput,
+  AppSelect,
+  AppCheckbox,
+  AppTextarea,
+  EmptyState
+} from '@/components'
 import { filterTransferObjects, getTransferTypeLabel, groupTransferObjects, transferObjectKey } from '../transferPlan'
 
 const databaseStore: any = inject('database')
@@ -463,6 +448,21 @@ const selectedCount = computed(() => selectedKeys.value.size)
 const allSelected = computed(
   () => dataTransferDialog.value.objects.length > 0 && selectedCount.value === dataTransferDialog.value.objects.length
 )
+
+const connectionOptions = computed(() => [
+  { value: '', label: t('选择连接') },
+  ...activeConnections.value.map((conn) => conn.name)
+])
+
+const sourceDatabaseOptions = computed(() => [
+  { value: '', label: t('选择数据库') },
+  ...dataTransferDialog.value.sourceDatabases
+])
+
+const targetDatabaseOptions = computed(() => [
+  { value: '', label: t('选择数据库') },
+  ...dataTransferDialog.value.targetDatabases
+])
 const summary = computed(() => dataTransferDialog.value.summary || { transferred: [], skipped: [], failed: [] })
 
 const canTransfer = computed(() => {

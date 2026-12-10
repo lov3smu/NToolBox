@@ -47,7 +47,7 @@
         <AppIcon name="plus" />
         {{ t('新建连接') }}
       </div>
-      <div role="menuitem" class="menu-item" @click="handleLoadConnectionsAndHide()">
+      <div role="menuitem" class="menu-item" @click="handleOpenNewQueryAndHide()">
         <AppIcon name="file-text" />
         {{ t('新建查询') }}
       </div>
@@ -313,6 +313,7 @@ const {
   handleOpenDatabaseAndHide,
   handleOpenManageAndHide,
   handleOpenNewGroupAndHide,
+  handleOpenNewQueryAndHide,
   handleOpenCreateTableAndHide,
   handleOpenSchemaDiffAndHide,
   handleOpenTableAndHide,

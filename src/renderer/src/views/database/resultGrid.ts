@@ -1,5 +1,4 @@
 export const DEFAULT_RESULT_COLUMN_WIDTH = 140
-export const RESULT_ROW_SELECT_WIDTH = 40
 export const RESULT_ROW_INDEX_WIDTH = 56
 export const SEARCH_MATCH_LIMIT = 5000
 

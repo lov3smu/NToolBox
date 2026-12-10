@@ -18,6 +18,7 @@ import { logError } from '@/utils/log'
 
 export function createConnectionActions(state, api) {
   const {
+    activeTabId,
     connecting,
     connectionDatabases,
     connectionInfo,
@@ -55,6 +56,22 @@ export function createConnectionActions(state, api) {
     return api.collectTabWork(related)
   }
 
+  function closeTabsOfConnections(connNames) {
+    const names = new Set(connNames || [])
+    const closing = tabs.value.filter((tab) => tab.closable && names.has(tab.connectionName))
+    if (!closing.length) return
+    const closingIds = new Set(closing.map((tab) => tab.id))
+    tabs.value = tabs.value.filter((tab) => !closingIds.has(tab.id))
+    if (closingIds.has(activeTabId.value)) {
+      activeTabId.value = tabs.value[tabs.value.length - 1].id
+    }
+  }
+
+  function closeAllClosableTabs() {
+    tabs.value = tabs.value.filter((tab) => !tab.closable)
+    activeTabId.value = tabs.value[0].id
+  }
+
   async function duplicateConnection(conn) {
     const newConn = { ...conn, name: conn.name + '_copy' }
 
@@ -85,6 +102,7 @@ export function createConnectionActions(state, api) {
 
   function selectConnection(conn) {
     selectedConnection.value = conn
+    activeTabId.value = 'object'
     databases.value = []
     tables.value = []
     selectedDatabase.value = ''
@@ -120,6 +138,7 @@ export function createConnectionActions(state, api) {
 
   function selectGroup(group) {
     selectedGroup.value = group
+    activeTabId.value = 'object'
     selectedInfoType.value = 'group'
     selectedConnection.value = null
     selectedDatabase.value = ''
@@ -177,10 +196,13 @@ export function createConnectionActions(state, api) {
     const work = collectConnectionWork([connName])
     if (work.total > 0) {
       const confirmed = await api.showConfirm(
-        t('连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？', {
-          p0: connName,
-          p1: api.formatTabWork(work)
-        }),
+        t(
+          '连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接将同时关闭该连接的标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？',
+          {
+            p0: connName,
+            p1: api.formatTabWork(work)
+          }
+        ),
         t('关闭连接')
       )
       if (!confirmed) return
@@ -190,6 +212,7 @@ export function createConnectionActions(state, api) {
       const result = await dbCloseConnection(connName)
 
       if (result.success) {
+        closeTabsOfConnections([connName])
         selectedConnection.value.active = false
         databases.value = []
         tables.value = []
@@ -209,9 +232,12 @@ export function createConnectionActions(state, api) {
     const work = collectConnectionWork(activeNames)
     if (work.total > 0) {
       const confirmed = await api.showConfirm(
-        t('当前连接下还有未保存的内容：{p0}。关闭所有连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？', {
-          p0: api.formatTabWork(work)
-        }),
+        t(
+          '当前连接下还有未保存的内容：{p0}。关闭所有连接将同时关闭全部标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？',
+          {
+            p0: api.formatTabWork(work)
+          }
+        ),
         t('关闭所有连接')
       )
       if (!confirmed) return
@@ -220,6 +246,7 @@ export function createConnectionActions(state, api) {
     try {
       const result = await dbCloseAllConnections()
       if (result.success) {
+        closeAllClosableTabs()
         connections.value.forEach((conn) => (conn.active = false))
         if (selectedConnection.value) {
           selectedConnection.value.active = false
@@ -310,7 +337,7 @@ export function createConnectionActions(state, api) {
     const work = collectConnectionWork([connName])
     const confirmed = await api.showConfirm(
       work.total > 0
-        ? t('确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接并丢弃这些内容。', {
+        ? t('确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接及相关标签页并丢弃这些内容。', {
             p0: connName,
             p1: api.formatTabWork(work)
           })
@@ -333,6 +360,7 @@ export function createConnectionActions(state, api) {
         await patchConfig({ database: { connections: dbConnections } })
       }
 
+      closeTabsOfConnections([connName])
       selectedConnection.value = null
       await api.loadConnections()
     } catch (error) {

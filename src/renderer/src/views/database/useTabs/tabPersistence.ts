@@ -69,6 +69,7 @@ export function createTabPersistence(deps) {
     let restoredActiveId = null
     for (const item of list.slice(0, 30)) {
       if (!item?.connectionName) continue
+      if (!connections.value.some((conn) => conn.name === item.connectionName)) continue
       if (item.type === 'query') {
         const queryId = `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
         tabs.value.push({

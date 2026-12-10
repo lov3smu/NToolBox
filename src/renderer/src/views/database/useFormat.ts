@@ -15,13 +15,6 @@ export function createFormat(state, api) {
     return formatCellText(value)
   }
 
-  function truncateSql(sql) {
-    if (!sql) return ''
-    const maxLength = 60
-    if (sql.length <= maxLength) return sql
-    return sql.substring(0, maxLength) + '...'
-  }
-
   function formatSize(bytes) {
     return formatBytes(bytes, { zero: '--' })
   }
@@ -92,7 +85,6 @@ export function createFormat(state, api) {
 
   return {
     formatCellValue,
-    truncateSql,
     formatSize,
     formatDate,
     getInfoHeaderName,

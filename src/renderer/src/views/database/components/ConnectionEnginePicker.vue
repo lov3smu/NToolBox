@@ -67,7 +67,7 @@
           <EngineLogo :engine="engine.value" size="xl" />
           <span class="conn-engine-name">{{ engine.label }}</span>
         </button>
-        <div v-if="!shownEngines.length" class="conn-picker-empty">{{ t('暂无匹配的数据库类型') }}</div>
+        <EmptyState v-if="!shownEngines.length" size="xs" :title="t('暂无匹配的数据库类型')" />
       </div>
     </div>
     <div class="dialog-footer">
@@ -88,7 +88,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { DATABASE_ENGINES, ENGINE_INFO } from '@shared/databaseEngines'
 
-import { AppIcon, AppButton, AppInput } from '@/components'
+import { AppIcon, AppButton, AppInput, EmptyState } from '@/components'
 import EngineLogo from './EngineLogo.vue'
 
 const props = defineProps({
@@ -289,14 +289,6 @@ onMounted(() => nextTick(() => searchRef.value?.focus()))
   justify-content: flex-start;
   min-height: 0;
   padding: 10px 12px;
-}
-
-.conn-picker-empty {
-  grid-column: 1 / -1;
-  padding: 32px 0;
-  font-size: var(--font-size-sm);
-  text-align: center;
-  color: var(--text-tertiary);
 }
 
 .conn-picker-selected {

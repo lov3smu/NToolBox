@@ -117,36 +117,36 @@ export function createTableEditing({ api, ensureTableState }) {
     }
   }
 
-  function toggleRowSelection(tab, row) {
+  // 行号点击选行：普通点击选中单行，Shift 按锚点连选区间，Ctrl 切换单行
+  function selectTableRow(tab, row, { shift = false, toggle = false } = {}) {
     ensureTableState(tab)
     const key = rowKey(tab, row)
-    if (!key) return
-    if (tab.selectedRows[key]) {
-      delete tab.selectedRows[key]
-    } else {
-      tab.selectedRows[key] = keysForRow(tab, row)
+    if (!key || isRowDeleted(tab, row)) return
+    const rows = tab.queryResult?.rows || []
+    if (shift && tab.rowSelectionAnchor) {
+      const anchorIndex = rows.findIndex((item) => rowKey(tab, item) === tab.rowSelectionAnchor)
+      const targetIndex = rows.indexOf(row)
+      if (anchorIndex >= 0 && targetIndex >= 0) {
+        const next: any = {}
+        const start = Math.min(anchorIndex, targetIndex)
+        const end = Math.max(anchorIndex, targetIndex)
+        for (let index = start; index <= end; index += 1) {
+          const current = rows[index]
+          if (isRowDeleted(tab, current)) continue
+          const currentKey = rowKey(tab, current)
+          if (currentKey) next[currentKey] = keysForRow(tab, current)
+        }
+        tab.selectedRows = next
+        return
+      }
     }
-  }
-
-  function toggleAllRows(tab, checked) {
-    ensureTableState(tab)
-    if (!checked) {
-      tab.selectedRows = {}
+    tab.rowSelectionAnchor = key
+    if (toggle) {
+      if (tab.selectedRows[key]) delete tab.selectedRows[key]
+      else tab.selectedRows[key] = keysForRow(tab, row)
       return
     }
-    const next: any = {}
-    for (const row of tab.queryResult?.rows || []) {
-      if (isRowDeleted(tab, row)) continue
-      const key = rowKey(tab, row)
-      if (key) next[key] = keysForRow(tab, row)
-    }
-    tab.selectedRows = next
-  }
-
-  function isAllSelected(tab) {
-    const rows = (tab.queryResult?.rows || []).filter((row) => !isRowDeleted(tab, row))
-    if (!rows.length) return false
-    return rows.every((row) => isRowSelected(tab, row))
+    tab.selectedRows = { [key]: keysForRow(tab, row) }
   }
 
   function deleteSelectedRows(tab) {
@@ -240,9 +240,7 @@ export function createTableEditing({ api, ensureTableState }) {
     isLazyCell,
     resolveLazyRowValues,
     updateCell,
-    toggleRowSelection,
-    toggleAllRows,
-    isAllSelected,
+    selectTableRow,
     deleteSelectedRows,
     deleteRow,
     restoreDeletedRow,

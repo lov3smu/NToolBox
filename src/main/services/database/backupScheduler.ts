@@ -4,6 +4,7 @@ import path from 'path'
 import { log } from '../../utils'
 import { getConfig, saveConfig } from '../config'
 import { backupTaskDue, normalizeBackupTask, sanitizeFileSegment } from '../../../shared/backupTasks'
+import { buildConnectionConfig } from '../../../shared/databaseConnection'
 import { createConnection, closeConnection, isConnectionActive, exportTableData, exportDatabaseData } from './index'
 import { notify } from '../notifications'
 import { t } from '../i18n'
@@ -34,26 +35,6 @@ function resolveBackupDirectory(directory) {
   const resolved = path.resolve(value)
   if (path.dirname(resolved) === resolved) throw new Error(t('备份目录不能是磁盘根目录'))
   return resolved
-}
-
-function buildConnectionConfig(conn) {
-  const engine = conn.engine || 'mysql'
-  const defaultPort = engine === 'postgres' ? 5432 : 3306
-  const config: any = {
-    engine,
-    host: conn.host || 'localhost',
-    port: Number(conn.port) || defaultPort,
-    user: conn.user || (engine === 'sqlite' ? '' : engine === 'postgres' ? 'postgres' : 'root'),
-    password: conn.password,
-    schema: conn.schema,
-    filePath: conn.filePath,
-    readOnly: false,
-    ssh: conn.ssh,
-    ssl: conn.ssl
-  }
-  if (conn.charset) config.charset = conn.charset
-  if (conn.enableConnectTimeout !== false) config.connectTimeout = conn.connectTimeout || 30
-  return config
 }
 
 async function updateTaskStatus(id, patch) {

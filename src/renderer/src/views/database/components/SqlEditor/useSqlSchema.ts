@@ -1,10 +1,12 @@
 import { hoverTooltip } from '@codemirror/view'
 import { NodeSqlParser, SqlStructureAnalyzer, sqlExtension } from '@marimo-team/codemirror-sql'
 import commonKeywords from '@marimo-team/codemirror-sql/data/common-keywords.json'
+import { computed, ref, watch } from 'vue'
 import { isRoutineDdl, splitSqlStatementRanges } from '@shared/sqlStatements'
 import { highlightSqlToHtml } from '@/utils/sqlHighlight'
-import { dbGetTableMeta } from '@/ipc'
+import { dbGetTableMeta, dbQueryTables } from '@/ipc'
 import { t } from '@/i18n'
+import { buildTableNamespace, collectQualifierNames, matchDatabaseName, qualifierBefore } from './sqlNamespace'
 
 // 语法诊断与表结构悬浮：解析器、语义检查扩展、表名 DDL 提示
 // @ts-expect-error 基类把 extractStatements 标为 private，但运行时是普通方法；按运行时行为覆写
@@ -64,10 +66,73 @@ export function useSqlSchema({ props, editorSettings, getActiveThemePreset, getH
 
   const ddlCache = new Map()
 
-  function resolveTableName(word) {
+  // 跨库命名空间：只按需加载 SQL 里出现过的库，避免为每个库都拉一遍结构
+  const extraSchemas = ref<Record<string, any>>({})
+  const databaseLoads = new Map<string, Promise<void>>()
+
+  // 同一库复用同一个 promise：补全需要 await 命名空间到位后再给候选
+  function loadDatabaseNamespace(databaseName) {
+    if (!props.connectionName || !databaseName) return Promise.resolve()
+    const key = `${props.connectionName}\u0000${databaseName}`
+    const pending = databaseLoads.get(key)
+    if (pending) return pending
+    const promise = dbQueryTables(props.connectionName, databaseName)
+      .then((result) => {
+        const tableNames = result?.success ? result.tables || [] : []
+        if (!tableNames.length) return
+        extraSchemas.value = {
+          ...extraSchemas.value,
+          [databaseName]: buildTableNamespace(tableNames)
+        }
+      })
+      .catch(() => {})
+    databaseLoads.set(key, promise)
+    return promise
+  }
+
+  // 当前库的表仍挂在根级（非限定名照旧可用），同时挂一份到库名下供 `库.表` 解析
+  const namespaceSchema = computed(() => {
+    const current = props.schema || {}
+    const merged: Record<string, any> = { ...current }
+    if (props.database && Object.keys(current).length) merged[props.database] = current
+    return { ...merged, ...extraSchemas.value }
+  })
+
+  function scanReferencedDatabases(text) {
+    if (!props.connectionName || !text || !props.databases?.length) return
+    for (const qualifier of collectQualifierNames(text)) {
+      const databaseName = matchDatabaseName(qualifier, props.databases)
+      if (databaseName && databaseName !== props.database) void loadDatabaseNamespace(databaseName)
+    }
+  }
+
+  watch(
+    () => props.connectionName,
+    () => {
+      extraSchemas.value = {}
+      databaseLoads.clear()
+      ddlCache.clear()
+    }
+  )
+
+  function tableCandidates(databaseName) {
+    if (databaseName && databaseName !== props.database) {
+      const namespace = extraSchemas.value[databaseName]
+      if (!namespace) {
+        void loadDatabaseNamespace(databaseName)
+        return null
+      }
+      return Object.keys(namespace)
+    }
+    return [...(props.tables || []), ...Object.keys(props.schema || {})]
+  }
+
+  function resolveTableName(word, databaseName = '') {
     const name = word.replace(/[`"[\]]/g, '')
     if (!name) return ''
-    const candidates = new Set([...(props.tables || []), ...Object.keys(props.schema || {})])
+    const list = tableCandidates(databaseName)
+    if (!list) return ''
+    const candidates = new Set(list)
     if (candidates.has(name)) return name
     const lower = name.toLowerCase()
     for (const candidate of candidates) {
@@ -76,24 +141,25 @@ export function useSqlSchema({ props, editorSettings, getActiveThemePreset, getH
     return ''
   }
 
-  function loadTableDdl(tableName) {
-    if (!props.connectionName || !props.database) return Promise.resolve('')
-    const key = `${props.connectionName}\u0000${props.database}\u0000${tableName}`
+  function loadTableDdl(tableName, databaseName = '') {
+    const database = databaseName || props.database
+    if (!props.connectionName || !database) return Promise.resolve('')
+    const key = `${props.connectionName}\u0000${database}\u0000${tableName}`
     const cached = ddlCache.get(key)
     if (cached && Date.now() - cached.time < DDL_CACHE_TTL) return cached.promise
-    const promise = dbGetTableMeta(props.connectionName, props.database, tableName)
+    const promise = dbGetTableMeta(props.connectionName, database, tableName)
       .then((result) => (result?.success && result.ddl ? result.ddl : ''))
       .catch(() => '')
     ddlCache.set(key, { time: Date.now(), promise })
     return promise
   }
 
-  function createDdlTooltip(tableName, ddl) {
+  function createDdlTooltip(tableName, ddl, databaseName = '') {
     const dom = document.createElement('div')
     dom.className = 'cm-ntb-ddl'
     const title = document.createElement('div')
     title.className = 'cm-ntb-ddl-title'
-    title.textContent = `DDL · ${tableName}`
+    title.textContent = `DDL · ${databaseName ? `${databaseName}.${tableName}` : tableName}`
     dom.appendChild(title)
     if (ddl) {
       const code = document.createElement('pre')
@@ -122,14 +188,16 @@ export function useSqlSchema({ props, editorSettings, getActiveThemePreset, getH
         while (end < line.to && /[\w$`"]/.test(line.text[end - line.from] ?? '')) end++
         if ((start === pos && side < 0) || (end === pos && side > 0)) return null
         const word = line.text.slice(start - line.from, end - line.from)
-        const tableName = resolveTableName(word)
+        const qualifier = qualifierBefore(line.text, start - line.from)
+        const databaseName = matchDatabaseName(qualifier, props.databases)
+        const tableName = resolveTableName(word, databaseName)
         if (!tableName) return null
-        const ddl = await loadTableDdl(tableName)
+        const ddl = await loadTableDdl(tableName, databaseName)
         return {
           pos: start,
           end,
           above: true,
-          create: () => ({ dom: createDdlTooltip(tableName, ddl) })
+          create: () => ({ dom: createDdlTooltip(tableName, ddl, databaseName) })
         }
       },
       { hoverTime: 350 }
@@ -175,6 +243,9 @@ export function useSqlSchema({ props, editorSettings, getActiveThemePreset, getH
     sqlParser,
     sqlStructureAnalyzer,
     buildSqlExtension,
-    ddlHoverExtension
+    ddlHoverExtension,
+    namespaceSchema,
+    scanReferencedDatabases,
+    ensureDatabaseNamespace: loadDatabaseNamespace
   }
 }

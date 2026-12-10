@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { buildUserSnippetCompletions, useSqlCompletion } from './useSqlCompletion'
 
 describe('buildUserSnippetCompletions', () => {
@@ -30,8 +30,8 @@ describe('buildUserSnippetCompletions', () => {
 describe('useSqlCompletion', () => {
   const snippets = [{ name: '订单查询片段', sql: 'SELECT * FROM orders WHERE id = 1' }]
 
-  function makeProps() {
-    return { tables: [], databases: [], schema: {}, snippets }
+  function makeProps(overrides = {}) {
+    return { tables: [], databases: [], schema: {}, snippets, database: '', ...overrides }
   }
 
   function makeContext(text) {
@@ -60,5 +60,39 @@ describe('useSqlCompletion', () => {
   it('skips custom completions right after a qualifier dot', () => {
     const { myCompletions } = useSqlCompletion(makeProps())
     expect(myCompletions(makeContext('SELECT t.co'))).toBeNull()
+  })
+
+  it('completes table names after a database qualifier', () => {
+    const namespaceSchema = { value: { dbB: { t2: { self: { label: 't2' } } } } }
+    const { myCompletions } = useSqlCompletion(makeProps({ databases: ['dbA', 'dbB'] }), { namespaceSchema })
+    const result = myCompletions(makeContext('SELECT * FROM dbB.t'))
+    expect(result?.from).toBe('SELECT * FROM dbB.'.length)
+    expect(result.options.map((option) => option.label)).toEqual(['t2'])
+  })
+
+  it('completes tables of the current database after its own qualifier', () => {
+    const props = makeProps({ databases: ['dbA'], database: 'dbA', tables: ['orders'] })
+    const { myCompletions } = useSqlCompletion(props)
+    const result = myCompletions(makeContext('SELECT * FROM dbA.o'))
+    expect(result.options.map((option) => option.label)).toEqual(['orders'])
+  })
+
+  it('awaits the namespace loader before completing another database', async () => {
+    const namespaceSchema = { value: {} }
+    const ensureDatabaseNamespace = vi.fn(async (name) => {
+      namespaceSchema.value = { [name]: { t2: { self: { label: 't2' } } } }
+    })
+    const { myCompletions } = useSqlCompletion(makeProps({ databases: ['dbB'] }), {
+      namespaceSchema,
+      ensureDatabaseNamespace
+    })
+    const result = await myCompletions(makeContext('SELECT * FROM dbB.'))
+    expect(ensureDatabaseNamespace).toHaveBeenCalledWith('dbB')
+    expect(result.options.map((option) => option.label)).toEqual(['t2'])
+  })
+
+  it('returns null when another database namespace cannot be loaded', () => {
+    const { myCompletions } = useSqlCompletion(makeProps({ databases: ['dbB'] }))
+    expect(myCompletions(makeContext('SELECT * FROM dbB.t'))).toBeNull()
   })
 })

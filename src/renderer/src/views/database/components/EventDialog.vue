@@ -1,137 +1,135 @@
 <template>
-  <div
-    v-if="eventDialog.show"
-    v-modal-shell="{ onClose: closeEventDialog, closeOnOutside: false }"
-    class="dialog-overlay"
+  <DialogShell
+    :show="eventDialog.show"
+    :close-disabled="eventDialog.saving"
+    dialog-class="event-dialog"
+    size="wide"
+    @close="closeEventDialog"
   >
-    <div class="dialog dialog-wide event-dialog">
-      <div class="dialog-header">
-        <h3>{{ t('MySQL 事件') }}</h3>
-        <AppButton icon size="sm" :title="t('关闭')" :disabled="eventDialog.saving" @click="closeEventDialog">
-          <AppIcon name="close" />
-        </AppButton>
+    <template #header>
+      <h3>{{ t('MySQL 事件') }}</h3>
+    </template>
+
+    <TabBar
+      v-model="eventDialog.tab"
+      class="dialog-tabs event-tabs"
+      size="lg"
+      :tabs="tabs"
+      :aria-label="t('事件配置')"
+    />
+
+    <div class="dialog-content event-content">
+      <div v-if="eventDialog.loading" class="event-loading">{{ t('正在读取事件...') }}</div>
+
+      <div v-else-if="eventDialog.tab === 'definition'" class="event-form">
+        <label class="event-field">
+          <span>{{ t('名称') }}</span>
+          <AppInput :value="eventDialog.name" readonly />
+        </label>
+        <label class="event-field event-field-grow">
+          <span>{{ t('定义') }}</span>
+          <AppTextarea
+            v-model="eventDialog.definition"
+            class="event-textarea"
+            spellcheck="false"
+            placeholder="BEGIN&#10;  ...&#10;END"
+          />
+        </label>
       </div>
 
-      <TabBar
-        v-model="eventDialog.tab"
-        class="dialog-tabs event-tabs"
-        size="lg"
-        :tabs="tabs"
-        :aria-label="t('事件配置')"
-      />
-
-      <div class="dialog-content event-content">
-        <div v-if="eventDialog.loading" class="event-loading">{{ t('正在读取事件...') }}</div>
-
-        <div v-else-if="eventDialog.tab === 'definition'" class="event-form">
+      <div v-else-if="eventDialog.tab === 'schedule'" class="event-form">
+        <div class="event-form-grid">
           <label class="event-field">
-            <span>{{ t('名称') }}</span>
-            <AppInput :value="eventDialog.name" readonly />
+            <span>{{ t('执行方式') }}</span>
+            <AppSelect
+              v-model="eventDialog.scheduleType"
+              block
+              :options="[
+                { value: 'RECURRING', label: t('重复执行') },
+                { value: 'ONCE', label: t('一次性') }
+              ]"
+            />
           </label>
-          <label class="event-field event-field-grow">
-            <span>{{ t('定义') }}</span>
-            <AppTextarea
-              v-model="eventDialog.definition"
-              class="event-textarea"
-              spellcheck="false"
-              placeholder="BEGIN&#10;  ...&#10;END"
+          <label class="event-field">
+            <span>{{ t('状态') }}</span>
+            <AppSelect
+              v-model="eventDialog.status"
+              block
+              :options="[
+                { value: 'ENABLED', label: t('启用') },
+                { value: 'DISABLED', label: t('禁用') }
+              ]"
+            />
+          </label>
+
+          <label v-if="eventDialog.scheduleType === 'ONCE'" class="event-field">
+            <span>{{ t('执行时间') }}</span>
+            <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
+          </label>
+          <template v-else>
+            <label class="event-field">
+              <span>{{ t('间隔') }}</span>
+              <div class="event-interval">
+                <AppInput v-model="eventDialog.intervalValue" type="number" min="1" />
+                <AppSelect v-model="eventDialog.intervalField" :options="intervalFields" />
+              </div>
+            </label>
+            <label class="event-field">
+              <span>{{ t('开始时间') }}</span>
+              <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
+            </label>
+            <label class="event-field">
+              <span>{{ t('结束时间') }}</span>
+              <AppDateTimePicker v-model="eventDialog.ends" mode="datetime" />
+            </label>
+          </template>
+
+          <label class="event-field">
+            <span>{{ t('完成后') }}</span>
+            <AppSelect
+              v-model="eventDialog.onCompletion"
+              block
+              :options="[
+                { value: 'PRESERVE', label: t('保留事件') },
+                { value: 'NOT PRESERVE', label: t('删除事件') }
+              ]"
             />
           </label>
         </div>
-
-        <div v-else-if="eventDialog.tab === 'schedule'" class="event-form">
-          <div class="event-form-grid">
-            <label class="event-field">
-              <span>{{ t('执行方式') }}</span>
-              <AppSelect
-                v-model="eventDialog.scheduleType"
-                block
-                :options="[
-                  { value: 'RECURRING', label: t('重复执行') },
-                  { value: 'ONCE', label: t('一次性') }
-                ]"
-              />
-            </label>
-            <label class="event-field">
-              <span>{{ t('状态') }}</span>
-              <AppSelect
-                v-model="eventDialog.status"
-                block
-                :options="[
-                  { value: 'ENABLED', label: t('启用') },
-                  { value: 'DISABLED', label: t('禁用') }
-                ]"
-              />
-            </label>
-
-            <label v-if="eventDialog.scheduleType === 'ONCE'" class="event-field">
-              <span>{{ t('执行时间') }}</span>
-              <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
-            </label>
-            <template v-else>
-              <label class="event-field">
-                <span>{{ t('间隔') }}</span>
-                <div class="event-interval">
-                  <AppInput v-model="eventDialog.intervalValue" type="number" min="1" />
-                  <AppSelect v-model="eventDialog.intervalField" :options="intervalFields" />
-                </div>
-              </label>
-              <label class="event-field">
-                <span>{{ t('开始时间') }}</span>
-                <AppDateTimePicker v-model="eventDialog.starts" mode="datetime" />
-              </label>
-              <label class="event-field">
-                <span>{{ t('结束时间') }}</span>
-                <AppDateTimePicker v-model="eventDialog.ends" mode="datetime" />
-              </label>
-            </template>
-
-            <label class="event-field">
-              <span>{{ t('完成后') }}</span>
-              <AppSelect
-                v-model="eventDialog.onCompletion"
-                block
-                :options="[
-                  { value: 'PRESERVE', label: t('保留事件') },
-                  { value: 'NOT PRESERVE', label: t('删除事件') }
-                ]"
-              />
-            </label>
-          </div>
-        </div>
-
-        <div v-else-if="eventDialog.tab === 'comment'" class="event-form">
-          <label class="event-field event-field-grow">
-            <span>{{ t('注释') }}</span>
-            <AppTextarea v-model="eventDialog.comment" class="event-textarea" spellcheck="false" />
-          </label>
-        </div>
-
-        <div v-else class="event-form">
-          <SqlHighlight class="event-sql-preview" :code="eventSqlPreview" />
-        </div>
-
-        <div v-if="eventDialog.error" class="dialog-alert error">{{ eventDialog.error }}</div>
       </div>
 
-      <div class="dialog-footer">
-        <AppButton :disabled="eventDialog.saving" @click="closeEventDialog">
-          {{ t('取消') }}
-        </AppButton>
-        <AppButton variant="primary" :disabled="eventDialog.loading || eventDialog.saving" @click="saveEventDialog">
-          {{ eventDialog.saving ? t('保存中...') : t('保存') }}
-        </AppButton>
+      <div v-else-if="eventDialog.tab === 'comment'" class="event-form">
+        <label class="event-field event-field-grow">
+          <span>{{ t('注释') }}</span>
+          <AppTextarea v-model="eventDialog.comment" class="event-textarea" spellcheck="false" />
+        </label>
       </div>
+
+      <div v-else class="event-form">
+        <SqlHighlight class="event-sql-preview" :code="eventSqlPreview" />
+      </div>
+
+      <div v-if="eventDialog.error" class="dialog-alert error">{{ eventDialog.error }}</div>
     </div>
-  </div>
+
+    <div class="dialog-footer">
+      <AppButton :disabled="eventDialog.saving" @click="closeEventDialog">
+        {{ t('取消') }}
+      </AppButton>
+      <AppButton variant="primary" :disabled="eventDialog.loading || eventDialog.saving" @click="saveEventDialog">
+        {{ eventDialog.saving ? t('保存中...') : t('保存') }}
+      </AppButton>
+    </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
 import { t } from '@/i18n'
 import { inject } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton, AppDateTimePicker, AppInput, AppSelect, AppTextarea, TabBar } from '@/components'
+import { AppButton, AppDateTimePicker, AppInput, AppSelect, AppTextarea, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const { closeEventDialog, eventDialog, eventSqlPreview, saveEventDialog } = databaseStore
 

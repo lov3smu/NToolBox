@@ -255,7 +255,7 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（247 个文件 / 1734 个用例）
+npm run test          # 运行全部测试（251 个文件 / 1762 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
@@ -318,7 +318,7 @@ NToolBox/
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
 │       └── …               # api、utils、router、i18n
-├── tests/                  # vitest 测试（247 文件 / 1734 用例）
+├── tests/                  # vitest 测试（251 文件 / 1762 用例）
 ├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 规范总纲与路由索引（命令、架构、规则索引）
 ├── .agents/                # 规范详情库（conventions / constraints / rules/）

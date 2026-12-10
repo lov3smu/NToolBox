@@ -1,45 +1,42 @@
 <template>
-  <div v-if="cellViewer.show" v-modal-shell="closeCellViewer" class="dialog-overlay" @click.self="closeCellViewer">
-    <div class="dialog dialog-large">
-      <div class="dialog-header">
-        <h3>{{ cellViewer.field || t('单元格') }}</h3>
-        <AppButton icon size="sm" :title="t('关闭')" @click="closeCellViewer">
-          <AppIcon name="close" />
-        </AppButton>
+  <DialogShell :show="cellViewer.show" :close-on-outside="true" size="large" @close="closeCellViewer">
+    <template #header>
+      <h3>{{ cellViewer.field || t('单元格') }}</h3>
+    </template>
+
+    <div class="dialog-content">
+      <div class="cell-viewer-meta">
+        <span v-if="cellViewer.columnType" class="cell-viewer-type">{{ cellViewer.columnType }}</span>
+        <span class="cell-viewer-size">{{ sizeLabel }}</span>
+        <span v-if="isNull" class="cell-viewer-null">NULL</span>
+        <span v-else-if="isBinary" class="cell-viewer-badge">{{ t('二进制') }}</span>
       </div>
-      <div class="dialog-content">
-        <div class="cell-viewer-meta">
-          <span v-if="cellViewer.columnType" class="cell-viewer-type">{{ cellViewer.columnType }}</span>
-          <span class="cell-viewer-size">{{ sizeLabel }}</span>
-          <span v-if="isNull" class="cell-viewer-null">NULL</span>
-          <span v-else-if="isBinary" class="cell-viewer-badge">{{ t('二进制') }}</span>
-        </div>
-        <pre class="cell-viewer-content" :class="{ 'is-binary': isBinary }">{{ displayValue }}</pre>
-      </div>
-      <div class="dialog-footer">
-        <AppButton v-if="canSaveBinary" :title="t('保存二进制文件')" @click="saveBinary">
-          {{ t('保存为文件') }}
-        </AppButton>
-        <CopyButton
-          :text="displayValue"
-          :label="t('复制内容')"
-          :success-message="t('已复制单元格内容')"
-          :disabled="isNull || cellViewer.loading || Boolean(cellViewer.error)"
-          variant="secondary"
-        />
-        <AppButton variant="primary" @click="closeCellViewer">{{ t('关闭') }}</AppButton>
-      </div>
+      <pre class="cell-viewer-content" :class="{ 'is-binary': isBinary }">{{ displayValue }}</pre>
     </div>
-  </div>
+    <div class="dialog-footer">
+      <AppButton v-if="canSaveBinary" :title="t('保存二进制文件')" @click="saveBinary">
+        {{ t('保存为文件') }}
+      </AppButton>
+      <CopyButton
+        :text="displayValue"
+        :label="t('复制内容')"
+        :success-message="t('已复制单元格内容')"
+        :disabled="isNull || cellViewer.loading || Boolean(cellViewer.error)"
+        variant="secondary"
+      />
+      <AppButton variant="primary" @click="closeCellViewer">{{ t('关闭') }}</AppButton>
+    </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
 import { t } from '@/i18n'
 import { computed, inject } from 'vue'
 import { binaryByteLength, formatBytes, formatCellViewerText, isBinaryValue, toByteArray } from '../cellFormat'
 import { dbSaveBinaryFile } from '@/ipc'
 
-import { AppIcon, AppButton, CopyButton } from '@/components'
+import { AppButton, CopyButton } from '@/components'
 const databaseStore: any = inject('database')
 const { cellViewer, closeCellViewer, showMessage } = databaseStore
 

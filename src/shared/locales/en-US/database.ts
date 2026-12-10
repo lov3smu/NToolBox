@@ -225,14 +225,14 @@ export default {
     'Turn off verification to allow self-signed certificates, but the server identity will no longer be verified',
   关闭连接: 'Close connection',
   关闭连接失败: 'Failed to close connection',
-  '连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？':
-    'Connection "{p0}" still has unsaved work: {p1}. Closing it will interrupt running queries and roll back uncommitted transactions. Continue?',
-  '当前连接下还有未保存的内容：{p0}。关闭所有连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？':
-    'The current connections still have unsaved work: {p0}. Closing all connections will interrupt running queries and roll back uncommitted transactions. Continue?',
-  '确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接并丢弃这些内容。':
-    'Delete connection "{p0}"? It still has unsaved work: {p1}. Deleting it will close the connection and discard that work.',
-  '数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关查询标签并丢弃以上内容，是否继续？':
-    'Database "{p0}" still has unsaved work: {p1}. Closing it will close the related query tabs and discard that work. Continue?',
+  '连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接将同时关闭该连接的标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？':
+    'Connection "{p0}" still has unsaved work: {p1}. Closing it will close its tabs, interrupt running queries and roll back uncommitted transactions. Continue?',
+  '当前连接下还有未保存的内容：{p0}。关闭所有连接将同时关闭全部标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？':
+    'The current connections still have unsaved work: {p0}. Closing all connections will close all tabs, interrupt running queries and roll back uncommitted transactions. Continue?',
+  '确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接及相关标签页并丢弃这些内容。':
+    'Delete connection "{p0}"? It still has unsaved work: {p1}. Deleting it will close the connection and its tabs and discard that work.',
+  '数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关标签页并丢弃以上内容，是否继续？':
+    'Database "{p0}" still has unsaved work: {p1}. Closing it will close the related tabs and discard that work. Continue?',
   '未保存的查询 {p0} 个': '{p0} unsaved queries',
   '未提交的修改 {p0} 处': '{p0} uncommitted changes',
   '进行中的事务 {p0} 个': '{p0} active transactions',
@@ -401,12 +401,14 @@ export default {
   '导出失败: ': 'Export failed: ',
   '导出数据 ·': 'Export data ·',
   导出查询结果: 'Export Query Result',
+  导出选中行: 'Export Selected Rows',
   导出格式: 'Export format',
   导出范围: 'Export range',
   'CSV 选项': 'CSV options',
   包含表头行: 'Include header row',
   分隔符: 'Delimiter',
   '将导出当前页面显示的数据。': 'Exports the data currently shown on this page.',
+  '将导出选中的 {p0} 行数据。': 'Exports the selected {p0} rows.',
   '将导出符合条件的全部数据，最多 {p0} 行，超过部分会被截断。':
     'Exports all matching data, up to {p0} rows; excess rows will be truncated.',
   将当前: 'Use the current',
@@ -467,6 +469,7 @@ export default {
   当前结果没有可复制的数据: 'The current result has no data to copy',
   当前语句: 'Current statement',
   当前页数据: 'Current page data',
+  '选中行（{p0} 行）': 'Selected rows ({p0})',
   '待执行的 SQL': 'Pending SQL',
   忽略此列: 'Ignore this column',
   总占用: 'Total used',
@@ -701,6 +704,8 @@ export default {
   点击表可打开数据页: 'Click a table to open its data page',
   '点击表头切换排序，Shift + 点击可追加多列排序':
     'Click a column header to toggle sorting; Shift + click adds multi-column sorting',
+  '点击选中整列，点击排序图标排序': 'Click to select the whole column; click the sort icon to sort',
+  清除此列排序: 'Clear this column sort',
   独立表空间: 'File-per-Table Tablespace',
   '生成 SQL': 'Generate SQL',
   '生成 SQL 失败': 'Failed to generate SQL',

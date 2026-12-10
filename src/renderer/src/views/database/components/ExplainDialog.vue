@@ -1,106 +1,93 @@
 <template>
-  <div
-    v-if="explainDialog.show"
-    v-modal-shell="closeExplainDialog"
-    class="dialog-overlay"
-    @click.self="closeExplainDialog"
-  >
-    <div class="dialog dialog-wide">
-      <div class="dialog-header">
-        <h3>{{ t('执行计划') }}</h3>
-        <AppButton icon size="sm" :title="t('关闭')" @click="closeExplainDialog">
-          <AppIcon name="close" />
+  <DialogShell :show="explainDialog.show" :close-on-outside="true" size="wide" @close="closeExplainDialog">
+    <template #header>
+      <h3>{{ t('执行计划') }}</h3>
+    </template>
+    <div class="dialog-content explain-dialog-content">
+      <div v-if="explainDialog.loading" class="explain-loading">{{ t('正在分析执行计划...') }}</div>
+      <EmptyState v-else-if="!explainDialog.result" size="sm" :title="t('没有执行计划数据')" />
+      <template v-else>
+        <div v-if="!explainDialog.result.success" class="dialog-alert error">
+          {{ explainDialog.result.error }}
+        </div>
+        <template v-else>
+          <TabBar
+            v-model="viewMode"
+            class="dialog-tabs explain-tabs"
+            size="lg"
+            :tabs="explainTabs"
+            :aria-label="t('执行计划视图')"
+          >
+            <template #tab="{ tab }">
+              {{ tab.label }}
+              <span v-if="tab.key === 'advice' && advice.items.length" class="explain-advice-badge">
+                {{ advice.items.length }}
+              </span>
+            </template>
+          </TabBar>
+          <div v-if="viewMode === 'tree'" class="explain-tree">
+            <ExplainPlanNode v-if="planTree" :node="planTree" />
+            <EmptyState v-else size="sm" :title="t('当前引擎不支持可视化执行计划')" />
+          </div>
+          <div v-else-if="viewMode === 'table'" class="explain-table-scroll">
+            <table class="result-table explain-table">
+              <thead>
+                <tr>
+                  <th v-for="field in explainFields" :key="field">{{ field }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(row, index) in explainRows" :key="index">
+                  <td v-for="field in explainFields" :key="field">{{ formatValue(row[field]) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else-if="viewMode === 'advice'" class="explain-advice">
+            <div v-for="(item, index) in advice.items" :key="`${item.code}-${item.table}-${index}`" class="advice-item">
+              <div class="advice-item-head">
+                <span class="advice-item-title">{{ adviceTitle(item) }}</span>
+                <span v-if="item.rows" class="advice-item-meta">
+                  {{ t('扫描约 {rows} 行', { rows: item.rows.toLocaleString() }) }}
+                </span>
+              </div>
+              <p class="advice-item-desc">{{ adviceDetail(item) }}</p>
+              <div v-if="item.ddl" class="advice-ddl">
+                <pre class="sql-preview-block">{{ item.ddl }}</pre>
+                <AppButton size="xs" @click="copySql(item.ddl)">{{ t('复制 DDL') }}</AppButton>
+              </div>
+            </div>
+            <div v-for="note in advice.notes" :key="String(note)" class="advice-note">
+              <AppIcon name="info" :size="14" />
+              <span>{{ adviceNote(note) }}</span>
+            </div>
+            <EmptyState
+              v-if="!advice.items.length && !advice.notes.length"
+              size="sm"
+              :title="t('未发现明显的索引问题')"
+            />
+          </div>
+          <div v-else class="explain-json-plain">
+            <pre class="sql-preview-block">{{ formatJson(explainDialog.result.json) }}</pre>
+          </div>
+        </template>
+      </template>
+    </div>
+    <div class="dialog-footer">
+      <div class="dialog-footer-left">
+        <AppButton
+          :disabled="!explainDialog.result?.success"
+          @click="copySql(explainDialog.result?.json ? formatJson(explainDialog.result.json) : '')"
+        >
+          {{ t('复制 JSON') }}
+        </AppButton>
+        <AppButton :disabled="!explainDialog.result?.success" @click="aiVisible = true">
+          <AppIcon name="sparkles" :size="14" />
+          {{ t('AI 解读') }}
         </AppButton>
       </div>
-      <div class="dialog-content explain-dialog-content">
-        <div v-if="explainDialog.loading" class="explain-loading">{{ t('正在分析执行计划...') }}</div>
-        <div v-else-if="!explainDialog.result" class="explain-empty">{{ t('没有执行计划数据') }}</div>
-        <template v-else>
-          <div v-if="!explainDialog.result.success" class="dialog-alert error">
-            {{ explainDialog.result.error }}
-          </div>
-          <template v-else>
-            <TabBar
-              v-model="viewMode"
-              class="dialog-tabs explain-tabs"
-              size="lg"
-              :tabs="explainTabs"
-              :aria-label="t('执行计划视图')"
-            >
-              <template #tab="{ tab }">
-                {{ tab.label }}
-                <span v-if="tab.key === 'advice' && advice.items.length" class="explain-advice-badge">
-                  {{ advice.items.length }}
-                </span>
-              </template>
-            </TabBar>
-            <div v-if="viewMode === 'tree'" class="explain-tree">
-              <ExplainPlanNode v-if="planTree" :node="planTree" />
-              <div v-else class="explain-empty">{{ t('当前引擎不支持可视化执行计划') }}</div>
-            </div>
-            <div v-else-if="viewMode === 'table'" class="explain-table-scroll">
-              <table class="result-table explain-table">
-                <thead>
-                  <tr>
-                    <th v-for="field in explainFields" :key="field">{{ field }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(row, index) in explainRows" :key="index">
-                    <td v-for="field in explainFields" :key="field">{{ formatValue(row[field]) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div v-else-if="viewMode === 'advice'" class="explain-advice">
-              <div
-                v-for="(item, index) in advice.items"
-                :key="`${item.code}-${item.table}-${index}`"
-                class="advice-item"
-              >
-                <div class="advice-item-head">
-                  <span class="advice-item-title">{{ adviceTitle(item) }}</span>
-                  <span v-if="item.rows" class="advice-item-meta">
-                    {{ t('扫描约 {rows} 行', { rows: item.rows.toLocaleString() }) }}
-                  </span>
-                </div>
-                <p class="advice-item-desc">{{ adviceDetail(item) }}</p>
-                <div v-if="item.ddl" class="advice-ddl">
-                  <pre class="sql-preview-block">{{ item.ddl }}</pre>
-                  <AppButton size="xs" @click="copySql(item.ddl)">{{ t('复制 DDL') }}</AppButton>
-                </div>
-              </div>
-              <div v-for="note in advice.notes" :key="String(note)" class="advice-note">
-                <AppIcon name="info" :size="14" />
-                <span>{{ adviceNote(note) }}</span>
-              </div>
-              <div v-if="!advice.items.length && !advice.notes.length" class="explain-empty">
-                {{ t('未发现明显的索引问题') }}
-              </div>
-            </div>
-            <div v-else class="explain-json-plain">
-              <pre class="sql-preview-block">{{ formatJson(explainDialog.result.json) }}</pre>
-            </div>
-          </template>
-        </template>
-      </div>
-      <div class="dialog-footer">
-        <div class="dialog-footer-left">
-          <AppButton
-            :disabled="!explainDialog.result?.success"
-            @click="copySql(explainDialog.result?.json ? formatJson(explainDialog.result.json) : '')"
-          >
-            {{ t('复制 JSON') }}
-          </AppButton>
-          <AppButton :disabled="!explainDialog.result?.success" @click="aiVisible = true">
-            <AppIcon name="sparkles" :size="14" />
-            {{ t('AI 解读') }}
-          </AppButton>
-        </div>
-        <AppButton variant="primary" @click="closeExplainDialog">{{ t('关闭') }}</AppButton>
-      </div>
+      <AppButton variant="primary" @click="closeExplainDialog">{{ t('关闭') }}</AppButton>
     </div>
-
     <InlineAiDialog
       :visible="aiVisible"
       :text="aiText"
@@ -109,17 +96,18 @@
       @apply="copySql"
       @close="aiVisible = false"
     />
-  </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
 import { t } from '@/i18n'
 import { buildExplainPlan } from '@shared/explainPlan'
 import { buildExplainAdvice } from '@shared/explainAdvice'
 import { INLINE_AI_MAX_CHARS } from '@shared/inlineAi'
 import { computed, inject, ref, watch } from 'vue'
 
-import { AppIcon, AppButton, InlineAiDialog, TabBar } from '@/components'
+import { AppIcon, AppButton, EmptyState, InlineAiDialog, TabBar } from '@/components'
 import ExplainPlanNode from './ExplainPlanNode.vue'
 const databaseStore: any = inject('database')
 const { closeExplainDialog, copySql, explainDialog } = databaseStore

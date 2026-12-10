@@ -15,6 +15,7 @@ import { dialectOf, engineOf, openEngineSession, queryEngineSession, tableRefOf 
 import { jdbcRequest, loadJdbcColumns, loadJdbcPrimaryKeys, queryJdbcTableInfoRow } from './jdbc'
 import { loadPostgresColumns, loadPostgresPrimaryKeys, queryPostgresTableInfoRow } from './postgres'
 import { loadSqliteColumns, loadSqlitePrimaryKeys, querySqliteTableInfoRow } from './sqlite'
+import { buildTableSelect } from './tableSelect'
 
 const TABLE_COUNT_CACHE_TTL = 15000
 const IMPORT_CHUNK_SIZE = 500
@@ -38,18 +39,6 @@ function invalidateTableCounts(name, database, tableName) {
   for (const key of tableCountCache.keys()) {
     if (key.startsWith(prefix)) tableCountCache.delete(key)
   }
-}
-
-function isLazyColumn(engine, column) {
-  const type = String(column?.dataType || '').toLowerCase()
-  if (engine === 'postgres') return type === 'bytea'
-  if (engine === 'sqlite') return /blob/.test(type)
-  return false
-}
-
-function lazyLengthExpression(engine, quotedColumn) {
-  if (engine === 'postgres') return `octet_length(${quotedColumn})`
-  return `length(${quotedColumn})`
 }
 
 function isViewInfo(tableInfo) {
@@ -117,17 +106,10 @@ export async function getEngineTableData(entry, database, tableName, options: an
     const { whereSql, params } = buildWhereClause(columns, options, dialect)
     const orderSql = buildOrderBy(columns, options.sort, dialect)
     const tableRef = tableRefOf(entry, database, tableName)
-    const lazyColumns = columns.filter((column) => isLazyColumn(engine, column)).map((column) => column.name)
-    const lazyColumnSet = new Set(lazyColumns)
-    const selectList = columns
-      .map((column) => {
-        const quoted = dialect.quote(column.name)
-        return lazyColumnSet.has(column.name) ? `${lazyLengthExpression(engine, quoted)} AS ${quoted}` : quoted
-      })
-      .join(', ')
+    const { lazyColumns, selectClause } = buildTableSelect(engine, dialect, columns)
     const countSql = `SELECT COUNT(*) AS ${dialect.quote('total')} FROM ${tableRef}${whereSql}`
     const pageSql = (offset) =>
-      `SELECT ${selectList} FROM ${tableRef}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${offset}`
+      `SELECT ${selectClause} FROM ${tableRef}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${offset}`
     const countCacheKey = `${name}|${database}|${tableName}|${whereSql}|${JSON.stringify(params)}`
 
     const providedTotal =

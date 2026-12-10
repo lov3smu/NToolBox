@@ -77,15 +77,6 @@
     font-weight: 500;
   }
 
-  .health-empty {
-    padding: 16px;
-    border-radius: var(--radius-md);
-    border: 1px dashed var(--border-color);
-    text-align: center;
-    color: var(--text-tertiary);
-    font-size: var(--font-size-sm);
-  }
-
   .health-issues {
     display: flex;
     flex-direction: column;
@@ -421,15 +412,6 @@
     font-size: var(--font-size-xs);
   }
 
-  .backup-empty {
-    padding: 24px 12px;
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-sm);
-    text-align: center;
-    font-size: var(--font-size-xs);
-    color: var(--text-tertiary);
-  }
-
   .backup-form-pane {
     display: flex;
     flex-direction: column;
@@ -625,12 +607,5 @@
   .oplog-chip.blocked {
     background: rgba(var(--warning-rgb), 0.14);
     color: var(--warning-color);
-  }
-
-  .oplog-empty {
-    padding: 32px 12px;
-    text-align: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-tertiary);
   }
 }

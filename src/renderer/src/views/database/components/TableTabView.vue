@@ -133,139 +133,43 @@
     </div>
   </div>
 
-  <div v-if="tab.filterSortOpen" class="table-filter-panel">
-    <div class="filter-panel-section">
-      <div class="filter-section-head">
-        <span class="filter-section-title">{{ t('筛选条件') }}</span>
-        <span v-if="!tab.filters.length" class="filter-section-hint">{{
-          t('暂无筛选条件，可按字段过滤当前表数据')
-        }}</span>
-        <span v-else class="filter-section-hint">{{ t('条件按顺序组合，可添加分组实现嵌套') }}</span>
-        <span v-if="activeFilterCount" class="filter-section-badge">{{ activeFilterCount }}</span>
-      </div>
-      <FilterGroupEditor
-        :tab="tab"
-        :nodes="tab.filters"
-        :field-options="fieldOptions"
-        :connector-options="connectorOptions"
-        :operator-options-for="operatorOptionsFor"
-        :placeholder-for="filterPlaceholder"
-        :register-input="setFilterInputRef"
-        :on-field-change="onFilterFieldChange"
-      />
-      <div class="table-filter-actions">
-        <AppButton variant="primary" size="sm" :disabled="tab.executing" @click="applyTableFilters(tab)">
-          {{ t('应用筛选') }}
-        </AppButton>
-        <AppButton size="sm" :disabled="tab.executing" @click="resetTableFilters(tab)">
-          {{ t('重置全部') }}
-        </AppButton>
-        <span class="filter-action-hint">{{ t('输入后按回车可直接应用') }}</span>
-        <span v-if="filterExpressionText" class="filter-expression-preview" :title="filterExpressionText">
-          {{ filterExpressionText }}
-        </span>
-      </div>
-    </div>
+  <TableFilterPanel
+    v-if="tab.filterSortOpen"
+    :tab="tab"
+    :active-filter-count="activeFilterCount"
+    :expression-text="filterExpressionText"
+    :field-options="fieldOptions"
+    :connector-options="connectorOptions"
+    :operator-options-for="operatorOptionsFor"
+    :filter-placeholder="filterPlaceholder"
+    :register-input="setFilterInputRef"
+    :on-field-change="onFilterFieldChange"
+    :sort-fields="allFields"
+    :next-sort-field="nextSortField(tab) || ''"
+    @apply="applyTableFilters(tab)"
+    @reset="resetTableFilters(tab)"
+    @add-sort="addTableSort(tab, $event)"
+    @clear-sort="clearTableSort(tab)"
+    @change-sort-field="({ index, value }) => changeTableSortField(tab, index, value)"
+    @change-sort-order="({ field, order }) => changeTableSortOrder(tab, field, order)"
+    @move-sort="({ index, delta }) => moveTableSort(tab, index, delta)"
+    @remove-sort="removeTableSort(tab, $event)"
+  />
 
-    <div class="filter-panel-section filter-sort-section">
-      <div class="filter-section-head">
-        <span class="filter-section-title">{{ t('排序') }}</span>
-        <span class="filter-section-hint">{{ t('点击表头切换排序，Shift + 点击可追加多列排序') }}</span>
-        <AppButton
-          class="filter-add-btn"
-          size="sm"
-          :disabled="!nextSortField(tab)"
-          :title="nextSortField(tab) ? t('添加下一列排序') : t('所有字段均已参与排序')"
-          @click="addTableSort(tab, nextSortField(tab))"
-        >
-          {{ t('添加排序') }}
-        </AppButton>
-        <AppButton v-if="tab.sorts?.length" size="sm" :disabled="tab.executing" @click="clearTableSort(tab)">
-          {{ t('清空排序') }}
-        </AppButton>
-      </div>
-      <div v-if="!tab.sorts?.length" class="filter-section-hint">{{ t('暂无排序，可点击表头或添加排序') }}</div>
-      <div v-for="(sortItem, index) in tab.sorts || []" :key="sortItem.field" class="table-sort-row">
-        <span class="sort-order-index">{{ Number(index) + 1 }}</span>
-        <AppSelect
-          class="filter-select filter-sort-field"
-          size="sm"
-          :model-value="sortItem.field"
-          :options="allFields"
-          @change="(v) => changeTableSortField(tab, index, v)"
-        />
-        <div class="sort-direction-group">
-          <button
-            :class="{ active: sortItem.order === 'ASC' }"
-            @click="changeTableSortOrder(tab, sortItem.field, 'ASC')"
-          >
-            {{ t('升序') }}
-          </button>
-          <button
-            :class="{ active: sortItem.order === 'DESC' }"
-            @click="changeTableSortOrder(tab, sortItem.field, 'DESC')"
-          >
-            {{ t('降序') }}
-          </button>
-        </div>
-        <div class="sort-move-group">
-          <button
-            class="toolbar-icon-btn"
-            :disabled="index === 0"
-            :title="t('提高排序优先级')"
-            @click="moveTableSort(tab, index, -1)"
-          >
-            <AppIcon name="chevron-up" />
-          </button>
-          <button
-            class="toolbar-icon-btn"
-            :disabled="index === (tab.sorts || []).length - 1"
-            :title="t('降低排序优先级')"
-            @click="moveTableSort(tab, index, 1)"
-          >
-            <AppIcon name="chevron-down" />
-          </button>
-        </div>
-        <button class="toolbar-icon-btn" :title="t('移除该排序')" @click="removeTableSort(tab, sortItem.field)">
-          <AppIcon name="close" />
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div v-if="showColumnPanel" class="table-column-panel">
-    <div class="filter-section-head">
-      <span class="filter-section-title">{{ t('列显示') }}</span>
-      <span class="filter-section-hint">{{ fields.length }} / {{ allFields.length }} {{ t('列可见') }}</span>
-      <AppButton size="sm" :disabled="!hiddenFieldCount" @click="showAllColumns(tab)">
-        {{ t('全部显示') }}
-      </AppButton>
-      <AppButton size="sm" @click="resetColumnWidths(tab)">{{ t('重置列宽') }}</AppButton>
-    </div>
-    <div class="column-toggle-list">
-      <label v-for="fieldName in allFields" :key="fieldName" class="column-toggle-item">
-        <AppCheckbox
-          :model-value="!isFieldHidden(tab, fieldName)"
-          :disabled="fields.length === 1 && !isFieldHidden(tab, fieldName)"
-          @change="toggleColumnVisibility(tab, fieldName)"
-        />
-        <span class="column-toggle-name" :title="fieldName">{{ fieldName }}</span>
-        <span class="column-toggle-type">{{ columnMeta(fieldName)?.columnType }}</span>
-      </label>
-    </div>
-    <div class="column-panel-footer">
-      <label class="column-freeze-group">
-        <span>{{ t('冻结列') }}</span>
-        <AppSelect
-          :model-value="tab.frozenCount || 0"
-          size="sm"
-          :options="freezeSelectOptions"
-          @change="(v) => setFrozenColumnCount(tab, v)"
-        />
-      </label>
-      <span class="filter-section-hint">{{ t('拖动表头右侧边缘可调整列宽，按表记忆；右键单元格可按值快速筛选') }}</span>
-    </div>
-  </div>
+  <TableColumnPanel
+    :show="showColumnPanel"
+    :tab="tab"
+    :all-fields="allFields"
+    :visible-count="fields.length"
+    :hidden-count="hiddenFieldCount"
+    :column-meta="columnMeta"
+    :freeze-options="freezeSelectOptions"
+    :is-field-hidden="isFieldHidden"
+    @show-all="showAllColumns(tab)"
+    @reset-widths="resetColumnWidths(tab)"
+    @toggle="toggleColumnVisibility(tab, $event)"
+    @set-frozen="setFrozenColumnCount(tab, $event)"
+  />
 
   <div class="query-body table-query-body">
     <div class="query-result-wrapper full-height">
@@ -286,22 +190,19 @@
               >
                 <table class="result-table editable-table" :class="{ 'has-frozen-columns': tab.frozenCount > 0 }">
                   <colgroup>
-                    <col style="width: 36px" />
                     <col style="width: 56px" />
                     <col v-for="fieldName in fields" :key="fieldName" :style="columnWidthStyle(tab, fieldName)" />
                     <col v-if="canEditTable(tab)" style="width: 112px" />
                   </colgroup>
                   <thead>
                     <tr>
-                      <th class="row-select-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
-                        <AppCheckbox
-                          :model-value="isAllSelected(tab)"
-                          :disabled="!canEditTable(tab)"
-                          :title="t('全选当前页')"
-                          @change="toggleAllRows(tab, $event.target.checked)"
-                        />
+                      <th
+                        class="row-index-col"
+                        :class="{ 'is-frozen': tab.frozenCount > 0 }"
+                        :style="tab.frozenCount > 0 ? { left: '0px' } : undefined"
+                      >
+                        #
                       </th>
-                      <th class="row-index-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">#</th>
                       <th
                         v-for="fieldName in fields"
                         :key="fieldName"
@@ -311,7 +212,8 @@
                             'has-sort': sortIndex(tab, fieldName) >= 0,
                             'sort-asc': sortIndex(tab, fieldName) >= 0 && sortOrder(tab, fieldName) === 'ASC',
                             'sort-desc': sortIndex(tab, fieldName) >= 0 && sortOrder(tab, fieldName) === 'DESC',
-                            'is-frozen': isFrozenField(tab, fieldName)
+                            'is-frozen': isFrozenField(tab, fieldName),
+                            'column-selected': isColumnSelected(fieldName)
                           }
                         ]"
                         :style="frozenStyle(tab, fieldName)"
@@ -322,37 +224,69 @@
                       >
                         <div
                           class="th-content"
-                          :title="t('点击表头切换排序，Shift + 点击可追加多列排序')"
-                          @click="toggleFieldSort(tab, fieldName, $event)"
+                          :title="t('点击选中整列，点击排序图标排序')"
+                          @click="onHeaderColumnClick(fieldName)"
                         >
-                          <span
-                            v-if="sortIndex(tab, fieldName) >= 0"
-                            class="sort-rank-badge"
-                            :title="t('排序优先级 {p0}', { p0: sortIndex(tab, fieldName) + 1 })"
-                          >
-                            {{ sortIndex(tab, fieldName) + 1 }}
-                          </span>
-                          <span class="th-name" :title="fieldTitle(fieldName)">
-                            {{ fieldName }}
-                          </span>
-                          <span v-if="columnMeta(fieldName)?.columnKey === 'PRI'" class="pk-badge">PK</span>
-                          <span class="th-type">{{ columnMeta(fieldName)?.columnType }}</span>
-                          <button
-                            v-if="fieldFilterCount(fieldName)"
-                            type="button"
-                            class="th-filter-badge"
-                            :title="t('该列已设置 {p0} 个筛选条件，点击编辑', { p0: fieldFilterCount(fieldName) })"
-                            @click.stop="prepareTableFilter(tab, fieldName)"
-                          >
-                            <AppIcon name="filter" />
-                          </button>
-                          <div
-                            class="th-actions"
-                            :title="t('筛选与排序')"
-                            @click.stop="showFieldSortMenu($event, tab, fieldName)"
-                          >
-                            <AppIcon name="more-vertical" />
+                          <div class="th-headline">
+                            <span
+                              v-if="sortIndex(tab, fieldName) >= 0"
+                              class="sort-rank-badge"
+                              :title="t('排序优先级 {p0}', { p0: sortIndex(tab, fieldName) + 1 })"
+                            >
+                              {{ sortIndex(tab, fieldName) + 1 }}
+                            </span>
+                            <span class="th-name" :title="fieldTitle(fieldName)">
+                              {{ fieldName }}
+                            </span>
+                            <span v-if="columnMeta(fieldName)?.columnKey === 'PRI'" class="pk-badge">PK</span>
+                            <button
+                              v-if="fieldFilterCount(fieldName)"
+                              type="button"
+                              class="th-filter-badge"
+                              :title="t('该列已设置 {p0} 个筛选条件，点击编辑', { p0: fieldFilterCount(fieldName) })"
+                              @click.stop="prepareTableFilter(tab, fieldName)"
+                            >
+                              <AppIcon name="filter" />
+                            </button>
+                            <button
+                              type="button"
+                              class="th-sort-btn"
+                              :class="{ active: sortIndex(tab, fieldName) >= 0 }"
+                              :title="t('排序')"
+                              @click.stop="toggleFieldSort(tab, fieldName, $event)"
+                            >
+                              <AppIcon
+                                :name="
+                                  sortIndex(tab, fieldName) >= 0
+                                    ? sortOrder(tab, fieldName) === 'ASC'
+                                      ? 'sort-ascending'
+                                      : 'sort-descending'
+                                    : 'chevrons-up-down'
+                                "
+                              />
+                            </button>
+                            <div
+                              class="th-actions"
+                              :title="t('更多')"
+                              @click.stop="showFieldSortMenu($event, tab, fieldName)"
+                            >
+                              <AppIcon name="more-vertical" />
+                            </div>
                           </div>
+                          <span
+                            v-if="columnMeta(fieldName)?.columnType"
+                            class="th-type"
+                            :title="columnMeta(fieldName)?.columnType"
+                          >
+                            {{ columnMeta(fieldName)?.columnType }}
+                          </span>
+                          <span
+                            v-if="columnMeta(fieldName)?.comment"
+                            class="th-desc"
+                            :title="columnMeta(fieldName)?.comment"
+                          >
+                            {{ columnMeta(fieldName)?.comment }}
+                          </span>
                         </div>
                         <span
                           class="col-resizer"
@@ -368,7 +302,7 @@
                     <tr
                       v-for="rowView in displayRows"
                       :key="rowView.renderKey"
-                      v-memo="[rowView, isEditingRow(rowView)]"
+                      v-memo="[rowView, isEditingRow(rowView), selectedColumn]"
                       :data-row-index="rowView.index"
                       :class="{
                         'deleted-row': rowView.deleted,
@@ -376,14 +310,13 @@
                         'selected-row': rowView.selected
                       }"
                     >
-                      <td class="row-select-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
-                        <AppCheckbox
-                          :model-value="rowView.selected"
-                          :disabled="!canEditTable(tab) || rowView.deleted"
-                          @change="toggleRowSelection(tab, rowView.row)"
-                        />
-                      </td>
-                      <td class="row-index-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
+                      <td
+                        class="row-index-col"
+                        :class="{ 'is-frozen': tab.frozenCount > 0 }"
+                        :style="tab.frozenCount > 0 ? { left: '0px' } : undefined"
+                        @click="onRowNumberClick($event, rowView.row)"
+                        @contextmenu.prevent.stop="onRowNumberMenu($event, rowView.row)"
+                      >
                         {{ rowNumber(rowView.index) }}
                       </td>
                       <td
@@ -393,9 +326,11 @@
                         :data-field="cell.field"
                         :class="{
                           'edited-cell': cell.edited,
-                          'is-frozen': cell.frozen
+                          'is-frozen': cell.frozen,
+                          'column-selected': isColumnSelected(cell.field)
                         }"
                         :style="cell.frozenStyle"
+                        @click="clearColumnSelection"
                         @dblclick="showCellViewer(tab, rowView.row, cell.field)"
                         @contextmenu.prevent="
                           openCellFilterMenu($event, tab, cell.field, getCellValue(tab, rowView.row, cell.field))
@@ -429,70 +364,32 @@
                           <span class="cell-text" :class="cell.class">{{ cell.text }}</span>
                         </template>
                       </td>
-                      <td v-if="canEditTable(tab)" class="row-action-col">
-                        <button
-                          v-if="rowView.deleted"
-                          class="row-action-btn"
-                          :title="t('撤销删除')"
-                          @click="restoreDeletedRow(tab, rowView.row)"
-                        >
-                          <AppIcon name="refresh" />
-                        </button>
-                        <template v-else>
-                          <button
-                            class="row-action-btn"
-                            :title="t('复制为新行')"
-                            @click="duplicateRow(tab, rowView.row)"
-                          >
-                            <AppIcon name="copy" />
-                          </button>
-                          <button
-                            class="row-action-btn"
-                            :title="t('复制为 INSERT 语句')"
-                            @click="copyRowAsInsert(tab, rowView.row)"
-                          >
-                            <AppIcon name="code" />
-                          </button>
-                          <button
-                            class="row-action-btn danger"
-                            :title="t('删除行')"
-                            @click="deleteRow(tab, rowView.row)"
-                          >
-                            <AppIcon name="trash" />
-                          </button>
-                        </template>
-                      </td>
+                      <ResultRowActions
+                        v-if="canEditTable(tab)"
+                        :deleted="rowView.deleted"
+                        duplicable
+                        insertable
+                        @restore="restoreDeletedRow(tab, rowView.row)"
+                        @duplicate="duplicateRow(tab, rowView.row)"
+                        @insert="copyRowAsInsert(tab, rowView.row)"
+                        @delete="deleteRow(tab, rowView.row)"
+                      />
                     </tr>
-                    <tr v-for="(draft, index) in tab.rowInserts" :key="'insert-' + index" class="insert-row">
-                      <td class="row-select-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">
-                        <span class="insert-badge">+</span>
-                      </td>
-                      <td class="row-index-col" :class="{ 'is-frozen': tab.frozenCount > 0 }">{{ t('新') }}</td>
-                      <td
-                        v-for="fieldName in fields"
-                        :key="fieldName"
-                        :class="{ 'is-frozen': isFrozenField(tab, fieldName) }"
-                        :style="frozenStyle(tab, fieldName)"
-                      >
-                        <TypedCellInput
-                          :kind="cellEditorKind(columnMeta(fieldName)?.columnType || columnMeta(fieldName)?.dataType)"
-                          :engine="tabEngine"
-                          :value="formatCellInput(draft.values[fieldName])"
-                          :placeholder="isAutoIncrement(fieldName) ? t('自动') : ''"
-                          @commit="setNewRowValue(tab, index, fieldName, $event)"
-                          @invalid="notifyInvalidCell"
-                        />
-                      </td>
-                      <td v-if="canEditTable(tab)" class="row-action-col">
-                        <button
-                          class="row-action-btn danger"
-                          :title="t('移除新增行')"
-                          @click="removeNewRow(tab, index)"
-                        >
-                          <AppIcon name="close" />
-                        </button>
-                      </td>
-                    </tr>
+                    <ResultInsertRow
+                      v-for="(draft, index) in tab.rowInserts"
+                      :key="'insert-' + index"
+                      :fields="fields"
+                      :values="draft.values"
+                      :engine="tabEngine"
+                      :cell-meta="insertCellMeta"
+                      :is-frozen="insertFrozen"
+                      :column-style="insertColumnStyle"
+                      :frozen-count="tab.frozenCount || 0"
+                      :show-actions="canEditTable(tab)"
+                      @commit="(name, value) => setNewRowValue(tab, index, name, value)"
+                      @invalid="notifyInvalidCell"
+                      @remove="removeNewRow(tab, index)"
+                    />
                     <tr v-if="rows.length === 0 && tab.rowInserts.length === 0" class="empty-row">
                       <td :colspan="colSpan">
                         {{ tab.searchKeyword || activeFilterCount ? t('没有符合条件的数据') : t('表无数据') }}
@@ -505,85 +402,94 @@
           </div>
           <div v-else class="result-error">{{ tab.queryResult.error }}</div>
         </div>
-        <div v-else class="result-empty">{{ t('点击刷新加载表数据') }}</div>
+        <EmptyState v-else size="sm" :title="t('点击刷新加载表数据')" />
       </div>
-      <div v-if="hasPendingChanges(tab)" class="pending-changes-bar">
-        <div class="pending-changes-info">
-          <span class="pending-changes-dot" />
-          <span class="pending-changes-title">{{ t('数据已修改') }}</span>
-          <span class="pending-changes-counts">
-            <span v-if="pendingCounts.updated" class="pending-change-chip"
-              >{{ t('更新') }} {{ pendingCounts.updated }} {{ t('行') }}</span
-            >
-            <span v-if="pendingCounts.deleted" class="pending-change-chip removed">
-              {{ t('删除') }} {{ pendingCounts.deleted }} {{ t('行') }}
-            </span>
-            <span v-if="pendingCounts.inserted" class="pending-change-chip added">
-              {{ t('新增') }} {{ pendingCounts.inserted }} {{ t('行') }}
-            </span>
-          </span>
-        </div>
-        <div class="pending-changes-actions">
-          <AppButton size="sm" :disabled="tab.executing" @click="previewChanges(tab)">
-            {{ t('预览 SQL') }}
-          </AppButton>
-          <AppButton size="sm" :disabled="tab.executing" @click="discardTableChanges(tab)">
-            {{ t('撤销') }}
-          </AppButton>
-          <AppButton variant="primary" size="sm" :disabled="tab.executing" @click="saveTableChanges(tab)">
-            {{ tab.executing ? t('提交中...') : t('提交修改') }}
-          </AppButton>
-        </div>
-      </div>
-      <div class="result-footer">
-        <div class="footer-left">
-          <span v-if="tab.queryResult && tab.queryResult.success" class="result-stats">
-            {{ tab.queryResult.countApproximate ? t('约') : t('共') }}
-            {{ tab.queryResult.totalRows ?? rows.length }} {{ t('行') }}
-          </span>
-          <span
-            v-if="tab.queryResult && tab.queryResult.success && !canEditTable(tab)"
-            class="readonly-badge"
-            :title="t('视图或没有主键的表不支持直接编辑')"
-          >
-            {{ t('只读') }}
-          </span>
-          <ResultPagination
-            v-if="tab.queryResult && tab.queryResult.success && tab.queryResult.totalPages && rows.length > 0"
-            v-model:jump-page="tab.queryResult.jumpPage"
-            :page="tab.queryResult.currentPage"
-            :total-pages="tab.queryResult.totalPages"
-            @first="firstPage(tab)"
-            @prev="prevPage(tab)"
-            @next="nextPage(tab)"
-            @last="lastPage(tab)"
-            @jump="jumpToPage(tab)"
-          />
-        </div>
-        <div class="footer-right">
-          <label class="page-size-group">
-            <span class="page-size-label">{{ t('每页') }}</span>
-            <AppSelect
-              class="page-size-select"
-              size="xs"
-              :model-value="tab.pageSize || 100"
-              :options="pageSizeOptions"
-              @change="onPageSizeChange"
-            />
-          </label>
-        </div>
-      </div>
+      <PendingChangesBar
+        v-if="hasPendingChanges(tab)"
+        :title="t('数据已修改')"
+        :counts="pendingCounts"
+        :busy="tab.executing"
+        @preview="previewChanges(tab)"
+        @discard="discardTableChanges(tab)"
+        @save="saveTableChanges(tab)"
+      />
+      <ResultFooter
+        :paginated="
+          Boolean(tab.queryResult && tab.queryResult.success && tab.queryResult.totalPages && rows.length > 0)
+        "
+        :jump-page="tab.queryResult?.jumpPage"
+        :page="tab.queryResult?.currentPage"
+        :total-pages="tab.queryResult?.totalPages"
+        show-page-size
+        :page-size="tab.pageSize || 100"
+        :page-size-options="pageSizeOptions"
+        @update:jump-page="(value) => (tab.queryResult.jumpPage = value)"
+        @first="firstPage(tab)"
+        @prev="prevPage(tab)"
+        @next="nextPage(tab)"
+        @last="lastPage(tab)"
+        @jump="jumpToPage(tab)"
+        @page-size-change="onPageSizeChange"
+      >
+        <span v-if="tab.queryResult && tab.queryResult.success" class="result-stats">
+          {{ tab.queryResult.countApproximate ? t('约') : t('共') }}
+          {{ tab.queryResult.totalRows ?? rows.length }} {{ t('行') }}
+        </span>
+        <span
+          v-if="tab.queryResult && tab.queryResult.success && !canEditTable(tab)"
+          class="readonly-badge"
+          :title="t('视图或没有主键的表不支持直接编辑')"
+        >
+          {{ t('只读') }}
+        </span>
+      </ResultFooter>
+    </div>
+  </div>
+
+  <div
+    v-if="tableRowMenu.show"
+    ref="tableRowMenuRef"
+    v-clamp-viewport
+    class="context-menu table-row-menu"
+    role="menu"
+    :style="{ left: tableRowMenu.x + 'px', top: tableRowMenu.y + 'px' }"
+    @click.stop
+    @keydown="onTableRowMenuKeydown"
+  >
+    <div role="menuitem" class="menu-item" @click="copyTableSelection()">
+      <AppIcon name="table" />
+      {{ t('复制选区（{p0} 行 × {p1} 列）', { p0: selectedRowCount, p1: selectedColumnCount }) }}
+    </div>
+    <div role="menuitem" class="menu-item" @click="copyTableSelectionJson()">
+      <AppIcon name="code" />
+      {{ t('复制选区为 JSON') }}
+    </div>
+    <div role="menuitem" class="menu-item" @click="copyTableSelectionInsert()">
+      <AppIcon name="code" />
+      {{ t('复制选中行为 INSERT 语句') }}
+    </div>
+    <div class="menu-divider" role="separator" />
+    <div role="menuitem" class="menu-item danger" @click="deleteTableSelection()">
+      <AppIcon name="trash" />
+      {{ t('删除选中行') }}
+    </div>
+    <div role="menuitem" class="menu-item" @click="exportTableSelection()">
+      <AppIcon name="download" />
+      {{ t('导出选中行') }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { AppIcon, AppButton, AppInput, AppSelect, AppCheckbox, OverflowMenu } from '@/components'
+import { AppIcon, AppInput, EmptyState, OverflowMenu } from '@/components'
 import TypedCellInput from './TypedCellInput.vue'
-import FilterGroupEditor from './FilterGroupEditor.vue'
-import ResultPagination from './ResultPagination.vue'
-import { formatCellInput } from '../cellFormat'
+import TableFilterPanel from './TableFilterPanel.vue'
+import TableColumnPanel from './TableColumnPanel.vue'
+import ResultFooter from './ResultFooter.vue'
+import ResultInsertRow from './ResultInsertRow.vue'
+import ResultRowActions from './ResultRowActions.vue'
+import PendingChangesBar from './PendingChangesBar.vue'
 import { cellEditorKind } from '../cellEditing'
 import { useTableTab } from '../table/useTableTab'
 
@@ -614,6 +520,10 @@ const {
   columnWidthStyle,
   frozenStyle,
   isFrozenField,
+  isColumnSelected,
+  selectColumn,
+  clearColumnSelection,
+  selectedColumn,
   startColumnResize,
   columnMeta,
   fieldTitle,
@@ -632,14 +542,12 @@ const {
   duplicateRow,
   getCellValue,
   hasPendingChanges,
-  isAllSelected,
   previewChanges,
   removeNewRow,
   restoreDeletedRow,
   saveTableChanges,
+  selectTableRow,
   setNewRowValue,
-  toggleAllRows,
-  toggleRowSelection,
   updateCell,
   pendingCounts,
   isEditingRow,
@@ -692,7 +600,48 @@ const {
   jumpToPage,
   searchTableData,
   tableScrollRef,
+  focusTableGridContainer,
   onTableGridFocus,
-  onTableGridKeydown
+  onTableGridKeydown,
+  tableRowMenuRef,
+  tableRowMenu,
+  selectedRowCount,
+  selectedColumnCount,
+  openTableRowMenu,
+  onTableRowMenuKeydown,
+  copyTableSelection,
+  copyTableSelectionJson,
+  copyTableSelectionInsert,
+  deleteTableSelection,
+  exportTableSelection
 } = useTableTab(props)
+
+function onHeaderColumnClick(fieldName) {
+  selectColumn(fieldName)
+  focusTableGridContainer()
+}
+
+function onRowNumberClick(event, row) {
+  clearColumnSelection()
+  focusTableGridContainer()
+  selectTableRow(props.tab, row, { shift: event.shiftKey, toggle: event.ctrlKey || event.metaKey })
+}
+
+function onRowNumberMenu(event, row) {
+  clearColumnSelection()
+  focusTableGridContainer()
+  openTableRowMenu(event, props.tab, row)
+}
+
+function insertCellMeta(fieldName) {
+  return { ...columnMeta(fieldName), autoIncrement: isAutoIncrement(fieldName) }
+}
+
+function insertFrozen(fieldName) {
+  return isFrozenField(props.tab, fieldName)
+}
+
+function insertColumnStyle(fieldName) {
+  return frozenStyle(props.tab, fieldName)
+}
 </script>

@@ -12,6 +12,19 @@ async function open(wrapper) {
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
+describe('TypedCellInput cancel', () => {
+  it('restores the original value and skips commit when cancelled with Escape', async () => {
+    const wrapper = mount(TypedCellInput, { props: { kind: 'text', value: 'alice' } })
+    const input = wrapper.find('input.cell-editor')
+    ;(input.element as HTMLInputElement).value = 'Z'
+    await input.trigger('input')
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(wrapper.emitted('commit')).toBeUndefined()
+    expect((input.element as HTMLInputElement).value).toBe('alice')
+  })
+})
+
 describe('TypedCellInput date/time columns', () => {
   it('uses the date picker and commits a database date', async () => {
     const wrapper = mount(TypedCellInput, { props: { kind: 'date', value: '2026-12-08' } })

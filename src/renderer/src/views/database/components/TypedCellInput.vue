@@ -8,7 +8,7 @@
     :title="placeholder"
     @change="onBoolChange"
     @blur="emit('blur')"
-    @keydown.esc.prevent="emit('cancel')"
+    @keydown.esc.prevent="cancelEdit"
   >
     <option value="">{{ placeholder || t('未设置') }}</option>
     <option :value="trueValue">true</option>
@@ -24,7 +24,7 @@
     size="xs"
     :disabled="disabled"
     @update:model-value="onPickerChange"
-    @keydown.esc.prevent.stop="emit('cancel')"
+    @keydown.esc.prevent.stop="cancelEdit"
   />
   <input
     v-else
@@ -40,7 +40,7 @@
     @change="onChange"
     @blur="emit('blur')"
     @keydown.enter.prevent="blurCell($event)"
-    @keydown.esc.prevent="emit('cancel')"
+    @keydown.esc.prevent="cancelEdit"
   />
 </template>
 
@@ -126,6 +126,16 @@ const boolValue = computed(() => {
 
 function blurCell(event: Event) {
   ;(event.currentTarget as HTMLElement | null)?.blur()
+}
+
+// Esc 取消时先还原编辑值：Chrome 会对被改动后卸载的聚焦输入框补发 change，
+// 不还原会把键入的首字符当作编辑提交
+function cancelEdit() {
+  const el: any = rootEl.value
+  if (typeof el?.value === 'string') el.value = props.value
+  model.value = props.value
+  error.value = ''
+  emit('cancel')
 }
 
 function onPickerChange(value: string) {

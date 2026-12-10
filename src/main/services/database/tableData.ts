@@ -21,6 +21,7 @@ import {
   loadColumns,
   loadPrimaryKeys,
   runQuery,
+  resolveConnectionTimeout,
   buildWhereClause,
   buildOrderBy,
   toErrorResult,
@@ -66,7 +67,7 @@ function invalidateTableCounts(name, database, tableName) {
 export async function getTableData(name, database, tableName, options: any = {}) {
   try {
     const entry = getEntry(name)
-    const timeout = queryTimeout(options)
+    const timeout = resolveConnectionTimeout(entry.config, 'read', queryTimeout(options))
     if (engineOf(entry) !== 'mysql') {
       return await getEngineTableData(entry, database, tableName, { ...options, timeout })
     }
@@ -97,13 +98,16 @@ export async function getTableData(name, database, tableName, options: any = {})
     const tableInfo = tableInfoResult[0][0] || null
     const lazyColumns = columns.filter(isLazyBinaryColumn).map((column) => column.name)
     const lazyColumnSet = new Set(lazyColumns)
-    const selectList = columns
-      .map((column) =>
-        lazyColumnSet.has(column.name)
-          ? `LENGTH(${quoteIdentifier(column.name)}) AS ${quoteIdentifier(column.name)}`
-          : quoteIdentifier(column.name)
-      )
-      .join(', ')
+    // 全字段查询用 SELECT *，只在存在懒加载二进制列时显式列出并替换为长度
+    const selectList = lazyColumns.length
+      ? columns
+          .map((column) =>
+            lazyColumnSet.has(column.name)
+              ? `LENGTH(${quoteIdentifier(column.name)}) AS ${quoteIdentifier(column.name)}`
+              : quoteIdentifier(column.name)
+          )
+          .join(', ')
+      : '*'
     const countSql = `SELECT COUNT(*) AS total FROM ${tableRef}${whereSql}`
     const pageSql = (offset) =>
       `SELECT ${selectList} FROM ${tableRef}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${offset}`
@@ -184,7 +188,7 @@ export async function getTableCellValue(name, database, tableName, columnName, k
   let conn = null
   try {
     const entry = getEntry(name)
-    const timeout = queryTimeout(options)
+    const timeout = resolveConnectionTimeout(entry.config, 'read', queryTimeout(options))
     if (engineOf(entry) !== 'mysql') {
       return await getEngineCellValue(entry, database, tableName, columnName, keys, { ...options, timeout })
     }
@@ -263,7 +267,7 @@ export async function insertRows(name, database, tableName, rows: any[] = [], op
     }
 
     const entry = getEntry(name)
-    const timeout = queryTimeout(options)
+    const timeout = resolveConnectionTimeout(entry.config, 'write', queryTimeout(options))
     if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
     if (engineOf(entry) !== 'mysql') {
       return await insertEngineRows(entry, database, tableName, rows, { ...options, timeout })
@@ -295,7 +299,7 @@ export async function importRows(name, database, tableName, rows: any[] = [], op
     }
 
     const entry = getEntry(name)
-    const timeout = queryTimeout(options)
+    const timeout = resolveConnectionTimeout(entry.config, 'write', queryTimeout(options))
     if (entry.config?.readOnly) throw new Error(READONLY_BLOCK_MESSAGE)
     if (engineOf(entry) !== 'mysql') {
       return await importEngineRows(entry, database, tableName, rows, { ...options, timeout })
@@ -365,6 +369,7 @@ export async function applyTableChanges(name, database, tableName, changes: any 
     if (engineOf(entry) !== 'mysql') {
       return await applyEngineTableChanges(entry, database, tableName, changes)
     }
+    const timeout = resolveConnectionTimeout(entry.config, 'write', 0)
     conn = await entry.pool.getConnection()
     const columns = await loadColumns(conn, database, tableName)
     if (!columns.length) {
@@ -390,19 +395,24 @@ export async function applyTableChanges(name, database, tableName, changes: any 
         const sql = `UPDATE ${tableRef} SET ${values
           .map(([key]) => `${quoteIdentifier(key)} = ?`)
           .join(', ')} WHERE ${keyClause.sql}`
-        const [result] = await conn.query(sql, [...values.map(([, value]) => value), ...keyClause.params])
+        const [result] = await runQuery(conn, sql, [...values.map(([, value]) => value), ...keyClause.params], timeout)
         updated += result.affectedRows ?? 0
       }
 
       for (const item of deletes) {
         const keyClause = buildKeyClause(item.keys || item, columnNames)
-        const [result] = await conn.query(`DELETE FROM ${tableRef} WHERE ${keyClause.sql}`, keyClause.params)
+        const [result] = await runQuery(
+          conn,
+          `DELETE FROM ${tableRef} WHERE ${keyClause.sql}`,
+          keyClause.params,
+          timeout
+        )
         deleted += result.affectedRows ?? 0
       }
 
       if (inserts.length) {
         const { sql, params } = buildInsertSql(database, tableName, inserts, columns)
-        const [result] = await conn.query(sql, params)
+        const [result] = await runQuery(conn, sql, params, timeout)
         inserted += result.affectedRows ?? inserts.length
       }
 

@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { snippetCompletion } from '@codemirror/autocomplete'
 import { t } from '@/i18n'
+import { matchDatabaseName, qualifierBefore } from './sqlNamespace'
 
 const MAX_USER_SNIPPETS = 40
 
@@ -30,7 +31,7 @@ export function buildUserSnippetCompletions(snippets, limit = MAX_USER_SNIPPETS)
 }
 
 // 自动补全候选：SQL 代码片段、MySQL 函数、数据库名与表名（含列信息）
-export function useSqlCompletion(props) {
+export function useSqlCompletion(props, { namespaceSchema = null, ensureDatabaseNamespace = null } = {}) {
   const customFunctions = [
     'NOW()',
     'CURDATE()',
@@ -312,13 +313,51 @@ export function useSqlCompletion(props) {
   const WORD_PATTERN = /[\w$\u4e00-\u9fff]*/
   const VALID_PATTERN = /^[\w$\u4e00-\u9fff]*$/
 
+  // 库名限定符之后的表名候选：当前库直接用已加载的表，其它库读跨库命名空间（未加载返回 null）
+  function databaseTableNames(databaseName) {
+    if (databaseName === props.database) {
+      return [...new Set([...(props.tables || []), ...Object.keys(props.schema || {})])]
+    }
+    const namespace = namespaceSchema?.value?.[databaseName]
+    return namespace ? Object.keys(namespace) : null
+  }
+
+  function buildDatabaseTableResult(from, names) {
+    return {
+      from,
+      options: names.map((name) => ({
+        label: name,
+        type: 'class',
+        get detail() {
+          return t('表')
+        },
+        info: tableInfo(name),
+        boost: 70
+      })),
+      validFor: VALID_PATTERN
+    }
+  }
+
   const myCompletions = (context) => {
     const word = context.matchBefore(WORD_PATTERN)
-    if (!word || (word.from === word.to && !context.explicit)) return null
+    if (!word) return null
 
-    // 表名/别名限定符之后交给 SQL 方言做列补全，避免自定义项挤掉列
     const before = context.state.sliceDoc(Math.max(0, word.from - 64), word.from)
-    if (/(?:[\w$]+|`[^`]+`|"[^"]+"|\[[^\]]+\])\.$/.test(before)) return null
+    const qualifier = qualifierBefore(before, before.length)
+    if (qualifier) {
+      // 库名之后补表名（方言只补列，不补库下的表）；表名/别名之后仍交给方言补列
+      const databaseName = matchDatabaseName(qualifier, props.databases)
+      if (!databaseName) return null
+      const names = databaseTableNames(databaseName)
+      if (names) return buildDatabaseTableResult(word.from, names)
+      if (!ensureDatabaseNamespace) return null
+      return Promise.resolve(ensureDatabaseNamespace(databaseName)).then(() => {
+        const loaded = databaseTableNames(databaseName)
+        return loaded ? buildDatabaseTableResult(word.from, loaded) : null
+      })
+    }
+
+    if (word.from === word.to && !context.explicit) return null
 
     return {
       from: word.from,

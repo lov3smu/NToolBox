@@ -65,9 +65,7 @@
     word-break: break-word;
   }
 
-  .history-empty,
   .explain-loading,
-  .explain-empty,
   .structure-loading,
   .er-empty {
     padding: 24px;

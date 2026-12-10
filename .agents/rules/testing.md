@@ -2,7 +2,7 @@
 
 ## 门禁
 
-- 每次交付前运行完整 `npm run test`（当前 247 个测试文件 / 1734 项，全绿为准）；CI 顺序 `typecheck` → `lint:check` → `test`
+- 每次交付前运行完整 `npm run test`（当前 251 个测试文件 / 1762 项，全绿为准）；CI 顺序 `typecheck` → `lint:check` → `test`
 - `npm run check:docs` 校验文档中的测试计数标记（README ×2、本文件、根 AGENTS.md），测试数变化后 `npm run check:docs -- --update` 自动同步
 - `npm run check:structure`（= `tests/projectStructure.spec.ts`）守卫目录契约（见 [structure.md](./structure.md)）
 - 测试放置与编写细则见 [tests/AGENTS.md](../../tests/AGENTS.md)

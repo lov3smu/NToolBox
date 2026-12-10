@@ -1,6 +1,7 @@
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
+import { prefillCellEditor } from '../cellEditing'
 import { formatCellViewerText } from '../cellFormat'
 import { computeSelectionStats, findSearchMatches, rowNumberBase } from '../resultGrid'
 
@@ -155,6 +156,81 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
     selection.value = null
   }
 
+  function sortIconName(fieldName) {
+    const sort = sortState.value.find((item) => item.field === fieldName)
+    if (!sort) return 'chevrons-up-down'
+    return sort.direction === 'desc' ? 'sort-descending' : 'sort-ascending'
+  }
+
+  function setResultSort(fieldName, direction) {
+    sortState.value = [{ field: fieldName, direction }]
+  }
+
+  function clearResultSort(fieldName) {
+    sortState.value = sortState.value.filter((item) => item.field !== fieldName)
+  }
+
+  function isFullColumnSelection(bounds, columnIndex) {
+    return (
+      bounds &&
+      bounds.minColumn === columnIndex &&
+      bounds.maxColumn === columnIndex &&
+      bounds.minRow === 0 &&
+      bounds.maxRow === renderedRows.value.length - 1
+    )
+  }
+
+  // 点击表头选中整列（再次点击取消），与单元格选区共用同一份 selection 状态
+  function selectResultColumn(fieldName) {
+    const columnIndex = visibleFields.value.findIndex((field) => field.name === fieldName)
+    if (columnIndex < 0) return
+    tableScrollRef.value?.focus({ preventScroll: true })
+    if (isFullColumnSelection(selectionBounds.value, columnIndex)) {
+      selection.value = null
+      return
+    }
+    const rowCount = renderedRows.value.length
+    if (!rowCount) return
+    selection.value = {
+      anchorRow: 0,
+      anchorColumn: columnIndex,
+      focusRow: rowCount - 1,
+      focusColumn: columnIndex
+    }
+  }
+
+  // 行号点击选行：普通点击整行选中，Shift 自锚点连选，Ctrl/⌘ 再次点击取消整行
+  function onResultRowNumberClick(rowIndex, event) {
+    tableScrollRef.value?.focus({ preventScroll: true })
+    const columnCount = visibleFields.value.length
+    if (!columnCount || !displayRows.value[rowIndex]) return
+    const fullRow = { anchorRow: rowIndex, anchorColumn: 0, focusRow: rowIndex, focusColumn: columnCount - 1 }
+    const current = selection.value
+    if (event?.shiftKey && current) {
+      selection.value = {
+        anchorRow: current.anchorRow,
+        anchorColumn: 0,
+        focusRow: rowIndex,
+        focusColumn: columnCount - 1
+      }
+      return
+    }
+    if ((event?.ctrlKey || event?.metaKey) && selectionBounds.value) {
+      const bounds = selectionBounds.value
+      const sameRow = bounds.minRow === rowIndex && bounds.maxRow === rowIndex
+      selection.value = sameRow ? null : fullRow
+      return
+    }
+    selection.value = fullRow
+  }
+
+  function isColumnSelected(fieldName) {
+    const bounds = selectionBounds.value
+    if (!bounds) return false
+    const columnIndex = visibleFields.value.findIndex((field) => field.name === fieldName)
+    return columnIndex >= 0 && Boolean(isFullColumnSelection(bounds, columnIndex))
+  }
+
   const searchMatchList = computed(() => searchMatches.value?.list || [])
   const searchMatchLabel = computed(() => {
     const list = searchMatchList.value
@@ -242,6 +318,18 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
     )
   }
 
+  // 行号点选产生整行选区：用于整行背景高亮
+  function isRowFullySelected(rowIndex) {
+    const bounds = selectionBounds.value
+    if (!bounds || !visibleFields.value.length) return false
+    return (
+      rowIndex >= bounds.minRow &&
+      rowIndex <= bounds.maxRow &&
+      bounds.minColumn === 0 &&
+      bounds.maxColumn === visibleFields.value.length - 1
+    )
+  }
+
   function onResultCellClick(rowIndex, fieldName, event) {
     if (event.target.closest?.('input, button, select, textarea, a')) return
     tableScrollRef.value?.focus({ preventScroll: true })
@@ -297,6 +385,31 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
     )
   }
 
+  // 选中整列/单元格后直接键入：在目标格进入编辑并带入首个字符（仅编辑模式）
+  function startResultTypingEdit(char) {
+    const result = props.tab.queryResult
+    const current = selection.value
+    if (!result?.editMode || !current) return false
+    const bounds = selectionBounds.value
+    const fullColumn =
+      bounds &&
+      bounds.minColumn === bounds.maxColumn &&
+      bounds.minRow === 0 &&
+      bounds.maxRow === renderedRows.value.length - 1
+    const rowIndex = fullColumn ? current.anchorRow : current.focusRow
+    const columnIndex = fullColumn ? current.anchorColumn : current.focusColumn
+    const row = displayRows.value[rowIndex]
+    const field = visibleFields.value[columnIndex]
+    if (!row || !field) return false
+    if (!isEditableResultField(result, field.name) || isResultRowDeleted(result, row)) return false
+    const cellEl = tableScrollRef.value
+      ?.querySelector(`tbody tr[data-row-index="${rowIndex}"]`)
+      ?.querySelectorAll('td[data-field]')[columnIndex]
+    if (!cellEl?.querySelector('input.cell-editor')) return false
+    prefillCellEditor(cellEl, char)
+    return true
+  }
+
   function onResultGridKeydown(event) {
     if (!renderedRows.value.length || !visibleFields.value.length) return
     const target = event.target
@@ -315,6 +428,10 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
         focusRow: renderedRows.value.length - 1,
         focusColumn: visibleFields.value.length - 1
       }
+      return
+    }
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+      if (startResultTypingEdit(event.key)) event.preventDefault()
       return
     }
     const current = selection.value || { anchorRow: 0, anchorColumn: 0, focusRow: 0, focusColumn: 0 }
@@ -412,6 +529,7 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
     hiddenColumns,
     selection,
     selectionBounds,
+    isRowFullySelected,
     selectionRowCount,
     selectionColumnCount,
     selectionCellCount,
@@ -421,13 +539,19 @@ export function useResultGridState(props, { isEditableResultField, isResultRowDe
     renderMore,
     sortOrder,
     sortClasses,
+    sortIconName,
     toggleResultSort,
+    setResultSort,
+    clearResultSort,
+    selectResultColumn,
+    isColumnSelected,
     isSearchHit,
     isSearchActive,
     jumpToMatch,
     rowNumberOf,
     isCellSelected,
     onResultCellClick,
+    onResultRowNumberClick,
     onResultGridKeydown,
     copyGridSelection,
     clipboardTextOf,

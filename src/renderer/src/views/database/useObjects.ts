@@ -95,6 +95,7 @@ export function createObjects(state, api) {
       connectionName: selectedConnection.value?.name
     }
     selectedInfoType.value = 'database'
+    activeTabId.value = 'object'
     objectSearchKeyword.value = ''
     objectTableDetails.value = []
     tableStructure.value = []
@@ -131,6 +132,7 @@ export function createObjects(state, api) {
       database: selectedDatabase.value
     }
     selectedInfoType.value = 'table'
+    activeTabId.value = 'object'
     tableInfoMode.value = 'info'
     objectSearchKeyword.value = ''
     tableStructure.value = []

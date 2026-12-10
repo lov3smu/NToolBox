@@ -65,3 +65,23 @@ export function validateCellInput(kind, text) {
   }
   return ''
 }
+
+// 选中列后直接键入字符进入编辑：把首个字符写入刚挂载的编辑框并触发 input 同步。
+// 优先用 insertText 产生真实用户编辑（标记 dirty，失焦/回车会触发 change 提交）；失败时退回原生 setter。
+export function prefillCellEditor(cellEl, text) {
+  const inputEl = cellEl?.querySelector('input.cell-editor')
+  if (!inputEl || !text) return
+  inputEl.focus()
+  let inserted = false
+  try {
+    inputEl.select()
+    inserted = document.execCommand('insertText', false, text)
+  } catch {
+    // execCommand 不可用时走原生 setter 兜底
+  }
+  if (inserted) return
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  if (setter) setter.call(inputEl, text)
+  else inputEl.value = text
+  inputEl.dispatchEvent(new Event('input', { bubbles: true }))
+}

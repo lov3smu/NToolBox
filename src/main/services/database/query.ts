@@ -17,6 +17,7 @@ import {
   normalizeResult,
   toErrorResult,
   runQuery,
+  resolveSqlTimeout,
   quoteIdentifier
 } from './helpers'
 
@@ -81,7 +82,7 @@ async function executeEngineQuery(entry, name, sql, params, options, startedAt) 
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(options.limit) || DEFAULT_LIMIT))
     const finalSql = autoLimit ? addLimitToQuery(sql, limit) : sql
     const dbConfig = getConfig().database
-    const timeout = options.timeout ?? dbConfig.query_timeout
+    const timeout = resolveSqlTimeout(entry.config, finalSql, options.timeout ?? dbConfig.query_timeout)
     const autoReconnect = dbConfig.auto_reconnect !== false
 
     for (let attempt = 0; ; attempt += 1) {
@@ -169,7 +170,7 @@ export async function executeQuery(name, sql, params: any[] = [], options: any =
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(options.limit) || DEFAULT_LIMIT))
     const finalSql = autoLimit ? addLimitToQuery(sql, limit) : sql
     const dbConfig = getConfig().database
-    const timeout = options.timeout ?? dbConfig.query_timeout
+    const timeout = resolveSqlTimeout(entry.config, finalSql, options.timeout ?? dbConfig.query_timeout)
     const autoReconnect = dbConfig.auto_reconnect !== false
     let reconnected = false
 
@@ -259,9 +260,9 @@ async function executeEngineScript(entry, name, sql, options) {
 
   const tx = transactions.get(name)
   const session = tx || (await openEngineSession(entry, options.database))
-  const timeout = options.timeout ?? getConfig().database.query_timeout
   try {
     for (const statement of statements) {
+      const timeout = resolveSqlTimeout(entry.config, statement, options.timeout ?? getConfig().database.query_timeout)
       const { raw, fields: statementFields } = await queryEngineSession(session, statement, [], timeout)
       const result = normalizeResult(raw, statementFields, 0)
       results.push(result)

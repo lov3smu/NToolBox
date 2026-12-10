@@ -91,389 +91,150 @@
           <span v-if="openedDatabases.includes(`${conn.name}_${db}`)" class="db-status-dot" :title="t('已打开')" />
         </div>
         <div v-if="filtering || expandedDatabases.includes(`${conn.name}_${db}`)" class="database-objects">
-          <div v-if="!filtering || tablesFor(db).length" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_tables`)"
-              @click.stop="selectCategory(conn, db, 'tables')"
-              @keydown="onCategoryKey($event, conn, db, 'tables')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'tables'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: filtering || expandedObjectCategories.includes(`${conn.name}_${db}_tables`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'tables')"
-              />
-              <AppIcon name="table" class="category-type-icon" />
-              <span class="category-name">{{ t('表') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'tables') }}</span>
-            </div>
-            <div
-              v-show="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_tables`)"
-              class="category-items"
-            >
-              <div v-if="isCategoryLoading(db, 'tables')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="table in displayItems(db, 'tables')"
-                :key="table"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'table' && selectedObject?.name === table
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseTable(conn, db, table)"
-                @dblclick.stop="openTable({ connection: conn, database: db, table })"
-                @keydown.enter.prevent="openTable({ connection: conn, database: db, table })"
-                @keydown.space.prevent="handleSelectConnectionDatabaseTable(conn, db, table)"
-                @contextmenu.prevent.stop="
-                  showContextMenu($event, 'table', {
-                    connection: conn,
-                    database: db,
-                    table
-                  })
-                "
-              >
-                <AppIcon name="table" class="object-icon table-icon" />
-                <span class="object-name">{{ table }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'tables')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'tables')"
-                @keydown.enter.prevent="loadMore(db, 'tables')"
-                @keydown.space.prevent="loadMore(db, 'tables')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'tables') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="!filtering || viewsFor(db).length" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_views`)"
-              @click.stop="selectCategory(conn, db, 'views')"
-              @keydown="onCategoryKey($event, conn, db, 'views')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'views'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: filtering || expandedObjectCategories.includes(`${conn.name}_${db}_views`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'views')"
-              />
-              <AppIcon name="eye" class="category-type-icon" />
-              <span class="category-name">{{ t('视图') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'views') }}</span>
-            </div>
-            <div
-              v-show="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_views`)"
-              class="category-items"
-            >
-              <div v-if="isCategoryLoading(db, 'views')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="view in displayItems(db, 'views')"
-                :key="view"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'view' && selectedObject?.name === view
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseView(conn, db, view)"
-                @dblclick.stop="openTable({ connection: conn, database: db, table: view, isView: true })"
-                @keydown.enter.prevent="openTable({ connection: conn, database: db, table: view, isView: true })"
-                @keydown.space.prevent="handleSelectConnectionDatabaseView(conn, db, view)"
-              >
-                <AppIcon name="eye" class="object-icon view-icon" />
-                <span class="object-name">{{ view }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'views')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'views')"
-                @keydown.enter.prevent="loadMore(db, 'views')"
-                @keydown.space.prevent="loadMore(db, 'views')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'views') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="!filtering && supports('routines')" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_functions`)"
-              @click.stop="selectCategory(conn, db, 'functions')"
-              @keydown="onCategoryKey($event, conn, db, 'functions')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'functions'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: expandedObjectCategories.includes(`${conn.name}_${db}_functions`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'functions')"
-              />
-              <AppIcon name="function" class="category-type-icon function-icon" />
-              <span class="category-name">{{ t('函数') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'functions') }}</span>
-            </div>
-            <div v-show="expandedObjectCategories.includes(`${conn.name}_${db}_functions`)" class="category-items">
-              <div v-if="isCategoryLoading(db, 'functions')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="func in displayItems(db, 'functions')"
-                :key="func"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'function' && selectedObject?.name === func
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseFunction(conn, db, func)"
-                @keydown.enter.prevent="handleSelectConnectionDatabaseFunction(conn, db, func)"
-                @keydown.space.prevent="handleSelectConnectionDatabaseFunction(conn, db, func)"
-              >
-                <AppIcon name="function" class="object-icon function-icon" />
-                <span class="object-name">{{ func }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'functions')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'functions')"
-                @keydown.enter.prevent="loadMore(db, 'functions')"
-                @keydown.space.prevent="loadMore(db, 'functions')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'functions') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="!filtering && supports('routines')" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_procedures`)"
-              @click.stop="selectCategory(conn, db, 'procedures')"
-              @keydown="onCategoryKey($event, conn, db, 'procedures')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'procedures'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: expandedObjectCategories.includes(`${conn.name}_${db}_procedures`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'procedures')"
-              />
-              <AppIcon name="procedure" class="category-type-icon procedure-icon" />
-              <span class="category-name">{{ t('存储过程') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'procedures') }}</span>
-            </div>
-            <div v-show="expandedObjectCategories.includes(`${conn.name}_${db}_procedures`)" class="category-items">
-              <div v-if="isCategoryLoading(db, 'procedures')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="proc in displayItems(db, 'procedures')"
-                :key="proc"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'procedure' && selectedObject?.name === proc
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseProcedure(conn, db, proc)"
-                @dblclick.stop="previewProcedureInQuery({ connection: conn, database: db, procedure: proc })"
-                @keydown.enter.prevent="previewProcedureInQuery({ connection: conn, database: db, procedure: proc })"
-                @keydown.space.prevent="handleSelectConnectionDatabaseProcedure(conn, db, proc)"
-              >
-                <AppIcon name="procedure" class="object-icon procedure-icon" />
-                <span class="object-name">{{ proc }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'procedures')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'procedures')"
-                @keydown.enter.prevent="loadMore(db, 'procedures')"
-                @keydown.space.prevent="loadMore(db, 'procedures')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'procedures') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="!filtering && supports('triggers')" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_triggers`)"
-              @click.stop="selectCategory(conn, db, 'triggers')"
-              @keydown="onCategoryKey($event, conn, db, 'triggers')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'triggers'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: expandedObjectCategories.includes(`${conn.name}_${db}_triggers`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'triggers')"
-              />
-              <AppIcon name="zap" class="category-type-icon trigger-icon" />
-              <span class="category-name">{{ t('触发器') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'triggers') }}</span>
-            </div>
-            <div v-show="expandedObjectCategories.includes(`${conn.name}_${db}_triggers`)" class="category-items">
-              <div v-if="isCategoryLoading(db, 'triggers')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="trigger in displayItems(db, 'triggers')"
-                :key="trigger"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'trigger' && selectedObject?.name === trigger
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseTrigger(conn, db, trigger)"
-                @keydown.enter.prevent="handleSelectConnectionDatabaseTrigger(conn, db, trigger)"
-                @keydown.space.prevent="handleSelectConnectionDatabaseTrigger(conn, db, trigger)"
-              >
-                <AppIcon name="zap" class="object-icon trigger-icon" />
-                <span class="object-name">{{ trigger }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'triggers')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'triggers')"
-                @keydown.enter.prevent="loadMore(db, 'triggers')"
-                @keydown.space.prevent="loadMore(db, 'triggers')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'triggers') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
-          <div v-if="!filtering && supports('events')" class="object-category">
-            <div
-              class="category-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_events`)"
-              @click.stop="selectCategory(conn, db, 'events')"
-              @keydown="onCategoryKey($event, conn, db, 'events')"
-              @contextmenu.prevent.stop="
-                showContextMenu($event, 'category', {
-                  connection: conn,
-                  database: db,
-                  category: 'events'
-                })
-              "
-            >
-              <AppIcon
-                name="chevron-right"
-                class="category-icon"
-                :class="{
-                  expanded: expandedObjectCategories.includes(`${conn.name}_${db}_events`)
-                }"
-                @click.stop="toggleObjectCategory(conn.name, db, 'events')"
-              />
-              <AppIcon name="history" class="category-type-icon event-icon" />
-              <span class="category-name">{{ t('事件') }}</span>
-              <span class="category-count">{{ categoryCount(db, 'events') }}</span>
-            </div>
-            <div v-show="expandedObjectCategories.includes(`${conn.name}_${db}_events`)" class="category-items">
-              <div v-if="isCategoryLoading(db, 'events')" class="category-loading">{{ t('加载中…') }}</div>
-              <div
-                v-for="event in displayItems(db, 'events')"
-                :key="event"
-                :class="[
-                  'object-item',
-                  {
-                    active: selectedObject?.type === 'event' && selectedObject?.name === event
-                  }
-                ]"
-                role="button"
-                tabindex="0"
-                @click="handleSelectConnectionDatabaseEvent(conn, db, event)"
-                @dblclick.stop="openEventDialog({ connection: conn, database: db, event })"
-                @keydown.enter.prevent="openEventDialog({ connection: conn, database: db, event })"
-                @keydown.space.prevent="handleSelectConnectionDatabaseEvent(conn, db, event)"
-              >
-                <AppIcon name="history" class="object-icon event-icon" />
-                <span class="object-name">{{ event }}</span>
-              </div>
-              <div
-                v-if="remainingFor(db, 'events')"
-                class="object-more"
-                role="button"
-                tabindex="0"
-                @click.stop="loadMore(db, 'events')"
-                @keydown.enter.prevent="loadMore(db, 'events')"
-                @keydown.space.prevent="loadMore(db, 'events')"
-              >
-                {{ t('还有') }} {{ remainingFor(db, 'events') }} {{ t('项，点击加载') }}
-              </div>
-            </div>
-          </div>
+          <ObjectCategoryGroup
+            v-if="!filtering || tablesFor(db).length"
+            type="table"
+            :label="t('表')"
+            icon="table"
+            icon-class="table-icon"
+            :items="displayItems(db, 'tables')"
+            :count="categoryCount(db, 'tables')"
+            :loading="isCategoryLoading(db, 'tables')"
+            :expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_tables`)"
+            :remaining="remainingFor(db, 'tables')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'tables')"
+            enter-opens
+            item-context-menu
+            @toggle="toggleObjectCategory(conn.name, db, 'tables')"
+            @select-category="selectCategory(conn, db, 'tables')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'tables' })
+            "
+            @select-item="handleSelectConnectionDatabaseTable(conn, db, $event)"
+            @open-item="openTable({ connection: conn, database: db, table: $event })"
+            @item-contextmenu="
+              (event, table) => showContextMenu(event, 'table', { connection: conn, database: db, table })
+            "
+            @load-more="loadMore(db, 'tables')"
+          />
+          <ObjectCategoryGroup
+            v-if="!filtering || viewsFor(db).length"
+            type="view"
+            :label="t('视图')"
+            icon="eye"
+            icon-class="view-icon"
+            :items="displayItems(db, 'views')"
+            :count="categoryCount(db, 'views')"
+            :loading="isCategoryLoading(db, 'views')"
+            :expanded="filtering || expandedObjectCategories.includes(`${conn.name}_${db}_views`)"
+            :remaining="remainingFor(db, 'views')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'views')"
+            enter-opens
+            @toggle="toggleObjectCategory(conn.name, db, 'views')"
+            @select-category="selectCategory(conn, db, 'views')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'views' })
+            "
+            @select-item="handleSelectConnectionDatabaseView(conn, db, $event)"
+            @open-item="openTable({ connection: conn, database: db, table: $event, isView: true })"
+            @load-more="loadMore(db, 'views')"
+          />
+          <ObjectCategoryGroup
+            v-if="!filtering && supports('routines')"
+            type="function"
+            :label="t('函数')"
+            icon="function"
+            icon-class="function-icon"
+            :items="displayItems(db, 'functions')"
+            :count="categoryCount(db, 'functions')"
+            :loading="isCategoryLoading(db, 'functions')"
+            :expanded="expandedObjectCategories.includes(`${conn.name}_${db}_functions`)"
+            :remaining="remainingFor(db, 'functions')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'functions')"
+            @toggle="toggleObjectCategory(conn.name, db, 'functions')"
+            @select-category="selectCategory(conn, db, 'functions')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'functions' })
+            "
+            @select-item="handleSelectConnectionDatabaseFunction(conn, db, $event)"
+            @load-more="loadMore(db, 'functions')"
+          />
+          <ObjectCategoryGroup
+            v-if="!filtering && supports('routines')"
+            type="procedure"
+            :label="t('存储过程')"
+            icon="procedure"
+            icon-class="procedure-icon"
+            :items="displayItems(db, 'procedures')"
+            :count="categoryCount(db, 'procedures')"
+            :loading="isCategoryLoading(db, 'procedures')"
+            :expanded="expandedObjectCategories.includes(`${conn.name}_${db}_procedures`)"
+            :remaining="remainingFor(db, 'procedures')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'procedures')"
+            enter-opens
+            @toggle="toggleObjectCategory(conn.name, db, 'procedures')"
+            @select-category="selectCategory(conn, db, 'procedures')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'procedures' })
+            "
+            @select-item="handleSelectConnectionDatabaseProcedure(conn, db, $event)"
+            @open-item="previewProcedureInQuery({ connection: conn, database: db, procedure: $event })"
+            @load-more="loadMore(db, 'procedures')"
+          />
+          <ObjectCategoryGroup
+            v-if="!filtering && supports('triggers')"
+            type="trigger"
+            :label="t('触发器')"
+            icon="zap"
+            icon-class="trigger-icon"
+            :items="displayItems(db, 'triggers')"
+            :count="categoryCount(db, 'triggers')"
+            :loading="isCategoryLoading(db, 'triggers')"
+            :expanded="expandedObjectCategories.includes(`${conn.name}_${db}_triggers`)"
+            :remaining="remainingFor(db, 'triggers')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'triggers')"
+            @toggle="toggleObjectCategory(conn.name, db, 'triggers')"
+            @select-category="selectCategory(conn, db, 'triggers')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'triggers' })
+            "
+            @select-item="handleSelectConnectionDatabaseTrigger(conn, db, $event)"
+            @load-more="loadMore(db, 'triggers')"
+          />
+          <ObjectCategoryGroup
+            v-if="!filtering && supports('events')"
+            type="event"
+            :label="t('事件')"
+            icon="history"
+            icon-class="event-icon"
+            :items="displayItems(db, 'events')"
+            :count="categoryCount(db, 'events')"
+            :loading="isCategoryLoading(db, 'events')"
+            :expanded="expandedObjectCategories.includes(`${conn.name}_${db}_events`)"
+            :remaining="remainingFor(db, 'events')"
+            :selected-type="selectedObject?.type"
+            :selected-name="selectedObject?.name"
+            :selected="isCategorySelected(db, 'events')"
+            enter-opens
+            @toggle="toggleObjectCategory(conn.name, db, 'events')"
+            @select-category="selectCategory(conn, db, 'events')"
+            @category-contextmenu="
+              showContextMenu($event, 'category', { connection: conn, database: db, category: 'events' })
+            "
+            @select-item="handleSelectConnectionDatabaseEvent(conn, db, $event)"
+            @open-item="openEventDialog({ connection: conn, database: db, event: $event })"
+            @load-more="loadMore(db, 'events')"
+          />
         </div>
       </div>
     </div>
@@ -487,6 +248,7 @@ import { computed, inject, ref } from 'vue'
 
 import { AppIcon } from '@/components'
 import EngineLogo from './EngineLogo.vue'
+import ObjectCategoryGroup from './ObjectCategoryGroup.vue'
 const databaseStore: any = inject('database')
 const {
   connectionDatabases,
@@ -513,8 +275,10 @@ const {
   previewProcedureInQuery,
   selectCategory,
   selectConnection,
+  selectedCategory,
   selectedConnection,
   selectedDatabase,
+  selectedInfoType,
   selectedObject,
   showContextMenu,
   toggleConnectionDatabases,
@@ -539,6 +303,15 @@ function matches(name) {
   return String(name || '')
     .toLowerCase()
     .includes(keyword.value)
+}
+
+function isCategorySelected(db, category) {
+  return (
+    selectedInfoType.value === 'category' &&
+    selectedCategory.value?.connectionName === props.conn.name &&
+    selectedCategory.value?.database === db &&
+    selectedCategory.value?.type === category
+  )
 }
 
 function objectsFor(db) {
@@ -618,16 +391,6 @@ function handleExpandKeys(event, expanded, toggle) {
   if ((event.key === 'ArrowRight' && !expanded) || (event.key === 'ArrowLeft' && expanded)) {
     event.preventDefault()
     toggle()
-  }
-}
-
-function onCategoryKey(event, conn, db, category) {
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    toggleObjectCategory(conn.name, db, category)
-  } else if (event.key === ' ') {
-    event.preventDefault()
-    selectCategory(conn, db, category)
   }
 }
 </script>
