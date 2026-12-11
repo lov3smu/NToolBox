@@ -153,6 +153,7 @@ export default {
   选择模型: 'Select model',
   '请先在设置 > 模型中配置 API Key 与模型': 'Configure an API key and model in Settings > Models first',
   未配置模型: 'No model configured',
+  '未配置 API Key': 'No API key configured',
   模型: 'Model',
   未选择: 'Not selected',
   推理等级: 'Reasoning level',

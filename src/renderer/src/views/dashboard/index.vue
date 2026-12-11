@@ -12,14 +12,6 @@
           <span>{{ t('搜索工具') }}</span>
           <kbd>{{ searchShortcut }}</kbd>
         </button>
-        <AppButton type="button" size="sm" @click="navigateTo(MARKET_PATH)">
-          <span class="btn-inline-icon" v-html="marketTool.icon" />
-          {{ t('扩展') }}
-        </AppButton>
-        <AppButton type="button" size="sm" @click="navigateTo(SETTINGS_PATH)">
-          <span class="btn-inline-icon" v-html="SETTINGS_ICON" />
-          {{ t('设置') }}
-        </AppButton>
       </div>
     </header>
 
@@ -112,13 +104,18 @@
             <kbd v-if="toolShortcut(tool)" class="tool-kbd">{{ toolShortcut(tool) }}</kbd>
           </button>
         </div>
-        <div v-else class="recent-empty">
-          <span>{{ t('暂无最近使用记录') }}</span>
-          <span class="recent-empty-hint">{{ t('从下方选择一个工具开始使用吧') }}</span>
-          <AppButton type="button" size="sm" class="recent-empty-action" @click="emit('open-search')">
-            {{ t('搜索工具') }}
-          </AppButton>
-        </div>
+        <EmptyState
+          v-else
+          size="sm"
+          icon="search"
+          bordered
+          :title="t('暂无最近使用记录')"
+          :description="t('从下方选择一个工具开始使用吧')"
+        >
+          <template #actions>
+            <AppButton type="button" size="sm" @click="emit('open-search')">{{ t('搜索工具') }}</AppButton>
+          </template>
+        </EmptyState>
       </section>
 
       <section v-for="group in toolGroups" :key="String(group.key)" class="tools-section">
@@ -165,10 +162,9 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'Dashboard' })
-import { AppButton } from '@/components'
+import { AppButton, EmptyState } from '@/components'
 import { t } from '@/i18n'
-import { MARKET_PATH, SETTINGS_PATH } from '@shared/navTools'
-import { ARROW_ICON, SEARCH_ICON, SETTINGS_ICON } from './dashboardIcons'
+import { ARROW_ICON, SEARCH_ICON } from './dashboardIcons'
 import { useDashboardData } from './useDashboardData'
 import { useDashboardMeta } from './useDashboardMeta'
 import { useDashboardStats } from './useDashboardStats'
@@ -177,7 +173,7 @@ import { useDashboardTools } from './useDashboardTools'
 const emit = defineEmits(['open-search'])
 
 const { config, version, skills, recentTools, recentLimit, heroTool } = useDashboardData()
-const { tools, marketTool, picks, toolGroups, toolShortcut, navigateTo } = useDashboardTools(config)
+const { tools, picks, toolGroups, toolShortcut, navigateTo } = useDashboardTools(config)
 const { greeting, dateText, platformLabel, searchShortcut } = useDashboardMeta(config)
 const { stats } = useDashboardStats({ config, skills, tools, toolGroups, emit })
 </script>

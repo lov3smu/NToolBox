@@ -1,13 +1,33 @@
-import { computed, inject } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { t } from '@/i18n'
 
 const DEFAULT_COLUMN_WIDTH = 150
 
-// 表标签页列显示：可见字段、列宽拖拽、冻结偏移与字段信息
+// 表标签页列显示：可见字段、列宽拖拽、冻结偏移、字段信息与整列选中
 export function useTableColumns(props) {
   const databaseStore: any = inject('database')
   const { resetColumnWidths, setColumnWidth, setFrozenColumnCount, showAllColumns, toggleColumnVisibility } =
     databaseStore
+
+  const selectedColumn = ref(null)
+  watch(
+    () => props.tab.id,
+    () => {
+      selectedColumn.value = null
+    }
+  )
+
+  function selectColumn(fieldName) {
+    selectedColumn.value = selectedColumn.value === fieldName ? null : fieldName
+  }
+
+  function clearColumnSelection() {
+    selectedColumn.value = null
+  }
+
+  function isColumnSelected(fieldName) {
+    return selectedColumn.value === fieldName
+  }
 
   const freezeOptions = [0, 1, 2, 3, 4, 5]
   const freezeSelectOptions = computed(() =>
@@ -52,7 +72,7 @@ export function useTableColumns(props) {
 
   function frozenStyle(tab, fieldName) {
     if (!isFrozenField(tab, fieldName)) return undefined
-    let left = 36 + 56
+    let left = 56
     const index = fields.value.indexOf(fieldName)
     for (let i = 0; i < index; i++) {
       left += columnWidth(tab, fields.value[i])
@@ -107,6 +127,10 @@ export function useTableColumns(props) {
     columnMeta,
     fieldTitle,
     isAutoIncrement,
+    selectColumn,
+    clearColumnSelection,
+    isColumnSelected,
+    selectedColumn,
     freezeSelectOptions,
     resetColumnWidths,
     setFrozenColumnCount,

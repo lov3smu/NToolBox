@@ -124,8 +124,8 @@
   color: var(--text-secondary);
   font-family: var(--font-mono);
   transition:
-    border-color 0.15s,
-    color 0.15s;
+    border-color var(--motion-base),
+    color var(--motion-base);
 }
 
 .jsonpath-hint code:hover {
@@ -210,7 +210,7 @@
   padding: 10px 16px;
   font-size: var(--font-size-dense);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-base);
 }
 
 .context-menu-item:hover {

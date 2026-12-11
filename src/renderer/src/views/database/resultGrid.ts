@@ -1,5 +1,4 @@
 export const DEFAULT_RESULT_COLUMN_WIDTH = 140
-export const RESULT_ROW_SELECT_WIDTH = 40
 export const RESULT_ROW_INDEX_WIDTH = 56
 export const SEARCH_MATCH_LIMIT = 5000
 
@@ -33,6 +32,20 @@ export function buildSelectionJsonText(rows, fieldNames, valueOf = (source, fiel
     return item
   })
   return JSON.stringify(items, null, 2)
+}
+
+function escapeMarkdownCell(value) {
+  const text = value === null || value === undefined ? '' : String(value)
+  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>')
+}
+
+export function buildSelectionMarkdown(rows, fieldNames, valueOf = (source, field) => source?.[field]) {
+  const header = `| ${fieldNames.map(escapeMarkdownCell).join(' | ')} |`
+  const divider = `| ${fieldNames.map(() => '---').join(' | ')} |`
+  const lines = rows.map(
+    (row) => `| ${fieldNames.map((field) => escapeMarkdownCell(valueOf(row, field))).join(' | ')} |`
+  )
+  return [header, divider, ...lines].join('\n')
 }
 
 export function computeSelectionStats(rows, fieldNames, bounds, valueOf = (source, field) => source?.[field]) {

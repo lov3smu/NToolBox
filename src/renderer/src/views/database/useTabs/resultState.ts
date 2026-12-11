@@ -4,7 +4,6 @@ export function resetResultChanges(result) {
   result.rowEdits = {}
   result.rowDeletes = {}
   result.rowInserts = []
-  result.selectedRows = {}
 }
 
 export function getResultPendingCounts(result) {

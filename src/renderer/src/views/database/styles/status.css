@@ -10,6 +10,7 @@
     border-top: 1px solid var(--border-color);
     font-size: var(--font-size-dense);
     font-weight: 400;
+    container-type: inline-size;
   }
 
   .status-left {
@@ -35,6 +36,8 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    justify-self: start;
+    max-width: 50cqw;
     overflow: hidden;
   }
 
@@ -76,7 +79,7 @@
   }
 
   .sql-preview {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
     color: var(--text-tertiary);
     font-family: var(--font-mono);
@@ -85,7 +88,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 300px;
   }
 
   .copy-btn {

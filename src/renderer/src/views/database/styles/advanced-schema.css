@@ -407,11 +407,6 @@
     word-break: break-word;
   }
 
-  .deadlock-empty {
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-sm);
-  }
-
   .schema-diff-body {
     display: flex;
     flex-direction: column;
@@ -542,13 +537,6 @@
     background: var(--surface-muted);
     font-size: var(--font-size-xs);
     color: var(--text-secondary);
-  }
-
-  .schema-diff-empty {
-    padding: 16px;
-    text-align: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-tertiary);
   }
 
   .schema-diff-sql {

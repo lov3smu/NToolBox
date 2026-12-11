@@ -89,10 +89,26 @@ export function readOnlyBlock(entry, sql) {
   return isWriteSqlStatement(sql) ? READONLY_BLOCK_MESSAGE : null
 }
 
-function toQueryTimeout(seconds) {
+function toQueryTimeoutSeconds(seconds) {
   const value = Number(seconds)
   if (!Number.isFinite(value) || value <= 0) return 0
-  return Math.min(3600, Math.floor(value)) * 1000
+  return Math.min(3600, Math.floor(value))
+}
+
+function toQueryTimeout(seconds) {
+  return toQueryTimeoutSeconds(seconds) * 1000
+}
+
+// 连接设置中的读取/写入超时作为语句级上限；与调用方/全局超时取较小值
+export function resolveConnectionTimeout(config, kind, timeoutSeconds) {
+  const base = toQueryTimeoutSeconds(timeoutSeconds)
+  const connectionTimeout = toQueryTimeoutSeconds(kind === 'write' ? config?.writeTimeout : config?.readTimeout)
+  if (!connectionTimeout) return base
+  return base > 0 ? Math.min(base, connectionTimeout) : connectionTimeout
+}
+
+export function resolveSqlTimeout(config, sql, timeoutSeconds) {
+  return resolveConnectionTimeout(config, isWriteSqlStatement(sql) ? 'write' : 'read', timeoutSeconds)
 }
 
 export function runQuery(conn, sql, params: any[] = [], timeoutSeconds) {
@@ -252,21 +268,54 @@ function buildFilterClause(filter, columnNames, dialect) {
   return { sql: `${column} ${operator} ?`, params: [value] }
 }
 
-export function buildWhereClause(columns, options: any = {}, dialect = getDialect('mysql')) {
-  const columnNames = new Set(columns.map((column) => column.name))
-  const params: any[] = []
-  let expression = ''
+const MAX_FILTER_GROUP_DEPTH = 5
 
-  for (const filter of options.filters || []) {
-    const clause = buildFilterClause(filter, columnNames, dialect)
-    params.push(...clause.params)
+function isFilterGroupNode(node) {
+  return Boolean(node) && typeof node === 'object' && Array.isArray(node.children)
+}
+
+function buildFilterNode(node, columnNames, dialect, defaultLogic, depth) {
+  if (isFilterGroupNode(node)) {
+    if (depth >= MAX_FILTER_GROUP_DEPTH) {
+      throw new Error(t('筛选分组嵌套层级过深'))
+    }
+    const inner = buildFilterNodes(node.children, columnNames, dialect, defaultLogic, depth + 1)
+    if (!inner) return null
+    return { sql: inner.parenthesized ? inner.sql : `(${inner.sql})`, params: inner.params, parenthesized: true }
+  }
+  const clause = buildFilterClause(node, columnNames, dialect)
+  return clause ? { ...clause, parenthesized: false } : null
+}
+
+function buildFilterNodes(nodes, columnNames, dialect, defaultLogic, depth) {
+  let expression = ''
+  const params: any[] = []
+  let count = 0
+  let parenthesized = false
+
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    const clause = buildFilterNode(node, columnNames, dialect, defaultLogic, depth)
+    if (!clause) continue
     if (!expression) {
       expression = clause.sql
-      continue
+      parenthesized = clause.parenthesized
+    } else {
+      const connector = String(node?.connector || defaultLogic || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND'
+      expression = `(${expression} ${connector} ${clause.sql})`
+      parenthesized = true
     }
-    const connector = String(filter.connector || options.logic || 'AND').toUpperCase() === 'OR' ? 'OR' : 'AND'
-    expression = `(${expression} ${connector} ${clause.sql})`
+    count += 1
+    params.push(...clause.params)
   }
+
+  return count ? { sql: expression, params, parenthesized } : null
+}
+
+export function buildWhereClause(columns, options: any = {}, dialect = getDialect('mysql')) {
+  const columnNames = new Set(columns.map((column) => column.name))
+  const root = buildFilterNodes(options.filters, columnNames, dialect, options.logic, 0)
+  let expression = root?.sql || ''
+  const params = root?.params || []
 
   const keyword = typeof options.search === 'string' ? options.search.trim() : ''
   if (keyword) {

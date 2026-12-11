@@ -612,7 +612,7 @@ onMounted(load)
 
 .provider-chevron {
   color: var(--text-tertiary);
-  transition: transform 0.18s ease;
+  transition: transform var(--motion-panel) ease;
 }
 
 .provider-chevron.rotated {
@@ -665,7 +665,7 @@ onMounted(load)
 .provider-collapse {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.24s ease;
+  transition: grid-template-rows var(--motion-slow) ease;
 }
 
 .provider-collapse.open {

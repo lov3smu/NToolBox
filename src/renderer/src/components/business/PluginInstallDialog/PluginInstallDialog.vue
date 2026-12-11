@@ -478,8 +478,8 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   color: var(--text-tertiary);
   cursor: pointer;
   transition:
-    background 0.12s,
-    color 0.12s;
+    background var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .plugin-dialog-close svg {
@@ -513,8 +513,8 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   font-family: inherit;
   font-size: var(--font-size-sm);
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-base),
+    box-shadow var(--motion-base);
   box-sizing: border-box;
 }
 
@@ -551,7 +551,7 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   font: inherit;
   font-size: var(--font-size-xs);
   cursor: pointer;
-  transition: color 0.12s;
+  transition: color var(--motion-fast);
 }
 
 .plugin-guide-toggle:hover {
@@ -561,7 +561,7 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
 .plugin-guide-chevron {
   width: 12px;
   height: 12px;
-  transition: transform 0.18s;
+  transition: transform var(--motion-panel);
 }
 
 .plugin-guide-chevron.open {
@@ -585,9 +585,9 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   font-size: var(--font-size-xs);
   cursor: pointer;
   transition:
-    background 0.12s,
-    border-color 0.12s,
-    color 0.12s;
+    background var(--motion-fast),
+    border-color var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .plugin-source-trigger:hover,
@@ -608,7 +608,7 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
 .plugin-source-caret {
   width: 11px;
   height: 11px;
-  transition: transform 0.18s;
+  transition: transform var(--motion-panel);
 }
 
 .plugin-source-caret.open {
@@ -633,7 +633,7 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   padding: 8px 9px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background var(--motion-fast);
 }
 
 .plugin-source-option:hover,
@@ -714,7 +714,7 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   text-align: left;
   font: inherit;
   cursor: pointer;
-  transition: background 0.12s;
+  transition: background var(--motion-fast);
 }
 
 .plugin-guide-example:hover {
@@ -765,8 +765,8 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
 .plugin-source-pop-enter-active,
 .plugin-source-pop-leave-active {
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    opacity var(--motion-base) ease,
+    transform var(--motion-base) ease;
   transform-origin: top;
 }
 

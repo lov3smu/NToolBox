@@ -121,7 +121,7 @@
 import type { QueryChartProps } from './types'
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
+import { AppSelect } from '@/components'
 
 const props = withDefaults(defineProps<QueryChartProps>(), {
   fields: () => [],

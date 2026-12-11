@@ -255,7 +255,7 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（244 个文件 / 1708 个用例）
+npm run test          # 运行全部测试（251 个文件 / 1762 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
 npm run eval          # Agent 评测套件
@@ -314,21 +314,21 @@ NToolBox/
 │   └── renderer/src/
 │       ├── views/          # 页面组件（<domain>/index.vue；database/、settings/ 等域内拆分）
 │       ├── constants/      # UI 尺寸/图标常量与 normalizeComponentSize
-│       ├── components/     # 分层公共组件（base/layout/business/electron，见 PROJECT.md §7.16）
+│       ├── components/     # 分层公共组件（base/layout/business/electron，见 components/AGENTS.md）
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
 │       └── …               # api、utils、router、i18n
-├── tests/                  # vitest 测试（244 文件 / 1708 用例）
+├── tests/                  # vitest 测试（251 文件 / 1762 用例）
 ├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
-├── AGENTS.md               # 架构速览与实现要点
-├── PROJECT.md              # 开发规范（权威来源）
+├── AGENTS.md               # 规范总纲与路由索引（命令、架构、规则索引）
+├── .agents/                # 规范详情库（conventions / constraints / rules/）
 └── …
 ```
 
 ### 文档
 
-- [PROJECT.md](./PROJECT.md) — 开发规范、设计系统与代码约定（与 AGENTS.md 冲突时以此为准）
-- [AGENTS.md](./AGENTS.md) — 架构速览、命令与实现要点
+- [AGENTS.md](./AGENTS.md) — 规范总纲：命令、架构树与规则索引
+- [.agents/](./.agents) — 规范详情库：代码与文档风格约定、禁止事项、模块化操作规则
 - [README.en.md](./README.en.md) — English README
 
 ## 🔧 技术栈

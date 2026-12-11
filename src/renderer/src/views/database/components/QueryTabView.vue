@@ -140,6 +140,7 @@
         :tables="getTabTables(tab)"
         :databases="getTabDatabases(tab)"
         :schema="getTabSchema(tab)"
+        :snippets="querySnippets"
         :placeholder="getTabPlaceholder(tab)"
         :connection-name="tab.connectionName"
         :database="tab.database"
@@ -157,167 +158,31 @@
 
     <div v-if="tab.queryResult" class="query-result-wrapper">
       <div class="query-result">
-        <div class="result-header">
-          <div v-if="tab.queryResults && tab.queryResults.length > 1" class="result-tabs">
-            <div
-              v-for="result in tab.queryResults"
-              :key="result.index"
-              :class="['result-tab', { active: tab.activeResultIndex === result.index }]"
-              @click="switchResultTab(tab, result.index)"
-            >
-              {{ result.name }}
-            </div>
-          </div>
-          <span v-else class="result-title">{{ t('查询结果') }}</span>
-          <div class="result-header-actions">
-            <span v-if="tab.queryResult.editLoading" class="result-edit-hint">{{ t('正在识别可编辑性…') }}</span>
-            <span
-              v-else-if="tab.queryResult.editSource"
-              class="result-edit-badge"
-              :title="
-                t('来源表 {p0}.{p1}', {
-                  p0: tab.queryResult.editSource.database,
-                  p1: tab.queryResult.editSource.tableName
-                })
-              "
-            >
-              {{ t('可编辑') }}<template v-if="tab.queryResult.editSource.isUniqueKey"> {{ t('· 唯一键') }}</template>
-            </span>
-            <span
-              v-else-if="tab.queryResult.editChecked && tab.queryResult.readonlyReason"
-              class="result-readonly-badge"
-              :title="tab.queryResult.readonlyReason"
-            >
-              {{ t('只读') }}
-            </span>
-            <AppButton
-              v-if="tab.previousResult && tab.queryResult.success"
-              class="result-compare-btn"
-              size="xs"
-              :title="t('与上一次执行结果对比')"
-              @click="openResultCompare(tab)"
-            >
-              {{ t('对比上次') }}
-            </AppButton>
-            <template v-if="canEditResult(tab.queryResult) && tab.queryResult.editMode">
-              <AppButton size="sm" :disabled="tab.queryResult.saving" @click="addResultRow(tab.queryResult)">
-                {{ t('新增行') }}
-              </AppButton>
-              <AppButton
-                size="sm"
-                :disabled="tab.queryResult.saving"
-                @click="deleteSelectedResultRows(tab.queryResult)"
-              >
-                {{ t('删除选中') }}
-              </AppButton>
-            </template>
-            <AppButton
-              v-if="canEditResult(tab.queryResult)"
-              size="sm"
-              :disabled="tab.queryResult.saving"
-              @click="toggleResultEditMode(tab.queryResult)"
-            >
-              {{ tab.queryResult.editMode ? t('退出编辑') : t('编辑结果') }}
-            </AppButton>
-            <div
-              v-if="
-                tab.queryResult.success &&
-                tab.queryResult.rows &&
-                tab.queryResult.rows.length > 0 &&
-                !tab.queryResult.editMode
-              "
-              class="result-view-switch"
-            >
-              <AppButton
-                size="xs"
-                :variant="resultViewOf(tab) === 'table' ? 'primary' : 'secondary'"
-                @click="tab.resultView = 'table'"
-              >
-                {{ t('表格') }}
-              </AppButton>
-              <AppButton
-                size="xs"
-                :variant="resultViewOf(tab) === 'chart' ? 'primary' : 'secondary'"
-                @click="showChartView(tab)"
-              >
-                {{ t('图表') }}
-              </AppButton>
-            </div>
-            <div
-              v-if="tab.queryResult.success && tab.queryResult.rows && tab.queryResult.rows.length > 0"
-              class="result-search"
-            >
-              <AppIcon name="search" class="result-search-icon" />
-              <AppInput
-                v-model="resultSearch"
-                class="result-search-input"
-                size="sm"
-                plain
-                :placeholder="t('搜索结果')"
-                @keyup.enter="jumpToMatch($event.shiftKey ? -1 : 1)"
-              />
-              <button
-                v-if="searchTerm"
-                class="result-search-btn result-search-filter"
-                :class="{ active: searchFilterActive }"
-                :title="t('仅显示包含关键词的行')"
-                :aria-pressed="searchFilterActive"
-                @click="toggleSearchFilter"
-              >
-                <AppIcon name="filter" />
-              </button>
-              <span
-                v-if="searchTerm"
-                class="result-search-count"
-                :title="
-                  searchMatches?.truncated ? t('匹配数过多，仅显示前 {p0} 处结果', { p0: SEARCH_MATCH_LIMIT }) : ''
-                "
-              >
-                {{ searchMatchLabel }}
-              </span>
-              <button
-                v-if="resultSearch.trim()"
-                class="result-search-btn"
-                :title="t('上一个匹配')"
-                @click="jumpToMatch(-1)"
-              >
-                <AppIcon name="arrow-up" />
-              </button>
-              <button
-                v-if="resultSearch.trim()"
-                class="result-search-btn"
-                :title="t('下一个匹配')"
-                @click="jumpToMatch(1)"
-              >
-                <AppIcon name="arrow-down" />
-              </button>
-            </div>
-            <AppButton
-              v-if="hiddenColumns.size"
-              class="result-show-columns"
-              size="xs"
-              :title="t('恢复被隐藏的列')"
-              @click="showAllColumns"
-            >
-              <AppIcon name="eye" />
-              {{ t('显示隐藏列（{p0}）', { p0: hiddenColumns.size }) }}
-            </AppButton>
-            <div v-if="visibleFields.length > 1" class="result-freeze">
-              <AppIcon name="columns" class="result-freeze-icon" />
-              <AppSelect
-                :model-value="frozenCount"
-                class="result-freeze-select"
-                size="xs"
-                :title="t('冻结列')"
-                :options="frozenOptions"
-                @change="setFrozenCount"
-              />
-            </div>
-            <span class="result-info">
-              {{ tab.queryResult.success ? t('成功 - 耗时: {p0}ms', { p0: tab.queryResult.duration }) : t('失败') }}
-            </span>
-          </div>
-        </div>
+        <QueryResultToolbar
+          v-model:search="resultSearch"
+          :tab="tab"
+          :can-edit="canEditResult(tab.queryResult)"
+          :result-view="resultViewOf(tab)"
+          :search-term="searchTerm"
+          :search-filter-active="searchFilterActive"
+          :search-matches="searchMatches"
+          :search-match-label="searchMatchLabel"
+          :hidden-column-count="hiddenColumns.size"
+          :visible-field-count="visibleFields.length"
+          :frozen-count="frozenCount"
+          :frozen-options="frozenOptions"
+          @switch-result="switchResultTab(tab, $event)"
+          @open-compare="openResultCompare(tab)"
+          @add-row="addResultRow(tab.queryResult)"
+          @delete-selected="deleteRowsInSelection()"
+          @toggle-edit-mode="toggleResultEditMode(tab.queryResult)"
+          @show-table="tab.resultView = 'table'"
+          @show-chart="showChartView(tab)"
+          @jump="jumpToMatch($event)"
+          @toggle-filter="toggleSearchFilter"
+          @show-all-columns="showAllColumns"
+          @set-frozen="setFrozenCount"
+        />
         <div v-if="tab.queryResult.success" class="query-result-content">
           <div
             v-if="tab.queryResult.rows && tab.queryResult.rows.length > 0 && resultViewOf(tab) === 'chart'"
@@ -336,19 +201,6 @@
                 <thead>
                   <tr>
                     <th
-                      v-if="tab.queryResult.editMode"
-                      class="row-select-col"
-                      :class="{ 'is-frozen': frozenCount > 0 }"
-                      :style="frozenCount > 0 ? { left: '0px' } : undefined"
-                    >
-                      <AppCheckbox
-                        :model-value="isAllResultRowsSelected(tab.queryResult)"
-                        :disabled="tab.queryResult.saving"
-                        :title="t('全选当前页')"
-                        @change="toggleAllResultRows(tab.queryResult, $event.target.checked)"
-                      />
-                    </th>
-                    <th
                       class="row-index-col"
                       :class="{ 'is-frozen': frozenCount > 0 }"
                       :style="frozenCount > 0 ? { left: rowIndexLeftStyle } : undefined"
@@ -362,22 +214,44 @@
                         'auto-width',
                         'sortable-th',
                         sortClasses(field.name),
-                        { 'is-frozen': isFrozenField(field.name) }
+                        { 'is-frozen': isFrozenField(field.name), 'column-selected': isColumnSelected(field.name) }
                       ]"
                       :style="columnStyle(field.name)"
-                      :title="t('点击排序，再次点击切换方向，Shift 点击可多列排序')"
-                      @click="toggleResultSort(field.name, $event)"
+                      :title="t('点击选中整列，点击排序图标排序')"
+                      @click="selectResultColumn(field.name)"
                     >
-                      <span class="th-content">
-                        <span class="th-name">{{ field.name }}</span>
-                        <span v-if="sortOrder(field.name)" class="sort-order">{{ sortOrder(field.name) }}</span>
-                        <span v-if="tab.queryResult.editSource?.primaryKeys?.includes(field.name)" class="pk-badge">
-                          PK
+                      <div class="th-content">
+                        <div class="th-headline">
+                          <span class="th-name" :title="field.name">{{ field.name }}</span>
+                          <span v-if="tab.queryResult.editSource?.primaryKeys?.includes(field.name)" class="pk-badge">
+                            PK
+                          </span>
+                          <span v-if="sortOrder(field.name)" class="sort-order">{{ sortOrder(field.name) }}</span>
+                          <button
+                            type="button"
+                            class="th-sort-btn"
+                            :class="{ active: sortOrder(field.name) > 0 }"
+                            :title="t('排序')"
+                            @click.stop="toggleResultSort(field.name, $event)"
+                          >
+                            <AppIcon :name="sortIconName(field.name)" />
+                          </button>
+                          <button
+                            type="button"
+                            class="th-actions"
+                            :title="t('更多')"
+                            @click.stop="openResultHeaderMenu($event, field.name)"
+                          >
+                            <AppIcon name="more-vertical" />
+                          </button>
+                        </div>
+                        <span v-if="resultFieldType(field)" class="th-type" :title="resultFieldType(field)">
+                          {{ resultFieldType(field) }}
                         </span>
-                        <span class="th-actions" :title="t('隐藏此列')" @click.stop="hideColumn(field.name)">
-                          <AppIcon name="eye-off" />
+                        <span v-if="resultFieldDesc(field)" class="th-desc" :title="resultFieldDesc(field)">
+                          {{ resultFieldDesc(field) }}
                         </span>
-                      </span>
+                      </div>
                       <span class="th-resizer" @click.stop @pointerdown.stop="startColumnResize($event, field.name)" />
                     </th>
                     <th v-if="tab.queryResult.editMode" class="row-action-col" />
@@ -391,25 +265,15 @@
                     :class="{
                       'deleted-row': isResultRowDeleted(tab.queryResult, row),
                       'updated-row': isResultRowUpdated(tab.queryResult, row),
-                      'selected-row': isResultRowSelected(tab.queryResult, row)
+                      'row-selected': isRowFullySelected(index)
                     }"
                   >
-                    <td
-                      v-if="tab.queryResult.editMode"
-                      class="row-select-col"
-                      :class="{ 'is-frozen': frozenCount > 0 }"
-                      :style="frozenCount > 0 ? { left: '0px' } : undefined"
-                    >
-                      <AppCheckbox
-                        :model-value="isResultRowSelected(tab.queryResult, row)"
-                        :disabled="isResultRowDeleted(tab.queryResult, row) || tab.queryResult.saving"
-                        @change="toggleResultRowSelection(tab.queryResult, row)"
-                      />
-                    </td>
                     <td
                       class="row-index-col"
                       :class="{ 'is-frozen': frozenCount > 0 }"
                       :style="frozenCount > 0 ? { left: rowIndexLeftStyle } : undefined"
+                      @click="onResultRowNumberClick(index, $event)"
+                      @contextmenu.prevent.stop="openResultRowMenu($event, index)"
                     >
                       {{ rowNumberOf(row) }}
                     </td>
@@ -450,72 +314,31 @@
                         formatCellValue(getResultCellValue(tab.queryResult, row, field.name))
                       }}</template>
                     </td>
-                    <td v-if="tab.queryResult.editMode" class="row-action-col">
-                      <button
-                        v-if="isResultRowDeleted(tab.queryResult, row)"
-                        class="row-action-btn"
-                        :title="t('撤销删除')"
-                        @click="restoreResultDeletedRow(tab.queryResult, row)"
-                      >
-                        <AppIcon name="refresh" />
-                      </button>
-                      <button
-                        v-else
-                        class="row-action-btn danger"
-                        :title="t('删除行')"
-                        @click="deleteResultRow(tab.queryResult, row)"
-                      >
-                        <AppIcon name="trash" />
-                      </button>
-                    </td>
+                    <ResultRowActions
+                      v-if="tab.queryResult.editMode"
+                      :deleted="isResultRowDeleted(tab.queryResult, row)"
+                      @restore="restoreResultDeletedRow(tab.queryResult, row)"
+                      @delete="deleteResultRow(tab.queryResult, row)"
+                    />
                   </tr>
-                  <tr
+                  <ResultInsertRow
                     v-for="(draft, index) in tab.queryResult.rowInserts"
                     v-show="tab.queryResult.editMode"
                     :key="'insert-' + index"
-                    class="insert-row"
-                  >
-                    <td
-                      class="row-select-col"
-                      :class="{ 'is-frozen': frozenCount > 0 }"
-                      :style="frozenCount > 0 ? { left: '0px' } : undefined"
-                    >
-                      <span class="insert-badge">+</span>
-                    </td>
-                    <td
-                      class="row-index-col"
-                      :class="{ 'is-frozen': frozenCount > 0 }"
-                      :style="frozenCount > 0 ? { left: rowIndexLeftStyle } : undefined"
-                    >
-                      {{ t('新') }}
-                    </td>
-                    <td
-                      v-for="field in visibleFields"
-                      :key="field.name"
-                      :class="{ 'is-frozen': isFrozenField(field.name) }"
-                      :style="columnStyle(field.name)"
-                      @contextmenu.prevent.stop="openResultCellMenu($event, 'insert', index, field.name)"
-                    >
-                      <TypedCellInput
-                        :kind="cellEditorKind(resultColumnMeta(tab.queryResult, field.name)?.columnType)"
-                        :engine="tabEngine"
-                        :value="formatCellInput(draft.values[field.name])"
-                        :placeholder="resultColumnMeta(tab.queryResult, field.name)?.autoIncrement ? t('自动') : ''"
-                        :disabled="tab.queryResult.saving"
-                        @commit="setResultNewRowValue(tab.queryResult, index, field.name, $event)"
-                        @invalid="notifyInvalidCell"
-                      />
-                    </td>
-                    <td class="row-action-col">
-                      <button
-                        class="row-action-btn danger"
-                        :title="t('移除新增行')"
-                        @click="removeResultNewRow(tab.queryResult, index)"
-                      >
-                        <AppIcon name="close" />
-                      </button>
-                    </td>
-                  </tr>
+                    :fields="visibleFields.map((field) => field.name)"
+                    :values="draft.values"
+                    :engine="tabEngine"
+                    :cell-meta="(name) => resultColumnMeta(tab.queryResult, name)"
+                    :is-frozen="isFrozenField"
+                    :column-style="columnStyle"
+                    :frozen-count="frozenCount"
+                    :index-style="frozenCount > 0 ? { left: rowIndexLeftStyle } : undefined"
+                    :disabled="tab.queryResult.saving"
+                    @commit="(name, value) => setResultNewRowValue(tab.queryResult, index, name, value)"
+                    @invalid="notifyInvalidCell"
+                    @remove="removeResultNewRow(tab.queryResult, index)"
+                    @cell-menu="(event, name) => openResultCellMenu(event, 'insert', index, name)"
+                  />
                 </tbody>
               </table>
             </div>
@@ -545,124 +368,58 @@
           </AppButton>
         </div>
       </div>
-      <div v-if="tab.queryResult.editMode && hasResultPendingChanges(tab.queryResult)" class="pending-changes-bar">
-        <div class="pending-changes-info">
-          <span class="pending-changes-dot" />
-          <span class="pending-changes-title">{{ t('结果已修改') }}</span>
-          <span class="pending-changes-counts">
-            <span v-if="pendingResultCounts(tab.queryResult).updated" class="pending-change-chip">
-              {{ t('更新') }} {{ pendingResultCounts(tab.queryResult).updated }} {{ t('行') }}
-            </span>
-            <span v-if="pendingResultCounts(tab.queryResult).deleted" class="pending-change-chip removed">
-              {{ t('删除') }} {{ pendingResultCounts(tab.queryResult).deleted }} {{ t('行') }}
-            </span>
-            <span v-if="pendingResultCounts(tab.queryResult).inserted" class="pending-change-chip added">
-              {{ t('新增') }} {{ pendingResultCounts(tab.queryResult).inserted }} {{ t('行') }}
-            </span>
-          </span>
-        </div>
-        <div class="pending-changes-actions">
-          <AppButton size="sm" :disabled="tab.queryResult.saving" @click="previewResultChanges(tab.queryResult)">
-            {{ t('预览 SQL') }}
-          </AppButton>
-          <AppButton size="sm" :disabled="tab.queryResult.saving" @click="discardResultChanges(tab.queryResult)">
-            {{ t('撤销') }}
-          </AppButton>
-          <AppButton
-            variant="primary"
-            size="sm"
-            :disabled="tab.queryResult.saving"
-            @click="saveResultChanges(tab, tab.queryResult)"
-          >
-            {{ tab.queryResult.saving ? t('提交中...') : t('提交修改') }}
-          </AppButton>
-        </div>
-      </div>
-      <div class="result-footer">
-        <div class="footer-left">
-          <span v-if="tab.queryResult.success && tab.queryResult.rows" class="result-stats">
-            {{ tab.queryResult.totalRows || tab.queryResult.rows.length }} {{ t('行') }}
-          </span>
-          <span
-            v-if="tab.queryResult.truncated"
-            class="result-truncated"
-            :title="
-              t('结果超过 {p0} 行上限，仅显示前 {p1} 行，可在 SQL 中追加 LIMIT 缩小范围', {
-                p0: DATABASE_RESULT_ROW_LIMIT,
-                p1: tab.queryResult.rows.length
-              })
-            "
-          >
-            {{ t('已截断') }}
-          </span>
-          <span v-if="selectionStats && selectionStats.cells > 1" class="result-selection-stats">
-            {{ t('已选 {p0} 行 × {p1} 列', { p0: selectionStats.rowCount, p1: selectionStats.columnCount }) }}
-            <template v-if="selectionStats.numericCount">
-              · {{ t('数值 {p0} 个', { p0: selectionStats.numericCount }) }} ·
-              {{ t('求和 {p0}', { p0: formatStatNumber(selectionStats.sum) }) }} ·
-              {{ t('均值 {p0}', { p0: formatStatNumber(selectionStats.average) }) }}
-            </template>
-          </span>
-          <div
-            v-if="
-              tab.queryResult.success &&
-              tab.queryResult.isSelect &&
-              tab.queryResult.rows &&
-              tab.queryResult.rows.length > 0
-            "
-            class="footer-pagination"
-          >
-            <button
-              class="pagination-btn"
-              :disabled="!tab.queryResult.currentPage || tab.queryResult.currentPage <= 1"
-              :title="t('首页')"
-              @click="firstPage(tab)"
-            >
-              <AppIcon name="chevrons-left" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="!tab.queryResult.currentPage || tab.queryResult.currentPage <= 1"
-              :title="t('上一页')"
-              @click="prevPage(tab)"
-            >
-              <AppIcon name="chevron-left" />
-            </button>
-            <AppInput
-              v-model.number="tab.queryResult.jumpPage"
-              type="number"
-              class="pagination-input"
-              plain
-              min="1"
-              :max="tab.queryResult.totalPages || 1"
-              :title="t('输入页码回车跳转')"
-              @keyup.enter="jumpToPage(tab)"
-            />
-            <span class="pagination-separator">/</span>
-            <span class="pagination-total">{{ tab.queryResult.totalPages || 1 }}</span>
-            <button
-              class="pagination-btn"
-              :disabled="
-                !tab.queryResult.currentPage || tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)
-              "
-              :title="t('下一页')"
-              @click="nextPage(tab)"
-            >
-              <AppIcon name="chevron-right" />
-            </button>
-            <button
-              class="pagination-btn"
-              :disabled="
-                !tab.queryResult.currentPage || tab.queryResult.currentPage >= (tab.queryResult.totalPages || 1)
-              "
-              :title="t('末页')"
-              @click="lastPage(tab)"
-            >
-              <AppIcon name="chevrons-right" />
-            </button>
-          </div>
-        </div>
-        <div class="footer-right">
+      <PendingChangesBar
+        v-if="tab.queryResult.editMode && hasResultPendingChanges(tab.queryResult)"
+        :title="t('结果已修改')"
+        :counts="pendingResultCounts(tab.queryResult)"
+        :busy="tab.queryResult.saving"
+        @preview="previewResultChanges(tab.queryResult)"
+        @discard="discardResultChanges(tab.queryResult)"
+        @save="saveResultChanges(tab, tab.queryResult)"
+      />
+      <ResultFooter
+        :paginated="
+          Boolean(
+            tab.queryResult.success &&
+            tab.queryResult.isSelect &&
+            tab.queryResult.rows &&
+            tab.queryResult.rows.length > 0
+          )
+        "
+        :jump-page="tab.queryResult.jumpPage"
+        :page="tab.queryResult.currentPage"
+        :total-pages="tab.queryResult.totalPages"
+        @update:jump-page="(value) => (tab.queryResult.jumpPage = value)"
+        @first="firstPage(tab)"
+        @prev="prevPage(tab)"
+        @next="nextPage(tab)"
+        @last="lastPage(tab)"
+        @jump="jumpToPage(tab)"
+      >
+        <span v-if="tab.queryResult.success && tab.queryResult.rows" class="result-stats">
+          {{ tab.queryResult.totalRows || tab.queryResult.rows.length }} {{ t('行') }}
+        </span>
+        <span
+          v-if="tab.queryResult.truncated"
+          class="result-truncated"
+          :title="
+            t('结果超过 {p0} 行上限，仅显示前 {p1} 行，可在 SQL 中追加 LIMIT 缩小范围', {
+              p0: DATABASE_RESULT_ROW_LIMIT,
+              p1: tab.queryResult.rows.length
+            })
+          "
+        >
+          {{ t('已截断') }}
+        </span>
+        <span v-if="selectionStats && selectionStats.cells > 1" class="result-selection-stats">
+          {{ t('已选 {p0} 行 × {p1} 列', { p0: selectionStats.rowCount, p1: selectionStats.columnCount }) }}
+          <template v-if="selectionStats.numericCount">
+            · {{ t('数值 {p0} 个', { p0: selectionStats.numericCount }) }} ·
+            {{ t('求和 {p0}', { p0: formatStatNumber(selectionStats.sum) }) }} ·
+            {{ t('均值 {p0}', { p0: formatStatNumber(selectionStats.average) }) }}
+          </template>
+        </span>
+        <template #right>
           <div v-if="limitSettingsDialog.show && limitSettingsDialog.tabId === tab.id" class="footer-settings-panel">
             <label class="settings-checkbox">
               <AppCheckbox v-model="autoLimit" />
@@ -685,8 +442,8 @@
           >
             <AppIcon name="settings" />
           </div>
-        </div>
-      </div>
+        </template>
+      </ResultFooter>
     </div>
   </div>
 
@@ -724,6 +481,29 @@
         {{ t('设为 NULL') }}
       </div>
     </template>
+    <template v-else-if="resultCellMenu.kind === 'rows'">
+      <div role="menuitem" class="menu-item" @click="copyMenuSelection()">
+        <AppIcon name="table" />
+        {{ t('复制选区（{p0} 行 × {p1} 列）', { p0: selectionRowCount, p1: selectionColumnCount }) }}
+      </div>
+      <div role="menuitem" class="menu-item" @click="copyMenuSelectionJson()">
+        <AppIcon name="code" />
+        {{ t('复制选区为 JSON') }}
+      </div>
+      <div v-if="menuRowsInsertVisible" role="menuitem" class="menu-item" @click="copyMenuRowsInsert()">
+        <AppIcon name="code" />
+        {{ t('复制选中行为 INSERT 语句') }}
+      </div>
+      <div class="menu-divider" role="separator" />
+      <div v-if="isMenuRowsDeletable" role="menuitem" class="menu-item danger" @click="deleteMenuRows()">
+        <AppIcon name="trash" />
+        {{ t('删除选中行') }}
+      </div>
+      <div role="menuitem" class="menu-item" @click="exportFromRowMenu()">
+        <AppIcon name="download" />
+        {{ t('导出查询结果') }}
+      </div>
+    </template>
     <template v-else>
       <div role="menuitem" class="menu-item" @click="copyMenuCell()">
         <AppIcon name="copy" />
@@ -745,6 +525,10 @@
         <AppIcon name="code" />
         {{ t('复制选区为 JSON') }}
       </div>
+      <div v-if="selectionCellCount > 1" role="menuitem" class="menu-item" @click="copyMenuSelectionMarkdown()">
+        <AppIcon name="table" />
+        {{ t('复制选区为 Markdown 表格') }}
+      </div>
       <div v-if="menuInsertSql" role="menuitem" class="menu-item" @click="copyMenuInsertSql()">
         <AppIcon name="code" />
         {{ t('复制为 INSERT') }}
@@ -761,6 +545,38 @@
       </template>
     </template>
   </div>
+
+  <div
+    v-if="resultHeaderMenu.show"
+    ref="resultHeaderMenuRef"
+    v-clamp-viewport
+    class="context-menu result-header-menu"
+    role="menu"
+    :style="{ left: resultHeaderMenu.x + 'px', top: resultHeaderMenu.y + 'px' }"
+    @click.stop
+    @keydown="onResultHeaderMenuKeydown"
+  >
+    <div class="menu-title">
+      <span class="menu-title-field">{{ resultHeaderMenu.fieldName }}</span>
+    </div>
+    <div role="menuitem" class="menu-item" @click="headerMenuSort('asc')">
+      <AppIcon name="sort-ascending" />
+      {{ t('升序排序') }}
+    </div>
+    <div role="menuitem" class="menu-item" @click="headerMenuSort('desc')">
+      <AppIcon name="sort-descending" />
+      {{ t('降序排序') }}
+    </div>
+    <div v-if="sortOrder(resultHeaderMenu.fieldName)" role="menuitem" class="menu-item" @click="headerMenuClearSort()">
+      <AppIcon name="close" />
+      {{ t('清除此列排序') }}
+    </div>
+    <div class="menu-divider" role="separator" />
+    <div role="menuitem" class="menu-item" @click="headerMenuHideColumn()">
+      <AppIcon name="eye-off" />
+      {{ t('隐藏此列') }}
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -769,10 +585,15 @@ import { t } from '@/i18n'
 import SqlEditor from './SqlEditor/SqlEditor.vue'
 import QueryChart from './QueryChart/QueryChart.vue'
 import { SendToMenu, InlineAiDialog, AppIcon, AppButton, AppInput, AppSelect, AppCheckbox } from '@/components'
+import QueryResultToolbar from './QueryResultToolbar.vue'
+import ResultFooter from './ResultFooter.vue'
+import ResultInsertRow from './ResultInsertRow.vue'
+import ResultRowActions from './ResultRowActions.vue'
+import PendingChangesBar from './PendingChangesBar.vue'
 import TypedCellInput from './TypedCellInput.vue'
-import { formatCellInput } from '../cellFormat'
 import { cellEditorKind } from '../cellEditing'
-import { formatStatNumber, SEARCH_MATCH_LIMIT } from '../resultGrid'
+import { formatStatNumber } from '../resultGrid'
+import { fieldTypeLabel } from '../query/resultFieldTypes'
 import { DATABASE_RESULT_ROW_LIMIT } from '@shared/databaseClient'
 import { useQueryTabResults } from '../query/useQueryTabResults'
 
@@ -821,6 +642,7 @@ const {
   getTabDatabases,
   getTabSchema,
   getTabPlaceholder,
+  querySnippets,
   openHistoryDialog,
   saveSnippetFromTab,
   openAiDialog,
@@ -832,13 +654,10 @@ const {
   addResultRow,
   canEditResult,
   deleteResultRow,
-  deleteSelectedResultRows,
   discardResultChanges,
   hasResultPendingChanges,
-  isAllResultRowsSelected,
   isResultCellEdited,
   isResultRowDeleted,
-  isResultRowSelected,
   isResultRowUpdated,
   pendingResultCounts,
   previewResultChanges,
@@ -846,9 +665,7 @@ const {
   restoreResultDeletedRow,
   saveResultChanges,
   setResultNewRowValue,
-  toggleAllResultRows,
   toggleResultEditMode,
-  toggleResultRowSelection,
   updateResultCell,
   onResultCellDblclick,
   resultSearch,
@@ -860,6 +677,8 @@ const {
   displayRows,
   renderedRows,
   hiddenColumns,
+  selectionBounds,
+  isRowFullySelected,
   selectionRowCount,
   selectionColumnCount,
   selectionCellCount,
@@ -869,13 +688,17 @@ const {
   renderMore,
   sortOrder,
   sortClasses,
+  sortIconName,
   toggleResultSort,
+  selectResultColumn,
+  isColumnSelected,
   isSearchHit,
   isSearchActive,
   jumpToMatch,
   rowNumberOf,
   isCellSelected,
   onResultCellClick,
+  onResultRowNumberClick,
   onResultGridKeydown,
   firstPage,
   prevPage,
@@ -893,22 +716,56 @@ const {
   columnStyle,
   setFrozenCount,
   startColumnResize,
-  hideColumn,
   showAllColumns,
   resultCellMenuRef,
   resultCellMenu,
   openResultCellMenu,
+  openResultRowMenu,
   onResultMenuKeydown,
   copyMenuCell,
   copyMenuSelection,
   copyMenuRow,
   copyMenuRowJson,
   copyMenuSelectionJson,
+  copyMenuSelectionMarkdown,
   menuInsertSql,
   copyMenuInsertSql,
+  menuRowsInsertVisible,
+  copyMenuRowsInsert,
+  isMenuRowsDeletable,
+  deleteMenuRows,
+  exportFromRowMenu,
   isMenuCellEditable,
   isMenuCellEdited,
   applyMenuSetNull,
-  applyMenuClearEdit
+  applyMenuClearEdit,
+  resultHeaderMenuRef,
+  resultHeaderMenu,
+  openResultHeaderMenu,
+  onResultHeaderMenuKeydown,
+  headerMenuSort,
+  headerMenuClearSort,
+  headerMenuHideColumn
 } = useQueryTabResults(props)
+
+function resultFieldType(field) {
+  const meta = resultColumnMeta(props.tab.queryResult, field.name)
+  if (meta?.columnType) return meta.columnType
+  return fieldTypeLabel(field, tabEngine.value)
+}
+
+function resultFieldDesc(field) {
+  return resultColumnMeta(props.tab.queryResult, field.name)?.comment || ''
+}
+
+// 删除选中行：与行号点选/右键菜单一致，以当前选区覆盖的行为准
+function deleteRowsInSelection() {
+  const bounds = selectionBounds.value
+  const result = props.tab.queryResult
+  if (!bounds || !result?.editMode) return
+  for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+    const row = displayRows.value[rowIndex]
+    if (row && !isResultRowDeleted(result, row)) deleteResultRow(result, row)
+  }
+}
 </script>

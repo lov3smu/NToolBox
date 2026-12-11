@@ -111,7 +111,7 @@
   width: 12px;
   height: 12px;
   margin-left: 4px;
-  transition: transform 0.18s;
+  transition: transform var(--motion-panel);
 }
 
 .ext-install-caret.open {
@@ -149,8 +149,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.12s,
-    color 0.12s;
+    background var(--motion-fast),
+    color var(--motion-fast);
 }
 
 .ext-install-option:hover,
@@ -183,8 +183,8 @@
 .ext-install-pop-leave-active {
   transform-origin: top right;
   transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .ext-install-pop-leave-active {

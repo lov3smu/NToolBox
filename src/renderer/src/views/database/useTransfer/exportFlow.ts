@@ -1,21 +1,41 @@
-// 数据导出流程：导出对话框、整表走主进程导出、当前结果集在渲染层按格式序列化
+// 数据导出流程：导出对话框、整表走主进程导出、当前结果集/选中行在渲染层按格式序列化
 import { t } from '@/i18n'
 import { dbExportTableFile, dbSaveExportFile } from '@/ipc'
 import { normalizeMaskPresetKeys } from '@shared/dataMasking'
+import { cloneFilterTree } from '../filterTree'
+import { rowKeyFor } from '../rowEditing'
 import { buildExportContent, EXPORT_FORMATS, timestamp } from './exportFormat'
 import { loadStoredMaskPresets, storeMaskPresets } from './masking'
 
 export function createExportFlow({ exportDialog, api, options, exportMaxRows }) {
-  function openExportDialog(tab) {
+  function selectedRowsOf(tab) {
+    const selectedKeys = new Set(Object.keys(tab.selectedRows || {}))
+    if (!selectedKeys.size) return []
+    return (tab.queryResult?.rows || [])
+      .filter((row) => {
+        const key = rowKeyFor(tab.primaryKeys || [], row)
+        return key && selectedKeys.has(key) && !tab.rowDeletes?.[key]
+      })
+      .map((row) => {
+        const key = rowKeyFor(tab.primaryKeys || [], row)
+        const values = key ? tab.rowEdits?.[key]?.values : null
+        return values ? { ...row, ...values } : row
+      })
+  }
+
+  function openExportDialog(tab, dialogOptions: { scope?: string } = {}) {
     if (!tab || (tab.type === 'query' && !tab.queryResult?.rows?.length)) {
       api.showMessage(t('没有可导出的查询结果'), 'warning')
       return
     }
+    const hasSelection = tab.type === 'table' && selectedRowsOf(tab).length > 0
+    const scope =
+      dialogOptions.scope === 'selection' && hasSelection ? 'selection' : tab.type === 'table' ? 'all' : 'page'
     exportDialog.value = {
       show: true,
       tab,
       format: 'csv',
-      scope: tab.type === 'table' ? 'all' : 'page',
+      scope,
       includeStructure: false,
       delimiter: options.exportDelimiter?.value || ',',
       encoding: options.exportEncoding?.value || 'utf8',
@@ -58,7 +78,7 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
           includeStructure: dialog.includeStructure,
           maskPresets,
           maxRows: exportMaxRows.value,
-          filters: (tab.filters || []).map((filter) => ({ ...filter })),
+          filters: cloneFilterTree(tab.filters),
           search: tab.searchKeyword || '',
           sort: (tab.sorts || []).map((item) => ({ ...item })),
           ...csvOptions
@@ -72,7 +92,12 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
         truncated = result.truncated
         filePath = result.filePath
       } else {
-        const built = buildExportContent(tab, format, maskPresets, csvOptions)
+        const rowsOverride = dialog.scope === 'selection' ? selectedRowsOf(tab) : undefined
+        if (rowsOverride && !rowsOverride.length) {
+          await api.showMessage(t('没有可导出的查询结果'), 'warning')
+          return
+        }
+        const built = buildExportContent(tab, format, maskPresets, csvOptions, rowsOverride)
         rowCount = built.rowCount
         const saveResult = await dbSaveExportFile(defaultName, built.content, format, {
           encoding: csvOptions.encoding

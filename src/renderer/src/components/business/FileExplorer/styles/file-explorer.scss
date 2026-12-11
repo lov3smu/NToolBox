@@ -184,7 +184,7 @@
   cursor: pointer;
   padding: 1px 5px;
   border-radius: var(--radius-xs);
-  transition: background 0.15s;
+  transition: background var(--motion-base);
 }
 
 .breadcrumb-item:hover {
@@ -218,7 +218,7 @@
   background: var(--surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  transition: border-color 0.15s;
+  transition: border-color var(--motion-base);
 }
 
 .file-search:focus-within {
@@ -326,7 +326,7 @@
   padding: var(--fx-row-pad-y) var(--fx-row-pad-x);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-base);
   border: 1px solid transparent;
   min-width: 0;
 }
@@ -505,7 +505,7 @@
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-base);
 }
 
 .context-menu-item:hover {

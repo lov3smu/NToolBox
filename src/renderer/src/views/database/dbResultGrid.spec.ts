@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildRowJsonText,
   buildSelectionJsonText,
+  buildSelectionMarkdown,
   clampFrozenCount,
   computeSelectionStats,
   findSearchMatches,
@@ -58,6 +59,28 @@ describe('JSON copy helpers', () => {
   it('supports a custom value getter', () => {
     const text = buildSelectionJsonText(rows, ['double'], (row) => row.id * 2)
     expect(JSON.parse(text)).toEqual([{ double: 2 }, { double: 4 }])
+  })
+})
+
+describe('Markdown copy helpers', () => {
+  const rows = [
+    { id: 1, name: 'Alice', note: null },
+    { id: 2, name: 'A|B', note: 'line1\nline2' }
+  ]
+
+  it('builds a markdown table with header, divider and escaped cells', () => {
+    const text = buildSelectionMarkdown(rows, ['id', 'name', 'note'])
+    expect(text.split('\n')).toEqual([
+      '| id | name | note |',
+      '| --- | --- | --- |',
+      '| 1 | Alice |  |',
+      '| 2 | A\\|B | line1<br>line2 |'
+    ])
+  })
+
+  it('supports a custom value getter', () => {
+    const text = buildSelectionMarkdown([{ id: 3 }], ['double'], (row) => row.id * 2)
+    expect(text.split('\n')[2]).toBe('| 6 |')
   })
 })
 

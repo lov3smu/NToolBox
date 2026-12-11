@@ -21,7 +21,7 @@ const DOC_PATTERNS: DocPattern[] = [
   { file: 'README.md', pattern: /(\d+) 个文件 \/ (\d+) 个用例/g, describe: '命令说明' },
   { file: 'README.md', pattern: /(\d+) 文件 \/ (\d+) 用例/g, describe: '目录结构' },
   { file: 'README.en.md', pattern: /(\d+) files \/ (\d+) cases/g, describe: 'command notes & project tree' },
-  { file: 'PROJECT.md', pattern: /当前 (\d+) 个测试文件 \/ (\d+) 项/g, describe: '测试规范' },
+  { file: '.agents/rules/testing.md', pattern: /当前 (\d+) 个测试文件 \/ (\d+) 项/g, describe: '测试规范' },
   { file: 'AGENTS.md', pattern: /\((\d+) files, (\d+) cases\)/g, describe: 'test suite' }
 ]
 

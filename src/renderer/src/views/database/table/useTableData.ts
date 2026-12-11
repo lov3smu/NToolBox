@@ -23,7 +23,7 @@ export function useTableData(props, { fields, isFrozenField, frozenStyle, isEdit
 
   const rows = computed(() => props.tab.queryResult?.rows || [])
 
-  const colSpan = computed(() => fields.value.length + 2 + (canEditTable(props.tab) ? 1 : 0))
+  const colSpan = computed(() => fields.value.length + 1 + (canEditTable(props.tab) ? 1 : 0))
 
   const displayRows = computed(() => {
     const tab = props.tab

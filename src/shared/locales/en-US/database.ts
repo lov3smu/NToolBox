@@ -225,14 +225,14 @@ export default {
     'Turn off verification to allow self-signed certificates, but the server identity will no longer be verified',
   关闭连接: 'Close connection',
   关闭连接失败: 'Failed to close connection',
-  '连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？':
-    'Connection "{p0}" still has unsaved work: {p1}. Closing it will interrupt running queries and roll back uncommitted transactions. Continue?',
-  '当前连接下还有未保存的内容：{p0}。关闭所有连接后正在执行的查询将中断，未提交的事务将回滚。是否继续？':
-    'The current connections still have unsaved work: {p0}. Closing all connections will interrupt running queries and roll back uncommitted transactions. Continue?',
-  '确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接并丢弃这些内容。':
-    'Delete connection "{p0}"? It still has unsaved work: {p1}. Deleting it will close the connection and discard that work.',
-  '数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关查询标签并丢弃以上内容，是否继续？':
-    'Database "{p0}" still has unsaved work: {p1}. Closing it will close the related query tabs and discard that work. Continue?',
+  '连接 "{p0}" 下还有未保存的内容：{p1}。关闭连接将同时关闭该连接的标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？':
+    'Connection "{p0}" still has unsaved work: {p1}. Closing it will close its tabs, interrupt running queries and roll back uncommitted transactions. Continue?',
+  '当前连接下还有未保存的内容：{p0}。关闭所有连接将同时关闭全部标签页，正在执行的查询将中断，未提交的事务将回滚。是否继续？':
+    'The current connections still have unsaved work: {p0}. Closing all connections will close all tabs, interrupt running queries and roll back uncommitted transactions. Continue?',
+  '确定要删除连接 "{p0}" 吗？该连接下还有未保存的内容：{p1}。删除后将关闭连接及相关标签页并丢弃这些内容。':
+    'Delete connection "{p0}"? It still has unsaved work: {p1}. Deleting it will close the connection and its tabs and discard that work.',
+  '数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关标签页并丢弃以上内容，是否继续？':
+    'Database "{p0}" still has unsaved work: {p1}. Closing it will close the related tabs and discard that work. Continue?',
   '未保存的查询 {p0} 个': '{p0} unsaved queries',
   '未提交的修改 {p0} 处': '{p0} uncommitted changes',
   '进行中的事务 {p0} 个': '{p0} active transactions',
@@ -401,12 +401,14 @@ export default {
   '导出失败: ': 'Export failed: ',
   '导出数据 ·': 'Export data ·',
   导出查询结果: 'Export Query Result',
+  导出选中行: 'Export Selected Rows',
   导出格式: 'Export format',
   导出范围: 'Export range',
   'CSV 选项': 'CSV options',
   包含表头行: 'Include header row',
   分隔符: 'Delimiter',
   '将导出当前页面显示的数据。': 'Exports the data currently shown on this page.',
+  '将导出选中的 {p0} 行数据。': 'Exports the selected {p0} rows.',
   '将导出符合条件的全部数据，最多 {p0} 行，超过部分会被截断。':
     'Exports all matching data, up to {p0} rows; excess rows will be truncated.',
   将当前: 'Use the current',
@@ -467,6 +469,7 @@ export default {
   当前结果没有可复制的数据: 'The current result has no data to copy',
   当前语句: 'Current statement',
   当前页数据: 'Current page data',
+  '选中行（{p0} 行）': 'Selected rows ({p0})',
   '待执行的 SQL': 'Pending SQL',
   忽略此列: 'Ignore this column',
   总占用: 'Total used',
@@ -642,8 +645,18 @@ export default {
   '每 2 秒自动采样（仅对话框打开时），EXPLAIN 会将占位符替换为 1':
     'Auto-samples every 2 seconds (only while the dialog is open); EXPLAIN replaces placeholders with 1',
   每批行数: 'Rows per Batch',
-  '每行可选 且 / 或，条件按从上到下顺序组合':
-    'Choose AND / OR for each row; conditions are combined from top to bottom',
+  '条件按顺序组合，可添加分组实现嵌套': 'Conditions combine in order; add groups to build nested logic',
+  添加分组: 'Add Group',
+  添加子分组: 'Add Subgroup',
+  移除分组: 'Remove Group',
+  展开分组: 'Expand group',
+  折叠分组: 'Collapse group',
+  空分组不参与筛选: 'Empty groups are ignored',
+  分组嵌套层级已达上限: 'Group nesting depth limit reached',
+  筛选分组嵌套层级过深: 'Filter group nesting is too deep',
+  '{p0} 个条件': '{p0} condition(s)',
+  提高排序优先级: 'Increase sort priority',
+  降低排序优先级: 'Decrease sort priority',
   每页: 'Per Page',
   没有匹配的任务: 'No matching tasks',
   没有匹配的对象: 'No matching objects',
@@ -691,6 +704,8 @@ export default {
   点击表可打开数据页: 'Click a table to open its data page',
   '点击表头切换排序，Shift + 点击可追加多列排序':
     'Click a column header to toggle sorting; Shift + click adds multi-column sorting',
+  '点击选中整列，点击排序图标排序': 'Click to select the whole column; click the sort icon to sort',
+  清除此列排序: 'Clear this column sort',
   独立表空间: 'File-per-Table Tablespace',
   '生成 SQL': 'Generate SQL',
   '生成 SQL 失败': 'Failed to generate SQL',
@@ -1093,6 +1108,8 @@ export default {
   复制整行: 'Copy row',
   '复制整行为 JSON': 'Copy row as JSON',
   '复制选区为 JSON': 'Copy selection as JSON',
+  '复制选区为 Markdown 表格': 'Copy selection as Markdown table',
+  我的片段: 'My snippet',
   '复制为 INSERT': 'Copy as INSERT',
   恢复原值: 'Restore original value',
   已复制单元格: 'Cell copied',
@@ -1100,6 +1117,7 @@ export default {
   已复制整行: 'Row copied',
   '已复制整行为 JSON': 'Row copied as JSON',
   '已复制 {p0} 行 {p1} 列为 JSON': 'Copied {p0} rows × {p1} columns as JSON',
+  '已复制 {p0} 行 {p1} 列为 Markdown 表格': 'Copied {p0} rows × {p1} columns as Markdown table',
   '已复制 INSERT 语句': 'INSERT statement copied',
   '有标签正在执行事务或包含未提交的修改，关闭后将回滚事务并丢弃修改，是否继续？':
     'Some tabs have an active transaction or uncommitted changes. Closing will roll back transactions and discard changes. Continue?',
@@ -1232,5 +1250,12 @@ export default {
   'JDBC 操作超时（{p0} 秒）': 'JDBC operation timed out ({p0}s)',
   'JDBC 桥接写入失败：{p0}': 'Failed to write to JDBC bridge: {p0}',
   'JDBC 连接已关闭': 'JDBC connection closed',
+  事件配置: 'Event settings',
+  执行计划视图: 'Execution plan views',
+  历史与片段: 'History and snippets',
+  导入格式: 'Import format',
+  信息视图: 'Info views',
+  会话视图: 'Session views',
+  表结构分区: 'Table structure sections',
   通用驱动: 'Generic driver'
 }

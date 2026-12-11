@@ -24,7 +24,7 @@
       <template v-for="group in visibleConnectionGroups" :key="group.name">
         <div
           class="group-item"
-          :class="{ 'drag-over': dragOverGroup === group.name }"
+          :class="{ 'drag-over': dragOverGroup === group.name, active: selectedGroup?.name === group.name }"
           @click.stop="selectGroup(group)"
           @contextmenu.prevent.stop="showContextMenu($event, 'group', group)"
           @dragover.prevent="onDragOverGroup(group.name)"
@@ -125,6 +125,7 @@ const {
   openConnectionTransferDialog,
   openedDatabases,
   selectGroup,
+  selectedGroup,
   showAddConnectionModal,
   showContextMenu,
   sidebarWidth,

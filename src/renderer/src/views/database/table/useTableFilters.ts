@@ -1,5 +1,11 @@
 import { computed, inject, nextTick, watch } from 'vue'
 import { t } from '@/i18n'
+import {
+  countFilterConditions,
+  fieldFilterCount as countFieldConditions,
+  findConditionByField,
+  formatFilterTreeExpression
+} from '../filterTree'
 
 const TEXT_OPERATORS = ['=', '!=', 'LIKE', 'NOT LIKE', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
 const COMPARISON_OPERATORS = ['=', '!=', '>', '>=', '<', '<=', 'IN', 'NOT IN', 'BETWEEN', 'IS NULL', 'IS NOT NULL']
@@ -9,6 +15,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
   const databaseStore: any = inject('database')
   const {
     addTableFilter,
+    addTableFilterGroup,
     addTableSort,
     applyTableFilters,
     changeTableSortField,
@@ -16,6 +23,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
     clearTableSort,
     defaultFilterOperator,
     isComparisonColumn,
+    moveTableSort,
     onFieldDragOver,
     onFieldDragStart,
     onFieldDrop,
@@ -51,11 +59,25 @@ export function useTableFilters(props, { allFields, columnMeta }) {
 
   const fieldOptions = computed(() => (props.tab.columns || []).map((column) => column.name))
 
-  const activeFilterCount = computed(() => (props.tab.filters || []).filter((filter) => filter.field).length)
+  const activeFilterCount = computed(() => countFilterConditions(props.tab.filters))
 
   function fieldFilterCount(fieldName) {
-    return (props.tab.filters || []).filter((filter) => filter.field === fieldName).length
+    return countFieldConditions(props.tab.filters, fieldName)
   }
+
+  const filterExpressionText = computed(() =>
+    formatFilterTreeExpression(props.tab.filters, {
+      andText: t('且'),
+      orText: t('或'),
+      describe: (condition) => {
+        const label = operatorLabel(condition.operator)
+        if (!condition.field) return ''
+        if (['IS NULL', 'IS NOT NULL'].includes(condition.operator)) return `${condition.field} ${label}`
+        const value = condition.value === undefined || condition.value === null ? '' : String(condition.value)
+        return `${condition.field} ${label} ${value}`.trim()
+      }
+    })
+  )
 
   const filterInputRefs = new Map()
 
@@ -69,7 +91,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
     (request) => {
       if (!request?.field) return
       nextTick(() => {
-        const filter = [...(props.tab.filters || [])].reverse().find((item) => item.field === request.field)
+        const filter = findConditionByField(props.tab.filters, request.field)
         filterInputRefs.get(filter)?.focus()
       })
     }
@@ -115,6 +137,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
 
   return {
     addTableFilter,
+    addTableFilterGroup,
     addTableSort,
     applyTableFilters,
     changeTableSortField,
@@ -123,6 +146,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
     connectorOptions,
     fieldOptions,
     activeFilterCount,
+    filterExpressionText,
     fieldFilterCount,
     setFilterInputRef,
     sortIndex,
@@ -140,6 +164,7 @@ export function useTableFilters(props, { allFields, columnMeta }) {
     removeTableSort,
     resetTableFilters,
     showFieldSortMenu,
-    toggleFieldSort
+    toggleFieldSort,
+    moveTableSort
   }
 }

@@ -1,17 +1,19 @@
 # Skills 规范说明
 
-## 概述
-
 Skills 是 AI 助手的可扩展工具模块。每个 Skill 就是一条 function calling 工具定义：模型根据 `description` 和 `parameters` 选择调用，主进程负责参数校验与执行。
+
+扩展生命周期、授权与沙箱的跨模块规则见 [.agents/rules/extensions.md](../../../.agents/rules/extensions.md)；本文件约定技能目录、manifest 与 handler 的编写方式。
+
+## 概述
 
 系统支持三类来源：
 
-| 类型    | 位置                              | 说明                                                                                               |
-| ------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| builtin | `src/main/skills/builtin/<name>/` | 随应用打包，只读，不可卸载、不可被同名用户技能覆盖                                                 |
-| market  | `src/main/skills/market/<name>/`  | 随应用打包的技能市场模板，安装后复制到用户目录                                                     |
-| user    | `<dataDir>/skills/<name>/`        | 用户安装或自行开发的技能；`dataDir` 由 `src/main/utils/appPaths.js` 解析（见 PROJECT.md 存储布局） |
-| remote  | ClawHub                           | 通过远程市场安装，安装方式与 market 相同（临时目录 + rename）                                      |
+| 类型    | 位置                              | 说明                                                                                                                |
+| ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| builtin | `src/main/skills/builtin/<name>/` | 随应用打包，只读，不可卸载、不可被同名用户技能覆盖                                                                  |
+| market  | `src/main/skills/market/<name>/`  | 随应用打包的技能市场模板，安装后复制到用户目录                                                                      |
+| user    | `<dataDir>/skills/<name>/`        | 用户安装或自行开发的技能；`dataDir` 由 `src/main/utils/appPaths.ts` 解析（见 .agents/rules/config-storage.md 存储布局） |
+| remote  | ClawHub                           | 通过远程市场安装，安装方式与 market 相同（临时目录 + rename）                                                       |
 
 ## 目录结构
 
@@ -76,18 +78,18 @@ builtin/                 # 或 market/、<dataDir>/skills/
 | type           | string | -    | 运行时以所在目录为准（builtin/user），manifest 中的值会被覆盖 |
 | category       | string | -    | 展示分类：code/database/document/general/security             |
 | tags           | array  | -    | 用于市场搜索与展示                                            |
-| icon           | string | -    | 展示图标名，见 `src/renderer/src/utils/skillIcons.js`         |
+| icon           | string | -    | 展示图标名，见 `src/renderer/src/utils/skillIcons.ts`         |
 | parameters     | object | ✓    | JSON Schema 子集，见下文                                      |
 | handler        | string | -    | 相对 Skill 目录的模块路径                                     |
 | promptTemplate | string | -    | 相对 Skill 目录的模板路径                                     |
 | examples       | array  | -    | 仅用于扩展管理界面展示，不会发送给模型                        |
 
-`semantic_rules` 字段已废弃：模型只能看到 `description` 和 `parameters`，路由规则请写入 `description` 或 `chat.js` 的系统提示词。
+`semantic_rules` 字段已废弃：模型只能看到 `description` 和 `parameters`，路由规则请写入 `description` 或 `chat.ts` 的系统提示词。
 
 ### parameters 约定
 
 - 只支持 `type`、`properties`、`required`、`items`、`enum`、`minimum`、`maximum`、`default`、`additionalProperties`。
-- 执行前会由 `src/main/services/extensions/skillSchema.js` 统一校验：缺失必填、类型、枚举、数值范围都会返回明确错误。
+- 执行前会由 `src/main/services/extensions/skillSchema.ts` 统一校验：缺失必填、类型、枚举、数值范围都会返回明确错误。
 - `default` 会在调用前自动补齐；不要只在 `description` 里写"默认 xxx"。
 - 未知参数会被丢弃，不会传给 handler。
 - 必填参数不要依赖示例或系统提示词补齐；示例只用于界面展示。
@@ -96,7 +98,7 @@ builtin/                 # 或 market/、<dataDir>/skills/
 
 ### Handler
 
-```javascript
+```typescript
 export default async function handler(params, context) {
   const { input } = params
   const { log, database, getConfig } = context
@@ -132,6 +134,7 @@ export default async function handler(params, context) {
 - `metadata` 会原样进入模型上下文，避免返回全量数据；大结果集要截断并标记 `truncated`。
 - 不要在日志中输出密码、完整 SQL 结果、文件内容等敏感信息。
 - handler 模块会被 `import()` 缓存，更新用户技能后需重启应用才能生效。
+- 第三方（非内置）技能会经哈希绑定的原生授权后进入子进程沙箱执行：必须自包含，不能含相对导入或 `require`（否则失败关闭）；沙箱内 database/snapshots/runChat 等上下文不可用。规则见 [.agents/rules/extensions.md](../../../.agents/rules/extensions.md)。
 
 ### Prompt 模板
 
@@ -155,12 +158,12 @@ export default async function handler(params, context) {
 2. `name` 不合法或重名时跳过；同名用户技能不能覆盖内置技能。
 3. 用户技能目录按名称排序加载，重复的用户技能只保留第一个。
 4. 安装技能会先校验目录与 manifest，再复制到用户目录；ClawHub 安装使用临时目录 + rename。
-5. 用户技能与市场技能会在主进程中执行任意 JavaScript，安装前必须确认来源可信。
+5. 用户技能与市场技能会在沙箱中执行任意 JavaScript，安装前必须确认来源可信。
 
 ## 服务 API
 
-```javascript
-import { initSkills, getSkillsManager, executeSkill, getSkillToolDefinitions } from '../services/extensions/skills.js'
+```typescript
+import { initSkills, getSkillsManager, executeSkill, getSkillToolDefinitions } from '../../services/extensions/skills.ts'
 
 await initSkills()
 const manager = getSkillsManager()

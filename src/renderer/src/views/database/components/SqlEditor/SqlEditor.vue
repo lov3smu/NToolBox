@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<SqlEditorProps>(), {
   tables: () => [],
   databases: () => [],
   schema: null,
+  snippets: () => [],
   placeholder: '',
   connectionName: '',
   database: '',

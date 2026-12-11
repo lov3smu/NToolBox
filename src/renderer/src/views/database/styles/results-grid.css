@@ -304,10 +304,6 @@
     padding: 0;
   }
 
-  .is-compact-rows .result-table .row-select-col {
-    padding: 0;
-  }
-
   .is-compact-rows .editable-table td > .cell-text {
     height: 26px;
     line-height: 26px;
@@ -390,6 +386,20 @@
 
   .result-table td.cell-selected {
     background: rgba(var(--accent-rgb), 0.12);
+  }
+
+  /* 行号点选的整行背景：覆盖行号列与冻结列，保证连续高亮 */
+  .result-table tr.row-selected td {
+    background: rgba(var(--accent-rgb), 0.12);
+  }
+
+  .result-table tr.row-selected td.is-frozen {
+    background-image: linear-gradient(rgba(var(--accent-rgb), 0.12), rgba(var(--accent-rgb), 0.12));
+  }
+
+  .result-table tr.row-selected td.row-index-col {
+    color: var(--accent-color);
+    font-weight: 600;
   }
 
   .result-table td.cell-keyboard-focus {

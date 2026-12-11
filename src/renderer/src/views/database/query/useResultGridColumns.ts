@@ -1,11 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import {
-  clampFrozenCount,
-  DEFAULT_RESULT_COLUMN_WIDTH,
-  RESULT_ROW_INDEX_WIDTH,
-  RESULT_ROW_SELECT_WIDTH
-} from '../resultGrid'
+import { clampFrozenCount, DEFAULT_RESULT_COLUMN_WIDTH, RESULT_ROW_INDEX_WIDTH } from '../resultGrid'
 
 const RESULT_COLUMN_WIDTH_KEY = 'ntoolbox-db-result-column-widths'
 const RESULT_FROZEN_KEY = 'ntoolbox-db-result-frozen'
@@ -67,7 +62,7 @@ export function useResultGridColumns(props, { visibleFields, hiddenColumns, sele
     return options
   })
 
-  const rowIndexLeftStyle = computed(() => `${props.tab.queryResult?.editMode ? RESULT_ROW_SELECT_WIDTH : 0}px`)
+  const rowIndexLeftStyle = '0px'
 
   function isFrozenField(fieldName) {
     if (!(frozenCount.value > 0)) return false
@@ -82,7 +77,7 @@ export function useResultGridColumns(props, { visibleFields, hiddenColumns, sele
 
   function frozenLeft(fieldName) {
     const index = visibleFields.value.findIndex((field) => field.name === fieldName)
-    let left = (props.tab.queryResult?.editMode ? RESULT_ROW_SELECT_WIDTH : 0) + RESULT_ROW_INDEX_WIDTH
+    let left = RESULT_ROW_INDEX_WIDTH
     for (let i = 0; i < index; i += 1) left += effectiveColumnWidth(visibleFields.value[i].name)
     return left
   }

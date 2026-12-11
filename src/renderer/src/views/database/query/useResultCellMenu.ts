@@ -2,7 +2,7 @@ import { computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { t } from '@/i18n'
 import { focusFirstMenuItem, handleMenuKeydown } from '@/utils/menuKeyboard'
 import { escapeSqlValue, quoteIdentifier } from '../rowEditing'
-import { buildRowJsonText, buildSelectionJsonText } from '../resultGrid'
+import { buildRowJsonText, buildSelectionJsonText, buildSelectionMarkdown } from '../resultGrid'
 
 // 结果单元格右键菜单：复制（单元格/选区/整行/JSON/INSERT）、设为 NULL、恢复原值
 export function useResultCellMenu(props, grid, { isEditableResultField }) {
@@ -10,9 +10,11 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
   const {
     canEditResult,
     clearResultCellEdit,
+    deleteResultRow,
     getResultCellValue,
     isResultCellEdited,
     isResultRowDeleted,
+    openExportDialog,
     setResultCellNull,
     setResultNewRowNull
   } = databaseStore
@@ -49,6 +51,29 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
 
   function onResultMenuKeydown(event) {
     handleMenuKeydown(event, resultCellMenuRef.value, closeResultCellMenu)
+  }
+
+  // 行号右键：未处于选区时先整行选中，菜单针对选区行操作
+  function openResultRowMenu(event, rowIndex) {
+    const result = props.tab.queryResult
+    if (!result || !displayRows.value[rowIndex]) return
+    const bounds = selectionBounds.value
+    const inside = bounds && rowIndex >= bounds.minRow && rowIndex <= bounds.maxRow
+    if (!inside) {
+      const columnCount = visibleFields.value.length
+      if (!columnCount) return
+      selection.value = { anchorRow: rowIndex, anchorColumn: 0, focusRow: rowIndex, focusColumn: columnCount - 1 }
+    }
+    resultCellMenu.value = {
+      show: true,
+      x: event.clientX,
+      y: event.clientY,
+      kind: 'rows',
+      row: displayRows.value[rowIndex],
+      rowIndex,
+      field: ''
+    }
+    nextTick(() => focusFirstMenuItem(resultCellMenuRef.value))
   }
 
   async function copyMenuCell() {
@@ -93,6 +118,17 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     await copyWithToast(text, t('已复制 {p0} 行 {p1} 列为 JSON', { p0: rows.length, p1: fields.length }))
   }
 
+  async function copyMenuSelectionMarkdown() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    closeResultCellMenu()
+    if (!bounds || !result) return
+    const fields = visibleFields.value.slice(bounds.minColumn, bounds.maxColumn + 1).map((field) => field.name)
+    const rows = displayRows.value.slice(bounds.minRow, bounds.maxRow + 1)
+    const text = buildSelectionMarkdown(rows, fields, (row, field) => getResultCellValue(result, row, field))
+    await copyWithToast(text, t('已复制 {p0} 行 {p1} 列为 Markdown 表格', { p0: rows.length, p1: fields.length }))
+  }
+
   const menuInsertSql = computed(() => Boolean(props.tab.queryResult?.editSource?.tableName))
 
   async function copyMenuInsertSql() {
@@ -111,6 +147,61 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
       .map((field) => escapeSqlValue(getResultCellValue(result, menu.row, field.name), engine))
       .join(', ')
     await copyWithToast(`INSERT INTO ${tableRef} (${columns}) VALUES (${values});`, t('已复制 INSERT 语句'))
+  }
+
+  const menuRowsInsertVisible = computed(
+    () => resultCellMenu.value.kind === 'rows' && Boolean(props.tab.queryResult?.editSource?.tableName)
+  )
+
+  // 选区多行 → 多条 INSERT 语句
+  async function copyMenuRowsInsert() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    const source = result?.editSource
+    closeResultCellMenu()
+    if (!bounds || !source?.tableName || !result) return
+    const engine = source.engine || 'mysql'
+    const table = quoteIdentifier(source.tableName, engine)
+    const tableRef =
+      engine === 'mysql' && source.database ? `${quoteIdentifier(source.database, engine)}.${table}` : table
+    const fields = result.fields || []
+    const columns = fields.map((field) => quoteIdentifier(field.name, engine)).join(', ')
+    const rows = displayRows.value.slice(bounds.minRow, bounds.maxRow + 1)
+    const lines = rows.map(
+      (row) =>
+        `INSERT INTO ${tableRef} (${columns}) VALUES (${fields
+          .map((field) => escapeSqlValue(getResultCellValue(result, row, field.name), engine))
+          .join(', ')});`
+    )
+    await copyWithToast(lines.join('\n'), t('已复制 {p0} 行 INSERT 语句', { p0: rows.length }))
+  }
+
+  const isMenuRowsDeletable = computed(() => {
+    const result = props.tab.queryResult
+    if (resultCellMenu.value.kind !== 'rows' || !result?.editMode || !canEditResult(result)) return false
+    const bounds = selectionBounds.value
+    if (!bounds) return false
+    for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+      const row = displayRows.value[rowIndex]
+      if (row && !isResultRowDeleted(result, row)) return true
+    }
+    return false
+  })
+
+  function deleteMenuRows() {
+    const bounds = selectionBounds.value
+    const result = props.tab.queryResult
+    closeResultCellMenu()
+    if (!bounds || !result?.editMode || !canEditResult(result)) return
+    for (let rowIndex = bounds.minRow; rowIndex <= bounds.maxRow; rowIndex += 1) {
+      const row = displayRows.value[rowIndex]
+      if (row && !isResultRowDeleted(result, row)) deleteResultRow(result, row)
+    }
+  }
+
+  function exportFromRowMenu() {
+    closeResultCellMenu()
+    openExportDialog(props.tab)
   }
 
   const isMenuCellEditable = computed(() => {
@@ -169,14 +260,21 @@ export function useResultCellMenu(props, grid, { isEditableResultField }) {
     resultCellMenu,
     closeResultCellMenu,
     openResultCellMenu,
+    openResultRowMenu,
     onResultMenuKeydown,
     copyMenuCell,
     copyMenuSelection,
     copyMenuRow,
     copyMenuRowJson,
     copyMenuSelectionJson,
+    copyMenuSelectionMarkdown,
     menuInsertSql,
     copyMenuInsertSql,
+    menuRowsInsertVisible,
+    copyMenuRowsInsert,
+    isMenuRowsDeletable,
+    deleteMenuRows,
+    exportFromRowMenu,
     isMenuCellEditable,
     isMenuCellEdited,
     applyMenuSetNull,

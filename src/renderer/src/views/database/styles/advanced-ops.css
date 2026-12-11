@@ -19,7 +19,7 @@
   }
 
   .health-error {
-    color: var(--danger-color);
+    color: var(--error-color);
   }
 
   .health-card-grid {
@@ -77,15 +77,6 @@
     font-weight: 500;
   }
 
-  .health-empty {
-    padding: 16px;
-    border-radius: var(--radius-md);
-    border: 1px dashed var(--border-color);
-    text-align: center;
-    color: var(--text-tertiary);
-    font-size: var(--font-size-sm);
-  }
-
   .health-issues {
     display: flex;
     flex-direction: column;
@@ -126,8 +117,8 @@
   }
 
   .audit-level.error {
-    background: rgba(var(--danger-rgb), 0.14);
-    color: var(--danger-color);
+    background: rgba(var(--error-rgb), 0.14);
+    color: var(--error-color);
   }
 
   .health-issue-body {
@@ -325,9 +316,9 @@
     margin-top: 12px;
     padding: 10px 12px;
     border-radius: var(--radius-sm);
-    border: 1px solid rgba(var(--danger-rgb), 0.35);
-    background: rgba(var(--danger-rgb), 0.08);
-    color: var(--danger-color);
+    border: 1px solid rgba(var(--error-rgb), 0.35);
+    background: rgba(var(--error-rgb), 0.08);
+    color: var(--error-color);
     font-size: var(--font-size-xs);
   }
 
@@ -421,15 +412,6 @@
     font-size: var(--font-size-xs);
   }
 
-  .backup-empty {
-    padding: 24px 12px;
-    border: 1px dashed var(--border-color);
-    border-radius: var(--radius-sm);
-    text-align: center;
-    font-size: var(--font-size-xs);
-    color: var(--text-tertiary);
-  }
-
   .backup-form-pane {
     display: flex;
     flex-direction: column;
@@ -501,8 +483,8 @@
   }
 
   .backup-chip.warn {
-    background: rgba(var(--danger-rgb), 0.12);
-    color: var(--danger-color);
+    background: rgba(var(--error-rgb), 0.12);
+    color: var(--error-color);
   }
 
   .backup-chip.muted {
@@ -618,19 +600,12 @@
   }
 
   .oplog-chip.fail {
-    background: rgba(var(--danger-rgb), 0.12);
-    color: var(--danger-color);
+    background: rgba(var(--error-rgb), 0.12);
+    color: var(--error-color);
   }
 
   .oplog-chip.blocked {
     background: rgba(var(--warning-rgb), 0.14);
     color: var(--warning-color);
-  }
-
-  .oplog-empty {
-    padding: 32px 12px;
-    text-align: center;
-    font-size: var(--font-size-sm);
-    color: var(--text-tertiary);
   }
 }

@@ -1,11 +1,12 @@
-import { inject, ref, watch } from 'vue'
+import { inject, nextTick, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
+import { prefillCellEditor } from '../cellEditing'
 
-// 表数据网格键盘导航：焦点单元格、方向键翻页、复制与回车进入编辑
+// 表数据网格键盘导航：焦点单元格、方向键翻页、复制、回车进入编辑与选区键入即改
 export function useTableGridKeyboard(
   props,
-  { fields, rows, displayRows, beginCellEdit, isEditingCell, showCellViewer }
+  { fields, rows, displayRows, selectedColumn, beginCellEdit, isEditingCell, showCellViewer }
 ) {
   const databaseStore: any = inject('database')
   const { showMessage } = databaseStore
@@ -59,6 +60,28 @@ export function useTableGridKeyboard(
     showMessage(copied ? t('已复制单元格') : t('复制失败'), copied ? 'success' : 'error')
   }
 
+  function focusTableGridContainer() {
+    tableScrollRef.value?.focus()
+  }
+
+  // 选中整列后直接键入：在键盘定位行（或首行）的目标列进入编辑并带入首个字符
+  async function startTypingEdit(char) {
+    const rowIndex = keyboardPosition?.rowIndex ?? 0
+    const rowView = displayRows.value[rowIndex]
+    if (!rowView || rowView.deleted) return
+    let columnIndex = keyboardPosition?.columnIndex ?? 0
+    if (selectedColumn?.value) {
+      const selectedIndex = fields.value.indexOf(selectedColumn.value)
+      if (selectedIndex >= 0) columnIndex = selectedIndex
+    }
+    const fieldName = fields.value[columnIndex]
+    if (!fieldName) return
+    await beginCellEdit(props.tab, rowView.row, fieldName)
+    if (!isEditingCell(props.tab, rowView.row, fieldName)) return
+    await nextTick()
+    prefillCellEditor(tableCellElement(rowIndex, columnIndex), char)
+  }
+
   async function onTableGridKeydown(event) {
     if (event.target !== event.currentTarget) return
     if (!displayRows.value.length || !fields.value.length) return
@@ -66,6 +89,11 @@ export function useTableGridKeyboard(
       if (!keyboardPosition) return
       event.preventDefault()
       await copyTableGridCell()
+      return
+    }
+    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault()
+      await startTypingEdit(event.key)
       return
     }
     const current = keyboardPosition || { rowIndex: 0, columnIndex: 0 }
@@ -122,6 +150,7 @@ export function useTableGridKeyboard(
 
   return {
     tableScrollRef,
+    focusTableGridContainer,
     onTableGridFocus,
     onTableGridKeydown
   }

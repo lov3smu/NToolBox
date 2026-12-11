@@ -130,8 +130,8 @@
   background: var(--surface);
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color var(--motion-base) ease,
+    background var(--motion-base) ease;
 }
 
 .clipboard-item:hover,
@@ -234,7 +234,7 @@
   gap: 2px;
   flex-shrink: 0;
   opacity: 0.35;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .clipboard-item:hover .clipboard-actions,
@@ -394,7 +394,7 @@
   align-items: center;
   gap: 2px;
   opacity: 0.35;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) ease;
 }
 
 .snippet-card:hover .snippet-actions,

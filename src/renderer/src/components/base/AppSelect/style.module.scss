@@ -73,8 +73,8 @@
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--motion-base) ease,
+    box-shadow var(--motion-base) ease;
 }
 
 .appSelectTrigger:hover:not(:disabled) {
@@ -135,7 +135,7 @@
   height: var(--select-chevron);
   transform: translateY(-50%);
   color: var(--text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) ease;
 }
 
 .appSelectChevron.open {

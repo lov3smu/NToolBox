@@ -20,7 +20,7 @@
         </template>
       </div>
       <div v-if="lastExecutedSql" class="status-sql">
-        <span class="sql-preview" :title="lastExecutedSql">{{ truncateSql(lastExecutedSql) }}</span>
+        <span class="sql-preview" :title="lastExecutedSql">{{ lastExecutedSql }}</span>
         <button class="copy-btn" :title="t('复制SQL')" @click="copyLastSql">
           <AppIcon name="copy" />
         </button>
@@ -52,14 +52,6 @@ import { inject } from 'vue'
 
 import { AppIcon } from '@/components'
 const databaseStore: any = inject('database')
-const {
-  connections,
-  copyLastSql,
-  lastExecutedSql,
-  lastExecutedTime,
-  layoutMode,
-  selectedConnection,
-  sidebarWidth,
-  truncateSql
-} = databaseStore
+const { connections, copyLastSql, lastExecutedSql, lastExecutedTime, layoutMode, selectedConnection, sidebarWidth } =
+  databaseStore
 </script>

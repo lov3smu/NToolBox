@@ -1,149 +1,145 @@
 <template>
-  <div
-    v-if="schemaDiffDialog.show"
-    v-modal-shell="{ onClose: closeSchemaDiffDialog, closeOnOutside: false }"
-    class="dialog-overlay"
+  <DialogShell
+    :show="schemaDiffDialog.show"
+    dialog-class="schema-diff-dialog"
+    size="wide"
+    @close="closeSchemaDiffDialog"
   >
-    <div class="dialog dialog-wide schema-diff-dialog">
-      <div class="dialog-header">
-        <h3>{{ t('结构对比') }}</h3>
-        <AppButton icon size="sm" :title="t('关闭')" @click="closeSchemaDiffDialog">
-          <AppIcon name="close" />
-        </AppButton>
-      </div>
-      <div class="dialog-content schema-diff-body">
-        <div class="schema-diff-form">
-          <div class="schema-diff-side">
-            <div class="form-group">
-              <label>{{ t('源连接') }}</label>
-              <AppSelect
-                v-model="schemaDiffDialog.connectionName"
-                block
-                :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
-                @change="onSourceConnectionChange"
-              />
-            </div>
-            <div class="form-group">
-              <label>{{ t('源数据库（以此为准）') }}</label>
-              <AppSelect
-                v-model="schemaDiffDialog.database"
-                block
-                :options="[{ value: '', label: t('请选择') }, ...sourceDatabases]"
-              />
-            </div>
+    <template #header>
+      <h3>{{ t('结构对比') }}</h3>
+    </template>
+
+    <div class="dialog-content schema-diff-body">
+      <div class="schema-diff-form">
+        <div class="schema-diff-side">
+          <div class="form-group">
+            <label>{{ t('源连接') }}</label>
+            <AppSelect
+              v-model="schemaDiffDialog.connectionName"
+              block
+              :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
+              @change="onSourceConnectionChange"
+            />
           </div>
-          <div class="schema-diff-arrow">→</div>
-          <div class="schema-diff-side">
-            <div class="form-group">
-              <label>{{ t('目标连接') }}</label>
-              <AppSelect
-                v-model="schemaDiffDialog.targetConnectionName"
-                block
-                :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
-                @change="onTargetConnectionChange"
-              />
-            </div>
-            <div class="form-group">
-              <label>{{ t('目标数据库（待同步）') }}</label>
-              <AppSelect
-                v-model="schemaDiffDialog.targetDatabase"
-                block
-                :options="[{ value: '', label: t('请选择') }, ...targetDatabases]"
-              />
-            </div>
+          <div class="form-group">
+            <label>{{ t('源数据库（以此为准）') }}</label>
+            <AppSelect
+              v-model="schemaDiffDialog.database"
+              block
+              :options="[{ value: '', label: t('请选择') }, ...sourceDatabases]"
+            />
           </div>
         </div>
+        <div class="schema-diff-arrow">→</div>
+        <div class="schema-diff-side">
+          <div class="form-group">
+            <label>{{ t('目标连接') }}</label>
+            <AppSelect
+              v-model="schemaDiffDialog.targetConnectionName"
+              block
+              :options="[{ value: '', label: t('请选择') }, ...connections.map((conn) => conn.name)]"
+              @change="onTargetConnectionChange"
+            />
+          </div>
+          <div class="form-group">
+            <label>{{ t('目标数据库（待同步）') }}</label>
+            <AppSelect
+              v-model="schemaDiffDialog.targetDatabase"
+              block
+              :options="[{ value: '', label: t('请选择') }, ...targetDatabases]"
+            />
+          </div>
+        </div>
+      </div>
 
-        <div class="schema-diff-actions">
-          <AppButton variant="primary" :disabled="schemaDiffDialog.loading" @click="compareSchemaDiff">
-            {{ schemaDiffDialog.loading ? t('对比中...') : t('开始对比') }}
-          </AppButton>
-          <span v-if="schemaDiffDialog.result" class="schema-diff-hint">
-            {{ t('对比完成，生成') }} {{ schemaDiffDialog.result.statements.length }} {{ t('条同步语句') }}
+      <div class="schema-diff-actions">
+        <AppButton variant="primary" :disabled="schemaDiffDialog.loading" @click="compareSchemaDiff">
+          {{ schemaDiffDialog.loading ? t('对比中...') : t('开始对比') }}
+        </AppButton>
+        <span v-if="schemaDiffDialog.result" class="schema-diff-hint">
+          {{ t('对比完成，生成') }} {{ schemaDiffDialog.result.statements.length }} {{ t('条同步语句') }}
+        </span>
+      </div>
+
+      <p v-if="schemaDiffDialog.error" class="schema-diff-error">{{ schemaDiffDialog.error }}</p>
+
+      <template v-if="schemaDiffDialog.result">
+        <div class="schema-diff-summary">
+          <span class="schema-diff-chip">{{ t('源表') }} {{ schemaDiffDialog.result.summary.baseTables }}</span>
+          <span class="schema-diff-chip">{{ t('目标表') }} {{ schemaDiffDialog.result.summary.targetTables }}</span>
+          <span class="schema-diff-chip danger"
+            >{{ t('缺表') }} {{ schemaDiffDialog.result.summary.missingTables }}</span
+          >
+          <span class="schema-diff-chip warning"
+            >{{ t('表差异') }} {{ schemaDiffDialog.result.summary.changedTables }}</span
+          >
+          <span class="schema-diff-chip warning">
+            {{ t('字段差异') }}
+            {{
+              schemaDiffDialog.result.summary.missingColumns +
+              schemaDiffDialog.result.summary.changedColumns +
+              schemaDiffDialog.result.summary.extraColumns
+            }}
+          </span>
+          <span class="schema-diff-chip warning">
+            {{ t('索引差异') }}
+            {{
+              schemaDiffDialog.result.summary.missingIndexes +
+              schemaDiffDialog.result.summary.changedIndexes +
+              schemaDiffDialog.result.summary.extraIndexes
+            }}
           </span>
         </div>
 
-        <p v-if="schemaDiffDialog.error" class="schema-diff-error">{{ schemaDiffDialog.error }}</p>
+        <div v-if="schemaDiffDialog.result.warnings.length" class="schema-diff-warnings">
+          <p v-for="(warning, index) in schemaDiffDialog.result.warnings" :key="index">· {{ warning }}</p>
+        </div>
 
-        <template v-if="schemaDiffDialog.result">
-          <div class="schema-diff-summary">
-            <span class="schema-diff-chip">{{ t('源表') }} {{ schemaDiffDialog.result.summary.baseTables }}</span>
-            <span class="schema-diff-chip">{{ t('目标表') }} {{ schemaDiffDialog.result.summary.targetTables }}</span>
-            <span class="schema-diff-chip danger"
-              >{{ t('缺表') }} {{ schemaDiffDialog.result.summary.missingTables }}</span
-            >
-            <span class="schema-diff-chip warning"
-              >{{ t('表差异') }} {{ schemaDiffDialog.result.summary.changedTables }}</span
-            >
-            <span class="schema-diff-chip warning">
-              {{ t('字段差异') }}
-              {{
-                schemaDiffDialog.result.summary.missingColumns +
-                schemaDiffDialog.result.summary.changedColumns +
-                schemaDiffDialog.result.summary.extraColumns
-              }}
-            </span>
-            <span class="schema-diff-chip warning">
-              {{ t('索引差异') }}
-              {{
-                schemaDiffDialog.result.summary.missingIndexes +
-                schemaDiffDialog.result.summary.changedIndexes +
-                schemaDiffDialog.result.summary.extraIndexes
-              }}
-            </span>
-          </div>
-
-          <div v-if="schemaDiffDialog.result.warnings.length" class="schema-diff-warnings">
-            <p v-for="(warning, index) in schemaDiffDialog.result.warnings" :key="index">· {{ warning }}</p>
-          </div>
-
-          <div class="schema-diff-tables">
-            <div
-              v-for="table in schemaDiffDialog.result.tables"
-              :key="table.name"
-              :class="['schema-diff-table', `status-${table.status}`]"
-            >
-              <div class="schema-diff-table-head">
-                <span class="schema-diff-table-name">{{ table.name }}</span>
-                <span class="schema-diff-table-status">{{ statusLabel(table.status) }}</span>
-              </div>
-              <div v-if="table.columns.length" class="schema-diff-details">
-                <span v-for="column in table.columns" :key="`c-${column.name}`" class="schema-diff-detail">
-                  {{ t('字段') }} {{ column.name }} · {{ statusLabel(column.status) }}
-                </span>
-              </div>
-              <div v-if="table.indexes.length" class="schema-diff-details">
-                <span v-for="index in table.indexes" :key="`i-${index.name}`" class="schema-diff-detail">
-                  {{ t('索引') }} {{ index.name }} · {{ statusLabel(index.status) }}
-                </span>
-              </div>
+        <div class="schema-diff-tables">
+          <div
+            v-for="table in schemaDiffDialog.result.tables"
+            :key="table.name"
+            :class="['schema-diff-table', `status-${table.status}`]"
+          >
+            <div class="schema-diff-table-head">
+              <span class="schema-diff-table-name">{{ table.name }}</span>
+              <span class="schema-diff-table-status">{{ statusLabel(table.status) }}</span>
             </div>
-            <div v-if="!schemaDiffDialog.result.tables.length" class="schema-diff-empty">
-              {{ t('两个数据库结构一致') }}
+            <div v-if="table.columns.length" class="schema-diff-details">
+              <span v-for="column in table.columns" :key="`c-${column.name}`" class="schema-diff-detail">
+                {{ t('字段') }} {{ column.name }} · {{ statusLabel(column.status) }}
+              </span>
+            </div>
+            <div v-if="table.indexes.length" class="schema-diff-details">
+              <span v-for="index in table.indexes" :key="`i-${index.name}`" class="schema-diff-detail">
+                {{ t('索引') }} {{ index.name }} · {{ statusLabel(index.status) }}
+              </span>
             </div>
           </div>
+          <EmptyState v-if="!schemaDiffDialog.result.tables.length" size="sm" :title="t('两个数据库结构一致')" />
+        </div>
 
-          <div v-if="schemaDiffDialog.result.statements.length" class="form-group">
-            <label>{{ t('同步 SQL（在目标库执行）') }}</label>
-            <pre class="schema-diff-sql">{{ statementsText }}</pre>
-          </div>
-        </template>
-      </div>
-      <div class="dialog-footer">
-        <AppButton :disabled="!schemaDiffDialog.result?.statements.length" @click="copySchemaDiffSql">
-          {{ t('复制 SQL') }}
-        </AppButton>
-        <AppButton variant="primary" @click="closeSchemaDiffDialog">{{ t('关闭') }}</AppButton>
-      </div>
+        <div v-if="schemaDiffDialog.result.statements.length" class="form-group">
+          <label>{{ t('同步 SQL（在目标库执行）') }}</label>
+          <pre class="schema-diff-sql">{{ statementsText }}</pre>
+        </div>
+      </template>
     </div>
-  </div>
+    <div class="dialog-footer">
+      <AppButton :disabled="!schemaDiffDialog.result?.statements.length" @click="copySchemaDiffSql">
+        {{ t('复制 SQL') }}
+      </AppButton>
+      <AppButton variant="primary" @click="closeSchemaDiffDialog">{{ t('关闭') }}</AppButton>
+    </div>
+  </DialogShell>
 </template>
 
 <script setup lang="ts">
+import DialogShell from './DialogShell.vue'
 import { t } from '@/i18n'
 import { computed, inject, watch } from 'vue'
 
-import { AppIcon, AppButton, AppSelect } from '@/components'
+import { AppButton, AppSelect, EmptyState } from '@/components'
 const databaseStore: any = inject('database')
 const {
   closeSchemaDiffDialog,

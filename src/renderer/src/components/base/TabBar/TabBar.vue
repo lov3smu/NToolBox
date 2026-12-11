@@ -12,7 +12,7 @@
       @click="select(tab.key)"
       @keydown="onKeydown($event, tab.key)"
     >
-      {{ tab.label }}
+      <slot name="tab" :tab="tab" :active="tab.key === modelValue">{{ tab.label }}</slot>
     </button>
     <span :class="$style.tabBarIndicator" :style="indicatorStyle" aria-hidden="true" />
   </div>

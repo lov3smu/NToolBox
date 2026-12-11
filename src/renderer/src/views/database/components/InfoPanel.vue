@@ -2,23 +2,7 @@
   <div v-if="layoutMode === 'three'" class="info-panel" :style="{ width: infoPanelWidth + 'px' }">
     <div class="info-panel-resize-handle" @mousedown="startInfoPanelResize" />
     <div class="info-panel-toolbar">
-      <button
-        :class="['info-tab-btn', { active: tableInfoMode === 'info' }]"
-        :title="t('信息')"
-        @click="tableInfoMode = 'info'"
-      >
-        <AppIcon name="info" class="info-tab-icon" />
-      </button>
-      <button
-        v-if="selectedInfoType === 'table'"
-        :class="['info-tab-btn', { active: tableInfoMode === 'ddl' }]"
-        title="DDL"
-        @click="tableInfoMode = 'ddl'"
-      >
-        <svg class="info-tab-icon ddl-icon" viewBox="0 0 32 16" fill="currentColor" stroke="none">
-          <text x="0" y="13" font-size="12" font-weight="600" font-family="Arial, sans-serif">DDL</text>
-        </svg>
-      </button>
+      <TabBar v-model="tableInfoMode" :tabs="infoTabs" size="md" :aria-label="t('信息视图')" />
     </div>
 
     <div v-if="selectedInfoType" class="info-header">
@@ -38,7 +22,7 @@
 
     <div class="info-panel-content">
       <div v-if="!selectedInfoType" class="info-empty">
-        <p>{{ t('请选择对象查看信息') }}</p>
+        <EmptyState size="sm" :title="t('请选择对象查看信息')" />
       </div>
 
       <div v-else-if="selectedInfoType === 'group'" class="info-content">
@@ -109,16 +93,11 @@
         >
           <AppIcon v-if="selectedCategory?.type === 'tables'" name="table" class="category-item-icon" />
           <AppIcon v-else-if="selectedCategory?.type === 'views'" name="eye" class="category-item-icon" />
-          <svg
+          <AppIcon
             v-else-if="selectedCategory?.type === 'functions'"
+            name="function"
             class="category-item-icon function-icon"
-            viewBox="0 0 32 18"
-            fill="currentColor"
-            stroke="none"
-          >
-            <text x="0" y="14" font-size="12" font-style="italic" font-weight="600">f</text>
-            <text x="14" y="17" font-size="8">(x)</text>
-          </svg>
+          />
           <AppIcon
             v-else-if="selectedCategory?.type === 'procedures'"
             name="procedure"
@@ -235,10 +214,10 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import SqlHighlight from './SqlHighlight/SqlHighlight.vue'
 
-import { AppIcon, AppButton } from '@/components'
+import { AppIcon, AppButton, EmptyState, TabBar } from '@/components'
 const databaseStore: any = inject('database')
 const {
   connectionInfo,
@@ -264,4 +243,13 @@ const {
   tableInfo,
   tableInfoMode
 } = databaseStore
+
+const infoTabs = computed(() =>
+  selectedInfoType.value === 'table'
+    ? [
+        { key: 'info', label: t('信息') },
+        { key: 'ddl', label: 'DDL' }
+      ]
+    : [{ key: 'info', label: t('信息') }]
+)
 </script>

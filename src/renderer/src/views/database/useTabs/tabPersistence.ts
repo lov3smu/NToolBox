@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import { t } from '@/i18n'
 import { logWarn } from '@/utils/log'
+import { cloneFilterTree } from '../filterTree'
 
 const TAB_STORAGE_KEY = 'ntoolbox-db-tabs'
 
@@ -31,7 +32,7 @@ export function createTabPersistence(deps) {
       tableName: tab.tableName,
       pageSize: tab.pageSize,
       isView: Boolean(tab.isView),
-      filters: (tab.filters || []).map((filter) => ({ ...filter })),
+      filters: cloneFilterTree(tab.filters),
       searchKeyword: tab.searchKeyword || '',
       sorts: (tab.sorts || []).map((sort) => ({ ...sort })),
       hiddenFields: [...(tab.hiddenFields || [])],
@@ -68,6 +69,7 @@ export function createTabPersistence(deps) {
     let restoredActiveId = null
     for (const item of list.slice(0, 30)) {
       if (!item?.connectionName) continue
+      if (!connections.value.some((conn) => conn.name === item.connectionName)) continue
       if (item.type === 'query') {
         const queryId = `query_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
         tabs.value.push({
@@ -117,7 +119,7 @@ export function createTabPersistence(deps) {
           columns: [],
           primaryKeys: [],
           isView,
-          filters: Array.isArray(item.filters) ? item.filters.map((filter) => ({ ...filter })) : [],
+          filters: Array.isArray(item.filters) ? cloneFilterTree(item.filters) : [],
           searchKeyword: typeof item.searchKeyword === 'string' ? item.searchKeyword : '',
           pageSize: item.pageSize || defaultPageSize.value,
           sortField: null,

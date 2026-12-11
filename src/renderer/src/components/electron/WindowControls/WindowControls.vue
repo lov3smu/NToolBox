@@ -165,9 +165,9 @@ onBeforeUnmount(() => {
   visibility: hidden;
   transform: translate(-50%, -3px);
   transition:
-    opacity 0.1s ease,
-    transform 0.1s ease,
-    visibility 0s linear 0.1s;
+    opacity var(--motion-fast) ease,
+    transform var(--motion-fast) ease,
+    visibility var(--motion-fast) linear var(--motion-fast);
 }
 
 .window-control:hover .window-control-tip,

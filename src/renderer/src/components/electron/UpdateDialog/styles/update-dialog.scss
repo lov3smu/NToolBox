@@ -550,7 +550,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--primary-gradient);
-  transition: width 0.2s ease;
+  transition: width var(--motion-slow) ease;
 }
 
 .update-progress-meta {

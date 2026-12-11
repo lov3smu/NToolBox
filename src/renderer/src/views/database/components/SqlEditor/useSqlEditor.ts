@@ -29,13 +29,20 @@ export function useSqlEditor(props, emit) {
 
   const formatting = useSqlEditorFormatting(editorSettings)
   const { fontSizeExtension, tabSizeExtension, getThemeExtensions, buildAutocompleteExtension } = formatting
-  const { sqlParser, buildSqlExtension, ddlHoverExtension } = useSqlSchema({
+  const {
+    sqlParser,
+    buildSqlExtension,
+    ddlHoverExtension,
+    namespaceSchema,
+    scanReferencedDatabases,
+    ensureDatabaseNamespace
+  } = useSqlSchema({
     props,
     editorSettings,
     getActiveThemePreset: formatting.getActiveThemePreset,
     getHoverTheme: formatting.getHoverTheme
   })
-  const { myCompletions } = useSqlCompletion(props)
+  const { myCompletions } = useSqlCompletion(props, { namespaceSchema, ensureDatabaseNamespace })
   const { sqlKeymap, runGutterExtension, statementOutlineExtension } = useSqlExecution(emit)
 
   const themeCompartment = new Compartment()
@@ -93,6 +100,7 @@ export function useSqlEditor(props, emit) {
       if (update.docChanged) {
         const content = update.state.doc.toString()
         emit('update:modelValue', content)
+        scanReferencedDatabases(content)
       }
     })
 
@@ -158,13 +166,21 @@ export function useSqlEditor(props, emit) {
     }
   )
 
+  watch(namespaceSchema, (schema) => {
+    if (!editorView) return
+    editorView.dispatch({
+      effects: [
+        schemaCompartment.reconfigure(sqlSchemaFacet.of(schema || {})),
+        // 重装诊断扩展，让刚加载的跨库命名空间立刻参与校验（否则要等到下次编辑）
+        sqlExtensionCompartment.reconfigure(buildSqlExtension())
+      ]
+    })
+  })
+
   watch(
-    () => props.schema,
-    (schema) => {
-      if (!editorView) return
-      editorView.dispatch({
-        effects: schemaCompartment.reconfigure(sqlSchemaFacet.of(schema || {}))
-      })
+    () => [props.connectionName, props.databases],
+    () => {
+      scanReferencedDatabases(editorView?.state.doc.toString() || '')
     }
   )
 
@@ -182,6 +198,7 @@ export function useSqlEditor(props, emit) {
 
   onMounted(() => {
     createEditor()
+    scanReferencedDatabases(props.modelValue || '')
     window.addEventListener('ntb-theme-changed', handleThemeChange)
   })
 

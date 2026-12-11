@@ -106,11 +106,6 @@ export function createResultEditing(deps) {
     return Boolean(key && result.rowEdits?.[key])
   }
 
-  function isResultRowSelected(result, row) {
-    const key = resultRowKey(result, row)
-    return Boolean(key && result.selectedRows?.[key])
-  }
-
   function getResultCellValue(result, row, fieldName) {
     const key = resultRowKey(result, row)
     const entry = key ? result.rowEdits?.[key] : null
@@ -161,55 +156,10 @@ export function createResultEditing(deps) {
     if (!Object.keys(entry.values).length) delete result.rowEdits[key]
   }
 
-  function toggleResultRowSelection(result, row) {
-    if (!canEditResult(result)) return
-    const key = resultRowKey(result, row)
-    if (!key) return
-    if (result.selectedRows[key]) {
-      delete result.selectedRows[key]
-    } else {
-      result.selectedRows[key] = keysForRow(result.editSource.primaryKeys, row)
-    }
-  }
-
-  function toggleAllResultRows(result, checked) {
-    if (!canEditResult(result)) return
-    if (!checked) {
-      result.selectedRows = {}
-      return
-    }
-    const next: any = {}
-    for (const row of result.rows || []) {
-      if (isResultRowDeleted(result, row)) continue
-      const key = resultRowKey(result, row)
-      if (key) next[key] = keysForRow(result.editSource.primaryKeys, row)
-    }
-    result.selectedRows = next
-  }
-
-  function isAllResultRowsSelected(result) {
-    const rows = (result?.rows || []).filter((row) => !isResultRowDeleted(result, row))
-    if (!rows.length) return false
-    return rows.every((row) => isResultRowSelected(result, row))
-  }
-
   function deleteResultRow(result, row) {
     const key = resultRowKey(result, row)
     if (!key) return
     result.rowDeletes[key] = keysForRow(result.editSource.primaryKeys, row)
-    delete result.selectedRows[key]
-  }
-
-  function deleteSelectedResultRows(result) {
-    const selected = Object.entries(result.selectedRows || {})
-    if (!selected.length) {
-      api.showMessage(t('请先勾选要删除的行'), 'warning')
-      return
-    }
-    for (const [key, keys] of selected) {
-      result.rowDeletes[key] = keys
-      delete result.selectedRows[key]
-    }
   }
 
   function restoreResultDeletedRow(result, row) {
@@ -373,17 +323,12 @@ export function createResultEditing(deps) {
     hasResultPendingChanges,
     isResultRowDeleted,
     isResultRowUpdated,
-    isResultRowSelected,
     getResultCellValue,
     isResultCellEdited,
     updateResultCell,
     setResultCellNull,
     clearResultCellEdit,
-    toggleResultRowSelection,
-    toggleAllResultRows,
-    isAllResultRowsSelected,
     deleteResultRow,
-    deleteSelectedResultRows,
     restoreResultDeletedRow,
     addResultRow,
     setResultNewRowValue,

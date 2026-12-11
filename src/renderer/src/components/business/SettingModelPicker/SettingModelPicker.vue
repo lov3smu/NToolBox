@@ -295,7 +295,7 @@ onBeforeUnmount(closePanel)
 .setting-combo-chevron {
   width: var(--combo-chevron, var(--icon-size-2xs));
   height: var(--combo-chevron, var(--icon-size-2xs));
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) ease;
 }
 
 .setting-combo-chevron.open {

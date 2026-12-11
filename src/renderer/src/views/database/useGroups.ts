@@ -173,14 +173,12 @@ export function createGroups(state, api) {
     const dbName = target.database
     const key = `${connName}_${dbName}`
 
-    const tabsToClose = tabs.value.filter(
-      (t) => t.type === 'query' && t.connectionName === connName && t.database === dbName
-    )
+    const tabsToClose = tabs.value.filter((t) => t.closable && t.connectionName === connName && t.database === dbName)
 
     const work = api.collectTabWork(tabsToClose)
     if (work.total > 0) {
       const confirmed = await api.showConfirm(
-        t('数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关查询标签并丢弃以上内容，是否继续？', {
+        t('数据库 "{p0}" 下还有未保存的内容：{p1}。关闭数据库将关闭相关标签页并丢弃以上内容，是否继续？', {
           p0: dbName,
           p1: api.formatTabWork(work)
         }),

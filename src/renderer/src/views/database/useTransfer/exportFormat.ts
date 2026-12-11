@@ -32,10 +32,10 @@ function quoteIdentifier(name) {
   return `\`${String(name).replace(/`/g, '``')}\``
 }
 
-export function buildExportContent(tab, format, maskPresets: any[] = [], csvOptions: any = {}) {
+export function buildExportContent(tab, format, maskPresets: any[] = [], csvOptions: any = {}, rowsOverride?: any[]) {
   const delimiter = csvOptions.delimiter || ','
   const includeHeader = csvOptions.header !== false
-  const rows = applyDataMasking(tab.queryResult?.rows || [], maskPresets).rows
+  const rows = applyDataMasking(rowsOverride || tab.queryResult?.rows || [], maskPresets).rows
   const fields = (tab.queryResult?.fields || []).map((field) => field.name)
   const tableRef = tab.tableName ? quoteIdentifier(tab.tableName) : 'query_result'
 

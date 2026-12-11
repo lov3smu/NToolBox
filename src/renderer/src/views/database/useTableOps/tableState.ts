@@ -1,3 +1,5 @@
+import { normalizeFilterTree } from '../filterTree'
+
 export function createTableState({ connections, defaultPageSize }) {
   function engineForConnection(connName) {
     return connections.value?.find((conn) => conn.name === connName)?.engine || 'mysql'
@@ -52,10 +54,8 @@ export function createTableState({ connections, defaultPageSize }) {
   }
 
   function ensureTableState(tab) {
-    if (!tab.filters) tab.filters = []
-    for (const filter of tab.filters) {
-      if (!filter.connector) filter.connector = 'AND'
-    }
+    if (!Array.isArray(tab.filters)) tab.filters = []
+    normalizeFilterTree(tab.filters)
     if (tab.searchKeyword === undefined) tab.searchKeyword = ''
     if (!tab.pageSize) tab.pageSize = defaultPageSize.value
     if (!Array.isArray(tab.sorts)) {

@@ -10,7 +10,9 @@
         @contextmenu.prevent.stop="showTabContextMenu($event, tab)"
       >
         <span class="tab-name">{{ tabLabel(tab) }}</span>
-        <button v-if="tab.closable" class="tab-close-btn" @click.stop="closeTab(tab.id)">×</button>
+        <button v-if="tab.closable" class="tab-close-btn" :title="t('关闭')" @click.stop="closeTab(tab.id)">
+          <AppIcon name="close" />
+        </button>
       </div>
     </div>
   </div>
@@ -19,6 +21,8 @@
 <script setup lang="ts">
 import { inject } from 'vue'
 import { t } from '@/i18n'
+
+import { AppIcon } from '@/components'
 
 const databaseStore: any = inject('database')
 const { activeTabId, closeTab, selectTab, showTabContextMenu, tabs } = databaseStore

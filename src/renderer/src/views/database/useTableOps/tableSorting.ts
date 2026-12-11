@@ -92,6 +92,18 @@ export function createTableSorting({ ensureTableState, confirmDiscardPending, ex
     await executeTableQuery(tab, 1)
   }
 
+  async function moveTableSort(tab, index, delta) {
+    ensureTableState(tab)
+    const target = index + delta
+    if (target < 0 || target >= tab.sorts.length || !tab.sorts[index]) return
+    if (!(await confirmDiscardPending(tab))) return
+    const entry = tab.sorts[index]
+    tab.sorts.splice(index, 1)
+    tab.sorts.splice(target, 0, entry)
+    syncSortState(tab)
+    await executeTableQuery(tab, 1)
+  }
+
   return {
     applyTableSort,
     setTableSort,
@@ -100,6 +112,7 @@ export function createTableSorting({ ensureTableState, confirmDiscardPending, ex
     clearTableSort,
     changeTableSortOrder,
     changeTableSortField,
+    moveTableSort,
     removeTableSort
   }
 }
