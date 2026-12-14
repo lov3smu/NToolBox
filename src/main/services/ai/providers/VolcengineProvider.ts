@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class VolcengineProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, endpointId, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, endpointId, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: '火山方舟',
       apiKey,
@@ -29,7 +29,10 @@ class VolcengineProvider extends BaseProvider {
       defaultModel: endpointId || 'doubao-seed-evolving',
       thinkingStyle: getThinkingStyle('volcengine'),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
     this.endpointId = endpointId
   }

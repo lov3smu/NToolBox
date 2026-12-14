@@ -57,7 +57,7 @@
               <th>{{ t('数据库') }}</th>
               <th>{{ t('表') }}</th>
               <th>{{ t('结果') }}</th>
-              <th class="num">{{ t('行数') }}</th>
+              <th class="num">{{ t('记录数') }}</th>
               <th class="num">{{ t('耗时') }}</th>
               <th>SQL</th>
             </tr>

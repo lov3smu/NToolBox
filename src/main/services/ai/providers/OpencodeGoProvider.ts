@@ -1,10 +1,11 @@
 import { randomUUID } from 'crypto'
 import BaseProvider from './BaseProvider'
+import { getThinkingStyle } from '../thinking'
 import { GO_CATALOG } from '../catalogs/go'
 
 class OpencodeGoProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'OpenCode Go',
       apiKey,
@@ -15,8 +16,12 @@ class OpencodeGoProvider extends BaseProvider {
       validateWithChat: true,
       models: GO_CATALOG.models,
       defaultModel: GO_CATALOG.defaultModel,
+      thinkingStyle: (model) => getThinkingStyle('opencode_go', model),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
     // Go 网关要求携带稳定的会话 ID，缺失时所有请求都会 400 MissingSessionID
     this.sessionId = `ses_${randomUUID().replace(/-/g, '')}`

@@ -36,8 +36,13 @@ function toPrice(value) {
 export function resolveModelPrice(input: any = {}) {
   const customInput = toPrice(input.inputPrice)
   const customOutput = toPrice(input.outputPrice)
-  if (customInput !== null || customOutput !== null) {
-    return { input: customInput ?? 0, output: customOutput ?? 0, source: 'config' }
+  const customCached = toPrice(input.cachedInputPrice ?? input.cacheReadPrice)
+  const customCacheWrite = toPrice(input.cacheWritePrice)
+  if (customInput !== null || customOutput !== null || customCached !== null || customCacheWrite !== null) {
+    const price: any = { input: customInput ?? 0, output: customOutput ?? 0, source: 'config' }
+    if (customCached !== null) price.cachedInput = customCached
+    if (customCacheWrite !== null) price.cacheWrite = customCacheWrite
+    return price
   }
   const provider = String(input.provider || '')
   if (LOCAL_PROVIDER_TYPES.has(provider)) return { input: 0, output: 0, source: 'local' }
@@ -50,11 +55,28 @@ export function resolveModelPrice(input: any = {}) {
 
 export function estimateUsageCost(usage, price) {
   if (!usage || !price) return 0
-  const promptTokens = Number(usage.prompt_tokens) || 0
-  const completionTokens = Number(usage.completion_tokens) || 0
+  const promptTokens = Math.max(0, Number(usage.prompt_tokens) || 0)
+  const completionTokens = Math.max(0, Number(usage.completion_tokens) || 0)
   const inputPrice = Number(price.input) || 0
   const outputPrice = Number(price.output) || 0
-  const cost = (promptTokens * inputPrice + completionTokens * outputPrice) / 1000000
+  // prompt_tokens 已包含缓存读写 token；未单独配置时按常见倍率估算（缓存读 25%，缓存写 125%）
+  const cacheCreation = Math.min(promptTokens, Math.max(0, Number(usage.cache_creation_tokens) || 0))
+  const cachedTokens = Math.min(promptTokens - cacheCreation, Math.max(0, Number(usage.cached_tokens) || 0))
+  const regularPrompt = Math.max(0, promptTokens - cacheCreation - cachedTokens)
+  const cachedPrice =
+    Number.isFinite(Number(price.cachedInput)) && Number(price.cachedInput) >= 0
+      ? Number(price.cachedInput)
+      : inputPrice * 0.25
+  const cacheWritePrice =
+    Number.isFinite(Number(price.cacheWrite)) && Number(price.cacheWrite) >= 0
+      ? Number(price.cacheWrite)
+      : inputPrice * 1.25
+  const cost =
+    (regularPrompt * inputPrice +
+      cachedTokens * cachedPrice +
+      cacheCreation * cacheWritePrice +
+      completionTokens * outputPrice) /
+    1000000
   return Math.round(cost * 1000000) / 1000000
 }
 

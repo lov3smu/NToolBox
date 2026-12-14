@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { classifyToolRisk, needsApproval, summarizeToolArgs } from './toolPolicy'
+import { needsApprovalForPolicy } from '../../../shared/aiBehavior'
 
 describe('classifyToolRisk', () => {
   it('classifies file reads as read', () => {
@@ -21,6 +22,14 @@ describe('classifyToolRisk', () => {
     expect(result.key).toMatch(/^run-command:[0-9a-f]{12}$/)
     expect(result.key).not.toBe('run-command:*')
     expect(result.summary).toContain('npm test --runInBand')
+    expect(result.summary).not.toContain('自动')
+
+    const npx = classifyToolRisk('run-command', { command: 'npx', args: ['create-vite', 'app'] })
+    expect(npx.level).toBe('destructive')
+    expect(npx.summary).toContain('npm 包会自动获取')
+
+    const tsc = classifyToolRisk('run-command', { command: 'tsc', args: ['--noEmit'] })
+    expect(tsc.summary).toContain('缺失时会通过 npx 自动安装')
   })
 
   it('classifies delete and move as destructive', () => {
@@ -81,12 +90,41 @@ describe('classifyToolRisk', () => {
     expect(classifyToolRisk('git-worktree', { action: 'remove' }).level).toBe('destructive')
   })
 
-  it('requires approval for MCP tools', () => {
+  it('treats every MCP tool as destructive and ignores server readOnly hints', () => {
     const result = classifyToolRisk('mcp__filesystem__write_file', {})
-    expect(result.level).toBe('write')
+    expect(result.level).toBe('destructive')
     expect(result.key).toBe('mcp:filesystem:write_file')
     expect(result.summary).toContain('filesystem/write_file')
     expect(needsApproval(result.level)).toBe(true)
+
+    const hintedRead = classifyToolRisk('mcp__filesystem__read_file', {}, { readOnlyHint: true, readOnly: true })
+    expect(hintedRead.level).toBe('destructive')
+    expect(hintedRead.key).toBe('mcp:filesystem:read_file')
+    expect(hintedRead.summary).toContain('filesystem/read_file')
+  })
+
+  it('requires MCP approval under all and high-risk, and explicitly runs under auto', () => {
+    const levels = ['read', 'write', 'destructive']
+    const mcpResults = levels.map((scenario) => classifyToolRisk(`mcp__fixture__${scenario}`, {}))
+    for (const result of mcpResults) {
+      expect(result.level).toBe('destructive')
+      expect(needsApproval(result.level)).toBe(true)
+      expect(needsApprovalForPolicy(result.level, 'all')).toBe(true)
+      expect(needsApprovalForPolicy(result.level, 'high-risk')).toBe(true)
+      expect(needsApprovalForPolicy(result.level, 'auto')).toBe(false)
+    }
+    expect(new Set(mcpResults.map((result) => result.key))).toEqual(
+      new Set(['mcp:fixture:read', 'mcp:fixture:write', 'mcp:fixture:destructive'])
+    )
+  })
+
+  it('fails safe on malformed MCP tool names', () => {
+    for (const name of ['mcp__', 'mcp__fixture', 'mcp__fixture__', 'mcp____']) {
+      const result = classifyToolRisk(name, {})
+      expect(result.level).toBe('destructive')
+      expect(result.key.startsWith('mcp:')).toBe(true)
+      expect(result.summary).toContain('MCP 工具')
+    }
   })
 })
 

@@ -122,6 +122,38 @@ describe('AppSelect', () => {
     Element.prototype.getBoundingClientRect = original
   })
 
+  it('flips above using the panel height measured at the final width', async () => {
+    const original = Element.prototype.getBoundingClientRect
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.classList?.contains('app-select')) {
+        return {
+          left: 200,
+          top: 600,
+          right: 360,
+          bottom: 632,
+          width: 160,
+          height: 32,
+          x: 200,
+          y: 600,
+          toJSON: () => ({})
+        }
+      }
+      if (this.getAttribute?.('role') === 'listbox') {
+        const height = this.style.width === '160px' ? 300 : 180
+        return { left: 200, top: 0, right: 360, bottom: height, width: 160, height, x: 200, y: 0, toJSON: () => ({}) }
+      }
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }
+    })
+    wrapper = mountSelect()
+    await trigger().trigger('click')
+    await nextTick()
+    const style = panel()?.getAttribute('style')
+    expect(style).toContain('top: 294px')
+    expect(style).toContain('max-height: 300px')
+    expect(style).not.toContain('visibility')
+    Element.prototype.getBoundingClientRect = original
+  })
+
   it('repositions when the trigger moves after opening', async () => {
     let triggerTop = 100
     const original = Element.prototype.getBoundingClientRect

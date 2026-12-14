@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DNS_RECORD_LIMIT,
+  HEADER_CHECK_HEADER_LIMIT,
   normalizeCertificateInfo,
+  normalizeDnsResult,
+  normalizeDnsTarget,
+  normalizeHeaderCheckResult,
+  normalizeHeaderCheckTarget,
   normalizePortList,
+  normalizePortProbeResult,
+  normalizePortProbeTarget,
   normalizeSslTarget,
   parseListeningPorts,
   parseNetstatWindows,
@@ -147,5 +155,178 @@ describe('systemTools ssl targets', () => {
       daysRemaining: 36,
       chainLength: 2
     })
+  })
+})
+
+describe('systemTools network diagnostics', () => {
+  it('normalizes DNS targets and rejects invalid record types', () => {
+    expect(normalizeDnsTarget('Example.COM')).toEqual({ host: 'example.com', type: 'A' })
+    expect(normalizeDnsTarget({ host: 'Example.com', type: 'mx' })).toEqual({ host: 'example.com', type: 'MX' })
+    expect(normalizeDnsTarget('[2001:4860:4860::8888]')).toEqual({ host: '2001:4860:4860::8888', type: 'A' })
+    expect(normalizeDnsTarget({ host: 'example.com', type: 'SOA' })).toBeNull()
+    expect(normalizeDnsTarget('bad host')).toBeNull()
+    expect(normalizeDnsTarget('a'.repeat(300))).toBeNull()
+    expect(normalizeDnsTarget(null)).toBeNull()
+  })
+
+  it('normalizes DNS results, dedupes records and caps the list', () => {
+    expect(normalizeDnsResult(null)).toEqual({ success: false, error: 'invalid-result', duration: 0 })
+    expect(
+      normalizeDnsResult({ success: false, host: 'example.com', type: 'mx', error: 'timeout', duration: 5 })
+    ).toEqual({
+      success: false,
+      host: 'example.com',
+      type: 'MX',
+      duration: 5,
+      error: 'timeout'
+    })
+    const normalized = normalizeDnsResult({
+      success: true,
+      host: 'example.com',
+      type: 'a',
+      duration: 12.9,
+      records: [
+        { value: '1.1.1.1', ttl: 60 },
+        { value: '1.1.1.1', ttl: 60 },
+        { address: '2.2.2.2', ttl: -5 },
+        { value: '' },
+        { value: 'mx.example.com', priority: 10 }
+      ]
+    })
+    expect(normalized).toMatchObject({ success: true, host: 'example.com', type: 'A', duration: 12, truncated: false })
+    expect(normalized.records).toEqual([
+      { value: '1.1.1.1', ttl: 60, priority: null },
+      { value: '2.2.2.2', ttl: null, priority: null },
+      { value: 'mx.example.com', ttl: null, priority: 10 }
+    ])
+    const many = normalizeDnsResult({
+      success: true,
+      host: 'example.com',
+      records: Array.from({ length: DNS_RECORD_LIMIT + 5 }, (_, index) => ({ value: `10.0.0.${index}` }))
+    })
+    expect(many.records).toHaveLength(DNS_RECORD_LIMIT)
+    expect(many.truncated).toBe(true)
+  })
+
+  it('normalizes port probe targets and clamps timeouts', () => {
+    expect(normalizePortProbeTarget('example.com:443')).toEqual({
+      host: 'example.com',
+      port: 443,
+      timeoutMs: 3000
+    })
+    expect(normalizePortProbeTarget('[::1]:8443')).toEqual({ host: '::1', port: 8443, timeoutMs: 3000 })
+    expect(normalizePortProbeTarget({ host: 'Example.com', port: '8080', timeoutMs: 100 })).toEqual({
+      host: 'example.com',
+      port: 8080,
+      timeoutMs: 500
+    })
+    expect(normalizePortProbeTarget({ host: 'example.com', port: 80, timeoutMs: 99999 }).timeoutMs).toBe(15000)
+    expect(normalizePortProbeTarget('*:80')).toBeNull()
+    expect(normalizePortProbeTarget('example.com:0')).toBeNull()
+    expect(normalizePortProbeTarget('example.com:70000')).toBeNull()
+    expect(normalizePortProbeTarget({ host: 'example.com', port: 'abc' })).toBeNull()
+  })
+
+  it('normalizes port probe results', () => {
+    expect(normalizePortProbeResult(null)).toEqual({ success: false, error: 'invalid-result' })
+    expect(
+      normalizePortProbeResult({ success: false, error: 'blocked-target', host: 'example.com', port: 443 })
+    ).toEqual({
+      success: false,
+      error: 'blocked-target',
+      host: 'example.com',
+      port: 443
+    })
+    expect(
+      normalizePortProbeResult({
+        success: true,
+        host: 'example.com',
+        port: 443,
+        reachable: true,
+        address: '93.184.216.34',
+        latencyMs: 12.8
+      })
+    ).toEqual({
+      success: true,
+      host: 'example.com',
+      port: 443,
+      reachable: true,
+      address: '93.184.216.34',
+      latencyMs: 12,
+      error: ''
+    })
+    expect(
+      normalizePortProbeResult({ success: true, host: 'example.com', port: 443, reachable: false, latencyMs: -1 })
+    ).toMatchObject({
+      reachable: false,
+      latencyMs: null
+    })
+  })
+
+  it('normalizes header check targets and rejects unsupported URLs', () => {
+    expect(normalizeHeaderCheckTarget('https://example.com')).toEqual({
+      url: 'https://example.com/',
+      method: 'HEAD',
+      timeoutMs: 8000
+    })
+    expect(normalizeHeaderCheckTarget({ url: 'http://example.com/a', method: 'get', timeoutMs: 100 })).toEqual({
+      url: 'http://example.com/a',
+      method: 'GET',
+      timeoutMs: 1000
+    })
+    expect(normalizeHeaderCheckTarget({ url: 'https://example.com', timeoutMs: 99999 }).timeoutMs).toBe(15000)
+    expect(normalizeHeaderCheckTarget('ftp://example.com')).toBeNull()
+    expect(normalizeHeaderCheckTarget('https://user:pass@example.com')).toBeNull()
+    expect(normalizeHeaderCheckTarget({ url: 'https://example.com', method: 'POST' })).toBeNull()
+    expect(normalizeHeaderCheckTarget(null)).toBeNull()
+    expect(normalizeHeaderCheckTarget(`https://example.com/${'a'.repeat(2100)}`)).toBeNull()
+  })
+
+  it('normalizes header results, redacts sensitive headers and caps output', () => {
+    expect(normalizeHeaderCheckResult(null)).toEqual({ success: false, error: 'invalid-result', url: '', duration: 0 })
+    expect(
+      normalizeHeaderCheckResult({ success: false, url: 'https://example.com/', duration: 20, error: 'timeout' })
+    ).toEqual({ success: false, url: 'https://example.com/', duration: 20, error: 'timeout' })
+    const normalized = normalizeHeaderCheckResult({
+      success: true,
+      url: 'https://example.com/',
+      status: 200,
+      statusText: ' OK ',
+      redirects: 2,
+      duration: 35.7,
+      headers: [
+        { name: 'X-Test', value: ' b ' },
+        { name: 'x-test', value: 'b' },
+        { name: 'Set-Cookie', value: 'session=secret' },
+        { name: 'Content-Type', value: 'text/html; charset=utf-8' },
+        { name: '', value: 'ignored' }
+      ]
+    })
+    expect(normalized).toMatchObject({
+      success: true,
+      url: 'https://example.com/',
+      status: 200,
+      statusText: 'OK',
+      redirected: true,
+      redirects: 2,
+      duration: 35,
+      headersTruncated: false
+    })
+    expect(normalized.headers).toEqual([
+      { name: 'content-type', value: 'text/html; charset=utf-8' },
+      { name: 'set-cookie', value: '[redacted]' },
+      { name: 'x-test', value: 'b' }
+    ])
+    const many = normalizeHeaderCheckResult({
+      success: true,
+      url: 'https://example.com/',
+      status: 200,
+      headers: Array.from({ length: HEADER_CHECK_HEADER_LIMIT + 10 }, (_, index) => ({
+        name: `x-header-${String(index).padStart(3, '0')}`,
+        value: 'v'
+      }))
+    })
+    expect(many.headers).toHaveLength(HEADER_CHECK_HEADER_LIMIT)
+    expect(many.headersTruncated).toBe(true)
   })
 })

@@ -279,7 +279,7 @@
             :aria-expanded="helpOpen"
             @click="helpOpen = !helpOpen"
           >
-            <span class="panel-title">{{ t('说明') }}</span>
+            <span class="panel-title">{{ t('使用说明') }}</span>
             <span class="panel-hint">{{ t('Cron 语法速查') }}</span>
             <AppIcon name="chevron-down" class="help-caret" :class="{ open: helpOpen }" />
           </button>

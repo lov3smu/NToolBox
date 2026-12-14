@@ -52,7 +52,8 @@ import { normalizeComponentSize } from '@/constants/ui'
 import { styleKey } from '@/utils/css'
 import type { SplitPickerEmits, SplitPickerProps } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { MENU_GROUP_LABELS, splitTools } from '@shared/navTools'
+import { MENU_GROUP_LABELS, getSplitTools } from '@shared/navTools'
+import { disabledToolModules } from '@/composables/toolModuleState'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -79,7 +80,7 @@ const menuOpen = ref(false)
 const menuStyle = ref({})
 
 const groups = computed(() => {
-  const items = splitTools.filter((tool) => tool.path !== props.currentPath)
+  const items = getSplitTools(disabledToolModules.value).filter((tool) => tool.path !== props.currentPath)
   return GROUP_ORDER.map((id) => ({
     id,
     label: GROUP_LABELS[id],

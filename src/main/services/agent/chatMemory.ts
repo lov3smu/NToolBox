@@ -3,6 +3,7 @@ import { getConfig } from '../config'
 import { normalizeUsage } from '../ai/tokens'
 import { addMemory, getMemoryOverview } from './memory'
 import { extractLastUserText } from './prompts'
+import { runChatWithFallback } from './chatModelRuntime'
 
 const MEMORY_EXTRACT_PROMPT = `你是长期记忆整理器。阅读一轮用户与助手的对话，只提取值得长期复用的内容：
 1. 用户明确表达、可长期沿用的稳定偏好（语言、工具、代码风格、沟通习惯等），scope=global
@@ -26,7 +27,7 @@ function parseMemoryCandidates(raw) {
   }
 }
 
-async function captureConversationMemory({ provider, model, messages, reply, workspacePath }) {
+async function captureConversationMemory({ provider, providerType = '', model, messages, reply, workspacePath }) {
   let capturedUsage = null
   try {
     if (!provider || typeof provider.chat !== 'function') return null
@@ -51,14 +52,17 @@ async function captureConversationMemory({ provider, model, messages, reply, wor
       `对话：\n用户：${userText.slice(0, 3000)}\n助手：${replyText.slice(0, 3000)}`
     ].join('\n\n')
 
-    const response = await provider.chat(
-      [
+    const outcome = await runChatWithFallback({
+      provider,
+      providerType,
+      model,
+      messages: [
         { role: 'system', content: MEMORY_EXTRACT_PROMPT },
         { role: 'user', content: input }
       ],
-      [],
-      { model }
-    )
+      options: { max_tokens: 800, temperature: 0.2 }
+    })
+    const response = outcome?.result
     if (!response?.success) return null
     // 记忆抽取同样消耗 token，返回给调用方计入本轮用量
     capturedUsage = normalizeUsage(response.usage)

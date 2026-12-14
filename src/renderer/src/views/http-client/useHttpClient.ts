@@ -23,10 +23,13 @@ export function useHttpClient() {
     method: composer.method,
     url: composer.url,
     body: composer.body,
+    headersText: composer.headersText,
+    timeoutSeconds: composer.timeoutSeconds,
     requestTab: composer.requestTab,
     bodyDisabled: composer.bodyDisabled,
     prepareRequest: composer.prepareRequest,
-    remember: historyStore.remember
+    remember: historyStore.remember,
+    applyDraft: composer.applyDraft
   })
 
   const storageWarning = computed(() => workspace.statePersistFailed.value || historyStore.historyPersistFailed.value)
@@ -34,6 +37,7 @@ export function useHttpClient() {
   onMounted(async () => {
     await workspace.loadHttpWorkspace()
     responder.consumeRouteRequest()
+    responder.consumeRouteDraft()
     responder.consumeSendResource()
   })
 

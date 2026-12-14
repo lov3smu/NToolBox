@@ -77,6 +77,8 @@ export function useWechatFormatter() {
   const aiLoading = ref(false)
   const aiModelLabel = ref('')
   const mermaidPending = ref(false)
+  const renderPending = ref(false)
+  const renderError = ref('')
 
   const workbenchRef = ref(null)
   const splitMedia = window.matchMedia('(max-width: 1100px)')
@@ -177,45 +179,78 @@ export function useWechatFormatter() {
   let renderTimer = null
   let saveTimer = null
   let renderSeq = 0
+  let diagramSeq = 0
   let lastRender = null
 
-  function renderNow() {
+  async function renderNow() {
+    const seq = ++renderSeq
+    const source = content.value
+    const prefsSnapshot = JSON.stringify(prefs.value)
     if (!content.value.trim()) {
       articleHtml.value = ''
       articleText.value = ''
       headings.value = []
       lastRender = null
       mermaidPending.value = false
-      return
+      renderPending.value = false
+      renderError.value = ''
+      return seq
     }
     const labels = articleLabels()
-    const result = renderWechatArticle(content.value, prefs.value, labels)
-    articleHtml.value = withLocalizedArticleHtml(result.html, labels)
-    articleText.value = result.text
-    headings.value = result.headings || []
-    lastRender = result
-    mermaidPending.value = result.diagrams.length > 0
+    renderPending.value = true
+    renderError.value = ''
+    try {
+      const result = await renderWechatArticle(source, prefs.value, labels)
+      if (seq !== renderSeq || source !== content.value || prefsSnapshot !== JSON.stringify(prefs.value)) return seq
+      articleHtml.value = withLocalizedArticleHtml(result.html, labels)
+      articleText.value = result.text
+      headings.value = result.headings || []
+      lastRender = result
+      mermaidPending.value = result.diagrams.length > 0
+      if (result.highlightFailed || result.mathFailed) renderError.value = t('加载失败')
+    } catch {
+      if (seq !== renderSeq) return seq
+      renderError.value = t('加载失败')
+    } finally {
+      if (seq === renderSeq) renderPending.value = false
+    }
+    return seq
   }
 
   async function renderDiagrams() {
     const result = lastRender
-    const seq = ++renderSeq
+    const seq = renderSeq
+    const token = ++diagramSeq
     if (!result || result.diagrams.length === 0) {
-      mermaidPending.value = false
+      if (seq === renderSeq) mermaidPending.value = false
       return
     }
     const changed = await ensureDiagramsRendered(result.diagrams, result.dark)
-    if (seq !== renderSeq) return
-    if (changed) renderNow()
+    if (seq !== renderSeq || token !== diagramSeq) return
+    if (changed) {
+      const newSeq = await renderNow()
+      if (newSeq === renderSeq && token === diagramSeq) mermaidPending.value = false
+      return
+    }
     mermaidPending.value = false
   }
 
   function scheduleRender() {
     clearTimeout(renderTimer)
     renderTimer = setTimeout(() => {
-      renderNow()
-      renderDiagrams()
+      void (async () => {
+        await renderNow()
+        await renderDiagrams()
+      })()
     }, 140)
+  }
+
+  function retryRender() {
+    clearTimeout(renderTimer)
+    void (async () => {
+      await renderNow()
+      await renderDiagrams()
+    })()
   }
 
   watch([content, prefs], scheduleRender, { deep: true })
@@ -316,7 +351,8 @@ export function useWechatFormatter() {
     const target = findHeading(id)
     if (!container || !target) return
     const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 12
-    container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+    container.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' })
   }
 
   function onPreviewClick(event) {
@@ -338,7 +374,8 @@ export function useWechatFormatter() {
       return
     }
 
-    renderNow()
+    clearTimeout(renderTimer)
+    await renderNow()
     await renderDiagrams()
 
     const ok = await copyRichText(articleHtml.value, articleText.value)
@@ -368,7 +405,8 @@ export function useWechatFormatter() {
       return
     }
 
-    renderNow()
+    clearTimeout(renderTimer)
+    await renderNow()
     await renderDiagrams()
 
     const documentHtml = [
@@ -625,8 +663,8 @@ export function useWechatFormatter() {
     content.value = saved ?? legacy.content ?? EXAMPLE
     draftReady = true
     loadDrafts()
-    renderNow()
-    renderDiagrams()
+    await renderNow()
+    await renderDiagrams()
     nextTick(() => editorRef.value?.focus())
   })
 
@@ -664,6 +702,9 @@ export function useWechatFormatter() {
     aiLoading,
     aiModelLabel,
     mermaidPending,
+    renderPending,
+    renderError,
+    retryRender,
     workbenchRef,
     splitDirection,
     splitRatio,

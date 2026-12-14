@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
-  app: { getVersion: () => '1.0.0', isPackaged: false }
+  app: { getVersion: () => '1.0.0', isPackaged: false },
+  BrowserWindow: { getAllWindows: () => [] }
 }))
 
 vi.mock('electron-updater', () => ({

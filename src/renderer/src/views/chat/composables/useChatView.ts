@@ -1,6 +1,6 @@
 import { computed, inject, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { workspaceOpen as openWorkspacePath } from '@/ipc'
+import { openSettings as openSettingsWindow, workspaceOpen as openWorkspacePath } from '@/ipc'
 import {
   SPLIT_SECONDARY_KEY,
   useChatSessions,
@@ -29,10 +29,16 @@ export function useChatView() {
   const splitSecondary = inject(SPLIT_SECONDARY_KEY, null)
   const { showSuccess, showError } = useToast()
   const chatVisible = ref(true)
+  let disposed = false
 
   const providersApi = useChatProviders({
     config,
-    getCurrentSession: () => sessionsApi.currentSession.value
+    getCurrentSession: () => sessionsApi.currentSession.value,
+    persistCurrentSession: (session) => {
+      void sessionsApi.saveSessions(session.id)
+    },
+    showError,
+    showSuccess
   })
 
   const composerApi = useChatComposer({
@@ -59,6 +65,8 @@ export function useChatView() {
 
   const sessionsApi = useChatSessions({
     inputText: composerApi.inputText,
+    attachments: composerApi.attachments,
+    cancelEditMessage: composerApi.cancelEditMessage,
     messagesContainer: messageListApi.messagesContainer,
     atBottom: messageListApi.atBottom,
     selectedProvider: providersApi.selectedProvider,
@@ -73,7 +81,7 @@ export function useChatView() {
   })
 
   watch(sessionsApi.currentSessionId, () => {
-    composerApi.editingMessageIndex.value = null
+    if (composerApi.editingMessageIndex.value !== null) composerApi.editingMessageIndex.value = null
   })
 
   watch(
@@ -162,6 +170,7 @@ export function useChatView() {
     createNewChat: sessionsApi.createNewChat,
     finishMessageTiming: sessionsApi.finishMessageTiming,
     scrollToBottom: messageListApi.scrollToBottom,
+    followBottom: messageListApi.followBottom,
     refreshWorkspaceInfo: workspaceApi.refreshWorkspaceInfo,
     refreshRunStats: railApi.refreshRunStats,
     resizeInput: composerApi.resizeInput,
@@ -175,6 +184,7 @@ export function useChatView() {
     const timeoutMs = Number(streamApi.runDeadline.value?.timeoutMs) || 0
     return timeoutMs > 0 && streamApi.runElapsedMs.value >= timeoutMs * 0.8
   })
+  const runPhase = streamApi.runPhase
 
   function formatRunClock(ms) {
     const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
@@ -188,8 +198,18 @@ export function useChatView() {
     void streamApi.continueRun(steps)
   }
 
+  async function loadEarlierMessages() {
+    const session = sessionsApi.currentSession.value
+    if (!session) return
+    const loaded = await sessionsApi.loadOlderMessages(session)
+    if (!loaded || disposed) return
+    await nextTick()
+    if (disposed) return
+    messageListApi.messageListRef.value?.revealEarlier?.()
+  }
+
   function openRunSettings() {
-    router.push('/settings?tab=assistant')
+    openSettingsWindow('assistant')
   }
 
   function onChatTabKeydown(event) {
@@ -208,7 +228,7 @@ export function useChatView() {
   }
 
   function consumeRouteState() {
-    if (splitSecondary) return
+    if (splitSecondary || route.path !== '/chat') return
     const query = { ...route.query }
     const tab = typeof query.tab === 'string' ? query.tab : ''
     const id = typeof query.session === 'string' ? query.session : ''
@@ -238,7 +258,29 @@ export function useChatView() {
     if (tab || id || prompt || keyword) router.replace({ path: route.path, query })
   }
 
-  function handleOutsideClick() {
+  const MENU_CONTAINMENT_SELECTORS = [
+    '.setting-combo',
+    '.setting-combo-panel',
+    '.plus-wrap',
+    '.model-picker-wrap',
+    '.model-menu',
+    '.plus-menu',
+    '.rail-more-wrap',
+    '.rail-more-menu',
+    '.session-menu',
+    '.workspace-menu',
+    '.usage-pop',
+    '.stat-chip'
+  ]
+
+  function eventInsideMenu(event) {
+    const target = event?.target
+    if (!target || typeof target.closest !== 'function') return false
+    return MENU_CONTAINMENT_SELECTORS.some((selector) => target.closest(selector))
+  }
+
+  function handleOutsideClick(event?) {
+    if (event && eventInsideMenu(event)) return
     composerApi.closePlusMenu()
     providersApi.closeModelMenu()
     sessionsApi.railMoreOpen.value = false
@@ -267,7 +309,7 @@ export function useChatView() {
       !workspaceApi.workspaceMenu.value &&
       !usageApi.usageDetail.value
     ) {
-      if (streamApi.loading.value && streamApi.currentRequestId.value && !event.isComposing) {
+      if (streamApi.sessionLoading.value && streamApi.currentRequestId.value && !event.isComposing) {
         event.preventDefault()
         streamApi.stopResponse()
       }
@@ -327,21 +369,25 @@ export function useChatView() {
   }
 
   onMounted(async () => {
+    sessionsApi.suppressAutoScroll.value = true
     sessionsApi.loadViewState()
     await sessionsApi.loadSessions()
+    if (disposed) return
     workspaceApi.loadWorkspaceMeta()
     contextApi.loadContextState()
-    sessionsApi.recoverStreamState()
+    await sessionsApi.recoverStreamState()
+    if (disposed) return
     workspaceApi.refreshWorkspaceInfo()
     railApi.refreshRunStats()
     sessionsApi.applyDraft(sessionsApi.currentSessionId.value)
     consumeRouteState()
-    sessionsApi.suppressAutoScroll.value = true
     providersApi.loadProviders()
-    bindDocumentListeners()
+    if (chatActive) bindDocumentListeners()
     syncChatVisible()
     await nextTick()
-    sessionsApi.restoreScroll()
+    if (disposed) return
+    await sessionsApi.restoreScroll()
+    if (disposed) return
     sessionsApi.suppressAutoScroll.value = false
     composerApi.resizeInput()
     streamApi.resumePendingStream()
@@ -353,9 +399,11 @@ export function useChatView() {
   )
 
   onActivated(() => {
+    if (disposed) return
     chatActive = true
     bindDocumentListeners()
     syncChatVisible()
+    sessionsApi.restoreScroll()
     workspaceApi.refreshWorkspaceInfo()
     railApi.refreshRunStats()
   })
@@ -368,6 +416,7 @@ export function useChatView() {
   })
 
   onUnmounted(() => {
+    disposed = true
     sessionsApi.saveDraft()
     sessionsApi.saveScroll()
     if (streamApi.currentRequestId.value) sessionsApi.saveSessions(sessionsApi.currentSessionId.value)
@@ -385,8 +434,11 @@ export function useChatView() {
       // 用户上滑查看历史时不再强行跟随；仅当停留在底部或刚发出新提问时跟随
       const list = messageListApi.currentMessages.value
       const last = list[list.length - 1]
-      if (!messageListApi.atBottom.value && last?.role !== 'user') return
-      messageListApi.scrollToBottom()
+      if (last?.role === 'user') {
+        messageListApi.scrollToBottom()
+      } else {
+        messageListApi.followBottom()
+      }
     }
   )
 
@@ -400,12 +452,14 @@ export function useChatView() {
     ...sessionsApi,
     ...usageApi,
     ...streamApi,
-    // 与拆分前一致：useChatUsage 未导出 hasCostData，模板中的用量费用说明保持不显示
-    hasCostData: (usageApi as any).hasCostData,
+    loading: streamApi.sessionLoading,
+    hasCostData: usageApi.hasCostData,
     router,
+    runPhase,
     runNearLimit,
     formatRunClock,
     handleContinue,
+    loadEarlierMessages,
     openRunSettings,
     onChatTabKeydown
   }

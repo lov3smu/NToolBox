@@ -77,7 +77,9 @@ export function spawnServer(server) {
           // MCP 子进程（npx/uvx）只认代理环境变量；server.env 优先于全局网络配置
           env: buildServerEnv(server),
           stdio: ['pipe', 'pipe', 'pipe'],
-          windowsHide: true
+          windowsHide: true,
+          // POSIX 下让子进程成为独立进程组，停止时可按进程组回收 npx/uvx 派生的孙进程
+          detached: process.platform !== 'win32'
         })
       } catch (error) {
         reject(error)

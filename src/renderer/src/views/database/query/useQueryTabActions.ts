@@ -1,4 +1,4 @@
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
 import { formatCellInput, isBinaryColumn } from '../cellFormat'
@@ -57,6 +57,7 @@ export function useQueryTabActions(props) {
   const inlineAiVisible = ref(false)
   const inlineAiText = ref('')
   const inlineAiEditor = ref(null)
+  let stopQueryResize = null
 
   const tabEngine = computed(
     () => connections.value?.find((conn) => conn.name === props.tab.connectionName)?.engine || 'mysql'
@@ -167,6 +168,7 @@ export function useQueryTabActions(props) {
 
     const startY = event.clientY
     const startHeight = editor.getBoundingClientRect().height
+    stopQueryResize?.()
     resizingTabId.value = tab.id
 
     const onMove = (moveEvent) => {
@@ -174,20 +176,26 @@ export function useQueryTabActions(props) {
       tab.editorRatio = Math.min(80, Math.max(20, next))
     }
 
-    const onUp = () => {
+    const stop = () => {
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
       document.body.classList.remove('db-resizing-query')
       resizingTabId.value = null
+      if (stopQueryResize === stop) stopQueryResize = null
     }
 
+    stopQueryResize = stop
     window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
     document.body.classList.add('db-resizing-query')
     event.preventDefault()
   }
+
+  onBeforeUnmount(() => {
+    stopQueryResize?.()
+  })
 
   function revealErrorLocation(tab) {
     const location = tab.queryResult?.errorLocation

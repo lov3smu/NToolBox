@@ -52,6 +52,95 @@
   color: var(--accent-color);
 }
 
+.chat-local-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.chat-local-badge:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
+.chat-local-badge:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+.chat-local-badge:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.chat-local-badge.is-active {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--accent-color);
+}
+
+.chat-local-badge.is-active:not(.is-warning):hover:not(:disabled) {
+  border-color: var(--accent-color);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent-color);
+}
+
+.chat-local-badge.is-warning {
+  border-color: rgba(var(--warning-rgb), 0.45);
+  background: rgba(var(--warning-rgb), 0.12);
+  color: var(--warning-dark);
+}
+
+.chat-local-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chat-local-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-bottom: 1px solid rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.07);
+  color: var(--accent-color);
+  font-size: var(--font-size-xs);
+}
+
+.chat-local-banner.is-warning {
+  border-bottom-color: rgba(var(--warning-rgb), 0.32);
+  background: rgba(var(--warning-rgb), 0.1);
+  color: var(--warning-dark);
+}
+
+.chat-local-banner-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.chat-local-banner-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+}
+
 .chat-tab-dot {
   width: 6px;
   height: 6px;

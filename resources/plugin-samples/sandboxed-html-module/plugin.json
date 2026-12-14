@@ -1,0 +1,32 @@
+{
+  "name": "sandboxed-html-module-example",
+  "version": "0.1.0",
+  "apiVersion": 4,
+  "description": "沙箱静态 HTML 组件示例插件：宿主在无脚本 iframe 中渲染自定义 HTML/CSS。",
+  "author": "NToolBox",
+  "permissions": ["modules", "ui", "html"],
+  "modules": [
+    {
+      "id": "custom-card",
+      "title": "沙箱卡片",
+      "description": "声明式模块中的自定义 HTML/CSS 展示",
+      "keywords": "沙箱 html 卡片 自定义组件",
+      "ui": [
+        {
+          "type": "heading",
+          "text": "自定义 HTML 组件"
+        },
+        {
+          "type": "html",
+          "title": "沙箱卡片预览",
+          "height": 130,
+          "html": "<div style=\"padding:16px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;\"><h3 style=\"margin:0 0 8px;font-size:16px;\">Hello from plugin HTML</h3><p style=\"margin:0;opacity:.85;\">脚本、外部网络与交互均由宿主禁用。</p></div>"
+        },
+        {
+          "type": "text",
+          "text": "HTML 内容由宿主剥离脚本与危险属性，并在无脚本、无网络、不可交互的沙箱 iframe 中渲染。"
+        }
+      ]
+    }
+  ]
+}

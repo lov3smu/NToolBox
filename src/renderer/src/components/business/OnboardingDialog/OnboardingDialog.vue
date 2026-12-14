@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="visible" class="onboard-overlay">
+    <div v-if="visible" v-modal-shell="{ onClose: skip }" class="onboard-overlay">
       <section class="onboard-dialog" role="dialog" aria-modal="true" aria-labelledby="onboard-title">
         <header class="onboard-header">
           <span id="onboard-title" class="onboard-brand">NToolBox</span>
@@ -90,7 +90,7 @@
 import type { OnboardingDialogProps, OnboardingDialogEmits } from './types'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { aiDetectLocalModels, getConfig, patchConfig, platform } from '@/ipc'
+import { aiDetectLocalModels, getConfig, openSettings, patchConfig, platform } from '@/ipc'
 import { t } from '@/i18n'
 import { MARKET_PATH, normalizePinnedTools } from '@shared/navTools'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -171,7 +171,7 @@ const actions = [
     icon: 'sparkles',
     title: '模型与 API',
     desc: '配置 AI 服务商与默认模型',
-    run: () => router.push({ path: '/settings', query: { tab: 'api' } })
+    run: () => openSettings('api')
   },
   {
     key: 'database',

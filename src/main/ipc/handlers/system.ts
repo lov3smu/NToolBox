@@ -1,6 +1,5 @@
 import { app, dialog } from 'electron'
 import { IPC_CHANNELS } from '../../../shared/ipc'
-import { checkCertificate, listListeningPorts } from '../../services/systemTools'
 import { getStorageStats, vacuumStorage } from '../../services/storageStats'
 import { createAppBackup, inspectAppBackup, restoreAppBackup } from '../../services/appBackup'
 import { defaultDiagnosticsFileName, exportDiagnostics } from '../../services/diagnostics'
@@ -17,8 +16,6 @@ function dialogParent() {
 }
 
 export function registerSystemHandlers(handle) {
-  handle(IPC_CHANNELS.systemPorts, async () => await listListeningPorts())
-  handle(IPC_CHANNELS.systemSslCheck, async (_event, target) => await checkCertificate(target))
   handle(IPC_CHANNELS.storageStats, async () => await getStorageStats())
   handle(IPC_CHANNELS.storageVacuum, async () => await vacuumStorage())
 

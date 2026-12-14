@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class MoonshotProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'Kimi',
       apiKey,
@@ -25,7 +25,10 @@ class MoonshotProvider extends BaseProvider {
       thinkingStyle: getThinkingStyle('moonshot'),
       temperatureFixed: true,
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

@@ -60,7 +60,7 @@
         </div>
         <label class="mcp-toggle">
           <AppSwitch v-model="server.enabled" />
-          <span>{{ server.enabled ? t('启用') : t('停用') }}</span>
+          <span>{{ server.enabled ? t('已启用') : t('已停用') }}</span>
         </label>
       </div>
       <div class="mcp-transport">
@@ -115,7 +115,7 @@
         <ul class="mcp-tool-list">
           <li v-for="tool in server.tools" :key="tool.name" class="mcp-tool">
             <code class="mcp-tool-name">{{ tool.name }}</code>
-            <span v-if="tool.readOnly" class="mcp-tool-tag">{{ t('只读') }}</span>
+            <span class="mcp-tool-tag">{{ t('按破坏性操作处理') }}</span>
             <p v-if="tool.description" class="mcp-tool-desc">{{ tool.description }}</p>
           </li>
         </ul>
@@ -193,6 +193,7 @@ function createServer(server: any = {}) {
   return {
     key: `mcp-${keySeed}`,
     name: server.name || '',
+    previousName: typeof server.name === 'string' ? server.name : '',
     type: server.type === 'http' || server.type === 'sse' ? server.type : 'stdio',
     command: server.command || '',
     argsText: Array.isArray(server.args) ? server.args.join('\n') : '',
@@ -331,7 +332,16 @@ function serializeServer(server) {
       }
       headers[key] = text.slice(separator + 1).trim()
     }
-    return { value: { name, type, url: parsed.toString(), headers, enabled: server.enabled } }
+    return {
+      value: {
+        name,
+        type,
+        url: parsed.toString(),
+        headers,
+        enabled: server.enabled,
+        ...(server.previousName && server.previousName !== name ? { previousName: server.previousName } : {})
+      }
+    }
   }
 
   if (!command) return { error: t('连接器 {name} 缺少启动命令', { name }) }
@@ -362,7 +372,15 @@ function serializeServer(server) {
     server.argsText = args.join('\n')
   }
 
-  const value: any = { name, type: 'stdio', command, args, env, enabled: server.enabled }
+  const value: any = {
+    name,
+    type: 'stdio',
+    command,
+    args,
+    env,
+    enabled: server.enabled,
+    ...(server.previousName && server.previousName !== name ? { previousName: server.previousName } : {})
+  }
   const cwd = typeof server.cwd === 'string' ? server.cwd.trim() : ''
   if (cwd) value.cwd = cwd
   return { value }
@@ -507,7 +525,11 @@ onMounted(load)
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
   cursor: pointer;
-  transition: all var(--motion-base) ease;
+  transition:
+    border-color var(--motion-base) ease,
+    color var(--motion-base) ease,
+    background-color var(--motion-base) ease,
+    opacity var(--motion-base) ease;
 }
 
 .mcp-preset:hover:not(:disabled) {
@@ -683,7 +705,11 @@ onMounted(load)
   padding: 7px 12px;
   font-size: var(--font-size-sm);
   cursor: pointer;
-  transition: all var(--motion-base) ease;
+  transition:
+    border-color var(--motion-base) ease,
+    color var(--motion-base) ease,
+    background-color var(--motion-base) ease,
+    opacity var(--motion-base) ease;
 }
 
 .mcp-add:hover:not(:disabled) {

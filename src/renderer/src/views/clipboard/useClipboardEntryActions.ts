@@ -56,8 +56,9 @@ export function useClipboardEntryActions({
   }
 
   async function togglePin(entry) {
+    const nextPinned = !entry.pinned
     const ok = await clipboardTogglePin(entry.id)
-    if (ok) showInfo(entry.pinned ? t('已取消置顶') : t('已置顶'))
+    if (ok) showInfo(nextPinned ? t('已置顶') : t('已取消置顶'))
     else showError(t('操作失败'))
   }
 

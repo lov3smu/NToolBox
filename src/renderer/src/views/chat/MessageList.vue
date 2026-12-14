@@ -38,9 +38,19 @@
     <button v-if="hiddenCount > 0" type="button" class="messages-more" @click="revealEarlier">
       {{ t('加载更早的 {count} 条消息', { count: hiddenCount }) }}
     </button>
-    <template v-for="(msg, index) in messages" :key="msg.id || index">
+    <button
+      v-else-if="hasMore"
+      type="button"
+      class="messages-more messages-load-earlier"
+      :disabled="loadingEarlier"
+      :aria-busy="loadingEarlier"
+      @click="requestOlderMessages"
+    >
+      <span v-if="loadingEarlier" class="chat-mini-spinner" aria-hidden="true" />
+      {{ loadingEarlier ? t('正在加载更早消息...') : t('加载更早消息') }}
+    </button>
+    <template v-for="{ msg, index } in visibleMessages" :key="messageKey(index, msg)">
       <div
-        v-if="index >= hiddenCount"
         class="message"
         :class="[msg.role, { 'is-enter': animateEntry && Boolean(enterMessageId) && msg.id === enterMessageId }]"
         :data-message-index="index"
@@ -106,7 +116,12 @@
                 <div class="thinking-content" :class="{ 'is-clamped': isThinkingClamped(index, msg) }">
                   {{ msg.thinking }}
                 </div>
-                <button v-if="isThinkingLong(msg)" type="button" class="clamp-toggle" @click="toggleThinking(index)">
+                <button
+                  v-if="isThinkingLong(msg)"
+                  type="button"
+                  class="clamp-toggle"
+                  @click="toggleThinking(index, msg)"
+                >
                   {{ isThinkingClamped(index, msg) ? t('展开思考过程') : t('收起思考过程') }}
                 </button>
               </div>
@@ -121,17 +136,17 @@
                     v-if="hiddenStepCount(msg)"
                     type="button"
                     class="steps-more"
-                    :aria-expanded="isStepsExpanded(index)"
-                    @click="toggleSteps(index)"
+                    :aria-expanded="isStepsExpanded(index, msg)"
+                    @click="toggleSteps(index, msg)"
                   >
                     <AppIcon
                       name="chevron-down"
                       :size="12"
                       class="steps-more-chevron"
-                      :class="{ expanded: isStepsExpanded(index) }"
+                      :class="{ expanded: isStepsExpanded(index, msg) }"
                     />
                     <span>{{
-                      isStepsExpanded(index)
+                      isStepsExpanded(index, msg)
                         ? t('收起更早的 {count} 条工具调用', { count: hiddenStepCount(msg) })
                         : t('展开更早的 {count} 条工具调用', { count: hiddenStepCount(msg) })
                     }}</span>
@@ -159,8 +174,11 @@
                         </span>
                       </div>
                       <div class="agent-step-main">
-                        <button type="button" class="agent-step-head" @click="toggleStep(index, step)">
+                        <button type="button" class="agent-step-head" @click="toggleStep(index, msg, stepIndex, step)">
                           <span class="agent-step-name">{{ step.name }}</span>
+                          <span v-if="step.scope" class="agent-step-tag scope" :class="step.scope">
+                            {{ step.scope === 'external' ? t('外部执行') : t('本机执行') }}
+                          </span>
                           <span class="agent-step-status">{{ step.statusText }}</span>
                           <span v-if="step.duration" class="agent-step-duration">{{
                             formatDurationMs(step.duration)
@@ -172,12 +190,12 @@
                             name="chevron-down"
                             :size="12"
                             class="agent-step-chevron"
-                            :class="{ expanded: isStepExpanded(index, step) }"
+                            :class="{ expanded: isStepExpanded(index, msg, stepIndex, step) }"
                           />
                         </button>
-                        <div v-if="isStepExpanded(index, step)" class="agent-step-body">
+                        <div v-if="isStepExpanded(index, msg, stepIndex, step)" class="agent-step-body">
                           <div v-if="step.arguments" class="step-block">
-                            <div class="step-label">{{ t('参数') }}</div>
+                            <div class="step-label">{{ t('调用参数') }}</div>
                             <pre>{{ pretty(step.arguments) }}</pre>
                           </div>
                           <div
@@ -242,13 +260,13 @@
           <div
             v-if="handledApprovals(msg).length"
             class="approval-history"
-            :class="{ 'is-open': isApprovalsOpen(index) }"
+            :class="{ 'is-open': isApprovalsOpen(index, msg) }"
           >
             <button
               type="button"
               class="approval-history-head"
-              :aria-expanded="isApprovalsOpen(index)"
-              @click="toggleApprovals(index)"
+              :aria-expanded="isApprovalsOpen(index, msg)"
+              @click="toggleApprovals(index, msg)"
             >
               <span class="approval-history-icon">
                 <AppIcon name="lock" :size="13" />
@@ -261,10 +279,10 @@
                 name="chevron-down"
                 :size="13"
                 class="approval-history-chevron"
-                :class="{ expanded: isApprovalsOpen(index) }"
+                :class="{ expanded: isApprovalsOpen(index, msg) }"
               />
             </button>
-            <TransitionGroup v-show="isApprovalsOpen(index)" name="approval-item" tag="div" class="approval-list">
+            <TransitionGroup v-show="isApprovalsOpen(index, msg)" name="approval-item" tag="div" class="approval-list">
               <div v-for="approval in handledApprovals(msg)" :key="approval.approvalId" class="approval-reveal">
                 <ChatApprovalCard :approval="approval" compact @respond="$emit('respond-approval', $event)" />
               </div>
@@ -317,7 +335,7 @@
             <div v-if="msg.isStreaming && !msg.content && !hasThoughtChain(msg)" class="loading-indicator">
               <span /><span /><span />
             </div>
-            <button v-if="isContentLong(msg)" type="button" class="clamp-toggle" @click="toggleContent(index)">
+            <button v-if="isContentLong(msg)" type="button" class="clamp-toggle" @click="toggleContent(index, msg)">
               {{ isContentClamped(index, msg) ? t('展开全文') : t('收起') }}
             </button>
             <button
@@ -373,13 +391,13 @@
               <AppIcon name="edit" :size="12" />
             </button>
           </div>
-          <div v-if="msg.summary" class="agent-summary" :class="{ 'is-open': isSummaryOpen(index) }">
+          <div v-if="msg.summary" class="agent-summary" :class="{ 'is-open': isSummaryOpen(index, msg) }">
             <div class="agent-summary-head">
               <button
                 type="button"
                 class="agent-summary-toggle"
-                :aria-expanded="isSummaryOpen(index)"
-                @click="toggleSummary(index)"
+                :aria-expanded="isSummaryOpen(index, msg)"
+                @click="toggleSummary(index, msg)"
               >
                 <span class="agent-summary-title">{{ t('执行摘要') }}</span>
                 <span class="agent-summary-badge" :class="msg.summary.termination">
@@ -390,7 +408,7 @@
                   name="chevron-down"
                   :size="13"
                   class="agent-summary-chevron"
-                  :class="{ expanded: isSummaryOpen(index) }"
+                  :class="{ expanded: isSummaryOpen(index, msg) }"
                 />
               </button>
               <button
@@ -415,7 +433,7 @@
                 {{ t('运行轨迹') }}
               </button>
             </div>
-            <div v-show="isSummaryOpen(index)" class="agent-summary-body">
+            <div v-show="isSummaryOpen(index, msg)" class="agent-summary-body">
               <div class="agent-summary-metrics">
                 <span v-if="msg.summary.iterationBudget">{{
                   t('轮次 {used}/{budget}', {
@@ -505,6 +523,8 @@ const props = defineProps({
   rollbackBusy: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   animateEntry: { type: Boolean, default: true },
+  hasMore: { type: Boolean, default: false },
+  loadingEarlier: { type: Boolean, default: false },
   formatTokens: { type: Function as any, required: true }
 })
 
@@ -520,6 +540,7 @@ const emit = defineEmits([
   'retry',
   'retry-step',
   'open-run-settings',
+  'load-earlier',
   'scroll'
 ])
 
@@ -529,6 +550,10 @@ const INITIAL_VISIBLE_MESSAGES = 60
 const LOAD_MORE_MESSAGES = 60
 const visibleLimit = ref(INITIAL_VISIBLE_MESSAGES)
 const hiddenCount = computed(() => Math.max(0, props.messages.length - visibleLimit.value))
+const visibleMessages = computed(() => {
+  const start = hiddenCount.value
+  return props.messages.slice(start).map((msg, offset) => ({ msg, index: start + offset }))
+})
 let windowedMessages = null
 watch(
   () => props.messages,
@@ -579,7 +604,12 @@ const VISIBLE_STEPS = 3
 const THINKING_CLAMP_CHARS = 600
 const CONTENT_CLAMP_CHARS = 1600
 
-defineExpose({ messagesContainer, revealMessage })
+defineExpose({ messagesContainer, revealMessage, revealEarlier })
+
+function requestOlderMessages() {
+  if (props.loadingEarlier) return
+  emit('load-earlier')
+}
 
 function revealEarlier() {
   const container = messagesContainer.value
@@ -602,16 +632,23 @@ function useStarter(starter) {
   emit('use-starter', t(starter.prompt))
 }
 
+function messageKey(index, message) {
+  const raw = message?.id
+  const id = raw === undefined || raw === null ? '' : String(raw)
+  return id ? `id:${id}` : `idx:${index}`
+}
+
 function handledApprovals(message) {
   return (message.approvals || []).filter((approval) => approval.status !== 'pending')
 }
 
-function isApprovalsOpen(index) {
-  return Boolean(approvalsExpanded.value[index])
+function isApprovalsOpen(index, message) {
+  return Boolean(approvalsExpanded.value[messageKey(index, message)])
 }
 
-function toggleApprovals(index) {
-  approvalsExpanded.value = { ...approvalsExpanded.value, [index]: !isApprovalsOpen(index) }
+function toggleApprovals(index, message) {
+  const key = messageKey(index, message)
+  approvalsExpanded.value = { ...approvalsExpanded.value, [key]: !isApprovalsOpen(index, message) }
 }
 
 function normalizedNotices(message) {
@@ -658,8 +695,8 @@ function hasThoughtChain(message) {
   )
 }
 
-function isStepsExpanded(index) {
-  return Boolean(moreStepsExpanded.value[index])
+function isStepsExpanded(index, message) {
+  return Boolean(moreStepsExpanded.value[messageKey(index, message)])
 }
 
 function hiddenStepCount(message) {
@@ -668,12 +705,13 @@ function hiddenStepCount(message) {
 
 function isStepVisible(index, stepIndex, message) {
   const total = message?.steps?.length || 0
-  if (total <= VISIBLE_STEPS || isStepsExpanded(index)) return true
+  if (total <= VISIBLE_STEPS || isStepsExpanded(index, message)) return true
   return stepIndex >= total - VISIBLE_STEPS
 }
 
-function toggleSteps(index) {
-  moreStepsExpanded.value = { ...moreStepsExpanded.value, [index]: !isStepsExpanded(index) }
+function toggleSteps(index, message) {
+  const key = messageKey(index, message)
+  moreStepsExpanded.value = { ...moreStepsExpanded.value, [key]: !isStepsExpanded(index, message) }
 }
 
 function isThinkingLong(message) {
@@ -681,11 +719,12 @@ function isThinkingLong(message) {
 }
 
 function isThinkingClamped(index, message) {
-  return isThinkingLong(message) && !thinkingExpanded.value[index]
+  return isThinkingLong(message) && !thinkingExpanded.value[messageKey(index, message)]
 }
 
-function toggleThinking(index) {
-  thinkingExpanded.value = { ...thinkingExpanded.value, [index]: !thinkingExpanded.value[index] }
+function toggleThinking(index, message) {
+  const key = messageKey(index, message)
+  thinkingExpanded.value = { ...thinkingExpanded.value, [key]: !thinkingExpanded.value[key] }
 }
 
 function isContentLong(message) {
@@ -698,21 +737,24 @@ function isContentLong(message) {
 }
 
 function isContentClamped(index, message) {
-  return isContentLong(message) && !contentExpanded.value[index]
+  return isContentLong(message) && !contentExpanded.value[messageKey(index, message)]
 }
 
-function toggleContent(index) {
-  contentExpanded.value = { ...contentExpanded.value, [index]: !contentExpanded.value[index] }
+function toggleContent(index, message) {
+  const key = messageKey(index, message)
+  contentExpanded.value = { ...contentExpanded.value, [key]: !contentExpanded.value[key] }
 }
 
-function isSummaryOpen(index) {
-  const explicit = summaryExpanded.value[index]
+function isSummaryOpen(index, message) {
+  const msg = message || props.messages[index]
+  const explicit = summaryExpanded.value[messageKey(index, msg)]
   if (explicit !== undefined) return explicit
-  return isAbnormalTermination(props.messages[index]?.summary?.termination)
+  return isAbnormalTermination(msg?.summary?.termination)
 }
 
-function toggleSummary(index) {
-  summaryExpanded.value = { ...summaryExpanded.value, [index]: !isSummaryOpen(index) }
+function toggleSummary(index, message) {
+  const key = messageKey(index, message)
+  summaryExpanded.value = { ...summaryExpanded.value, [key]: !isSummaryOpen(index, message) }
 }
 
 function openToolResult(resultId) {
@@ -733,13 +775,14 @@ function summaryOverview(summary) {
 }
 
 function isThoughtExpanded(index, message) {
-  const explicit = thoughtExpanded.value[index]
+  const explicit = thoughtExpanded.value[messageKey(index, message)]
   if (explicit !== undefined) return explicit
   return Boolean(message?.isStreaming)
 }
 
 function toggleThought(index, message) {
-  thoughtExpanded.value = { ...thoughtExpanded.value, [index]: !isThoughtExpanded(index, message) }
+  const key = messageKey(index, message)
+  thoughtExpanded.value = { ...thoughtExpanded.value, [key]: !isThoughtExpanded(index, message) }
 }
 
 function thoughtSummary(message) {
@@ -784,17 +827,20 @@ function chainSummary(steps) {
   return t('{total} 步 · 全部完成', { total })
 }
 
-function stepKey(index, step) {
-  return `${index}:${step.id || step.name}`
+function stepKey(index, message, stepIndex, step) {
+  const rawStepId = step?.id
+  const stepId = rawStepId === undefined || rawStepId === null ? '' : String(rawStepId)
+  const stableStep = stepId ? `id:${stepId}` : `idx:${stepIndex}:${step?.name || ''}`
+  return `${messageKey(index, message)}:${stableStep}`
 }
 
-function toggleStep(index, step) {
-  const key = stepKey(index, step)
-  expandedSteps.value = { ...expandedSteps.value, [key]: !isStepExpanded(index, step) }
+function toggleStep(index, message, stepIndex, step) {
+  const key = stepKey(index, message, stepIndex, step)
+  expandedSteps.value = { ...expandedSteps.value, [key]: !isStepExpanded(index, message, stepIndex, step) }
 }
 
-function isStepExpanded(index, step) {
-  const explicit = expandedSteps.value[stepKey(index, step)]
+function isStepExpanded(index, message, stepIndex, step) {
+  const explicit = expandedSteps.value[stepKey(index, message, stepIndex, step)]
   if (explicit !== undefined) return explicit
   return step.status === 'running'
 }
@@ -818,17 +864,33 @@ function pretty(value) {
 }
 
 const STREAM_CARET = '<span class="stream-caret" aria-hidden="true"></span>'
+const STREAM_RENDER_INTERVAL = 50
 const htmlCache = new WeakMap()
+
+function nowMs() {
+  const perf = globalThis.performance
+  return typeof perf?.now === 'function' ? perf.now() : Date.now()
+}
 
 function messageHtml(msg) {
   let html = ''
   if (msg.content) {
+    const streaming = Boolean(msg.isStreaming && msg.role === 'assistant')
     const cached = htmlCache.get(msg)
-    if (cached && cached.content === msg.content) {
+    const now = nowMs()
+    // 流式追加时限频渲染，避免每个 token 都对整段 Markdown 重新解析；结束时强制渲染最终文本
+    const throttle =
+      streaming &&
+      cached?.streaming === true &&
+      now - cached.at < STREAM_RENDER_INTERVAL &&
+      String(msg.content).startsWith(cached.content)
+    if (throttle) {
+      html = cached.html
+    } else if (cached && cached.content === msg.content && cached.streaming === streaming) {
       html = cached.html
     } else {
       html = renderMarkdown(msg.content)
-      htmlCache.set(msg, { content: msg.content, html })
+      htmlCache.set(msg, { content: msg.content, html, streaming, at: now })
     }
   }
   if (!msg.isStreaming || msg.role !== 'assistant' || !html) return html

@@ -11,7 +11,7 @@ import { useExtensionSandboxActions } from './useExtensionSandboxActions'
 
 const CATEGORY_HINTS = {
   get plugins() {
-    return t('插件把技能、连接器、命令与模板打包在一起，一次安装即可使用全部组件。')
+    return t('插件把技能、连接器、命令、模板与只读面板打包在一起，一次安装即可使用全部组件。')
   },
   get skills() {
     return t('技能是 AI 助手可调用的指令与脚本，安装后按需触发。')
@@ -39,7 +39,8 @@ export function useExtensionsManager(props) {
     search,
     filter,
     marketUpdate: marketDomain.marketUpdate,
-    reload: () => load({ silent: true })
+    reload: () => load({ silent: true }),
+    plugins: pluginDomain.plugins
   })
   const sandboxDomain = useExtensionSandboxActions({ reload: () => load({ silent: true }) })
 

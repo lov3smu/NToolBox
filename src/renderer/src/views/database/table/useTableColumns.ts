@@ -1,4 +1,4 @@
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 
 const DEFAULT_COLUMN_WIDTH = 150
@@ -80,7 +80,10 @@ export function useTableColumns(props) {
     return { left: `${left}px` }
   }
 
+  let stopColumnResize = null
+
   function startColumnResize(event, tab, fieldName) {
+    stopColumnResize?.()
     const th = event.currentTarget.closest('th')
     const startX = event.clientX
     const startWidth = th?.offsetWidth || columnWidth(tab, fieldName)
@@ -88,14 +91,23 @@ export function useTableColumns(props) {
       const width = Math.min(720, Math.max(60, Math.round(startWidth + moveEvent.clientX - startX)))
       tab.fieldWidths = { ...(tab.fieldWidths || {}), [fieldName]: width }
     }
-    const onUp = () => {
+    const removeListeners = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      if (stopColumnResize === removeListeners) stopColumnResize = null
+    }
+    const onUp = () => {
+      removeListeners()
       setColumnWidth(tab, fieldName, tab.fieldWidths?.[fieldName] || startWidth)
     }
+    stopColumnResize = removeListeners
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
   }
+
+  onBeforeUnmount(() => {
+    stopColumnResize?.()
+  })
 
   const columnMap = computed<Map<string, any>>(
     () => new Map((props.tab.columns || []).map((column: any) => [column.name, column]))

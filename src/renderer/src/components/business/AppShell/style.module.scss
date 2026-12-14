@@ -245,7 +245,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .navBadge.running {
-    animation-duration: 3s;
+    animation: none;
   }
 }
 

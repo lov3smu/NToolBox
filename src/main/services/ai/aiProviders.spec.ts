@@ -1,10 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../utils/index', () => ({
   log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }))
 
-import { getAvailableProviders, createProvider, PROVIDER_TYPES } from './index'
+import {
+  getAvailableProviders,
+  getAvailableProvidersCached,
+  createProvider,
+  PROVIDER_TYPES,
+  PROVIDER_INFO
+} from './index'
 
 describe('AI provider catalog', () => {
   const providers = Object.fromEntries(getAvailableProviders().map((provider) => [provider.type, provider]))
@@ -48,7 +54,7 @@ describe('AI provider catalog', () => {
     expect(zen.contextWindow).toBe(1048576)
     expect(zen.inputTypes).toEqual(['text', 'image'])
     expect(providers.opencode.models.every((model) => model.contextWindow > 0)).toBe(true)
-    expect(providers.opencode_go.models.find((model) => model.id === 'glm-5.3').thinking).toBe(false)
+    expect(providers.opencode_go.models.find((model) => model.id === 'glm-5.3').thinking).toBe(true)
   })
 
   it('declares input types for every built-in model', () => {
@@ -125,5 +131,52 @@ describe('AI provider catalog', () => {
     expect(instance).toBeTruthy()
     expect(instance.validateConfig()).toEqual({ valid: true })
     expect(createProvider('custom_does_not_exist', { apiKey: 'sk-test' })).toBeTruthy()
+  })
+})
+
+describe('cached AI provider catalog', () => {
+  const providerEnvKey = (PROVIDER_INFO as any).openai.envKey
+  const originalEnv = process.env[providerEnvKey]
+
+  afterEach(() => {
+    if (originalEnv === undefined) delete process.env[providerEnvKey]
+    else process.env[providerEnvKey] = originalEnv
+  })
+
+  it('returns isolated clones and separates config snapshots', () => {
+    const configA = {
+      ai: { custom_providers: [{ id: 'custom_cache_a', name: '缓存 A' }] }
+    }
+    const configB = {
+      ai: { custom_providers: [{ id: 'custom_cache_b', name: '缓存 B' }] }
+    }
+    const first = getAvailableProvidersCached(configA)
+    const cached = first.find((provider) => provider.type === 'custom_cache_a')
+    expect(cached).toMatchObject({ name: '缓存 A', custom: true })
+
+    cached.name = '本地修改'
+    const second = getAvailableProvidersCached(configA)
+    expect(second).not.toBe(first)
+    expect(second.find((provider) => provider.type === 'custom_cache_a')?.name).toBe('缓存 A')
+    expect(second).toEqual(getAvailableProviders(configA))
+
+    const other = getAvailableProvidersCached(configB)
+    expect(other.find((provider) => provider.type === 'custom_cache_a')).toBeUndefined()
+    expect(other.find((provider) => provider.type === 'custom_cache_b')?.name).toBe('缓存 B')
+  })
+
+  it('invalidates the catalog when provider env availability changes', () => {
+    delete process.env[providerEnvKey]
+    const config = { ai: { custom_providers: [] } }
+    const before = getAvailableProvidersCached(config).find((provider) => provider.type === 'openai')
+    expect(before?.hasEnvKey).toBe(false)
+
+    process.env[providerEnvKey] = 'sk-cache-env'
+    const after = getAvailableProvidersCached(config).find((provider) => provider.type === 'openai')
+    expect(after?.hasEnvKey).toBe(true)
+
+    delete process.env[providerEnvKey]
+    const restored = getAvailableProvidersCached(config).find((provider) => provider.type === 'openai')
+    expect(restored?.hasEnvKey).toBe(false)
   })
 })

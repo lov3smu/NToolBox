@@ -1,3 +1,40 @@
+import { buildToolGuide } from '../../../../shared/toolLinks.js'
+
+function buildGuide(params, label) {
+  const draft: any = {}
+  if (params?.engine) draft.engine = params.engine
+  const name = String(params?.connection_name || '').trim()
+  if (name) draft.name = name
+  for (const key of ['host', 'user', 'database']) {
+    const value = String(params?.[key] || '').trim()
+    if (value) draft[key] = value
+  }
+  const port = Math.trunc(Number(params?.port))
+  if (Number.isFinite(port) && port >= 1 && port <= 65535) draft.port = port
+  if (typeof params?.read_only === 'boolean') draft.readOnly = params.read_only
+  const ssh: any = {}
+  if (typeof params?.ssh_enabled === 'boolean') ssh.enabled = params.ssh_enabled
+  for (const [queryKey, draftKey] of [
+    ['ssh_host', 'host'],
+    ['ssh_user', 'user'],
+    ['ssh_key_path', 'keyPath']
+  ]) {
+    const value = String(params?.[queryKey] || '').trim()
+    if (value) ssh[draftKey] = value
+  }
+  const sshPort = Math.trunc(Number(params?.ssh_port))
+  if (Number.isFinite(sshPort) && sshPort >= 1 && sshPort <= 65535) ssh.port = sshPort
+  if (Object.keys(ssh).length) {
+    if (ssh.enabled === undefined) ssh.enabled = true
+    draft.ssh = ssh
+  }
+  return buildToolGuide('database', draft, label ? label : undefined)
+}
+
+function missingConnectionGuide(params, connectionName) {
+  return buildToolGuide('database', connectionName ? { name: connectionName } : {}, '打开数据库页新建连接')
+}
+
 export default async function handler(params, context) {
   const { log, database, getConfig } = context
   const { action, connection_name } = params
@@ -8,6 +45,18 @@ export default async function handler(params, context) {
   const dbConnections = config.database.connections || []
 
   switch (action) {
+    case 'guide': {
+      const guide = buildGuide(params, '打开数据库页并预填连接草稿')
+      if (!guide) {
+        return { success: false, error: '无法生成数据库连接配置链接' }
+      }
+      return {
+        success: true,
+        content: `${guide.label}：${guide.path}`,
+        metadata: { action, guide }
+      }
+    }
+
     case 'list': {
       const connections = dbConnections.map((conn) => ({
         name: conn.name,
@@ -39,7 +88,8 @@ export default async function handler(params, context) {
       if (!connConfig) {
         return {
           success: false,
-          error: `连接配置 "${connection_name}" 不存在`
+          error: `连接配置 "${connection_name}" 不存在`,
+          metadata: { guide: missingConnectionGuide(params, connection_name) }
         }
       }
 
@@ -71,7 +121,8 @@ export default async function handler(params, context) {
       if (!connConfig) {
         return {
           success: false,
-          error: `连接配置 "${connection_name}" 不存在`
+          error: `连接配置 "${connection_name}" 不存在`,
+          metadata: { guide: missingConnectionGuide(params, connection_name) }
         }
       }
 

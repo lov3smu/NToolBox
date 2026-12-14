@@ -1,0 +1,25 @@
+{
+  "name": "readonly-module-example",
+  "version": "0.1.0",
+  "apiVersion": 3,
+  "description": "只读模块示例插件：用插件面板声明一个受权限约束的模块页面，不执行插件代码。",
+  "author": "NToolBox",
+  "permissions": ["panels", "modules"],
+  "panels": [
+    {
+      "id": "team-guide",
+      "title": "团队规范速览",
+      "description": "只读 Markdown 面板，由插件清单声明，不运行插件代码。",
+      "content": "# 团队规范\n\n- 提交前运行测试\n- 变更说明写清影响范围\n- 不在插件面板中放置凭据"
+    }
+  ],
+  "modules": [
+    {
+      "id": "team-guide",
+      "title": "团队规范速览",
+      "description": "在工具页中打开的只读插件模块",
+      "panelId": "team-guide",
+      "keywords": "团队 规范 插件 模块"
+    }
+  ]
+}

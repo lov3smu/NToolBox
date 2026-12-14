@@ -481,6 +481,95 @@
   font-variant-numeric: tabular-nums;
 }
 
+.confirm-card {
+  flex-shrink: 0;
+  margin: 12px 16px 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(var(--warning-rgb), 0.08);
+  border: 1px solid rgba(var(--warning-rgb), 0.35);
+  border-radius: var(--radius-md);
+}
+
+.confirm-card.is-destructive {
+  background: rgba(var(--error-rgb), 0.07);
+  border-color: rgba(var(--error-rgb), 0.35);
+}
+
+.confirm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.confirm-risk {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.confirm-risk.is-write {
+  color: var(--warning-dark);
+  background: rgba(var(--warning-rgb), 0.16);
+}
+
+.confirm-risk.is-destructive {
+  color: var(--error-color);
+  background: rgba(var(--error-rgb), 0.16);
+}
+
+.confirm-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm-desc {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.confirm-hint {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.action-risk {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.action-risk.is-write {
+  color: var(--warning-dark);
+  background: rgba(var(--warning-rgb), 0.14);
+}
+
+.action-risk.is-destructive {
+  color: var(--error-color);
+  background: rgba(var(--error-rgb), 0.14);
+}
+
 /* 入场动画只作用于卡片：遮罩层始终不透明，动画帧被节流时也不会留下不可见却拦截点击的全屏层 */
 @keyframes search-modal-in {
   from {

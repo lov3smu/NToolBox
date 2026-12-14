@@ -27,19 +27,66 @@ async function collectFiles(dirPath, recursive) {
   return files
 }
 
-// base_path 为空时直接拒绝，避免路径围栏整体失效后暴露任意目录
-function checkSqlBasePath(targetPath, action) {
-  const basePath = getConfig().sql_generator.base_path
-  if (!basePath) {
-    log.warn(`SQL 脚本根目录未配置，拒绝${action}:`, targetPath)
-    return { error: t('尚未配置 SQL 脚本根目录') }
+// base_path 为空时直接拒绝，避免路径围栏整体失效后暴露任意目录；文件管理可独立配置根目录。
+function checkFileBasePath(targetPath, action, scope = 'any') {
+  const config = getConfig()
+  const roots =
+    scope === 'file-manager'
+      ? [config.file_manager?.root_path]
+      : scope === 'sql'
+        ? [config.sql_generator?.base_path]
+        : [config.sql_generator?.base_path, config.file_manager?.root_path]
+  const configured = roots.filter((basePath) => typeof basePath === 'string' && basePath)
+  if (!configured.length) {
+    const error = scope === 'file-manager' ? t('尚未配置文件管理目录') : t('尚未配置 SQL 脚本根目录')
+    log.warn(`根目录未配置，拒绝${action}:`, targetPath)
+    return { error }
   }
-  if (!isPathWithinBase(targetPath, basePath)) {
-    log.warn(`拒绝${action} base_path 外的路径:`, targetPath)
+  if (!configured.some((basePath) => isPathWithinBase(targetPath, basePath))) {
+    log.warn(`拒绝${action}根目录外的路径:`, targetPath)
     return { error: '无权访问该目录' }
   }
   return null
 }
+
+function isSamePath(a, b) {
+  if (!a || !b) return false
+  return path.resolve(String(a)) === path.resolve(String(b))
+}
+
+async function entryExists(targetPath) {
+  try {
+    await fs.promises.lstat(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function validateEntryName(raw) {
+  const name = typeof raw === 'string' ? raw.trim() : ''
+  if (!name || name === '.' || name === '..') return ''
+  if (/[\\/]/.test(name) || name.includes('\0')) return ''
+  return name
+}
+
+async function mapLimit(items, limit, worker) {
+  const results = new Array(items.length)
+  let next = 0
+  const runner = async () => {
+    while (true) {
+      const index = next
+      next += 1
+      if (index >= items.length) return
+      results[index] = await worker(items[index], index)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, runner))
+  return results
+}
+
+const STAT_CONCURRENCY = 16
+const DIR_STATS_CONCURRENCY = 8
 
 async function getDirectoryStats(dirPath) {
   let size = 0
@@ -48,24 +95,25 @@ async function getDirectoryStats(dirPath) {
 
   try {
     const entries = await fs.promises.readdir(dirPath, { withFileTypes: true })
-
-    for (const entry of entries) {
+    const partials = await mapLimit(entries, DIR_STATS_CONCURRENCY, async (entry) => {
       const fullPath = path.join(dirPath, entry.name)
       try {
         if (entry.isDirectory()) {
-          directoryCount++
           const subStats = await getDirectoryStats(fullPath)
-          size += subStats.size
-          directoryCount += subStats.directoryCount
-          fileCount += subStats.fileCount
-        } else {
-          fileCount++
-          const fileStat = await fs.promises.stat(fullPath)
-          size += fileStat.size
+          return { size: subStats.size, directoryCount: subStats.directoryCount + 1, fileCount: subStats.fileCount }
         }
+        const fileStat = await fs.promises.stat(fullPath)
+        return { size: fileStat.size, directoryCount: 0, fileCount: 1 }
       } catch (e) {
         log.warn('无法读取:', fullPath, e.message)
+        return null
       }
+    })
+    for (const partial of partials) {
+      if (!partial) continue
+      size += partial.size
+      directoryCount += partial.directoryCount
+      fileCount += partial.fileCount
     }
   } catch (e) {
     log.warn('无法读取目录:', dirPath, e.message)
@@ -74,14 +122,15 @@ async function getDirectoryStats(dirPath) {
   return { size, directoryCount, fileCount }
 }
 
-export function registerFileHandlers(handle) {
+export function registerFileManagerHandlers(handle) {
   handle(IPC_CHANNELS.readDirectory, async (_event, dirPath, options: any = {}) => {
     try {
       if (!dirPath || typeof dirPath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      const denied = checkSqlBasePath(dirPath, '读取')
+      const scope = options?.scope === 'file-manager' ? 'file-manager' : 'sql'
+      const denied = checkFileBasePath(dirPath, '读取', scope)
       if (denied) {
         return { success: false, error: denied.error }
       }
@@ -89,8 +138,7 @@ export function registerFileHandlers(handle) {
       const entries = await fs.promises.readdir(dirPath, { withFileTypes: true })
       const directories: any[] = []
       const files: any[] = []
-
-      for (const entry of entries) {
+      const items = await mapLimit(entries, STAT_CONCURRENCY, async (entry) => {
         const fullPath = path.join(dirPath, entry.name)
         try {
           const stat = await fs.promises.stat(fullPath)
@@ -103,18 +151,20 @@ export function registerFileHandlers(handle) {
             isDirectory,
             size: isDirectory ? null : stat.size
           }
-
-          if (isDirectory) {
-            if (options.withDirectorySize) {
-              item.size = (await getDirectoryStats(fullPath)).size
-            }
-            directories.push(item)
-          } else {
-            files.push(item)
+          if (isDirectory && options.withDirectorySize) {
+            item.size = (await getDirectoryStats(fullPath)).size
           }
+          return item
         } catch (e) {
           log.warn('无法读取文件信息:', fullPath, e.message)
+          return null
         }
+      })
+
+      for (const item of items) {
+        if (!item) continue
+        if (item.isDirectory) directories.push(item)
+        else files.push(item)
       }
 
       return { success: true, directories, files }
@@ -130,7 +180,8 @@ export function registerFileHandlers(handle) {
         return { success: false, error: '路径无效' }
       }
 
-      const denied = checkSqlBasePath(rootPath, '搜索')
+      const scope = options?.scope === 'file-manager' ? 'file-manager' : 'sql'
+      const denied = checkFileBasePath(rootPath, '搜索', scope)
       if (denied) {
         return { success: false, error: denied.error }
       }
@@ -143,9 +194,18 @@ export function registerFileHandlers(handle) {
       const limit = 500
       const maxDepth = 12
       const maxVisited = 20000
+      const statPrefetch = 8
       const items: any[] = []
       let visited = 0
       let truncated = false
+
+      const statForSearch = async (targetPath) => {
+        try {
+          return { stat: await fs.promises.stat(targetPath) }
+        } catch (error) {
+          return { error }
+        }
+      }
 
       const walk = async (dirPath, depth) => {
         let entries
@@ -156,34 +216,56 @@ export function registerFileHandlers(handle) {
           return
         }
 
-        for (const entry of entries) {
+        const statTasks = new Map<number, Promise<any>>()
+        let nextPrefetchIndex = 0
+        const prefetchStats = (fromIndex) => {
+          const end = Math.min(entries.length, fromIndex + statPrefetch)
+          while (nextPrefetchIndex < end) {
+            const index = nextPrefetchIndex
+            nextPrefetchIndex += 1
+            const candidate = entries[index]
+            if (!candidate || !candidate.name.toLowerCase().includes(term)) continue
+            statTasks.set(index, statForSearch(path.join(dirPath, candidate.name)))
+          }
+        }
+
+        for (let index = 0; index < entries.length; index += 1) {
+          const entry = entries[index]
           if (items.length >= limit || visited >= maxVisited) {
             truncated = true
             return
           }
           visited++
+          prefetchStats(index)
 
           const fullPath = path.join(dirPath, entry.name)
           const isDirectory = entry.isDirectory()
 
           if (entry.name.toLowerCase().includes(term)) {
-            try {
-              const stat = await fs.promises.stat(fullPath)
-              const item = {
-                name: entry.name,
-                path: fullPath,
-                relativePath: path.relative(rootPath, fullPath),
-                created: stat.birthtimeMs || stat.mtimeMs,
-                modified: stat.mtimeMs,
-                isDirectory,
-                size: isDirectory ? null : stat.size
+            const statTask = statTasks.get(index)
+            statTasks.delete(index)
+            const result = await (statTask || statForSearch(fullPath))
+            if (!result.stat) {
+              log.warn('搜索时无法读取文件信息:', fullPath, result.error?.message)
+            } else {
+              try {
+                const stat = result.stat
+                const item = {
+                  name: entry.name,
+                  path: fullPath,
+                  relativePath: path.relative(rootPath, fullPath),
+                  created: stat.birthtimeMs || stat.mtimeMs,
+                  modified: stat.mtimeMs,
+                  isDirectory,
+                  size: isDirectory ? null : stat.size
+                }
+                if (isDirectory && options.withDirectorySize) {
+                  item.size = (await getDirectoryStats(fullPath)).size
+                }
+                items.push(item)
+              } catch (e) {
+                log.warn('搜索时无法读取文件信息:', fullPath, e.message)
               }
-              if (isDirectory && options.withDirectorySize) {
-                item.size = (await getDirectoryStats(fullPath)).size
-              }
-              items.push(item)
-            } catch (e) {
-              log.warn('搜索时无法读取文件信息:', fullPath, e.message)
             }
           }
 
@@ -202,55 +284,13 @@ export function registerFileHandlers(handle) {
     }
   })
 
-  handle(IPC_CHANNELS.copyToClipboard, async (_event, itemPath, recursive = false) => {
-    try {
-      if (!itemPath || typeof itemPath !== 'string') {
-        return false
-      }
-
-      if (checkSqlBasePath(itemPath, '访问')) {
-        return false
-      }
-
-      let filePaths: any[] = []
-
-      const stat = await fs.promises.stat(itemPath)
-
-      if (stat.isDirectory()) {
-        filePaths = await collectFiles(itemPath, recursive)
-      } else {
-        filePaths = [itemPath]
-      }
-
-      const text = filePaths.join('\n')
-      clipboard.writeText(text)
-      return true
-    } catch (e) {
-      log.error('复制失败:', e)
-      return false
-    }
-  })
-
-  handle(IPC_CHANNELS.copyRichText, async (_event, html, text) => {
-    try {
-      if (typeof html !== 'string' || !html.trim()) return false
-      if (html.length > 8 * 1024 * 1024) return false
-      const plain = typeof text === 'string' ? text : ''
-      clipboard.write({ html, text: plain })
-      return true
-    } catch (e) {
-      log.error('复制富文本失败:', e)
-      return false
-    }
-  })
-
   handle(IPC_CHANNELS.getItemInfo, async (_event, itemPath) => {
     try {
       if (!itemPath || typeof itemPath !== 'string') {
         return { success: false, error: '路径无效' }
       }
 
-      const denied = checkSqlBasePath(itemPath, '访问')
+      const denied = checkFileBasePath(itemPath, '访问')
       if (denied) {
         return { success: false, error: denied.error }
       }
@@ -291,7 +331,7 @@ export function registerFileHandlers(handle) {
         return { success: false, error: '路径无效' }
       }
 
-      const denied = checkSqlBasePath(filePath, '读取')
+      const denied = checkFileBasePath(filePath, '读取')
       if (denied) {
         return { success: false, error: denied.error }
       }
@@ -309,6 +349,143 @@ export function registerFileHandlers(handle) {
     } catch (e) {
       log.error('读取文件失败:', e)
       return { success: false, error: e.message }
+    }
+  })
+
+  handle(IPC_CHANNELS.createDirectory, async (_event, parentPath, rawName) => {
+    try {
+      if (!parentPath || typeof parentPath !== 'string') return { success: false, error: t('路径无效') }
+      const denied = checkFileBasePath(parentPath, '创建目录', 'file-manager')
+      if (denied) return { success: false, error: denied.error }
+      const name = validateEntryName(rawName)
+      if (!name) return { success: false, error: t('名称无效') }
+      const targetPath = path.join(parentPath, name)
+      const targetDenied = checkFileBasePath(targetPath, '创建目录', 'file-manager')
+      if (targetDenied) return { success: false, error: targetDenied.error }
+      if (await entryExists(targetPath)) return { success: false, error: t('同名文件或文件夹已存在') }
+      await fs.promises.mkdir(targetPath)
+      return { success: true, path: targetPath }
+    } catch (error) {
+      log.error('创建目录失败:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
+  handle(IPC_CHANNELS.renameEntry, async (_event, sourcePath, rawName) => {
+    try {
+      if (!sourcePath || typeof sourcePath !== 'string') return { success: false, error: t('路径无效') }
+      const basePath = getConfig().file_manager?.root_path
+      if (basePath && isSamePath(sourcePath, basePath)) {
+        return { success: false, error: t('不能重命名脚本根目录') }
+      }
+      const denied = checkFileBasePath(sourcePath, '重命名', 'file-manager')
+      if (denied) return { success: false, error: denied.error }
+      const name = validateEntryName(rawName)
+      if (!name) return { success: false, error: t('名称无效') }
+      const targetPath = path.join(path.dirname(sourcePath), name)
+      if (isSamePath(sourcePath, targetPath)) return { success: true, path: targetPath }
+      const targetDenied = checkFileBasePath(targetPath, '重命名', 'file-manager')
+      if (targetDenied) return { success: false, error: targetDenied.error }
+      if (!(await entryExists(sourcePath))) return { success: false, error: t('源文件或文件夹不存在') }
+      if (await entryExists(targetPath)) return { success: false, error: t('同名文件或文件夹已存在') }
+      await fs.promises.rename(sourcePath, targetPath)
+      return { success: true, path: targetPath }
+    } catch (error) {
+      log.error('重命名失败:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
+  handle(IPC_CHANNELS.deleteEntry, async (_event, targetPath) => {
+    try {
+      if (!targetPath || typeof targetPath !== 'string') return { success: false, error: t('路径无效') }
+      const basePath = getConfig().file_manager?.root_path
+      if (basePath && isSamePath(targetPath, basePath)) {
+        return { success: false, error: t('不能删除脚本根目录') }
+      }
+      const denied = checkFileBasePath(targetPath, '删除', 'file-manager')
+      if (denied) return { success: false, error: denied.error }
+      if (!(await entryExists(targetPath))) return { success: false, error: t('源文件或文件夹不存在') }
+      await fs.promises.rm(targetPath, { recursive: true, force: false })
+      return { success: true }
+    } catch (error) {
+      log.error('删除失败:', error)
+      return { success: false, error: error.message }
+    }
+  })
+
+  handle(IPC_CHANNELS.moveEntry, async (_event, sourcePath, targetDirectory) => {
+    try {
+      if (!sourcePath || !targetDirectory) return { success: false, error: t('路径无效') }
+      const basePath = getConfig().file_manager?.root_path
+      if (basePath && isSamePath(sourcePath, basePath)) {
+        return { success: false, error: t('不能移动脚本根目录') }
+      }
+      const sourceDenied = checkFileBasePath(sourcePath, '移动', 'file-manager')
+      if (sourceDenied) return { success: false, error: sourceDenied.error }
+      const targetDenied = checkFileBasePath(targetDirectory, '移动', 'file-manager')
+      if (targetDenied) return { success: false, error: targetDenied.error }
+      if (!(await entryExists(sourcePath))) return { success: false, error: t('源文件或文件夹不存在') }
+      if (!(await entryExists(targetDirectory))) return { success: false, error: t('目标文件夹不存在') }
+      const stat = await fs.promises.stat(targetDirectory)
+      if (!stat.isDirectory()) return { success: false, error: t('目标必须是文件夹') }
+      if (isPathWithinBase(targetDirectory, sourcePath)) {
+        return { success: false, error: t('不能移动到自身或其子目录') }
+      }
+      const targetPath = path.join(targetDirectory, path.basename(sourcePath))
+      if (isSamePath(sourcePath, targetPath)) return { success: true, path: targetPath }
+      const finalDenied = checkFileBasePath(targetPath, '移动', 'file-manager')
+      if (finalDenied) return { success: false, error: finalDenied.error }
+      if (await entryExists(targetPath)) return { success: false, error: t('同名文件或文件夹已存在') }
+      await fs.promises.rename(sourcePath, targetPath)
+      return { success: true, path: targetPath }
+    } catch (error) {
+      log.error('移动失败:', error)
+      return { success: false, error: error.message }
+    }
+  })
+}
+
+export function registerFileHandlers(handle) {
+  handle(IPC_CHANNELS.copyToClipboard, async (_event, itemPath, recursive = false) => {
+    try {
+      if (!itemPath || typeof itemPath !== 'string') {
+        return false
+      }
+
+      if (checkFileBasePath(itemPath, '访问')) {
+        return false
+      }
+
+      let filePaths: any[] = []
+
+      const stat = await fs.promises.stat(itemPath)
+
+      if (stat.isDirectory()) {
+        filePaths = await collectFiles(itemPath, recursive)
+      } else {
+        filePaths = [itemPath]
+      }
+
+      const text = filePaths.join('\n')
+      clipboard.writeText(text)
+      return true
+    } catch (e) {
+      log.error('复制失败:', e)
+      return false
+    }
+  })
+
+  handle(IPC_CHANNELS.copyRichText, async (_event, html, text) => {
+    try {
+      if (typeof html !== 'string' || !html.trim()) return false
+      if (html.length > 8 * 1024 * 1024) return false
+      const plain = typeof text === 'string' ? text : ''
+      clipboard.write({ html, text: plain })
+      return true
+    } catch (e) {
+      log.error('复制富文本失败:', e)
+      return false
     }
   })
 

@@ -121,7 +121,7 @@
               {{ auditLoading ? t('刷新中…') : t('刷新') }}
             </AppButton>
             <AppButton type="button" :disabled="auditLoading || !auditEntries.length" @click="clearAudit">
-              {{ t('清空记录') }}
+              {{ t('清空日志') }}
             </AppButton>
           </div>
         </header>
@@ -264,6 +264,44 @@
               </span>
             </div>
             <div class="ext-plugin-part">
+              <span class="ext-plugin-part-label">{{ t('只读面板') }}</span>
+              <span v-if="!plugin.panels?.length" class="ext-plugin-part-empty">{{ t('无') }}</span>
+              <button
+                v-for="panel in plugin.panels || []"
+                :key="panel.id"
+                type="button"
+                class="ext-tag"
+                :title="panel.description || panel.title"
+                @click="openPluginPanelEntry(plugin, panel)"
+              >
+                {{ panel.title }}
+              </button>
+            </div>
+            <div class="ext-plugin-part">
+              <span class="ext-plugin-part-label">{{ t('Provider') }}</span>
+              <span v-if="!plugin.providers?.length" class="ext-plugin-part-empty">{{ t('无') }}</span>
+              <span
+                v-for="provider in plugin.providers || []"
+                :key="provider.id"
+                class="ext-tag"
+                :title="provider.description || provider.name"
+              >
+                {{ provider.name }}
+              </span>
+            </div>
+            <div class="ext-plugin-part">
+              <span class="ext-plugin-part-label">{{ t('模块') }}</span>
+              <span v-if="!plugin.modules?.length" class="ext-plugin-part-empty">{{ t('无') }}</span>
+              <span
+                v-for="module in plugin.modules || []"
+                :key="module.id"
+                class="ext-tag"
+                :title="module.description || module.title"
+              >
+                {{ module.title }}
+              </span>
+            </div>
+            <div class="ext-plugin-part">
               <span class="ext-plugin-part-label">{{ t('沙箱动作') }}</span>
               <span v-if="!plugin.sandbox?.actions?.length" class="ext-plugin-part-empty">{{ t('无') }}</span>
               <button
@@ -328,7 +366,7 @@
               v-if="plugin.canRollback"
               type="button"
               :disabled="Boolean(busyName)"
-              @click="rollbackPluginEntry(plugin)"
+              @click="requestPluginRollback(plugin)"
             >
               {{ t('回滚') }}
             </AppButton>
@@ -508,9 +546,9 @@
     <MessageDialog
       :visible="pluginConfirmVisible"
       type="confirm"
-      :title="t('卸载插件')"
+      :title="t(pluginConfirmMode === 'rollback' ? '回滚插件' : '卸载插件')"
       :message="pluginConfirmMessage"
-      @confirm="confirmPluginUninstall"
+      @confirm="confirmPluginAction"
       @cancel="cancelPluginUninstall"
     />
 
@@ -594,10 +632,12 @@ const {
   checkUpdates,
   togglePlugin,
   updatePluginEntry,
-  rollbackPluginEntry,
+  requestPluginRollback,
+  confirmPluginAction,
+  pluginConfirmMode,
   requestPluginUninstall,
   cancelPluginUninstall,
-  confirmPluginUninstall,
+  openPluginPanelEntry,
   detailVisible,
   detailSkill,
   confirmVisible,

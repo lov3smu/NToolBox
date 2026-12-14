@@ -3,11 +3,14 @@ import fs from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { log } from '../../../utils'
 import { t } from '../../i18n'
+import { getConfig } from '../../config'
 import {
   findKnowledgeCandidates,
   getKnowledgeIndexState,
   knowledgeFileId,
-  replaceKnowledgeIndex
+  listKnowledgeFiles,
+  replaceKnowledgeIndex,
+  syncKnowledgeIndex
 } from '../../sqlite/knowledgeRepository'
 import {
   IGNORED_DIRS,
@@ -24,6 +27,10 @@ import {
 import { normalizePathKey } from './paths'
 import { readSources, readStore, writeStore } from './store'
 import { countOccurrences, tokenize } from './text'
+import { cosineSimilarity, embedLocalText, isLocalEmbeddingEnabled } from './embedding'
+
+const LOCAL_EMBEDDING_WEIGHT = 6
+const LOCAL_EMBEDDING_MIN_SIMILARITY = 0.1
 
 function isIndexableFile(filePath) {
   const name = path.basename(filePath)
@@ -194,6 +201,113 @@ function buildKnowledgeSignature(files, sources) {
   return hash.digest('hex')
 }
 
+function buildSourceSignature(sources) {
+  const hash = createHash('sha1')
+  const sourceKeys = sources.map((source) => `${source.id}\t${source.type}\t${source.path}`).sort()
+  hash.update(sourceKeys.join('\n'))
+  return hash.digest('hex')
+}
+
+function canIncrementalKnowledgeIndex(state, files, sourceSignature) {
+  return Boolean(
+    state &&
+    state.sourceSignature === sourceSignature &&
+    state.complete === true &&
+    state.partial !== true &&
+    state.files &&
+    typeof state.files === 'object' &&
+    Array.isArray(state.paths) &&
+    Number(state.fileCount) === files.length &&
+    Number(state.indexedCount) === files.length &&
+    state.paths.length === files.length
+  )
+}
+
+// 只读取并索引变更文件；任何无法安全增量的情况返回 null，由调用方回退全量重建。
+async function applyIncrementalKnowledgeIndex(state, files, sourceSignature, signature) {
+  const currentKeys = new Set(files.map((file) => normalizePathKey(file.filePath)))
+  const previousFiles = state.files || {}
+  const nextFiles: any = { ...previousFiles }
+  const upserts: any[] = []
+  const removals: string[] = []
+  let indexedBytes = Number(state.indexedBytes) || 0
+
+  for (const [key, previous] of Object.entries(previousFiles) as any) {
+    if (currentKeys.has(key)) continue
+    removals.push(String(previous.id || knowledgeFileId(key)))
+    indexedBytes -= Number(previous.contentBytes) || 0
+    delete nextFiles[key]
+  }
+
+  for (const file of files) {
+    const key = normalizePathKey(file.filePath)
+    const previous = previousFiles[key]
+    const mtimeMs = Math.floor(file.mtimeMs || 0)
+    if (
+      previous &&
+      previous.path === file.filePath &&
+      Number(previous.size) === Number(file.size || 0) &&
+      Number(previous.mtimeMs) === mtimeMs &&
+      previous.sourceId === file.source.id &&
+      previous.sourceLabel === file.source.label
+    ) {
+      continue
+    }
+    let content
+    try {
+      content = await fs.promises.readFile(file.filePath, 'utf8')
+    } catch {
+      return null
+    }
+    if (!content || content.includes('\u0000')) return null
+    const contentBytes = Buffer.byteLength(content, 'utf8')
+    const previousBytes = Number(previous?.contentBytes) || 0
+    if (indexedBytes - previousBytes + contentBytes > MAX_KNOWLEDGE_INDEX_BYTES) return null
+    const record = {
+      id: knowledgeFileId(key),
+      path: file.filePath,
+      sourceId: file.source.id,
+      sourceLabel: file.source.label,
+      label: path.basename(file.filePath) || file.filePath,
+      content,
+      size: file.size || contentBytes,
+      modifiedAt: mtimeMs
+    }
+    upserts.push(record)
+    indexedBytes = indexedBytes - previousBytes + contentBytes
+    nextFiles[key] = {
+      id: record.id,
+      path: record.path,
+      size: record.size,
+      mtimeMs,
+      sourceId: file.source.id,
+      sourceLabel: file.source.label,
+      contentBytes
+    }
+  }
+
+  const paths = files.map((file) => file.filePath)
+  const nextState = {
+    signature,
+    sourceSignature,
+    partial: false,
+    complete: true,
+    fileCount: files.length,
+    indexedCount: files.length,
+    paths,
+    files: nextFiles,
+    indexedBytes,
+    updatedAt: Date.now()
+  }
+  await syncKnowledgeIndex({ upserts, removals, state: nextState })
+  return {
+    paths: new Set(paths),
+    indexedFiles: files.length,
+    fileCount: files.length,
+    partial: false
+  }
+}
+
 async function ensureKnowledgeIndex(files, sources, signature) {
   const state = await getKnowledgeIndexState()
   if (state?.signature === signature && Array.isArray(state.paths)) {
@@ -203,6 +317,12 @@ async function ensureKnowledgeIndex(files, sources, signature) {
       fileCount: files.length,
       partial: state.partial === true
     }
+  }
+
+  const sourceSignature = buildSourceSignature(sources)
+  if (canIncrementalKnowledgeIndex(state, files, sourceSignature)) {
+    const incremental = await applyIncrementalKnowledgeIndex(state, files, sourceSignature, signature)
+    if (incremental) return incremental
   }
 
   const records: any[] = []
@@ -243,12 +363,30 @@ async function ensureKnowledgeIndex(files, sources, signature) {
   }
   if (records.length < files.length) partial = true
 
+  const fileStates: any = {}
+  for (const record of records) {
+    const key = normalizePathKey(record.path)
+    fileStates[key] = {
+      id: record.id,
+      path: record.path,
+      size: record.size,
+      mtimeMs: Number(record.modifiedAt) || 0,
+      sourceId: record.sourceId,
+      sourceLabel: record.sourceLabel,
+      contentBytes: Buffer.byteLength(record.content || '', 'utf8')
+    }
+  }
+
   const nextState = {
     signature,
+    sourceSignature,
+    complete: !partial && records.length === files.length,
+    indexedBytes: bytes,
     partial,
     fileCount: files.length,
     indexedCount: records.length,
     paths: records.map((record) => record.path),
+    files: fileStates,
     updatedAt: Date.now()
   }
   await replaceKnowledgeIndex(records, nextState)
@@ -273,9 +411,26 @@ function scoreKnowledgeContent(content, label, tokens, phrase) {
   return score
 }
 
-function buildKnowledgeResult({ filePath, sourceId, sourceLabel, label, content, tokens, phrase }) {
-  const score = scoreKnowledgeContent(content, label, tokens, phrase)
-  if (score <= 0) return null
+function buildKnowledgeResult({
+  filePath,
+  sourceId,
+  sourceLabel,
+  label,
+  content,
+  tokens,
+  phrase,
+  queryVector = null,
+  embeddingThreshold = 0,
+  embeddingScore = null
+}) {
+  const lexicalScore = scoreKnowledgeContent(content, label, tokens, phrase)
+  const semanticScore = queryVector
+    ? embeddingScore == null
+      ? cosineSimilarity(queryVector, embedLocalText(`${label || ''}\n${content || ''}`))
+      : embeddingScore
+    : 0
+  if (lexicalScore <= 0 && !(queryVector && semanticScore >= embeddingThreshold)) return null
+  const score = lexicalScore + (queryVector ? semanticScore * LOCAL_EMBEDDING_WEIGHT : 0)
   const { excerpt, line } = buildExcerpt(content, tokens)
   return {
     path: filePath,
@@ -283,6 +438,7 @@ function buildKnowledgeResult({ filePath, sourceId, sourceLabel, label, content,
     sourceId,
     sourceLabel,
     score,
+    ...(queryVector ? { embeddingScore: Number(semanticScore.toFixed(4)) } : {}),
     excerpt,
     line
   }
@@ -294,6 +450,8 @@ export async function searchKnowledge(input: any = {}) {
   if (query.length > 200) return { success: false, error: '检索关键词不能超过 200 字' }
   const topKRaw = Number(input.topK)
   const topK = Number.isFinite(topKRaw) ? Math.min(20, Math.max(1, Math.floor(topKRaw))) : 5
+  const localEmbeddingEnabled = isLocalEmbeddingEnabled(process.env, getConfig()?.memory?.local_embedding === true)
+  const queryVector = localEmbeddingEnabled ? embedLocalText(query) : null
 
   const store = await readStore(KNOWLEDGE_FILE)
   const sources = readSources(store).filter((source) => source.enabled)
@@ -352,7 +510,9 @@ export async function searchKnowledge(input: any = {}) {
           label: file.label,
           content: file.content,
           tokens,
-          phrase
+          phrase,
+          queryVector,
+          embeddingThreshold: LOCAL_EMBEDDING_MIN_SIMILARITY
         })
         if (result) results.push(result)
       }
@@ -382,9 +542,45 @@ export async function searchKnowledge(input: any = {}) {
       label: path.basename(item.filePath),
       content,
       tokens,
-      phrase
+      phrase,
+      queryVector,
+      embeddingThreshold: LOCAL_EMBEDDING_MIN_SIMILARITY
     })
     if (result) results.push(result)
+  }
+
+  if (queryVector && indexInfo && results.length < topK) {
+    try {
+      const seen = new Set(results.map((item) => normalizePathKey(item.path)))
+      const indexedFiles = await listKnowledgeFiles(MAX_KNOWLEDGE_FILES)
+      for (const file of indexedFiles) {
+        const key = normalizePathKey(file.path)
+        if (seen.has(key)) continue
+        const embeddingScore = cosineSimilarity(
+          queryVector,
+          embedLocalText(`${file.label || ''}\n${file.content || ''}`)
+        )
+        if (embeddingScore < LOCAL_EMBEDDING_MIN_SIMILARITY) continue
+        const result = buildKnowledgeResult({
+          filePath: file.path,
+          sourceId: file.sourceId,
+          sourceLabel: file.sourceLabel,
+          label: file.label,
+          content: file.content,
+          tokens,
+          phrase,
+          queryVector,
+          embeddingThreshold: LOCAL_EMBEDDING_MIN_SIMILARITY,
+          embeddingScore
+        })
+        if (result) {
+          results.push(result)
+          seen.add(key)
+        }
+      }
+    } catch (error) {
+      log.warn('本地嵌入检索不可用:', error.message)
+    }
   }
 
   results.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
@@ -413,7 +609,8 @@ export async function searchKnowledge(input: any = {}) {
     index: {
       indexedFiles: indexInfo?.indexedFiles || 0,
       fileCount: files.length,
-      partial: indexInfo?.partial ?? true
+      partial: indexInfo?.partial ?? true,
+      localEmbedding: localEmbeddingEnabled
     }
   }
 }

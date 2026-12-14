@@ -6,7 +6,7 @@ import {
   getProviderEntry,
   getContextWindow
 } from './registry'
-import { supportsThinking } from './thinking'
+import { resolveModelCapabilities } from './thinking'
 import { normalizeModelInputTypes } from '../../../shared/aiAttachments'
 import { normalizeAiRetryConfig } from '../../../shared/aiBehavior'
 import { isCustomProviderId } from '../../../shared/customProviders'
@@ -99,8 +99,11 @@ function normalizeModelOptions(models) {
       if (Number.isFinite(maxOutput) && maxOutput > 0) {
         normalized.maxOutput = Math.floor(maxOutput)
       }
-      normalized.inputTypes = normalizeModelInputTypes(model.inputTypes)
-      for (const key of ['inputPrice', 'outputPrice']) {
+      if (Array.isArray(model.inputTypes) && model.inputTypes.length > 0) {
+        normalized.inputTypes = normalizeModelInputTypes(model.inputTypes)
+      }
+      if (typeof model.thinking === 'boolean') normalized.thinking = model.thinking
+      for (const key of ['inputPrice', 'outputPrice', 'cachedInputPrice', 'cacheWritePrice']) {
         const price = Number(model[key])
         if (Number.isFinite(price) && price >= 0) normalized[key] = price
       }
@@ -109,10 +112,44 @@ function normalizeModelOptions(models) {
     .filter(Boolean)
 }
 
+// 模型元数据统一补全：显式配置 > 内置目录 > 按模型族推断 > 服务商默认
+function enrichModelMetadata(type, model, catalogModel = null) {
+  if (!model || typeof model !== 'object') return null
+  const id = typeof model.id === 'string' ? model.id.trim() : ''
+  if (!id) return null
+  const merged: any = {
+    ...(catalogModel && typeof catalogModel === 'object' ? catalogModel : {}),
+    ...model,
+    id,
+    name: typeof model.name === 'string' && model.name.trim() ? model.name.trim() : catalogModel?.name || id
+  }
+  const capabilities = resolveModelCapabilities(type, id)
+  const explicitInputTypes =
+    Array.isArray(model.inputTypes) && model.inputTypes.length > 0
+      ? normalizeModelInputTypes(model.inputTypes)
+      : catalogModel?.inputTypes
+        ? normalizeModelInputTypes(catalogModel.inputTypes)
+        : capabilities.inputTypes
+  merged.inputTypes = explicitInputTypes
+  const contextWindow = Number(merged.contextWindow)
+  merged.contextWindow =
+    Number.isFinite(contextWindow) && contextWindow > 0 ? Math.floor(contextWindow) : getContextWindow(type)
+  const maxOutput = Number(merged.maxOutput)
+  if (Number.isFinite(maxOutput) && maxOutput > 0) merged.maxOutput = Math.floor(maxOutput)
+  else delete merged.maxOutput
+  if (typeof model.thinking !== 'boolean') delete merged.thinking
+  return merged
+}
+
 export function resolveProviderModels(type, aiModels: any = {}) {
   const configured = normalizeModelOptions(aiModels?.[type]?.models)
-  if (configured.length > 0) return configured
+  if (configured.length > 0) {
+    const catalog = new Map(getDefaultProviderModels(type).map((model) => [model.id, model]))
+    return configured.map((model) => enrichModelMetadata(type, model, catalog.get(model.id))).filter(Boolean)
+  }
   return getDefaultProviderModels(type)
+    .map((model) => enrichModelMetadata(type, model, null))
+    .filter(Boolean)
 }
 
 export function resolveProviderDefaultModel(type, aiModels: any = {}, fallbackModel = '') {
@@ -127,7 +164,13 @@ export async function fetchProviderModels(type, config: any = {}) {
   if (!provider) {
     return { success: false, models: [], error: t('未知的 AI Provider: {p0}', { p0: type }) }
   }
-  return provider.listRemoteModels(config.apiKey)
+  const result = await provider.listRemoteModels(config.apiKey)
+  if (!result?.success || !Array.isArray(result.models)) return result
+  const catalog = new Map(getDefaultProviderModels(type).map((model) => [model.id, model]))
+  return {
+    ...result,
+    models: result.models.map((model) => enrichModelMetadata(type, model, catalog.get(model?.id))).filter(Boolean)
+  }
 }
 
 export function getAvailableProviders(config = null) {
@@ -139,6 +182,7 @@ export function getAvailableProviders(config = null) {
     const hasEnvKey = Boolean(envKey && String(process.env[envKey] || '').trim())
     const storedKey = typeof apiKeys[key] === 'string' ? apiKeys[key].trim() : ''
     const baseUrl = typeof baseUrls[key] === 'string' ? baseUrls[key].trim() : ''
+    const endpointId = key === PROVIDER_TYPES.VOLCENGINE ? String(apiKeys.volcengine_endpoint_id || '').trim() : ''
     const keyless = info.requiresApiKey === false
     return {
       type: key,
@@ -152,13 +196,16 @@ export function getAvailableProviders(config = null) {
       hasEnvKey,
       baseUrl,
       defaultBaseUrl: info.defaultBaseUrl || '',
-      models: models.map((model) => ({
-        ...model,
-        inputTypes: normalizeModelInputTypes(model.inputTypes),
-        thinking: supportsThinking(key, model.id),
-        contextWindow: model.contextWindow || getContextWindow(key)
-      })),
-      defaultModel: config ? resolveProviderDefaultModel(key, config.ai?.models) : models[0]?.id || '',
+      models: models.map((model) => {
+        const capabilities = resolveModelCapabilities(key, model.id, model.inputTypes)
+        return {
+          ...model,
+          inputTypes: capabilities.inputTypes,
+          thinking: capabilities.thinking,
+          contextWindow: model.contextWindow || getContextWindow(key)
+        }
+      }),
+      defaultModel: config ? resolveProviderDefaultModel(key, config.ai?.models, endpointId) : models[0]?.id || '',
       // 本地服务没有密钥，保存过模型目录或地址即视为已启用
       hasApiKey: keyless ? Boolean(storedKey || baseUrl || models.length > 0) : Boolean(storedKey || hasEnvKey)
     }
@@ -169,6 +216,38 @@ export function getAvailableProviders(config = null) {
     buildCustomProviderInfo(entry, config)
   )
   return [...providers, ...customProviders]
+}
+
+const PROVIDER_ENV_KEYS = Object.freeze([
+  ...new Set(
+    Object.values(PROVIDER_INFO)
+      .map((info: any) => info.envKey)
+      .filter(Boolean)
+  )
+])
+
+const providerCatalogCache = new WeakMap<object, { envSignature: string; catalog: any[] }>()
+let defaultProviderCatalogCache: { envSignature: string; catalog: any[] } | null = null
+
+function getProviderEnvSignature() {
+  return PROVIDER_ENV_KEYS.map((key) => (String(process.env[key] || '').trim() ? '1' : '0')).join('')
+}
+
+/**
+ * Repeated catalog reads may reuse a per-config snapshot. The config store
+ * replaces the config object on every load/write, so identity is the cache
+ * key; the env signature covers provider env-key availability. The returned
+ * catalog is always cloned so callers cannot mutate cached data.
+ */
+export function getAvailableProvidersCached(config = null) {
+  const envSignature = getProviderEnvSignature()
+  const useObjectCache = Boolean(config) && (typeof config === 'object' || typeof config === 'function')
+  const cached = useObjectCache ? providerCatalogCache.get(config) : defaultProviderCatalogCache
+  if (cached && cached.envSignature === envSignature) return structuredClone(cached.catalog)
+  const entry = { envSignature, catalog: getAvailableProviders(config) }
+  if (useObjectCache) providerCatalogCache.set(config, entry)
+  else defaultProviderCatalogCache = entry
+  return structuredClone(entry.catalog)
 }
 
 function buildCustomProviderInfo(entry, config) {
@@ -191,12 +270,15 @@ function buildCustomProviderInfo(entry, config) {
     baseUrl,
     defaultBaseUrl: baseUrl,
     custom: true,
-    models: models.map((model) => ({
-      ...model,
-      inputTypes: normalizeModelInputTypes(model.inputTypes),
-      thinking: false,
-      contextWindow: model.contextWindow || getContextWindow(type)
-    })),
+    models: models.map((model) => {
+      const capabilities = resolveModelCapabilities(type, model.id, model.inputTypes)
+      return {
+        ...model,
+        inputTypes: capabilities.inputTypes,
+        thinking: capabilities.thinking,
+        contextWindow: model.contextWindow || getContextWindow(type)
+      }
+    }),
     defaultModel: resolveProviderDefaultModel(type, config.ai?.models),
     hasApiKey: Boolean(storedKey)
   }

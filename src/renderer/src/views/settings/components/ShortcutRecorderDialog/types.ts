@@ -4,6 +4,7 @@ export interface ShortcutRecorderDialogProps {
   accelerator?: string
   fallback?: string
   isMac?: boolean
+  allowBareEnter?: boolean
 }
 
 export interface ShortcutRecorderDialogEmits {

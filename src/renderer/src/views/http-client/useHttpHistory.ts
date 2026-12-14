@@ -1,5 +1,6 @@
 import { onUnmounted, ref } from 'vue'
 import { platform, httpHistorySave } from '@/ipc'
+import { httpHistoryEntryKey, normalizeHttpHistoryEntry } from '@shared/httpClient'
 import { HISTORY_KEY, HISTORY_LIMIT } from './httpClientUtils'
 import { toIpcPayload } from '@shared/ipcPayload'
 
@@ -34,11 +35,14 @@ export function useHttpHistory() {
     }, 200)
   }
 
-  function remember(requestMethod, requestUrl) {
-    history.value = [
-      { method: requestMethod, url: requestUrl },
-      ...history.value.filter((entry) => entry.method !== requestMethod || entry.url !== requestUrl)
-    ].slice(0, HISTORY_LIMIT)
+  function remember(entry) {
+    const normalized = normalizeHttpHistoryEntry(entry)
+    if (!normalized) return
+    const key = httpHistoryEntryKey(normalized)
+    history.value = [normalized, ...history.value.filter((item) => httpHistoryEntryKey(item) !== key)].slice(
+      0,
+      HISTORY_LIMIT
+    )
     persistHistory()
   }
 

@@ -87,6 +87,7 @@
             <AppIcon v-else-if="item.id === 'assistant'" name="bot" />
             <AppIcon v-else-if="item.id === 'network'" name="globe" />
             <AppIcon v-else-if="item.id === 'extensions'" name="puzzle" />
+            <AppIcon v-else-if="item.id === 'modules'" name="layers" />
             <AppIcon v-else-if="item.id === 'storage'" name="archive" />
             <AppIcon v-else-if="item.id === 'appearance'" name="sun" />
             <AppIcon v-else name="info" />
@@ -153,6 +154,10 @@
             <ExtensionsManager />
           </div>
 
+          <div v-show="activeTab === 'modules'" class="settings-tab" data-settings-tab="modules">
+            <ModulesPanel />
+          </div>
+
           <div v-show="activeTab === 'storage'" class="settings-tab" data-settings-tab="storage">
             <StoragePanel />
           </div>
@@ -185,6 +190,7 @@ import ImageHostSettingsPanel from './components/ImageHostSettingsPanel/ImageHos
 import NetworkPanel from './panels/NetworkPanel.vue'
 import ShortcutsPanel from './panels/ShortcutsPanel.vue'
 import StoragePanel from './panels/StoragePanel.vue'
+import ModulesPanel from './panels/ModulesPanel.vue'
 import AboutPanel from './panels/AboutPanel.vue'
 
 const route = useRoute()
@@ -207,6 +213,7 @@ const {
   onSettingsFocusOut,
   onSettingsSidebarKeydown,
   selectTab,
+  settingsContentRef,
   settingsSidebarResizing,
   settingsSidebarWidth,
   startSettingsSidebarResize,
@@ -257,7 +264,7 @@ function clearSearchHit() {
   searchHitRow = null
 }
 
-async function locateSettingsRow(rawQuery) {
+async function locateSettingsRow(rawQuery, { clearQuery = true } = {}) {
   const needle = normalizeSearchText(rawQuery)
   if (!needle) return
   const token = ++locateToken
@@ -269,7 +276,7 @@ async function locateSettingsRow(rawQuery) {
     const hit = findSettingRow(settingsRootRef.value, needle)
     if (hit) {
       if (hit.tab !== activeTab.value) selectTab(hit.tab)
-      if (!filteredMenuItems.value.length) tabQuery.value = ''
+      if (clearQuery && !filteredMenuItems.value.length) tabQuery.value = ''
       await nextTick()
       if (token !== locateToken) return
       window.requestAnimationFrame(() => {
@@ -285,11 +292,33 @@ async function locateSettingsRow(rawQuery) {
   }
 }
 
+let tabSearchTimer = null
+let tabQueryFromRoute = false
+watch(tabQuery, (value) => {
+  if (tabQueryFromRoute) return
+  clearTimeout(tabSearchTimer)
+  const query = value.trim()
+  if (!query) {
+    clearSearchHit()
+    return
+  }
+  tabSearchTimer = setTimeout(() => {
+    tabSearchTimer = null
+    void locateSettingsRow(query, { clearQuery: false })
+  }, 220)
+})
+
 watch(
   () => route.query.q,
   (value) => {
     const query = typeof value === 'string' ? value : ''
-    if (query) tabQuery.value = query
+    if (query) {
+      tabQueryFromRoute = true
+      tabQuery.value = query
+      nextTick(() => {
+        tabQueryFromRoute = false
+      })
+    }
     void locateSettingsRow(query)
   }
 )
@@ -300,6 +329,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   locateToken += 1
+  clearTimeout(tabSearchTimer)
   clearSearchHit()
 })
 </script>

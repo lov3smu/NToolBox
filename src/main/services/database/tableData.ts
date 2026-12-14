@@ -29,18 +29,8 @@ import {
   assertColumnName,
   READONLY_BLOCK_MESSAGE
 } from './helpers'
+import { chunkRows, invalidateTableCounts, rememberTableCount, tableCountCache } from './tableDataCache'
 
-const TABLE_COUNT_CACHE_TTL = 15000
-const IMPORT_CHUNK_SIZE = 500
-const tableCountCache = new Map<any, any>()
-
-function chunkRows(rows) {
-  const chunks: any[] = []
-  for (let index = 0; index < rows.length; index += IMPORT_CHUNK_SIZE) {
-    chunks.push(rows.slice(index, index + IMPORT_CHUNK_SIZE))
-  }
-  return chunks
-}
 const LAZY_BINARY_TYPE_PATTERN =
   /^(tiny|medium|long)?blob$|^binary$|^varbinary$|^(multi)?(point|polygon|linestring)$|^geometry(collection)?$/i
 
@@ -50,18 +40,6 @@ function isLazyBinaryColumn(column) {
 
 function queryTimeout(options: any = {}) {
   return options.timeout ?? getConfig().database.query_timeout
-}
-
-function rememberTableCount(key, total) {
-  if (tableCountCache.size >= 200) tableCountCache.clear()
-  tableCountCache.set(key, { total, expiresAt: Date.now() + TABLE_COUNT_CACHE_TTL })
-}
-
-function invalidateTableCounts(name, database, tableName) {
-  const prefix = `${name}|${database}|${tableName}|`
-  for (const key of tableCountCache.keys()) {
-    if (key.startsWith(prefix)) tableCountCache.delete(key)
-  }
 }
 
 export async function getTableData(name, database, tableName, options: any = {}) {

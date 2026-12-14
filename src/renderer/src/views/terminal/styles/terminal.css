@@ -1,0 +1,370 @@
+/* Terminal page styles */
+@scope (.terminal-page) {
+  .terminal-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .toolbar-spacer {
+    flex: 1;
+  }
+
+  .shell-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .shell-select {
+    width: 180px;
+  }
+
+  .terminal-layout {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .terminal-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 4px 6px 0;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    overflow-x: auto;
+    flex-shrink: 0;
+    scrollbar-width: thin;
+  }
+
+  .terminal-tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px 0 10px;
+    min-width: 120px;
+    max-width: 220px;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    transition: var(--transition-fast);
+    flex-shrink: 0;
+  }
+
+  .terminal-tab:hover {
+    background: var(--bg-tertiary);
+  }
+
+  .terminal-tab.active {
+    background: var(--bg-primary);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .tab-icon {
+    width: var(--icon-size-xs);
+    height: var(--icon-size-xs);
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+
+  .tab-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-status {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--neutral-color);
+    opacity: 0.5;
+  }
+
+  .tab-status.ready {
+    background: var(--success-color);
+    opacity: 1;
+  }
+
+  .tab-status.connecting {
+    background: var(--warning-color);
+    opacity: 1;
+  }
+
+  .tab-status.exited,
+  .tab-status.error {
+    background: var(--error-color);
+    opacity: 1;
+  }
+
+  .tab-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-tertiary);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+    opacity: 0;
+    flex-shrink: 0;
+  }
+
+  .terminal-tab:hover .tab-close,
+  .terminal-tab.active .tab-close {
+    opacity: 1;
+  }
+
+  .tab-close:hover {
+    color: var(--error-color);
+    background: rgba(var(--error-rgb), 0.1);
+  }
+
+  .tab-close svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .tab-new {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin: 2px;
+    border: none;
+    background: transparent;
+    color: var(--text-tertiary);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .tab-new:hover {
+    color: var(--accent-dark);
+    background: rgba(var(--accent-rgb), 0.08);
+  }
+
+  .tab-new svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .terminal-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: var(--editor-bg, var(--bg-primary));
+  }
+
+  .terminal-pane {
+    position: absolute;
+    inset: 0;
+    display: none;
+    padding: 6px 8px;
+    background: var(--editor-bg, var(--bg-primary));
+  }
+
+  .terminal-pane.active {
+    display: block;
+  }
+
+  .terminal-pane .xterm {
+    height: 100%;
+  }
+
+  .terminal-pane .xterm-viewport {
+    background: transparent !important;
+    scrollbar-width: thin;
+  }
+
+  .pane-exit-overlay {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+    z-index: 5;
+  }
+
+  .pane-exit-overlay p {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .pane-exit-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .terminal-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    color: var(--text-tertiary);
+  }
+
+  .terminal-empty .placeholder-icon {
+    width: 44px;
+    height: 44px;
+    opacity: 0.35;
+  }
+
+  .terminal-empty h4 {
+    margin: 0;
+    font-size: var(--font-size-md);
+    color: var(--text-secondary);
+  }
+
+  .terminal-settings {
+    position: absolute;
+    top: 44px;
+    right: 14px;
+    width: 268px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    z-index: 20;
+    overflow: hidden;
+  }
+
+  .settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .settings-header h4 {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .settings-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .settings-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .settings-field .app-select {
+    width: 130px;
+    flex-shrink: 0;
+  }
+
+  .settings-label {
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+  }
+
+  .settings-switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--font-size-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .settings-color {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .color-value {
+    font-family: var(--font-mono);
+    font-style: normal;
+    font-size: var(--font-size-xs);
+    color: var(--text-tertiary);
+  }
+
+  .settings-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: -4px;
+  }
+
+  .settings-preset {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xs);
+    background: var(--preset-color);
+    cursor: pointer;
+    transition: var(--transition-fast);
+  }
+
+  .settings-preset:hover {
+    border-color: var(--accent-color);
+  }
+
+  .settings-preset.active {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 1px;
+  }
+
+  .settings-hint {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    color: var(--text-tertiary);
+    line-height: 1.6;
+  }
+}
+
+/* xterm 依赖样式中的滚动条淡入淡出（100ms / 800ms）；reduced-motion 下改为瞬时切换 */
+@media (prefers-reduced-motion: reduce) {
+  .terminal-page .xterm .xterm-scrollable-element > .visible,
+  .terminal-page .xterm .xterm-scrollable-element > .invisible.fade {
+    transition: none;
+  }
+}

@@ -478,6 +478,7 @@ export function createSyncState({ flush, showError, showSuccess }) {
     if (managedProfileBusy.value) return
     managedProfileBusy.value = true
     try {
+      await flush(true)
       const result = await managedProfileRefresh()
       if (!result?.success) {
         showError(managedProfileErrorMessage(result?.code))

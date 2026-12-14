@@ -4,7 +4,7 @@ import { useToast } from '@/composables'
 import { t } from '@/i18n'
 
 // 技能域：技能列表、启停、描述覆盖、脚本授权、导出、卸载与详情弹窗
-export function useExtensionSkills({ busyName, search, filter, marketUpdate, reload }) {
+export function useExtensionSkills({ busyName, search, filter, marketUpdate, reload, plugins = null }) {
   const { showSuccess, showError } = useToast()
 
   const skills = ref<any[]>([])
@@ -89,9 +89,15 @@ export function useExtensionSkills({ busyName, search, filter, marketUpdate, rel
 
   async function toggleEnabled(skill) {
     if (busyName.value) return
+    const currentlyEnabled = isSkillEnabled(skill)
+    const owner = (plugins?.value || []).find((plugin) => (plugin.skills || []).includes(skill.name))
+    if (!currentlyEnabled && owner && owner.enabled === false) {
+      showError(t('插件 {name} 已停用，请先启用插件', { name: owner.name }))
+      return
+    }
     busyName.value = `toggle:${skill.name}`
     const next = new Set(disabledSkills.value)
-    if (isSkillEnabled(skill)) next.add(skill.name)
+    if (currentlyEnabled) next.add(skill.name)
     else next.delete(skill.name)
     const disabled = Array.from(next)
     try {
@@ -105,7 +111,7 @@ export function useExtensionSkills({ busyName, search, filter, marketUpdate, rel
         item.name === skill.name ? { ...item, enabled: !isSkillEnabled(skill) } : item
       )
       showSuccess(
-        isSkillEnabled(skill) ? t('已启用 {name}', { name: skill.name }) : t('已停用 {name}', { name: skill.name })
+        currentlyEnabled ? t('已停用 {name}', { name: skill.name }) : t('已启用 {name}', { name: skill.name })
       )
     } finally {
       busyName.value = ''

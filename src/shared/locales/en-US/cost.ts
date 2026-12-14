@@ -20,8 +20,6 @@ export default {
   按入口: 'By source',
   入口: 'Source',
   '对话 + 其他 AI 入口': 'Chat and other AI sources',
-  对话: 'Chat',
-  '就地 AI': 'Inline AI',
   Recipe: 'Recipe',
   自动化: 'Automation',
   定时任务: 'Scheduled tasks',

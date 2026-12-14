@@ -93,8 +93,44 @@ describe('HTTP client repository', () => {
 
     const history = await repository.loadHttpHistory()
     expect(history).toEqual([
-      { method: 'GET', url: 'https://a.example.com' },
-      { method: 'POST', url: 'https://b.example.com' }
+      { method: 'GET', url: 'https://a.example.com', headersText: '', body: '', timeoutSeconds: 30 },
+      { method: 'POST', url: 'https://b.example.com', headersText: '', body: '', timeoutSeconds: 30 }
+    ])
+  })
+
+  it('round-trips complete request history snapshots', async () => {
+    await repository.saveHttpHistory([
+      {
+        method: 'POST',
+        url: 'https://a.example.com',
+        headersText: 'Content-Type: application/json',
+        body: '{"first":1}',
+        timeoutSeconds: 12
+      },
+      {
+        method: 'POST',
+        url: 'https://a.example.com',
+        headersText: 'Content-Type: application/json',
+        body: '{"second":2}',
+        timeoutSeconds: 12
+      }
+    ])
+    const history = await repository.loadHttpHistory()
+    expect(history).toEqual([
+      {
+        method: 'POST',
+        url: 'https://a.example.com',
+        headersText: 'Content-Type: application/json',
+        body: '{"first":1}',
+        timeoutSeconds: 12
+      },
+      {
+        method: 'POST',
+        url: 'https://a.example.com',
+        headersText: 'Content-Type: application/json',
+        body: '{"second":2}',
+        timeoutSeconds: 12
+      }
     ])
   })
 })

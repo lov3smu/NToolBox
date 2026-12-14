@@ -249,7 +249,7 @@ button.ctx-section-head:hover .ctx-section-title {
   height: 13px;
   flex-shrink: 0;
   color: var(--text-tertiary);
-  transition: transform var(--transition-fast);
+  transition: transform var(--motion-fast) var(--motion-ease);
 }
 
 .ctx-section.is-collapsed .ctx-section-chevron {
@@ -540,9 +540,30 @@ button.ctx-section-head:hover .ctx-section-title {
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+
+.ctx-run-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctx-run-output {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-run-output.is-error {
+  color: var(--error-color);
 }
 
 .ctx-run-name {

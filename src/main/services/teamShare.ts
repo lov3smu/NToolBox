@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { dialog } from 'electron'
 import { log } from '../utils'
@@ -10,6 +11,8 @@ import { addKnowledgeSource, getMemoryOverview } from './agent/memory'
 import { listSqlTemplates, importSqlTemplates } from './templates/sqlTemplates'
 import { listEmailTemplates, saveEmailTemplate } from './templates/emailTemplates'
 import { normalizeRecipes } from '../../shared/recipes'
+import { mergeAgentTaskTemplates, normalizeAgentTaskTemplates } from '../../shared/agentTask'
+import { getWorkOutput, listWorkOutputs, saveWorkOutput } from './workOutputs'
 import {
   SQL_TEMPLATE_SIMILARITY_THRESHOLD,
   normalizeSqlTemplateImport,
@@ -18,10 +21,13 @@ import {
 import {
   SHARE_BUNDLE_LIMITS,
   buildShareBundle,
+  buildShareBundleSignaturePayload,
   countShareBundle,
   normalizeShareBundle,
   shareBundleFileName
 } from '../../shared/shareBundle'
+import { verifyManagedPayloadSignature } from './managedProfile'
+import { signTeamShareBundle } from './teamSigning'
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000
 const PREVIEW_ITEM_LIMIT = 50
@@ -40,14 +46,18 @@ async function readKnowledgeSources() {
 
 export async function exportTeamShare() {
   try {
-    const bundle = buildShareBundle({
-      recipes: getConfig()?.recipes,
-      sqlTemplates: await listSqlTemplates(),
-      emailTemplates: await listEmailTemplates(),
-      knowledge: await readKnowledgeSources()
-    })
+    const bundle = signTeamShareBundle(
+      buildShareBundle({
+        recipes: getConfig()?.recipes,
+        sqlTemplates: await listSqlTemplates(),
+        emailTemplates: await listEmailTemplates(),
+        knowledge: await readKnowledgeSources(),
+        taskTemplates: getConfig()?.ai?.task_templates,
+        homeDir: os.homedir()
+      })
+    )
     const counts = countShareBundle(bundle)
-    const total = counts.recipes + counts.sqlTemplates + counts.emailTemplates + counts.knowledge
+    const total = counts.recipes + counts.sqlTemplates + counts.emailTemplates + counts.knowledge + counts.taskTemplates
     if (!total) return { success: false, error: t('没有可导出的团队资源') }
     const content = JSON.stringify(bundle, null, 2)
     if (Buffer.byteLength(content, 'utf8') > SHARE_BUNDLE_LIMITS.maxFileBytes) {
@@ -64,6 +74,60 @@ export async function exportTeamShare() {
   } catch (error) {
     log.error('导出团队资源失败:', error)
     return { success: false, error: error?.message || t('导出团队资源失败') }
+  }
+}
+
+export async function exportTeamShareOutput(id) {
+  try {
+    const output = await getWorkOutput(id)
+    if (!output) return { success: false, error: t('未找到运行产物') }
+    const bundle = signTeamShareBundle(buildShareBundle({ outputs: [output], homeDir: os.homedir() }))
+    const counts = countShareBundle(bundle)
+    if (!counts.outputs) return { success: false, error: t('没有可导出的运行产物') }
+    const content = JSON.stringify(bundle, null, 2)
+    if (Buffer.byteLength(content, 'utf8') > SHARE_BUNDLE_LIMITS.maxFileBytes) {
+      return { success: false, error: t('团队资源超过 2 MB，请精简后再导出') }
+    }
+    const picked = await dialog.showSaveDialog(parentWindow(), {
+      title: t('导出运行产物资源包'),
+      defaultPath: shareBundleFileName(),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (picked.canceled || !picked.filePath) return { success: false, canceled: true }
+    await fs.promises.writeFile(picked.filePath, content, 'utf8')
+    return { success: true, path: picked.filePath, counts }
+  } catch (error) {
+    log.error('导出运行产物资源包失败:', error)
+    return { success: false, error: error?.message || t('导出运行产物资源包失败') }
+  }
+}
+
+export async function exportTeamShareOutputs() {
+  try {
+    const listed = await listWorkOutputs({ limit: SHARE_BUNDLE_LIMITS.maxOutputs })
+    const outputs: any[] = []
+    for (const item of Array.isArray(listed?.items) ? listed.items : []) {
+      const output = await getWorkOutput(item.id)
+      if (output) outputs.push(output)
+    }
+    const bundle = signTeamShareBundle(buildShareBundle({ outputs, homeDir: os.homedir() }))
+    const counts = countShareBundle(bundle)
+    if (!counts.outputs) return { success: false, error: t('没有可导出的运行产物') }
+    const content = JSON.stringify(bundle, null, 2)
+    if (Buffer.byteLength(content, 'utf8') > SHARE_BUNDLE_LIMITS.maxFileBytes) {
+      return { success: false, error: t('团队资源超过 2 MB，请精简后再导出') }
+    }
+    const picked = await dialog.showSaveDialog(parentWindow(), {
+      title: t('导出运行产物资源包'),
+      defaultPath: shareBundleFileName(),
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (picked.canceled || !picked.filePath) return { success: false, canceled: true }
+    await fs.promises.writeFile(picked.filePath, content, 'utf8')
+    return { success: true, path: picked.filePath, counts }
+  } catch (error) {
+    log.error('导出运行产物资源包失败:', error)
+    return { success: false, error: error?.message || t('导出运行产物资源包失败') }
   }
 }
 
@@ -100,6 +164,7 @@ async function importEmailTemplates(incoming) {
   const keys = new Set(current.map((item) => `${item.name}\n${item.subject}`.toLowerCase()))
   let imported = 0
   let skipped = 0
+  let failed = 0
   for (const item of incoming) {
     const key = `${item.name}\n${item.subject}`.toLowerCase()
     if (keys.has(key)) {
@@ -111,10 +176,10 @@ async function importEmailTemplates(incoming) {
       keys.add(key)
       imported += 1
     } else {
-      skipped += 1
+      failed += 1
     }
   }
-  return { imported, skipped }
+  return { imported, skipped, failed }
 }
 
 async function importKnowledge(incoming) {
@@ -123,6 +188,7 @@ async function importKnowledge(incoming) {
   let imported = 0
   let skipped = 0
   let missing = 0
+  let failed = 0
   for (const item of incoming) {
     let stat
     try {
@@ -147,10 +213,51 @@ async function importKnowledge(incoming) {
       if (result.duplicated) skipped += 1
       else imported += 1
     } else {
-      skipped += 1
+      failed += 1
     }
   }
-  return { imported, skipped, missing }
+  return { imported, skipped, missing, failed }
+}
+
+async function importTaskTemplates(incoming) {
+  const result = mergeAgentTaskTemplates(getConfig()?.ai?.task_templates, incoming)
+  if (!result.imported) return { imported: 0, skipped: result.skipped }
+  const saved = await patchConfig({ ai: { task_templates: result.templates } })
+  if (!saved) return { imported: 0, skipped: result.skipped + result.imported, error: t('保存配置失败') }
+  return { imported: result.imported, skipped: result.skipped }
+}
+
+async function importOutputs(incoming) {
+  let imported = 0
+  let skipped = 0
+  let failed = 0
+  for (const item of incoming) {
+    if (!item?.id) {
+      skipped += 1
+      continue
+    }
+    if (await getWorkOutput(item.id)) {
+      skipped += 1
+      continue
+    }
+    try {
+      await saveWorkOutput({
+        id: item.id,
+        source: 'team-share',
+        kind: item.kind,
+        title: item.title,
+        content: item.content,
+        files: item.files,
+        status: item.status,
+        workspace: ''
+      })
+      if (await getWorkOutput(item.id)) imported += 1
+      else failed += 1
+    } catch {
+      failed += 1
+    }
+  }
+  return { imported, skipped, failed }
 }
 
 async function readTeamShareFile() {
@@ -171,9 +278,26 @@ async function readTeamShareFile() {
   } catch {
     return { success: false, error: t('导入文件不是有效的 JSON') }
   }
-  const parsed = normalizeShareBundle(raw)
+  const parsed = normalizeShareBundle(raw, { homeDir: os.homedir() })
   if (!parsed.ok) return { success: false, error: t(parsed.error) }
-  return { success: true, bundle: parsed.bundle, fileName: path.basename(filePath) }
+  if (parsed.bundle.signature) {
+    const verification = verifyManagedPayloadSignature(
+      buildShareBundleSignaturePayload(parsed.bundle),
+      parsed.bundle.signature
+    )
+    if (!verification.ok) {
+      return {
+        success: false,
+        error: t(
+          verification.code === 'signature-key'
+            ? '团队资源带有签名，但本机缺少团队签名公钥（managed-profile.pub）'
+            : '团队资源签名校验失败'
+        )
+      }
+    }
+    return { success: true, bundle: parsed.bundle, fileName: path.basename(filePath), signatureStatus: 'verified' }
+  }
+  return { success: true, bundle: parsed.bundle, fileName: path.basename(filePath), signatureStatus: 'unsigned' }
 }
 
 function createPreviewBucket() {
@@ -247,6 +371,30 @@ async function buildKnowledgePreview(bundle) {
   return bucket
 }
 
+async function buildTaskTemplatePreview(bundle) {
+  const current = normalizeAgentTaskTemplates(getConfig()?.ai?.task_templates)
+  const ids = new Set(current.map((template) => template.id))
+  const names = new Set(current.map((template) => template.name.toLowerCase()))
+  const bucket = createPreviewBucket()
+  for (const template of normalizeAgentTaskTemplates(bundle.taskTemplates)) {
+    const duplicate = ids.has(template.id) || names.has(template.name.toLowerCase())
+    addPreviewItem(bucket, { name: template.name, status: duplicate ? 'duplicate' : 'new' })
+  }
+  return bucket
+}
+
+async function buildOutputPreview(bundle) {
+  const bucket = createPreviewBucket()
+  for (const output of bundle.outputs || []) {
+    const duplicate = Boolean(output?.id && (await getWorkOutput(output.id)))
+    addPreviewItem(bucket, {
+      name: output?.title || output?.id || '',
+      status: duplicate ? 'duplicate' : 'new'
+    })
+  }
+  return bucket
+}
+
 export async function previewTeamShare() {
   try {
     const loaded = await readTeamShareFile()
@@ -257,7 +405,9 @@ export async function previewTeamShare() {
       recipes: await buildRecipePreview(bundle),
       sqlTemplates: await buildSqlPreview(bundle),
       emailTemplates: await buildEmailPreview(bundle),
-      knowledge: await buildKnowledgePreview(bundle)
+      knowledge: await buildKnowledgePreview(bundle),
+      taskTemplates: await buildTaskTemplatePreview(bundle),
+      outputs: await buildOutputPreview(bundle)
     }
     const token = crypto.randomUUID()
     pendingPreview = { token, bundle, createdAt: Date.now() }
@@ -265,6 +415,7 @@ export async function previewTeamShare() {
       success: true,
       token,
       fileName,
+      signatureStatus: loaded.signatureStatus,
       exportedAt: bundle.exportedAt,
       counts: countShareBundle(bundle),
       preview
@@ -295,16 +446,34 @@ export async function applyTeamShare(token) {
     const sqlResult = await importSqlTemplates({ templates: bundle.sqlTemplates })
     const emailResult = await importEmailTemplates(bundle.emailTemplates)
     const knowledgeResult = await importKnowledge(bundle.knowledge)
+    const taskTemplateResult = await importTaskTemplates(bundle.taskTemplates)
+    const outputResult = await importOutputs(bundle.outputs)
     const summary = {
       recipes: recipeResult,
       sqlTemplates: { imported: sqlResult.imported || 0, skipped: sqlResult.skipped || 0 },
       emailTemplates: emailResult,
-      knowledge: knowledgeResult
+      knowledge: knowledgeResult,
+      taskTemplates: taskTemplateResult,
+      outputs: outputResult
     }
+    const failedSections: string[] = []
+    if (sqlResult.success === false) failedSections.push(t('SQL 模板'))
+    if (emailResult.failed) failedSections.push(t('邮件模板'))
+    if (knowledgeResult.failed) failedSections.push(t('知识库来源'))
+    if (taskTemplateResult.error) failedSections.push(t('任务模板'))
+    if (outputResult.failed) failedSections.push(t('运行产物'))
     log.info(
-      `导入团队资源完成: recipes ${summary.recipes.imported}, sql ${summary.sqlTemplates.imported}, mail ${summary.emailTemplates.imported}, knowledge ${summary.knowledge.imported}`
+      `导入团队资源完成: recipes ${summary.recipes.imported}, sql ${summary.sqlTemplates.imported}, mail ${summary.emailTemplates.imported}, knowledge ${summary.knowledge.imported}, tasks ${summary.taskTemplates.imported}, outputs ${summary.outputs.imported}`
     )
     pendingPreview = null
+    if (failedSections.length) {
+      return {
+        success: false,
+        error: t('部分团队资源导入失败：{p0}', { p0: failedSections.join('、') }),
+        summary,
+        counts: countShareBundle(bundle)
+      }
+    }
     return { success: true, summary, counts: countShareBundle(bundle) }
   } catch (error) {
     log.error('导入团队资源失败:', error)

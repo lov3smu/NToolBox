@@ -2,21 +2,33 @@ import { app, dialog } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { log, applyLogLevel } from '../../utils'
-import { getConfigPath, getInstallDir } from '../../utils/path'
-import { initCrypto, encrypt, decrypt, isEncrypted, decryptDbPassword, encryptDbPassword } from '../../utils/crypto'
+import { getConfigPath } from '../../utils/path'
+import {
+  initCrypto,
+  encrypt,
+  decrypt,
+  isEncrypted,
+  decryptDbPassword,
+  encryptDbPassword,
+  getDecryptFailures,
+  resetDecryptFailures
+} from '../../utils/crypto'
 import { writeFileAtomic, readJsonWithBackup } from '../../utils/atomicFile'
 import {
   maskConfigForRenderer,
   proxyUrlHasCredentials,
   restoreMaskedAiApiKeys,
+  restoreMaskedDatabaseConnectionPasswords,
   restoreMaskedImageHostSettings,
   restoreMaskedMcpServers,
   restoreMaskedProxyUrl,
+  restoreMaskedRedisConnectionPasswords,
   transformImageHostSecrets
 } from '../../../shared/secrets'
 import { normalizeAgentTaskTemplates } from '../../../shared/agentTask'
 import { validateConfig, normalizeShortcuts } from './configValidation'
 import { CONFIG_VERSION, migrateConfig, mergeConfig } from './configMigrations'
+import { buildConfigDelta } from './configDelta'
 import { t } from '.././i18n'
 import {
   VALID_CLOSE_ACTIONS,
@@ -42,8 +54,15 @@ import { normalizeRetentionConfig } from '../../../shared/retention'
 import { normalizeAppBackupConfig } from '../../../shared/appBackupSettings'
 import { normalizeNotificationConfig } from '../../../shared/notifications'
 import { normalizeClipboardHistoryConfig } from '../../../shared/clipboardSettings'
+import {
+  DEFAULT_REDIS_SCAN_COUNT,
+  normalizeRedisConnections,
+  normalizeRedisScanCount
+} from '../../../shared/redisClient'
+import { normalizeTerminalSettings } from '../../../shared/terminalSettings'
 import { normalizeCustomProviders } from '../../../shared/customProviders'
 import { normalizeMonthlyBudget } from '../../../shared/aiCost'
+import { normalizeAiLocalConfig } from '../../../shared/aiLocal'
 import { normalizeLogLevel } from '../../../shared/logLevels'
 import {
   normalizeAiAgentMaxIterations,
@@ -87,6 +106,8 @@ import {
   normalizeDatabaseTransferBatchSize
 } from '../../../shared/databaseClient'
 import { normalizePinnedTools, normalizeRecentToolsLimit } from '../../../shared/navTools'
+import { normalizeDisabledToolModules } from '../../../shared/toolModules/index.js'
+import { normalizeDisabledPluginModules } from '../../../shared/pluginModules'
 import { normalizeRecipes } from '../../../shared/recipes'
 import { getDefaultShortcuts } from '../../../shared/shortcutActions'
 import { normalizeUpdateCheckInterval, normalizeUpdateSkipVersion } from '../../../shared/updater'
@@ -121,7 +142,11 @@ function isPlainObject(value) {
 function decryptAiApiKeys(keys) {
   if (!keys || typeof keys !== 'object') return
   for (const [name, value] of Object.entries(keys)) {
-    if (typeof value === 'string' && value && isEncrypted(value)) keys[name] = decrypt(value)
+    if (typeof value === 'string' && value && isEncrypted(value)) {
+      const decrypted = decrypt(value)
+      // 解密失败时保留密文：密钥文件恢复后仍可用，避免下一次保存把密钥永久清空
+      if (decrypted) keys[name] = decrypted
+    }
   }
 }
 
@@ -271,7 +296,7 @@ function normalizeAuditRules(raw) {
 }
 
 function getDefaultConfigContent() {
-  const defaultBasePath = path.join(getInstallDir(), 'Develop', '11 - Database Script')
+  const defaultBasePath = ''
   return {
     config_version: CONFIG_VERSION,
     app: {
@@ -279,9 +304,12 @@ function getDefaultConfigContent() {
       first_launch_done: false,
       onboarding_done: false,
       log_level: normalizeLogLevel(),
+      cli_server_enabled: true,
       close_action: 'ask',
       recent_tools_limit: normalizeRecentToolsLimit(),
       pinned_tools: [],
+      disabled_modules: [],
+      disabled_plugin_modules: [],
       shortcuts: getDefaultShortcuts(),
       retention: normalizeRetentionConfig(),
       backup: normalizeAppBackupConfig()
@@ -343,6 +371,11 @@ function getDefaultConfigContent() {
       connection_groups: [],
       editor: normalizeDatabaseEditorConfig()
     },
+    redis: {
+      connections: [],
+      scan_count: DEFAULT_REDIS_SCAN_COUNT
+    },
+    terminal: normalizeTerminalSettings(),
     sql_generator: {
       base_path: defaultBasePath,
       developer: {
@@ -374,6 +407,9 @@ function getDefaultConfigContent() {
         { name: 'DML', description: 'Data Manipulation Language (INSERT, UPDATE, DELETE)' },
         { name: 'DQL', description: 'Data Query Language (SELECT)' }
       ]
+    },
+    file_manager: {
+      root_path: ''
     },
     recipes: [],
     ai: {
@@ -424,11 +460,13 @@ function getDefaultConfigContent() {
         max_parallel_tools: normalizeAiAgentParallelTools(),
         scenario_models: normalizeScenarioModels(),
         tool_policy: normalizeToolPolicy('all'),
+        chat_only: false,
         tool_loading: normalizeToolLoading(),
         tool_allowlist: normalizeToolAllowlist(),
         mcp_tool_grants: normalizeMcpToolGrants(),
         tool_grants: normalizeToolGrants()
       },
+      local: normalizeAiLocalConfig(),
       task_templates: [],
       tool_result: {
         max_kb: normalizeAiToolResultMaxKb(),
@@ -437,7 +475,8 @@ function getDefaultConfigContent() {
       }
     },
     memory: {
-      auto_capture: true
+      auto_capture: true,
+      local_embedding: false
     },
     image_hosting: normalizeImageHostConfig(),
     extensions: {
@@ -461,9 +500,13 @@ function normalizeAppConfig(raw, defaults, rawApp: any = {}) {
     onboarding_done:
       typeof explicit.onboarding_done === 'boolean' ? explicit.onboarding_done : source.first_launch_done === true,
     log_level: normalizeLogLevel(source.log_level),
+    cli_server_enabled:
+      typeof source.cli_server_enabled === 'boolean' ? source.cli_server_enabled : defaults.cli_server_enabled,
     close_action: VALID_CLOSE_ACTIONS.includes(source.close_action) ? source.close_action : defaults.close_action,
     recent_tools_limit: normalizeRecentToolsLimit(source.recent_tools_limit),
     pinned_tools: normalizePinnedTools(source.pinned_tools),
+    disabled_modules: normalizeDisabledToolModules(source.disabled_modules),
+    disabled_plugin_modules: normalizeDisabledPluginModules(source.disabled_plugin_modules),
     shortcuts: normalizeShortcuts(source.shortcuts, defaults.shortcuts),
     retention: normalizeRetentionConfig(source.retention),
     backup: normalizeAppBackupConfig(source.backup)
@@ -526,6 +569,14 @@ function normalizeDatabaseConfig(raw, defaults) {
   }
 }
 
+function normalizeRedisConfig(raw) {
+  const source = isPlainObject(raw) ? raw : {}
+  return {
+    connections: normalizeRedisConnections(source.connections),
+    scan_count: normalizeRedisScanCount(source.scan_count)
+  }
+}
+
 function normalizeSqlGeneratorConfig(raw, defaults) {
   const source = isPlainObject(raw) ? raw : {}
   const developer = isPlainObject(source.developer) ? source.developer : {}
@@ -549,6 +600,13 @@ function normalizeSqlGeneratorConfig(raw, defaults) {
     text_edit_app: typeof source.text_edit_app === 'string' ? source.text_edit_app : defaults.text_edit_app,
     databases,
     script_types: scriptTypes
+  }
+}
+
+function normalizeFileManagerConfig(raw, defaults) {
+  const source = isPlainObject(raw) ? raw : {}
+  return {
+    root_path: typeof source.root_path === 'string' ? source.root_path : defaults.root_path
   }
 }
 
@@ -597,11 +655,13 @@ function normalizeAiConfig(raw, defaults) {
       max_parallel_tools: normalizeAiAgentParallelTools(agent.max_parallel_tools),
       scenario_models: normalizeScenarioModels(agent.scenario_models),
       tool_policy: normalizeToolPolicy(agent.tool_policy),
+      chat_only: agent.chat_only === true,
       tool_loading: normalizeToolLoading(agent.tool_loading),
       tool_allowlist: normalizeToolAllowlist(agent.tool_allowlist),
       mcp_tool_grants: normalizeMcpToolGrants(agent.mcp_tool_grants),
       tool_grants: normalizeToolGrants(agent.tool_grants)
     },
+    local: normalizeAiLocalConfig(source.local),
     task_templates: normalizeAgentTaskTemplates(source.task_templates),
     tool_result: {
       max_kb: normalizeAiToolResultMaxKb(toolResult.max_kb),
@@ -628,7 +688,7 @@ export function normalizeConfig(raw) {
   const memory = isPlainObject(merged.memory) ? merged.memory : {}
   const extensions = isPlainObject(merged.extensions) ? merged.extensions : {}
 
-  return {
+  const normalized: any = {
     config_version: CONFIG_VERSION,
     app: normalizeAppConfig(merged.app, defaults.app, rawApp),
     appearance: {
@@ -667,11 +727,16 @@ export function normalizeConfig(raw) {
     },
     network,
     database: normalizeDatabaseConfig(merged.database, defaults.database),
+    redis: normalizeRedisConfig(merged.redis),
+    terminal: normalizeTerminalSettings(merged.terminal),
     sql_generator: normalizeSqlGeneratorConfig(merged.sql_generator, defaults.sql_generator),
+    file_manager: normalizeFileManagerConfig(merged.file_manager, defaults.file_manager),
     recipes: normalizeRecipes(merged.recipes),
     ai: normalizeAiConfig(merged.ai, defaults.ai),
     memory: {
-      auto_capture: typeof memory.auto_capture === 'boolean' ? memory.auto_capture : defaults.memory.auto_capture
+      auto_capture: typeof memory.auto_capture === 'boolean' ? memory.auto_capture : defaults.memory.auto_capture,
+      local_embedding:
+        typeof memory.local_embedding === 'boolean' ? memory.local_embedding : defaults.memory.local_embedding
     },
     image_hosting: normalizeImageHostConfig(merged.image_hosting),
     extensions: {
@@ -683,6 +748,13 @@ export function normalizeConfig(raw) {
     notifications: normalizeNotificationConfig(merged.notifications),
     clipboard_history: normalizeClipboardHistoryConfig(merged.clipboard_history)
   }
+  // 保留未识别的顶层字段，避免旧版本/插件扩展字段在保存时被静默丢弃
+  if (isPlainObject(raw)) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (!(key in normalized)) normalized[key] = value
+    }
+  }
+  return normalized
 }
 
 function transformMcpServerSecrets(servers, transform) {
@@ -703,14 +775,27 @@ function decryptSecrets(target) {
   decryptAiApiKeys(target.ai?.keys)
   if (Array.isArray(target.database?.connections)) {
     for (const conn of target.database.connections) {
-      if (conn.password) conn.password = decryptDbPassword(conn.password)
+      if (!conn.password || !isEncrypted(conn.password)) continue
+      const decrypted = decryptDbPassword(conn.password)
+      if (decrypted) conn.password = decrypted
     }
   }
-  transformImageHostSecrets(target.image_hosting, (value) => (isEncrypted(value) ? decrypt(value) : value))
-  transformMcpServerSecrets(target.extensions?.mcp_servers, (value) => (isEncrypted(value) ? decrypt(value) : value))
+  if (Array.isArray(target.redis?.connections)) {
+    for (const conn of target.redis.connections) {
+      if (!conn.password || !isEncrypted(conn.password)) continue
+      const decrypted = decryptDbPassword(conn.password)
+      if (decrypted) conn.password = decrypted
+    }
+  }
+  const decryptKeep = (value) => {
+    if (!isEncrypted(value)) return value
+    return decrypt(value) || value
+  }
+  transformImageHostSecrets(target.image_hosting, decryptKeep)
+  transformMcpServerSecrets(target.extensions?.mcp_servers, decryptKeep)
   const proxyUrl = target.network?.proxy?.url
   if (typeof proxyUrl === 'string' && proxyUrl && isEncrypted(proxyUrl)) {
-    target.network.proxy.url = decrypt(proxyUrl)
+    target.network.proxy.url = decryptKeep(proxyUrl)
   }
 }
 
@@ -719,6 +804,15 @@ async function persistConfig(source) {
   const configToSave = JSON.parse(JSON.stringify(source))
   if (Array.isArray(configToSave.database?.connections)) {
     for (const conn of configToSave.database.connections) {
+      if (conn.password && conn.savePassword) {
+        conn.password = encryptDbPassword(conn.password)
+      } else if (conn.password && !conn.savePassword) {
+        conn.password = ''
+      }
+    }
+  }
+  if (Array.isArray(configToSave.redis?.connections)) {
+    for (const conn of configToSave.redis.connections) {
       if (conn.password && conn.savePassword) {
         conn.password = encryptDbPassword(conn.password)
       } else if (conn.password && !conn.savePassword) {
@@ -776,9 +870,15 @@ export async function loadConfig() {
 
     const migration = migrateConfig(parsed.data)
     // 先解密再归一化：代理密码等密文字段必须还原后才能通过 URL 校验
+    resetDecryptFailures()
     decryptSecrets(migration.config)
+    if (getDecryptFailures() > 0) {
+      lastConfigError = `有 ${getDecryptFailures()} 项密钥解密失败（.dbkey 可能已变化），对应密钥未覆盖，请检查或重新填写`
+      log.warn(lastConfigError)
+    }
+    // 托管配置先于归一化注入，非法/越界值会像普通配置一样被校验与收敛
+    applyManagedSettings(migration.config, getManagedSettings())
     config = normalizeConfig(migration.config)
-    applyManagedSettings(config, getManagedSettings())
     applyLogLevel(config.app?.log_level)
 
     if (migration.migrated) {
@@ -813,6 +913,18 @@ async function saveConfigNow(newConfig) {
       keys: restoreMaskedAiApiKeys(mergedConfig.ai?.keys, config.ai?.keys)
     }
     mergedConfig.image_hosting = restoreMaskedImageHostSettings(mergedConfig.image_hosting, config.image_hosting)
+    if (Array.isArray(mergedConfig.database?.connections)) {
+      mergedConfig.database.connections = restoreMaskedDatabaseConnectionPasswords(
+        mergedConfig.database.connections,
+        config.database?.connections
+      )
+    }
+    if (Array.isArray(mergedConfig.redis?.connections)) {
+      mergedConfig.redis.connections = restoreMaskedRedisConnectionPasswords(
+        mergedConfig.redis.connections,
+        config.redis?.connections
+      )
+    }
     if (mergedConfig.network?.proxy) {
       mergedConfig.network.proxy.url = restoreMaskedProxyUrl(mergedConfig.network.proxy.url, config.network?.proxy?.url)
     }
@@ -846,14 +958,26 @@ async function saveConfigNow(newConfig) {
 
 let saveChain: Promise<any> = Promise.resolve()
 
+function enqueueSaveTask(task: () => Promise<any>) {
+  const next = saveChain.then(task)
+  saveChain = next.catch(() => {})
+  return next
+}
+
 export function saveConfig(newConfig) {
-  const task = saveChain.then(() => saveConfigNow(newConfig))
-  saveChain = task.catch(() => {})
-  return task
+  return enqueueSaveTask(() => saveConfigNow(newConfig))
 }
 
 // 局部写入：只提交变更字段，在写队列内基于主进程最新配置合并，避免渲染层旧快照覆盖其他改动
-export function patchConfig(partial) {
+export function patchConfig(partial, base = undefined) {
   if (!partial || typeof partial !== 'object' || Array.isArray(partial)) return Promise.resolve(false)
-  return saveConfig(partial)
+  return enqueueSaveTask(() => {
+    const delta = base === undefined ? partial : buildConfigDelta(base, partial, config)
+    return saveConfigNow(delta)
+  })
+}
+
+// 重新加载磁盘配置：排入写队列，避免与在途保存交错覆盖
+export function reloadConfig() {
+  return enqueueSaveTask(() => loadConfig())
 }

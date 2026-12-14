@@ -1,9 +1,8 @@
 import { executeSkill } from '../extensions/skills'
-
-const PREVIEWABLE_TOOLS = new Set(['file-ops'])
+import { isToolPreviewable } from '../../../shared/toolMetadata'
 
 export async function buildToolPreview(name, args, runtime: any = {}) {
-  if (!PREVIEWABLE_TOOLS.has(name)) return null
+  if (!isToolPreviewable(name)) return null
   try {
     const result = await executeSkill(name, args, { ...runtime, dryRun: true })
     if (result && result.success && result.preview) return result.preview

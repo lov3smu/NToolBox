@@ -94,6 +94,18 @@ vi.mock('../extensions/skills', () => ({
       {
         type: 'function',
         function: { name: 'file-ops', description: '文件操作' }
+      },
+      {
+        type: 'function',
+        function: { name: 'web-fetch', description: '读取网页' }
+      },
+      {
+        type: 'function',
+        function: { name: 'db-schema', description: '查询表结构' }
+      },
+      {
+        type: 'function',
+        function: { name: 'tool-search', description: '检索并加载工具' }
       }
     ],
     getSkill: (name) => (mocks.skillless.has(name) ? undefined : { name }),
@@ -177,6 +189,24 @@ describe('单 Agent 闭环', () => {
     const secondCallMessages = mocks.chatStream.mock.calls[1][0]
     const toolMessage = secondCallMessages.find((message) => message.role === 'tool')
     expect(toolMessage.content).toContain('[系统反思]')
+  })
+
+  it('在 Agent 关键阶段发送阶段事件', async () => {
+    mocks.chat.mockResolvedValueOnce(planResult({ complexity: 'complex', goal: '查询数据库', steps: ['查询数据库'] }))
+    mocks.chatStream
+      .mockResolvedValueOnce(toolCallResult('db-query', '{"action":"list_tables"}'))
+      .mockResolvedValueOnce({ success: true, content: '完成', thinking: '' })
+    mocks.executeSkill.mockResolvedValue({ success: true, tables: ['orders'] })
+
+    const events = []
+    await chatStream(userMessage('请查询数据库中的表'), { toolsEnabled: true }, (event) => events.push(event))
+
+    const phases = events.filter((event) => event.kind === 'phase').map((event) => event.phase)
+    expect(phases).toContain('preparing')
+    expect(phases).toContain('planning')
+    expect(phases).toContain('model_wait')
+    expect(phases).toContain('tool_execution')
+    expect(events.filter((event) => event.kind === 'phase').every((event) => Number(event.at) > 0)).toBe(true)
   })
 
   it('外部内容带不可信标记并识别疑似提示注入', async () => {
@@ -417,7 +447,11 @@ describe('单 Agent 闭环', () => {
     )
 
     expect(requestApproval).toHaveBeenCalledTimes(1)
-    expect(requestApproval.mock.calls[0][0]).toMatchObject({ tool: 'file-ops', risk: 'write', key: 'file-ops:write' })
+    expect(requestApproval.mock.calls[0][0]).toMatchObject({
+      tool: 'file-ops',
+      risk: 'write',
+      key: expect.stringMatching(/^file-ops:write:[0-9a-f]{12}$/)
+    })
     expect(mocks.executeSkill).not.toHaveBeenCalled()
     expect(events.some((event) => event.kind === 'tool_start')).toBe(false)
     expect(events.find((event) => event.kind === 'tool_end')).toMatchObject({ denied: true, success: false })
@@ -439,7 +473,7 @@ describe('单 Agent 闭环', () => {
       () => {}
     )
 
-    expect(isToolAllowed).toHaveBeenCalledWith('file-ops:write')
+    expect(isToolAllowed).toHaveBeenCalledWith(expect.stringMatching(/^file-ops:write:[0-9a-f]{12}$/))
     expect(requestApproval).not.toHaveBeenCalled()
     expect(mocks.executeSkill).toHaveBeenCalledTimes(1)
     expect(result.summary.toolSuccess).toBe(1)
@@ -627,6 +661,82 @@ describe('单 Agent 闭环', () => {
 
     expect(result.termination).toBe('error')
     expect(result.plan.steps.map((step) => step.state)).toEqual(['failed', 'skipped', 'skipped'])
+  })
+
+  it('把模型文本中的 XML 工具调用解析为执行步骤且不把标记带入下一轮上下文', async () => {
+    mocks.chatStream
+      .mockImplementationOnce(async (_messages, _tools, _options, onChunk) => {
+        onChunk?.({ kind: 'content', text: '<file-ops>\n<action>list</action>' })
+        onChunk?.({ kind: 'content', text: '\n<path>.</path>\n</file-ops>' })
+        return {
+          success: true,
+          content: '<file-ops>\n<action>list</action>\n<path>.</path>\n</file-ops>',
+          thinking: ''
+        }
+      })
+      .mockResolvedValueOnce({ success: true, content: '目录已读取。', thinking: '' })
+    mocks.executeSkill.mockResolvedValue({ success: true, entries: [] })
+
+    const events = []
+    const result: any = await chatStream(userMessage('列文件'), { toolsEnabled: true }, (event) => events.push(event))
+
+    expect(result.termination).toBe('goal_reached')
+    expect(mocks.executeSkill).toHaveBeenCalledWith('file-ops', { action: 'list', path: '.' }, expect.anything())
+    expect(events.some((event) => event.kind === 'tool_start' && event.name === 'file-ops')).toBe(true)
+    expect(
+      events
+        .filter((event) => event.kind === 'content')
+        .map((event) => event.text)
+        .join('')
+    ).toBe('')
+    const nextMessages = mocks.chatStream.mock.calls[1][0]
+    const assistant = nextMessages.find((message) => message.role === 'assistant' && message.tool_calls)
+    expect(assistant.content).toBe('')
+    expect(assistant.tool_calls[0].function.name).toBe('file-ops')
+    expect(nextMessages.find((message) => message.role === 'tool')?.content).toContain('"success":true')
+  })
+
+  it('把 DeepSeek DSML 文本工具调用解析为执行步骤且不显示原始标记', async () => {
+    const bar = '\uFF5C'
+    const raw = `\n\n<${bar}DSML${bar} calls>
+<${bar}DSML${bar} invoke name="tool-search">
+<${bar}DSML${bar} parameter name="query" string="true">file ops read write edit search 文件读写</${bar}DSML${bar} parameter>
+</${bar}DSML${bar} invoke>
+</${bar}DSML${bar} calls>`
+    mocks.chatStream
+      .mockImplementationOnce(async (_messages, _tools, _options, onChunk) => {
+        onChunk?.({ kind: 'content', text: '前缀 ' })
+        onChunk?.({ kind: 'content', text: `<${bar}DSML${bar} calls>\n<${bar}DSML${bar} invoke name="tool-search">` })
+        onChunk?.({
+          kind: 'content',
+          text: `\n<${bar}DSML${bar} parameter name="query" string="true">file ops read write edit search 文件读写</${bar}DSML${bar} parameter>\n</${bar}DSML${bar} invoke>\n</${bar}DSML${bar} calls>`
+        })
+        return { success: true, content: raw, thinking: '' }
+      })
+      .mockResolvedValueOnce({ success: true, content: '已加载文件读写工具。', thinking: '' })
+    mocks.executeSkill.mockResolvedValue({ success: true, content: '已加载 file-ops' })
+
+    const events = []
+    const result: any = await chatStream(userMessage('执行'), { toolsEnabled: true }, (event) => events.push(event))
+
+    expect(result.termination).toBe('goal_reached')
+    expect(mocks.executeSkill).toHaveBeenCalledWith(
+      'tool-search',
+      { query: 'file ops read write edit search 文件读写' },
+      expect.anything()
+    )
+    expect(events.some((event) => event.kind === 'tool_start' && event.name === 'tool-search')).toBe(true)
+    expect(
+      events
+        .filter((event) => event.kind === 'content')
+        .map((event) => event.text)
+        .join('')
+    ).toBe('前缀 ')
+    const nextMessages = mocks.chatStream.mock.calls[1][0]
+    const assistant = nextMessages.find((message) => message.role === 'assistant' && message.tool_calls)
+    expect(assistant.content).toBe('')
+    expect(assistant.tool_calls[0].function.name).toBe('tool-search')
+    expect(nextMessages.find((message) => message.role === 'tool')?.content).toContain('file-ops')
   })
 })
 

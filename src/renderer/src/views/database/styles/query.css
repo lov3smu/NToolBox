@@ -75,7 +75,7 @@
     right: 0;
     height: 1px;
     background: var(--border-color);
-    transition: background var(--transition-fast);
+    transition: background-color var(--motion-fast) var(--motion-ease);
   }
 
   .query-splitter:hover::before,

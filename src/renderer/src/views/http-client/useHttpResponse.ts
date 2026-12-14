@@ -3,10 +3,22 @@ import { useRoute, useRouter } from 'vue-router'
 import { takeSendResource, useToast } from '@/composables'
 import { t } from '@/i18n'
 import { HTTP_METHODS } from '@shared/httpClient'
+import { parseToolPageDraft } from '@shared/toolLinks'
 import { httpRequest } from '@/ipc'
 
 // 响应查看：发送请求、响应体/响应头展示、「发送到…」与 AI 处理。
-export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, prepareRequest, remember }) {
+export function useHttpResponse({
+  method,
+  url,
+  body,
+  headersText,
+  timeoutSeconds,
+  requestTab,
+  bodyDisabled,
+  prepareRequest,
+  remember,
+  applyDraft
+}) {
   const { showError, showInfo, showSuccess, showWarning } = useToast()
   const route = useRoute()
   const router = useRouter()
@@ -68,12 +80,20 @@ export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, p
         url: prepared.url,
         headers: prepared.headers,
         body: prepared.body,
-        timeoutMs: prepared.timeoutSeconds * 1000
+        timeoutMs: prepared.timeoutSeconds * 1000,
+        displayUrl: url.value
       })
       if (result?.success) {
         response.value = result
         activeTab.value = 'body'
-        remember(method.value, result.url || prepared.url)
+        // 历史只保存编辑器里的原始输入（含变量/凭据占位符），不保存环境变量替换后的真实 URL。
+        remember({
+          method: method.value,
+          url: url.value,
+          headersText: headersText.value,
+          body: body.value,
+          timeoutSeconds: timeoutSeconds.value
+        })
       } else {
         response.value = null
         responseError.value = result?.error || t('网络请求失败')
@@ -98,6 +118,16 @@ export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, p
     response.value = null
     responseError.value = ''
     router.replace({ path: route.path })
+  }
+
+  function consumeRouteDraft() {
+    const raw = typeof route.query.draft === 'string' ? route.query.draft : ''
+    if (!raw) return
+    const draft = parseToolPageDraft('http', raw)
+    const query = { ...route.query }
+    delete query.draft
+    router.replace({ path: route.path, query })
+    if (draft && typeof applyDraft === 'function') applyDraft(draft)
   }
 
   function consumeSendResource() {
@@ -149,6 +179,11 @@ export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, p
     () => consumeRouteRequest()
   )
 
+  watch(
+    () => route.query.draft,
+    () => consumeRouteDraft()
+  )
+
   return {
     sending,
     response,
@@ -166,6 +201,7 @@ export function useHttpResponse({ method, url, body, requestTab, bodyDisabled, p
     send,
     onWorkbenchKeydown,
     consumeRouteRequest,
+    consumeRouteDraft,
     consumeSendResource,
     openSendMenu,
     onSendDone,

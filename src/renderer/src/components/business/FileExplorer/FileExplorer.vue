@@ -1,5 +1,6 @@
 <template>
   <section
+    ref="rootRef"
     class="file-explorer"
     :class="[variant, `size-${size}`, { compact: compactMode, panel: variant === 'panel' }]"
   >
@@ -27,6 +28,16 @@
           @click="refresh"
         >
           <AppIcon name="refresh" />
+        </AppButton>
+        <AppButton
+          v-if="operations && root"
+          icon
+          size="sm"
+          :title="t('新建文件夹')"
+          :aria-label="t('新建文件夹')"
+          @click="openNewFolder"
+        >
+          <AppIcon name="folder-plus" />
         </AppButton>
         <div v-if="currentPath" class="breadcrumb">
           <span class="breadcrumb-item" @click="navigateToRoot">{{ t('根目录') }}</span>
@@ -108,15 +119,27 @@
         }}{{ searchTruncated ? t('（结果过多，仅显示前 500 项）') : '' }}
       </div>
 
-      <div class="fx-scroll">
+      <div ref="scrollRef" class="fx-scroll" @scroll.passive="onScroll">
         <EmptyState
           v-if="!root || isDirectoryNotExist"
           icon="folder-minus"
-          :title="t('文件目录未设置')"
-          :description="unsetDescriptionText"
+          :title="root ? t('目录不存在') : t('文件目录未设置')"
+          :description="
+            root
+              ? rootScope === 'file-manager'
+                ? t('当前文件管理目录不存在，请重新选择或恢复该目录。')
+                : t('当前脚本根目录不存在，请重新选择或恢复该目录。')
+              : unsetDescriptionText
+          "
         >
           <template #actions>
-            <AppButton v-if="!root" size="sm" @click="goToSettings">{{ t('前往设置') }}</AppButton>
+            <AppButton
+              v-if="(!root || isDirectoryNotExist) && rootScope !== 'file-manager'"
+              size="sm"
+              @click="goToSettings"
+            >
+              {{ t('前往设置') }}
+            </AppButton>
           </template>
         </EmptyState>
 
@@ -142,32 +165,40 @@
           :description="emptyDescriptionText"
         />
 
-        <div v-else :class="['file-list', viewMode, { compact: compactMode }]">
-          <div
-            v-for="item in displayedItems"
-            :key="item.path"
-            :class="['file-item', item.isDirectory ? 'directory' : 'file']"
-            role="button"
-            tabindex="0"
-            :draggable="imageDrag && isImagePath(item.path)"
-            @click="handleItemClick(item)"
-            @keydown.enter.prevent="handleItemClick(item)"
-            @keydown.space.prevent="handleItemClick(item)"
-            @contextmenu.prevent="showContextMenu($event, item)"
-            @dragstart="onItemDragStart($event, item)"
-            @dragend="endResourceDrag"
-          >
-            <AppIcon v-if="item.isDirectory" name="folder" :stroke-width="1.8" class="item-icon" />
-            <AppIcon v-else name="file" :stroke-width="1.8" class="item-icon" />
-            <div class="item-main">
-              <span class="item-name">{{ item.name }}</span>
-              <span v-if="isSearchMode && parentPathOf(item.relativePath)" class="item-sub">{{
-                parentPathOf(item.relativePath)
-              }}</span>
-            </div>
-            <div v-if="viewMode === 'list'" class="item-meta">
-              <span class="item-size">{{ formatItemSize(item.size) }}</span>
-              <span class="item-time">{{ formatDateTime(item.created) }}</span>
+        <div
+          v-else
+          :class="['file-list', viewMode, { compact: compactMode, virtualized: isVirtualized }]"
+          :data-total-items="displayedItems.length"
+        >
+          <div class="virtual-space" :style="virtualSpaceStyle">
+            <div class="virtual-window" :class="viewMode" :style="virtualWindowStyle">
+              <div
+                v-for="item in visibleItems"
+                :key="item.path"
+                :class="['file-item', item.isDirectory ? 'directory' : 'file']"
+                role="button"
+                tabindex="0"
+                :draggable="imageDrag && isImagePath(item.path)"
+                @click="handleItemClick(item)"
+                @keydown.enter.prevent="handleItemClick(item)"
+                @keydown.space.prevent="handleItemClick(item)"
+                @contextmenu.prevent="showContextMenu($event, item)"
+                @dragstart="onItemDragStart($event, item)"
+                @dragend="endResourceDrag"
+              >
+                <AppIcon v-if="item.isDirectory" name="folder" :stroke-width="1.8" class="item-icon" />
+                <AppIcon v-else name="file" :stroke-width="1.8" class="item-icon" />
+                <div class="item-main">
+                  <span class="item-name" :title="item.name">{{ item.name }}</span>
+                  <span v-if="isSearchMode && parentPathOf(item.relativePath)" class="item-sub">{{
+                    parentPathOf(item.relativePath)
+                  }}</span>
+                </div>
+                <div v-if="viewMode === 'list'" class="item-meta">
+                  <span class="item-size">{{ formatItemSize(item.size) }}</span>
+                  <span class="item-time">{{ formatDateTime(item.created) }}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -216,6 +247,12 @@
       <div v-if="!contextMenu.item?.isDirectory" class="context-menu-item" @click="copyFilePath">
         {{ t('复制文件路径') }}
       </div>
+      <template v-if="operations">
+        <div class="context-menu-separator" />
+        <div class="context-menu-item" @click="openRename(contextMenu.item)">{{ t('重命名') }}</div>
+        <div class="context-menu-item" @click="moveContextItem">{{ t('移动到…') }}</div>
+        <div class="context-menu-item" @click="askDeleteContextItem">{{ t('删除') }}</div>
+      </template>
       <div v-if="canSendContextItem" class="context-menu-item" @click="sendContextItem">{{ t('发送到…') }}</div>
       <div class="context-menu-separator" />
       <div class="context-menu-item" @click="showProperties">{{ t('属性') }}</div>
@@ -227,6 +264,30 @@
       :x="properties.x"
       :y="properties.y"
       @close="closeProperties"
+    />
+    <MessageDialog
+      :visible="promptState.visible"
+      type="info"
+      prompt
+      :title="promptState.title"
+      :message="promptState.message"
+      :input-value="promptState.value"
+      :placeholder="promptState.placeholder"
+      @update:input-value="promptState.value = $event"
+      @confirm="confirmPrompt"
+      @cancel="promptState.visible = false"
+      @close="promptState.visible = false"
+    />
+    <MessageDialog
+      :visible="deleteState.visible"
+      type="confirm"
+      :title="t('删除文件或文件夹')"
+      :message="
+        t('确定删除「{p0}」吗？文件夹会连同内部内容一起删除，此操作无法撤销。', { p0: deleteState.target?.name || '' })
+      "
+      @confirm="confirmDelete"
+      @cancel="deleteState = { visible: false, target: null }"
+      @close="deleteState = { visible: false, target: null }"
     />
     <SendToMenu
       :visible="sendMenu.show"
@@ -247,6 +308,10 @@ import { formatDateTime } from '@shared/format'
 import { isImagePath } from '@shared/sendTo'
 import FilePropertiesDialog from './components/FilePropertiesDialog/FilePropertiesDialog.vue'
 import SendToMenu from '@/components/business/SendToMenu/SendToMenu.vue'
+import MessageDialog from '@/components/base/MessageDialog/MessageDialog.vue'
+import { ref } from 'vue'
+import { useToast } from '@/composables'
+import { createDirectory, deleteEntry, moveEntry, renameEntry, selectDirectory } from '@/ipc'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import AppButton from '@/components/base/AppButton/AppButton.vue'
@@ -254,6 +319,7 @@ import AppInput from '@/components/base/AppInput/AppInput.vue'
 import EmptyState from '@/components/base/EmptyState/EmptyState.vue'
 
 import { useFileExplorer } from './useFileExplorer'
+import { useExplorerVirtual } from './useExplorerVirtual'
 
 const props = withDefaults(defineProps<FileExplorerProps>(), {
   rootPath: '',
@@ -263,7 +329,9 @@ const props = withDefaults(defineProps<FileExplorerProps>(), {
   openFileOnClick: true,
   emptyTitle: '',
   emptyDescription: '',
-  unsetDescription: ''
+  unsetDescription: '',
+  operations: false,
+  rootScope: 'sql'
 })
 
 const {
@@ -306,6 +374,7 @@ const {
   sendResource,
   canSendContextItem,
   showContextMenu,
+  hideContextMenu,
   sendContextItem,
   onSendDone,
   openItem,
@@ -322,6 +391,109 @@ const {
   selectSort,
   onItemDragStart
 } = useFileExplorer(props)
+
+const rootRef = ref<HTMLElement | null>(null)
+const scrollRef = ref<HTMLElement | null>(null)
+const { isVirtualized, visibleItems, virtualSpaceStyle, virtualWindowStyle, onScroll } = useExplorerVirtual({
+  scrollRef,
+  rootRef,
+  items: () => displayedItems.value,
+  viewMode: () => viewMode.value,
+  compactMode: () => compactMode.value,
+  isSearchMode: () => isSearchMode.value,
+  size: () => props.size
+})
+
+const { showSuccess, showError } = useToast()
+const promptState = ref({
+  visible: false,
+  mode: '',
+  target: null,
+  title: '',
+  message: '',
+  value: '',
+  placeholder: ''
+})
+const deleteState = ref({ visible: false, target: null })
+
+function openNewFolder() {
+  if (!props.operations || !root.value) return
+  promptState.value = {
+    visible: true,
+    mode: 'create',
+    target: null,
+    title: t('新建文件夹'),
+    message: t('在当前目录创建文件夹'),
+    value: '',
+    placeholder: t('文件夹名称')
+  }
+}
+
+function openRename(item) {
+  if (!item || !props.operations) return
+  hideContextMenu()
+  promptState.value = {
+    visible: true,
+    mode: 'rename',
+    target: item,
+    title: t('重命名'),
+    message: t('修改「{p0}」的名称', { p0: item.name }),
+    value: item.name,
+    placeholder: t('新名称')
+  }
+}
+
+async function confirmPrompt() {
+  const state = promptState.value
+  const value = state.value.trim()
+  if (!value) return
+  promptState.value = { ...state, visible: false }
+  const result =
+    state.mode === 'create'
+      ? await createDirectory(currentPath.value, value)
+      : await renameEntry(state.target?.path || '', value)
+  if (result?.success) {
+    showSuccess(state.mode === 'create' ? t('已创建文件夹') : t('已重命名'))
+    refresh()
+  } else {
+    showError(result?.error || t('操作失败'))
+  }
+}
+
+function askDeleteContextItem() {
+  const item = contextMenu.value.item
+  if (!item) return
+  hideContextMenu()
+  deleteState.value = { visible: true, target: item }
+}
+
+async function confirmDelete() {
+  const target = deleteState.value.target
+  deleteState.value = { visible: false, target: null }
+  if (!target) return
+  const result = await deleteEntry(target.path)
+  if (result?.success) {
+    showSuccess(t('已删除「{p0}」', { p0: target.name }))
+    refresh()
+  } else {
+    showError(result?.error || t('操作失败'))
+  }
+}
+
+async function moveContextItem() {
+  const item = contextMenu.value.item
+  if (!item) return
+  hideContextMenu()
+  const targetDirectory = await selectDirectory()
+  if (!targetDirectory) return
+  const result = await moveEntry(item.path, targetDirectory)
+  if (result?.success) {
+    showSuccess(t('已移动到 {path}', { path: targetDirectory }))
+    refresh()
+  } else {
+    showError(result?.error || t('操作失败'))
+  }
+}
 
 defineExpose({ refresh })
 </script>

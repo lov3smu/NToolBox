@@ -1,4 +1,4 @@
-/* 系统工具：监听端口与 SSL 证书检查 */
+/* 系统工具：监听端口、SSL 证书与网络诊断 */
 
 .sys-filter {
   max-width: 280px;
@@ -89,6 +89,108 @@
 
 .sys-field-sni {
   flex: 0 1 220px;
+}
+
+.sys-field-type {
+  flex: 0 0 140px;
+}
+
+.sys-field-timeout {
+  flex: 0 0 150px;
+}
+
+.sys-field-url {
+  flex: 1 1 320px;
+}
+
+.sys-field-method {
+  flex: 0 0 120px;
+}
+
+.sys-duration {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sys-table-wrap-inline {
+  max-height: 320px;
+}
+
+.sys-table td.sys-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+}
+
+.sys-headers-table td {
+  vertical-align: top;
+}
+
+.sys-headers-table .sys-header-name {
+  width: 32%;
+  max-width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.sys-headers-table .sys-header-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-xs);
+}
+
+.sys-empty-inline {
+  padding: 12px 0;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--text-tertiary);
+}
+
+.sys-note {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
+.sys-sec-headers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sys-sec-title {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.sys-sec-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sys-sec-item {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--success-rgb), 0.35);
+  background: rgba(var(--success-rgb), 0.12);
+  color: var(--success-dark);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-xs);
+}
+
+.sys-sec-item.is-missing {
+  border-color: var(--border-color);
+  background: transparent;
+  color: var(--text-tertiary);
+  text-decoration: line-through;
 }
 
 .sys-cert {

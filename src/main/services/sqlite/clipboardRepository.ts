@@ -11,7 +11,7 @@ import {
 } from './repositoryKit'
 import { TABLE_COLUMNS } from './tableCatalog'
 
-const MAX_PAGE_SIZE = 300
+const DEFAULT_PAGE_SIZE = 300
 const PAUSED_KEY = 'clipboard.paused'
 const ENTRY_COLUMNS = TABLE_COLUMNS.clipboard_history
 
@@ -78,7 +78,8 @@ function pruneStatement(keep) {
 
 export async function listClipboardEntries({ limit, offset }: any = {}) {
   const db = await getStorage()
-  const { size, start } = resolvePage(limit, offset, MAX_PAGE_SIZE, MAX_PAGE_SIZE)
+  // 仅省略 limit 时使用默认页大小；显式 limit 不再被 300 截断，以支持用户配置更大的保留条数
+  const { size, start } = resolvePage(limit, offset, DEFAULT_PAGE_SIZE, Number.MAX_SAFE_INTEGER)
   return queryPage(db, {
     table: 'clipboard_history',
     orderBy: 'updated_at DESC, id DESC',

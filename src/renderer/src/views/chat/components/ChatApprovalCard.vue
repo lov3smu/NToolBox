@@ -83,7 +83,7 @@
     <div v-if="approval.status === 'pending'" class="approval-actions">
       <AppButton size="xs" @click="emit('respond', approval, 'deny')">{{ t('拒绝') }}</AppButton>
       <AppButton v-if="approval.allowRemember !== false" size="xs" @click="emit('respond', approval, 'allow_session')">
-        {{ t('本会话允许') }}
+        {{ t('本次运行允许') }}
       </AppButton>
       <AppButton v-if="approval.allowPersistent" size="xs" @click="emit('respond', approval, 'allow_always')">
         {{ t('总是允许') }}
@@ -120,7 +120,7 @@ const STATUS_LABELS = {
     return t('已允许')
   },
   get session() {
-    return t('已允许（本会话）')
+    return t('已允许（本次运行）')
   },
   get denied() {
     return t('已拒绝')
@@ -186,7 +186,7 @@ const countdownText = computed(() => {
 const emit = defineEmits(['respond'])
 
 function riskLabel(risk) {
-  return t(RISK_LABELS[risk] || t('操作'))
+  return t(RISK_LABELS[risk] || t('动作'))
 }
 
 function approvalStatusText(status) {

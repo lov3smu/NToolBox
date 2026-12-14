@@ -1,5 +1,3 @@
-import fs from 'fs'
-import path from 'path'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   tools,
@@ -10,6 +8,9 @@ import {
   getTrayTopTools,
   getTrayTools,
   searchTools,
+  getDashboardTools,
+  getSplitTools,
+  getVisibleTools,
   getToolAccelerator,
   getRecentTools,
   addToRecent,
@@ -20,10 +21,9 @@ import {
   setRecentToolsLimit,
   getRecentToolsLimit
 } from './navTools'
+import { listToolModules } from './toolModules/index.js'
 
-const ROUTER_FILE = path.join(process.cwd(), 'src/renderer/src/router/routes.ts')
-const routerSource = fs.readFileSync(ROUTER_FILE, 'utf8')
-const routerPaths = [...routerSource.matchAll(/path:\s*'([^']+)'/g)].map((match) => match[1])
+const modulePaths = listToolModules().map((module) => module.path)
 
 describe('tool registry', () => {
   it('declares the expected fields for every tool', () => {
@@ -46,8 +46,8 @@ describe('tool registry', () => {
     expect(new Set(shortcutKeys).size).toBe(shortcutKeys.length)
   })
 
-  it('keeps registry paths aligned with the router', () => {
-    expect(new Set(tools.map((tool) => tool.path))).toEqual(new Set(routerPaths))
+  it('keeps registry paths aligned with the tool module manifests', () => {
+    expect(new Set(tools.map((tool) => tool.path))).toEqual(new Set(modulePaths))
   })
 
   it('excludes the dashboard and extension pages from dashboardTools and includes settings', () => {
@@ -73,7 +73,7 @@ describe('tool registry', () => {
     expect(getToolsByMenuGroup('primary').every((tool) => tool.menuGroup === 'primary')).toBe(true)
     expect(getTrayTopTools().every((tool) => tool.trayGroup === 'top')).toBe(true)
     expect(getTrayTools().every((tool) => tool.trayGroup === 'tools')).toBe(true)
-    expect(getToolsByMenuGroup('extensions').map((tool) => tool.path)).toEqual(['/market'])
+    expect(getToolsByMenuGroup('extensions').map((tool) => tool.path)).toEqual(['/market', '/plugin-modules'])
     expect(searchTools('JSON').map((tool) => tool.path)).toContain('/json-parser')
     expect(searchTools('json 美化').map((tool) => tool.path)).toContain('/json-parser')
     expect(searchTools('password').map((tool) => tool.path)).toContain('/password-manager')
@@ -86,6 +86,15 @@ describe('tool registry', () => {
     )
     expect(getToolAccelerator({ shortcutKey: 'settings', accelerator: 'CmdOrCtrl+,' }, {})).toBe('CmdOrCtrl+,')
     expect(getToolAccelerator({ shortcutKey: 'settings', accelerator: 'CmdOrCtrl+,' }, { settings: '' })).toBe('')
+  })
+
+  it('filters disabled modules from navigation collections', () => {
+    expect(getVisibleTools(['json-parser']).some((tool) => tool.path === '/json-parser')).toBe(false)
+    expect(getVisibleTools(['json-parser']).some((tool) => tool.path === '/yaml-editor')).toBe(true)
+    expect(getDashboardTools(['json-parser']).some((tool) => tool.path === '/json-parser')).toBe(false)
+    expect(getSplitTools(['json-parser']).some((tool) => tool.path === '/json-parser')).toBe(false)
+    expect(getToolsByMenuGroup('dev', ['json-parser']).some((tool) => tool.path === '/json-parser')).toBe(false)
+    expect(searchTools('json', ['json-parser']).some((tool) => tool.path === '/json-parser')).toBe(false)
   })
 })
 

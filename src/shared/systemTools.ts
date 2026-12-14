@@ -228,3 +228,220 @@ export function normalizeCertificateInfo(raw = undefined) {
     chainLength: Number.isFinite(chainLength) ? Math.max(1, Math.trunc(chainLength)) : 1
   }
 }
+
+export const DNS_RECORD_TYPES = Object.freeze(['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'PTR', 'SRV'])
+export const DNS_RECORD_LIMIT = 50
+export const PORT_PROBE_DEFAULT_TIMEOUT = 3000
+export const HEADER_CHECK_DEFAULT_TIMEOUT = 8000
+export const HEADER_CHECK_METHODS = Object.freeze(['HEAD', 'GET'])
+export const HEADER_CHECK_MAX_REDIRECTS = 5
+export const HEADER_CHECK_HEADER_LIMIT = 100
+export const HEADER_CHECK_SECURITY_HEADERS = Object.freeze([
+  'strict-transport-security',
+  'content-security-policy',
+  'x-content-type-options',
+  'x-frame-options',
+  'referrer-policy'
+])
+
+const DNS_HOST_PATTERN = /^[a-z0-9._:-]+$/i
+const SENSITIVE_RESPONSE_HEADERS = new Set(['set-cookie', 'set-cookie2', 'proxy-authorization'])
+
+function normalizeDnsHost(value) {
+  if (typeof value !== 'string') return ''
+  const host = value
+    .trim()
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+  if (!host || host.length > 253 || !DNS_HOST_PATTERN.test(host)) return ''
+  return host
+}
+
+function normalizeTimeout(value, fallback, min, max) {
+  if (value === undefined || value === null || value === '') return fallback
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(parsed)))
+}
+
+export function normalizeDnsTarget(raw = undefined) {
+  let host = ''
+  let type = 'A'
+  if (typeof raw === 'string') {
+    host = raw
+  } else if (raw && typeof raw === 'object') {
+    host = typeof raw.host === 'string' ? raw.host : ''
+    if (raw.type !== undefined && raw.type !== null && raw.type !== '') {
+      const candidate = String(raw.type).trim().toUpperCase()
+      if (!DNS_RECORD_TYPES.includes(candidate)) return null
+      type = candidate
+    }
+  }
+  const normalizedHost = normalizeDnsHost(host)
+  if (!normalizedHost) return null
+  return { host: normalizedHost, type }
+}
+
+export function normalizeDnsResult(raw = undefined) {
+  if (!raw || typeof raw !== 'object') return { success: false, error: 'invalid-result', duration: 0 }
+  const host = normalizeDnsHost(raw.host)
+  const type = DNS_RECORD_TYPES.includes(String(raw.type || '').toUpperCase()) ? String(raw.type).toUpperCase() : 'A'
+  const duration = Number.isFinite(Number(raw.duration)) ? Math.max(0, Math.trunc(Number(raw.duration))) : 0
+  if (!raw.success) {
+    return {
+      success: false,
+      host,
+      type,
+      duration,
+      error: typeof raw.error === 'string' && raw.error.trim() ? raw.error.trim().slice(0, 120) : 'lookup-failed'
+    }
+  }
+  const rawRecords = Array.isArray(raw.records) ? raw.records : []
+  const seen = new Set<string>()
+  const records: any[] = []
+  let truncated = Boolean(raw.truncated)
+  for (const entry of rawRecords) {
+    const value = String(typeof entry === 'string' ? entry : (entry?.value ?? entry?.address ?? '')).trim()
+    if (!value) continue
+    const ttlValue = Number(entry?.ttl)
+    const ttl = Number.isFinite(ttlValue) && ttlValue >= 0 ? Math.trunc(ttlValue) : null
+    const priorityValue = Number(entry?.priority)
+    const priority = Number.isFinite(priorityValue) && priorityValue >= 0 ? Math.trunc(priorityValue) : null
+    const key = `${value}|${ttl ?? ''}|${priority ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (records.length >= DNS_RECORD_LIMIT) {
+      truncated = true
+      break
+    }
+    records.push({ value: value.slice(0, 2048), ttl, priority })
+  }
+  return { success: true, host, type, duration, records, truncated }
+}
+
+export function normalizePortProbeTarget(raw = undefined) {
+  let host: string
+  let port: number | null
+  let timeoutMs = PORT_PROBE_DEFAULT_TIMEOUT
+  if (typeof raw === 'string') {
+    const parsed = parsePortAddress(raw)
+    if (!parsed) return null
+    host = parsed.address === '*' ? '' : parsed.address
+    port = parsed.port
+  } else if (raw && typeof raw === 'object') {
+    host = typeof raw.host === 'string' ? raw.host : ''
+    const value = Number(raw.port)
+    if (!Number.isInteger(value) || value <= 0 || value > 65535) return null
+    port = value
+    timeoutMs = normalizeTimeout(raw.timeoutMs, PORT_PROBE_DEFAULT_TIMEOUT, 500, 15000)
+  } else {
+    return null
+  }
+  const normalizedHost = normalizeDnsHost(host)
+  if (!normalizedHost || !Number.isInteger(port) || !port || port < 1 || port > 65535) return null
+  return { host: normalizedHost, port, timeoutMs }
+}
+
+export function normalizePortProbeResult(raw = undefined) {
+  if (!raw || typeof raw !== 'object') return { success: false, error: 'invalid-result' }
+  if (!raw.success) {
+    return {
+      success: false,
+      error: typeof raw.error === 'string' && raw.error.trim() ? raw.error.trim().slice(0, 120) : 'probe-failed',
+      host: normalizeDnsHost(raw.host),
+      port: Number.isInteger(Number(raw.port)) ? Number(raw.port) : null
+    }
+  }
+  const port = Number(raw.port)
+  const latencyValue = Number(raw.latencyMs)
+  return {
+    success: true,
+    host: normalizeDnsHost(raw.host),
+    port: Number.isInteger(port) && port > 0 && port <= 65535 ? port : null,
+    reachable: Boolean(raw.reachable),
+    address: typeof raw.address === 'string' ? raw.address.trim().slice(0, 120) : '',
+    latencyMs: Number.isFinite(latencyValue) && latencyValue >= 0 ? Math.trunc(latencyValue) : null,
+    error: typeof raw.error === 'string' ? raw.error.trim().slice(0, 120) : ''
+  }
+}
+
+export function normalizeHeaderCheckTarget(raw = undefined) {
+  let urlText: string
+  let method = 'HEAD'
+  let timeoutMs = HEADER_CHECK_DEFAULT_TIMEOUT
+  if (typeof raw === 'string') {
+    urlText = raw.trim()
+  } else if (raw && typeof raw === 'object') {
+    urlText = typeof raw.url === 'string' ? raw.url.trim() : ''
+    if (raw.method !== undefined && raw.method !== null && raw.method !== '') {
+      const candidate = String(raw.method).trim().toUpperCase()
+      if (!HEADER_CHECK_METHODS.includes(candidate)) return null
+      method = candidate
+    }
+    timeoutMs = normalizeTimeout(raw.timeoutMs, HEADER_CHECK_DEFAULT_TIMEOUT, 1000, 15000)
+  } else {
+    return null
+  }
+  if (!urlText || urlText.length > 2048) return null
+  let parsed
+  try {
+    parsed = new URL(urlText)
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  if (parsed.username || parsed.password) return null
+  if (!parsed.hostname) return null
+  return { url: parsed.toString(), method, timeoutMs }
+}
+
+export function normalizeHeaderCheckResult(raw = undefined) {
+  if (!raw || typeof raw !== 'object') return { success: false, error: 'invalid-result', url: '', duration: 0 }
+  const duration = Number.isFinite(Number(raw.duration)) ? Math.max(0, Math.trunc(Number(raw.duration))) : 0
+  const url = typeof raw.url === 'string' ? raw.url.slice(0, 2048) : ''
+  if (!raw.success) {
+    return {
+      success: false,
+      url,
+      duration,
+      error: typeof raw.error === 'string' && raw.error.trim() ? raw.error.trim().slice(0, 120) : 'request-failed'
+    }
+  }
+  const rawHeaders = Array.isArray(raw.headers) ? raw.headers : []
+  const headers: any[] = []
+  const seen = new Set<string>()
+  let headersTruncated = Boolean(raw.headersTruncated)
+  for (const entry of rawHeaders) {
+    const name = String(entry?.name ?? entry?.key ?? '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 120)
+    if (!name) continue
+    let value = String(entry?.value ?? '').trim()
+    if (SENSITIVE_RESPONSE_HEADERS.has(name)) value = '[redacted]'
+    value = value.slice(0, 1024)
+    const key = `${name}\n${value}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (headers.length >= HEADER_CHECK_HEADER_LIMIT) {
+      headersTruncated = true
+      break
+    }
+    headers.push({ name, value })
+  }
+  headers.sort((left, right) => left.name.localeCompare(right.name) || left.value.localeCompare(right.value))
+  const status = Number(raw.status)
+  const redirectsValue = Number(raw.redirects)
+  const redirects = Number.isFinite(redirectsValue) && redirectsValue > 0 ? Math.trunc(redirectsValue) : 0
+  return {
+    success: true,
+    url,
+    status: Number.isInteger(status) && status >= 0 && status <= 999 ? status : 0,
+    statusText: typeof raw.statusText === 'string' ? raw.statusText.trim().slice(0, 200) : '',
+    redirected: Boolean(raw.redirected) || redirects > 0,
+    redirects,
+    duration,
+    headers,
+    headersTruncated
+  }
+}

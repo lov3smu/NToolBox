@@ -11,7 +11,8 @@ import {
   renderWechatMarkdown,
   splitHighlightedHtmlByLines
 } from './wechatMarkdown'
-import { renderMathToSvg } from './wechatMath'
+import { buildMathFallbackHtml, renderMathToSvg } from './wechatMath'
+import { logWarn } from '@/utils/log'
 import {
   getCodeTheme,
   getWechatFont,
@@ -163,10 +164,12 @@ function expandAlerts(container: HTMLElement, theme: any) {
   }
 }
 
-function expandMath(container: HTMLElement, state: any, theme: any) {
+async function expandMath(container: HTMLElement, state: any, theme: any) {
   const placeholders = Array.from(container.querySelectorAll<HTMLElement>('[data-wx-math]'))
-  if (placeholders.length === 0) return
+  if (placeholders.length === 0) return false
   const lookup = new Map<string, any>(state.math.map((item) => [item.id, item]))
+  let failed = false
+  let loadFailed = false
   for (const placeholder of placeholders) {
     const id = placeholder.dataset.wxMath
     const entry = lookup.get(id)
@@ -175,7 +178,18 @@ function expandMath(container: HTMLElement, state: any, theme: any) {
       continue
     }
     const display = entry.display || placeholder.dataset.display === '1'
-    const svg = renderMathToSvg(entry.tex, display)
+    let svg
+    if (loadFailed) {
+      svg = buildMathFallbackHtml(entry.tex)
+    } else {
+      try {
+        svg = await renderMathToSvg(entry.tex, display)
+      } catch {
+        failed = true
+        loadFailed = true
+        svg = buildMathFallbackHtml(entry.tex)
+      }
+    }
     const wrapper = document.createElement('span')
     wrapper.dataset.wxMathRendered = '1'
     wrapper.dataset.display = display ? '1' : '0'
@@ -200,6 +214,7 @@ function expandMath(container: HTMLElement, state: any, theme: any) {
     placeholder.replaceWith(wrapper)
   }
   applyAll(container.querySelectorAll('[data-wx-math-rendered]'), { color: theme.text })
+  return failed
 }
 
 function expandDiagrams(container: HTMLElement, state: any, dark: boolean, labels: any) {
@@ -271,10 +286,10 @@ function expandToc(container: HTMLElement, emptyLabel: string) {
   }
 }
 
-function appendFootnotes(container: HTMLElement, state: any) {
+async function appendFootnotes(container: HTMLElement, state: any) {
   if (state.footnotes.length === 0) return
   const template = document.createElement('template')
-  template.innerHTML = buildFootnotesHtml(state.footnotes)
+  template.innerHTML = await buildFootnotesHtml(state.footnotes)
   while (template.content.firstChild) container.appendChild(template.content.firstChild)
 }
 
@@ -466,7 +481,7 @@ function applyLegends(container: HTMLElement, prefs: any, theme: any) {
 
 // `labels` carries already-translated UI strings (see `t()` in the renderer);
 // the defaults below keep the Chinese copy for any caller that omits them.
-export function renderWechatArticle(markdown: string, rawPrefs: any, labels: any = {}) {
+export async function renderWechatArticle(markdown: string, rawPrefs: any, labels: any = {}) {
   const prefs: any = normalizeWechatPrefs(rawPrefs)
   const theme = resolveWechatTheme(prefs)
   const codeTheme = getCodeTheme(prefs.codeTheme)
@@ -477,18 +492,24 @@ export function renderWechatArticle(markdown: string, rawPrefs: any, labels: any
   const linkColor = resolveLinkColor(prefs, theme)
   const dark = isDarkWechatTheme(theme)
 
-  const { html, state } = renderWechatMarkdown(markdown)
+  const { html, state } = await renderWechatMarkdown(markdown)
   const container = document.createElement('div')
   container.innerHTML = html
-  decorateMarkdownPreview(container)
+  let highlightFailed = false
+  try {
+    await decorateMarkdownPreview(container)
+  } catch (error) {
+    highlightFailed = true
+    logWarn('[wechat] 代码高亮加载失败:', error)
+  }
   replaceTaskCheckboxes(container, theme)
 
   expandAlerts(container, theme)
-  expandMath(container, state, theme)
+  const mathFailed = await expandMath(container, state, theme)
   expandDiagrams(container, state, dark, labels.diagrams)
   expandPlantUml(container, state, prefs.plantUmlServer)
   expandToc(container, labels.tocEmpty)
-  appendFootnotes(container, state)
+  await appendFootnotes(container, state)
 
   const headingBase = {
     color: theme.heading,
@@ -837,6 +858,8 @@ export function renderWechatArticle(markdown: string, rawPrefs: any, labels: any
     theme,
     dark,
     headings,
-    diagrams: state.diagrams
+    diagrams: state.diagrams,
+    highlightFailed,
+    mathFailed
   }
 }

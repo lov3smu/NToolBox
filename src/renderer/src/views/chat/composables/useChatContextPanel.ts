@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 import { openExternal, workspaceOpen as openWorkspacePath } from '@/ipc'
 import { collectToolRuns, collectArtifacts, collectWebPages, collectSubagents, collectSources } from '../chatWorkspace'
@@ -106,9 +106,12 @@ export function useChatContextPanel({ currentSession, sessions, contextPanelOpen
     )}`
   }
 
+  let stopContextResize = null
+
   function startContextResize(event) {
     if (event.button !== 0) return
     event.preventDefault()
+    stopContextResize?.()
     isResizingContext.value = true
     document.body.style.cursor = 'ew-resize'
     document.body.style.userSelect = 'none'
@@ -124,6 +127,7 @@ export function useChatContextPanel({ currentSession, sessions, contextPanelOpen
       contextPanelWidth.value = Math.round(next)
     }
     const handleEnd = () => {
+      stopContextResize = null
       isResizingContext.value = false
       document.body.style.cursor = ''
       document.body.style.userSelect = ''
@@ -132,9 +136,14 @@ export function useChatContextPanel({ currentSession, sessions, contextPanelOpen
       document.removeEventListener('mouseup', handleEnd)
     }
 
+    stopContextResize = handleEnd
     document.addEventListener('mousemove', handleMove)
     document.addEventListener('mouseup', handleEnd)
   }
+
+  onBeforeUnmount(() => {
+    stopContextResize?.()
+  })
 
   async function openSource(item) {
     if (!item?.target) return

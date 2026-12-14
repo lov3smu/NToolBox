@@ -1,6 +1,11 @@
 <template>
   <Teleport to="body">
-    <div v-if="center.visible" class="update-overlay" @click.self="closeUpdateCenter">
+    <div
+      v-if="center.visible"
+      v-modal-shell="{ onClose: closeUpdateCenter }"
+      class="update-overlay"
+      @click.self="closeUpdateCenter"
+    >
       <section class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-dialog-title">
         <header class="update-header">
           <div class="update-header-title">

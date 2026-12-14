@@ -21,7 +21,7 @@ function pluginManifest(name) {
   return {
     name,
     version: '0.1.0',
-    apiVersion: 1,
+    apiVersion: 4,
     description: '我的 NToolBox 插件',
     author: '',
     permissions: ['commands'],
@@ -44,7 +44,7 @@ NToolBox 插件脚手架。
 
 ## 结构
 
-- \`plugin.json\`：插件清单（apiVersion 与 permissions 声明插件 API 版本和所需能力；commands / templates / connectors / sandbox 至少包含一项）
+- \`plugin.json\`：插件清单（apiVersion 与 permissions 声明插件 API 版本和所需能力；commands / templates / connectors / sandbox / panels 至少包含一项）
 - 安装：打开 NToolBox → 扩展管理 → 从文件夹安装，选择本目录
 
 ## 下一步
@@ -52,7 +52,9 @@ NToolBox 插件脚手架。
 1. 修改 \`plugin.json\` 的 commands，target 可用工具路径（如 \`/chat\`、\`/database\`）。
 2. 如需模板，添加 \`templates\` 数组（id、name、category、content）。
 3. 如需连接器，添加 \`connectors\`（MCP server 配置）。
-4. 清单字段与校验规则见 \`src/shared/pluginBundle.js\`。
+4. 如需只读说明面板，添加 \`panels\` 数组（id、title、content），并在 permissions 中声明 panels。
+5. 如需图片上传 Provider 预设，添加 \`providers\` 数组（id、kind=image-host、name、url、field 等），并在 permissions 中声明 providers。
+6. 清单字段与校验规则见 \`src/shared/pluginBundle.ts\`。
 
 > 该文件由 \`ntb-plugin\` 生成。
 `

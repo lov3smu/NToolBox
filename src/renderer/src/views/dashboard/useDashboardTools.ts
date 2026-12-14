@@ -6,7 +6,7 @@ import {
   MARKET_PATH,
   SETTINGS_PATH,
   addToRecent,
-  dashboardTools,
+  getDashboardTools,
   getToolAccelerator,
   tools as allTools
 } from '@shared/navTools'
@@ -15,6 +15,7 @@ import { formatAccelerator } from './accelerator'
 const TOOL_GROUPS = [
   {
     key: 'primary',
+    tone: 'accent',
     get title() {
       return t('核心工具')
     },
@@ -24,6 +25,7 @@ const TOOL_GROUPS = [
   },
   {
     key: 'dev',
+    tone: 'sky',
     get title() {
       return t('开发工具')
     },
@@ -33,6 +35,7 @@ const TOOL_GROUPS = [
   },
   {
     key: 'content',
+    tone: 'emerald',
     get title() {
       return t('文本与内容')
     },
@@ -42,6 +45,7 @@ const TOOL_GROUPS = [
   },
   {
     key: 'system',
+    tone: 'amber',
     get title() {
       return t('系统与资源')
     },
@@ -51,6 +55,7 @@ const TOOL_GROUPS = [
   },
   {
     key: ['file', 'settings'],
+    tone: 'slate',
     get title() {
       return t('文件与系统')
     },
@@ -65,9 +70,14 @@ const PICK_TOOL_PATHS = ['/image-hosting', '/markdown-editor', '/json-parser', '
 export function useDashboardTools(config) {
   const router = useRouter()
 
-  const tools = dashboardTools
+  const disabledModules = computed(() =>
+    Array.isArray(config.value?.app?.disabled_modules) ? config.value.app.disabled_modules : []
+  )
+  const tools = computed(() => getDashboardTools(disabledModules.value))
   const marketTool = allTools.find((tool) => tool.path === MARKET_PATH)
-  const picks = computed(() => PICK_TOOL_PATHS.map((path) => tools.find((tool) => tool.path === path)).filter(Boolean))
+  const picks = computed(() =>
+    PICK_TOOL_PATHS.map((path) => tools.value.find((tool) => tool.path === path)).filter(Boolean)
+  )
 
   const toolGroups = computed(() =>
     TOOL_GROUPS.map((group) => {
@@ -76,7 +86,7 @@ export function useDashboardTools(config) {
         ...group,
         title: t(group.title),
         description: t(group.description),
-        tools: tools.filter((tool) => keys.includes(tool.menuGroup))
+        tools: tools.value.filter((tool) => keys.includes(tool.menuGroup))
       }
     }).filter((group) => group.tools.length > 0)
   )
@@ -90,7 +100,7 @@ export function useDashboardTools(config) {
   }
 
   function navigateTo(path) {
-    const tool = tools.find((item) => item.path === path)
+    const tool = tools.value.find((item) => item.path === path)
     if (tool) addToRecent(tool)
 
     if (path === SETTINGS_PATH) {
@@ -102,5 +112,14 @@ export function useDashboardTools(config) {
     }
   }
 
-  return { tools, marketTool, picks, toolGroups, toolShortcut, navigateTo }
+  // 带着预填提示词进入 AI 助手（Chat 消费 route.query.prompt 填入输入框）
+  function askAi(prompt) {
+    const text = String(prompt || '').trim()
+    if (!text) return
+    const tool = tools.value.find((item) => item.path === '/chat')
+    if (tool) addToRecent(tool)
+    router.push({ path: '/chat', query: { tab: 'chat', prompt: text } })
+  }
+
+  return { tools, marketTool, picks, toolGroups, toolShortcut, navigateTo, askAi }
 }

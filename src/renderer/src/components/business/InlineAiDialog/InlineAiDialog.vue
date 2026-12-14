@@ -427,7 +427,7 @@ onUnmounted(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .inline-ai-spinner {
-    animation-duration: 2s;
+    animation: none;
   }
 
   .inline-ai-dialog {

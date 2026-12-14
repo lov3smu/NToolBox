@@ -1,6 +1,15 @@
-import { ref, computed, watch } from 'vue'
+import { nextTick, ref, computed, watch } from 'vue'
 import { useAutoSaveConfig } from '@/composables'
-import { getAiBudgetStatus, patchConfig, reloadMenu, setAutoStart } from '@/ipc'
+import {
+  getAiBudgetStatus,
+  getConfig,
+  onConfigChanged,
+  onSettingsCloseRequested,
+  patchConfig,
+  reloadMenu,
+  setAutoStart,
+  windowClose
+} from '@/ipc'
 import { t } from '@/i18n'
 import { DEFAULT_PROXY_BYPASS, isHttpUrl, isProxyUrl } from '@shared/network'
 import {
@@ -24,6 +33,7 @@ import {
   normalizeToolGrants,
   parseScenarioModel
 } from '@shared/aiBehavior'
+import { normalizeAiLocalConfig } from '@shared/aiLocal'
 import { normalizeLogLevel } from '@shared/logLevels'
 import { normalizeRecentToolsLimit } from '@shared/navTools'
 import { normalizeMonthlyBudget } from '@shared/aiCost'
@@ -45,10 +55,13 @@ import {
   normalizeDatabaseTransferBatchSize
 } from '@shared/databaseClient'
 import { normalizeDatabaseEditorConfig } from '@shared/databaseEditor'
+import { mergeAutoSaveConfig } from './autoSaveExternalMerge'
+import { createAutoSaveExternalEntries, hasAutoSaveConfigSection, type AutoSaveKind } from './autoSaveExternalEntries'
 
 export function createAutoSaveState(deps) {
   const {
     io,
+    modelPersistence,
     showError,
     activeTab,
     agentMaxIterations,
@@ -116,6 +129,10 @@ export function createAutoSaveState(deps) {
     developerChName,
     developerEnName,
     language,
+    localAllowTools,
+    localBlockTools,
+    localCompression,
+    localPureMode,
     logLevel,
     marketSources,
     notifications,
@@ -343,6 +360,12 @@ export function createAutoSaveState(deps) {
             mcp_tool_grants: normalizeMcpToolGrants(aiMcpToolGrants.value),
             tool_grants: normalizeToolGrants(aiToolGrants.value)
           },
+          local: normalizeAiLocalConfig({
+            pure_mode: localPureMode.value,
+            compression: localCompression.value,
+            allow_tools: localAllowTools.value,
+            block_tools: localBlockTools.value
+          }),
           tool_result: {
             max_kb: normalizeAiToolResultMaxKb(toolResultMaxKb.value),
             run_kb: normalizeAiToolResultRunKb(toolResultRunKb.value),
@@ -432,7 +455,7 @@ export function createAutoSaveState(deps) {
     return null
   }
 
-  const AUTO_SAVE_KINDS = ['general', 'model', 'assistant', 'database', 'sql', 'network', 'shortcuts']
+  const AUTO_SAVE_KINDS: AutoSaveKind[] = ['general', 'model', 'assistant', 'database', 'sql', 'network', 'shortcuts']
   const AUTO_SAVE_KIND_BY_TAB = {
     general: 'general',
     appearance: 'general',
@@ -448,6 +471,8 @@ export function createAutoSaveState(deps) {
     return AUTO_SAVE_KIND_BY_TAB[activeTab.value] || ''
   }
 
+  let externalConfigSyncChain: Promise<void> = Promise.resolve()
+
   const {
     schedule: scheduleAutoSave,
     flush: flushAutoSave,
@@ -456,12 +481,17 @@ export function createAutoSaveState(deps) {
     markReady: markAutoSaveReady,
     isReady: isAutoSaveReady,
     seedSavedStates: seedAutoSaveStates,
-    rememberSaved: rememberAutoSaveState
+    getSavedState,
+    setSavedState
   } = useAutoSaveConfig({
     getKind: autoSaveKind,
     buildPayload: buildAutoSavePayload,
     getError: getAutoSaveError,
-    save: patchConfig,
+    beforeFlush: () => externalConfigSyncChain,
+    save: (payload, kind) => {
+      const saved = getSavedState(kind)
+      return patchConfig(payload, saved ? JSON.parse(saved) : undefined)
+    },
     showError,
     onSaved: async (kind, payload) => {
       if (kind === 'general' && payload.app.auto_start !== io.lastAutoStart) {
@@ -471,24 +501,55 @@ export function createAutoSaveState(deps) {
       if (kind === 'shortcuts') await reloadMenu()
     }
   })
+  const externalEntries = createAutoSaveExternalEntries(deps)
+
+  modelPersistence.bind({
+    flush: () => flushAutoSave(false),
+    enqueue: enqueueAutoSave,
+    getSavedModelState: () => {
+      const saved = getSavedState('model')
+      if (!saved) return undefined
+      try {
+        return JSON.parse(saved)
+      } catch {
+        return undefined
+      }
+    }
+  })
+  let suppressChatModelSelection = false
+
+  function readChatModelSelection() {
+    const value = aiProviderModel.value
+    const parsed = parseScenarioModel(value)
+    if (!parsed) return null
+    const config = modelConfigs.value[parsed.provider]
+    if (!config) return null
+    const models = normalizeModelList(config.models)
+    if (!models.some((model) => model.id === parsed.model)) return null
+    const stateKey = JSON.stringify([parsed.provider, parsed.model, models.map((model) => model.id)])
+    return { parsed, models, stateKey }
+  }
 
   async function persistChatModelSelection() {
     if (!isAutoSaveReady()) return
-    await enqueueAutoSave(async () => {
-      const value = aiProviderModel.value
-      const parsed = parseScenarioModel(value)
-      if (!parsed) return
-      const config = modelConfigs.value[parsed.provider]
-      if (!config) return
-      const models = normalizeModelList(config.models)
-      if (!models.some((model) => model.id === parsed.model)) return
-      const stateKey = JSON.stringify([parsed.provider, parsed.model, models.map((model) => model.id)])
-      if (io.lastChatModelState === stateKey) return
+    if (suppressChatModelSelection) return
+    const pending = readChatModelSelection()
+    if (!pending || io.lastChatModelState === pending.stateKey) return
+    try {
+      await modelPersistence.run(async () => {
+        const selection = readChatModelSelection()
+        if (!selection || io.lastChatModelState === selection.stateKey) return
+        const { parsed, models, stateKey } = selection
 
-      const nextConfig = { default: parsed.model, models }
-      const nextModels = { ...cloneModelMap(), [parsed.provider]: nextConfig }
-      try {
-        const success = await patchConfig({ ai: { provider: parsed.provider, models: nextModels } })
+        const savedModelState = modelPersistence.getSavedModelState()
+        const baselineProvider = savedModelState?.ai?.provider ?? aiProvider.value
+        const baselineModels = cloneModelMap()
+        const nextConfig = { default: parsed.model, models }
+        const nextModels = { ...baselineModels, [parsed.provider]: nextConfig }
+        const success = await patchConfig(
+          { ai: { provider: parsed.provider, models: nextModels } },
+          { ai: { provider: baselineProvider, models: baselineModels } }
+        )
         if (!success) return
         aiModels.value = nextModels
         initialModelConfigs.value = {
@@ -497,11 +558,10 @@ export function createAutoSaveState(deps) {
         }
         modelConfigSources.value = { ...modelConfigSources.value, [parsed.provider]: 'config' }
         io.lastChatModelState = stateKey
-        rememberAutoSaveState('model')
-      } catch (e) {
-        showError(t('保存失败: {error}', { error: e.message }))
-      }
-    })
+      })
+    } catch (e) {
+      showError(t('保存失败: {error}', { error: e.message }))
+    }
   }
 
   const autoSaveSignature = computed(() =>
@@ -554,6 +614,10 @@ export function createAutoSaveState(deps) {
       aiToolAllowlist.value,
       aiMcpToolGrants.value,
       aiToolGrants.value,
+      localPureMode.value,
+      localCompression.value,
+      localAllowTools.value,
+      localBlockTools.value,
       databasePageSize.value,
       databaseRefreshInterval.value,
       databaseTransferBatchSize.value,
@@ -603,6 +667,75 @@ export function createAutoSaveState(deps) {
     void persistChatModelSelection()
   })
 
+  async function mergeExternalConfig(config: any) {
+    suppressChatModelSelection = true
+    try {
+      for (const kind of AUTO_SAVE_KINDS) {
+        if (!hasAutoSaveConfigSection(kind, config)) continue
+        const savedState = getSavedState(kind)
+        if (!savedState) continue
+        let baseline
+        try {
+          baseline = JSON.parse(savedState)
+        } catch {
+          continue
+        }
+        const local = buildAutoSavePayload(kind)
+        if (!local) continue
+        const entries = externalEntries[kind]
+        if (!entries) continue
+        const { externalPayload } = mergeAutoSaveConfig({ baseline, local, entries, config })
+        setSavedState(kind, externalPayload)
+      }
+    } finally {
+      await nextTick()
+      suppressChatModelSelection = false
+    }
+  }
+
+  let externalConfigWatchDisposed = false
+
+  function syncExternalConfig() {
+    if (!isAutoSaveReady() || externalConfigWatchDisposed) return Promise.resolve()
+    externalConfigSyncChain = externalConfigSyncChain.then(async () => {
+      if (!isAutoSaveReady() || externalConfigWatchDisposed) return
+      try {
+        const config = await getConfig()
+        if (!isAutoSaveReady() || externalConfigWatchDisposed) return
+        await mergeExternalConfig(config)
+      } catch {
+        // Keep the current local snapshot when the external config cannot be read; the next event retries.
+      }
+    })
+    return externalConfigSyncChain
+  }
+
+  const removeConfigWatcher = onConfigChanged(() => syncExternalConfig())
+
+  function disposeExternalConfigWatch() {
+    externalConfigWatchDisposed = true
+    if (typeof removeConfigWatcher === 'function') removeConfigWatcher()
+  }
+
+  let settingsCloseInProgress = false
+  async function handleSettingsCloseRequest() {
+    if (settingsCloseInProgress) return
+    settingsCloseInProgress = true
+    try {
+      await externalConfigSyncChain
+      await flushAutoSave(true)
+    } finally {
+      settingsCloseInProgress = false
+      void windowClose()
+    }
+  }
+
+  const removeSettingsCloseListener = onSettingsCloseRequested(() => handleSettingsCloseRequest())
+
+  function disposeSettingsCloseListener() {
+    if (typeof removeSettingsCloseListener === 'function') removeSettingsCloseListener()
+  }
+
   return {
     AUTO_SAVE_KINDS,
     autoSaveKind,
@@ -610,6 +743,8 @@ export function createAutoSaveState(deps) {
     aiBudgetStatus,
     buildAutoSavePayload,
     enqueueAutoSave,
+    disposeExternalConfigWatch,
+    disposeSettingsCloseListener,
     flushAutoSave,
     getAssistantGroupError,
     getAutoSaveError,
@@ -622,7 +757,6 @@ export function createAutoSaveState(deps) {
     onSettingsFocusOut,
     persistChatModelSelection,
     refreshAiBudgetStatus,
-    rememberAutoSaveState,
     scheduleAutoSave,
     seedAutoSaveStates
   }

@@ -14,6 +14,9 @@ import { normalizeDisabledSkills } from '../../../shared/skillOverrides'
 import {
   normalizePluginCommand,
   normalizePluginManifest,
+  normalizePluginModule,
+  normalizePluginPanel,
+  normalizePluginProvider,
   normalizePluginTemplate,
   PLUGIN_API_VERSION,
   PLUGIN_NAME_PATTERN,
@@ -73,13 +76,21 @@ function normalizeRecord(raw) {
     permissions,
     source: typeof raw.source === 'string' ? raw.source : 'local',
     sourcePath: typeof raw.sourcePath === 'string' ? raw.sourcePath : '',
+    registry: typeof raw.registry === 'string' ? raw.registry : '',
     installedAt: typeof raw.installedAt === 'string' ? raw.installedAt : '',
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
     enabled: raw.enabled !== false,
     skills: toNames(raw.skills),
     connectors: toNames(raw.connectors),
+    connectorStates:
+      raw.connectorStates && typeof raw.connectorStates === 'object' && !Array.isArray(raw.connectorStates)
+        ? Object.fromEntries(Object.entries(raw.connectorStates).filter(([, value]) => typeof value === 'boolean'))
+        : {},
     commands: toContributions(raw.commands, normalizePluginCommand),
     templates: toContributions(raw.templates, normalizePluginTemplate),
+    panels: toContributions(raw.panels, normalizePluginPanel),
+    modules: toContributions(raw.modules, normalizePluginModule),
+    providers: toContributions(raw.providers, normalizePluginProvider),
     sandbox,
     approvedSandbox: typeof raw.approvedSandbox === 'string' ? raw.approvedSandbox : '',
     approvedAt: typeof raw.approvedAt === 'string' ? raw.approvedAt : ''
@@ -260,7 +271,10 @@ export async function approvePluginSandbox(name, hash) {
   return true
 }
 
-export async function installPluginBundle(pluginDirectory, { source = 'local', overwrite = false } = {}) {
+export async function installPluginBundle(
+  pluginDirectory,
+  { source = 'local', overwrite = false, registry = '' } = {}
+) {
   let root
   try {
     root = path.resolve(pluginDirectory)
@@ -367,6 +381,7 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
   const installedSkills: any[] = []
   const stagingTarget = path.join(getPluginDirectory(), `.staging-${manifest.name}-${Date.now()}`)
   const replacesConnectors = Boolean(manifest.connectors.length || ownConnectors.size)
+  const currentDisabledSkills = normalizeDisabledSkills(getConfig().extensions?.disabled_skills)
   let configSaved = false
   let backupCreated = false
   try {
@@ -383,9 +398,29 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       installedSkills.push(result.name)
     }
 
-    if (replacesConnectors) {
-      const saved = await saveConfig({ extensions: { mcp_servers: [...otherServers, ...nextConnectors] } })
-      if (!saved) throw new Error(t('保存连接器配置失败'))
+    const nextSkillNames = new Set(installedSkills)
+    const removedSkills: string[] = []
+    for (const skillName of existingRecord?.skills || []) {
+      if (nextSkillNames.has(skillName)) continue
+      await uninstallSkill(skillName).catch(() => {})
+      removedSkills.push(skillName)
+    }
+    const disabledSet = new Set(currentDisabledSkills)
+    let disabledChanged = false
+    if (existingRecord?.enabled === false) {
+      for (const skillName of installedSkills) {
+        if (disabledSet.has(skillName)) continue
+        disabledSet.add(skillName)
+        disabledChanged = true
+      }
+    }
+
+    const extensionsPatch: any = {}
+    if (replacesConnectors) extensionsPatch.mcp_servers = [...otherServers, ...nextConnectors]
+    if (disabledChanged) extensionsPatch.disabled_skills = [...disabledSet]
+    if (Object.keys(extensionsPatch).length) {
+      const saved = await saveConfig({ extensions: extensionsPatch })
+      if (!saved) throw new Error(t('保存插件配置失败'))
       configSaved = true
     }
 
@@ -401,13 +436,18 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       permissions: manifest.permissions,
       source,
       sourcePath: source === 'local' ? root : existingRecord?.sourcePath || '',
+      registry: typeof registry === 'string' ? registry : '',
       installedAt: existingRecord?.installedAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       enabled: existingRecord?.enabled !== false,
       skills: installedSkills,
       connectors: manifest.connectors.map((connector) => connector.name),
+      connectorStates: existingRecord?.connectorStates || {},
       commands: manifest.commands,
       templates: manifest.templates,
+      panels: manifest.panels,
+      modules: manifest.modules,
+      providers: manifest.providers,
       sandbox: manifest.sandbox,
       approvedSandbox: existingRecord?.approvedSandbox || '',
       approvedAt: existingRecord?.approvedAt || ''
@@ -433,21 +473,34 @@ export async function installPluginBundle(pluginDirectory, { source = 'local', o
       connectors: record.connectors,
       commands: manifest.commands.length,
       templates: manifest.templates.length,
+      panels: manifest.panels.length,
+      modules: manifest.modules.length,
+      providers: manifest.providers.length,
       sandboxActions: manifest.sandbox.actions.length,
+      removedSkills,
       path: bundleTarget,
       source
     }
   } catch (error) {
     await fs.promises.rm(stagingTarget, { recursive: true, force: true }).catch(() => {})
     if (backupCreated) {
+      const previousSkills = new Set(existingRecord?.skills || [])
+      for (const skillName of installedSkills) {
+        if (!previousSkills.has(skillName)) await uninstallSkill(skillName).catch(() => {})
+      }
       await restorePluginFiles(existingRecord)
       await writeRegistry(records).catch(() => {})
+      if (configSaved) {
+        await saveConfig({ extensions: { disabled_skills: currentDisabledSkills } }).catch(() => {})
+      }
     } else {
       for (const name of installedSkills) {
         await uninstallSkill(name).catch(() => {})
       }
       if (configSaved) {
-        await saveConfig({ extensions: { mcp_servers: currentServers } }).catch(() => {})
+        await saveConfig({
+          extensions: { mcp_servers: currentServers, disabled_skills: currentDisabledSkills }
+        }).catch(() => {})
         await refreshMcpQuietly()
       }
     }
@@ -513,6 +566,14 @@ export async function setPluginEnabled(name, enabled) {
   const active = enabled !== false
   if (record.enabled === active) return { success: true, name, enabled: active }
 
+  const currentServers = getMcpServers()
+  if (!active) {
+    const states = { ...(record.connectorStates || {}) }
+    for (const server of currentServers) {
+      if (record.connectors.includes(server?.name)) states[server.name] = server.enabled !== false
+    }
+    record.connectorStates = states
+  }
   record.enabled = active
   await writeRegistry(records)
 
@@ -521,9 +582,11 @@ export async function setPluginEnabled(name, enabled) {
     if (active) disabled.delete(skillName)
     else disabled.add(skillName)
   }
-  const servers = getMcpServers().map((server) =>
-    record.connectors.includes(server?.name) ? { ...server, enabled: active } : server
-  )
+  const servers = currentServers.map((server) => {
+    if (!record.connectors.includes(server?.name)) return server
+    if (!active) return { ...server, enabled: false }
+    return { ...server, enabled: record.connectorStates?.[server.name] !== false }
+  })
   const saved = await saveConfig({ extensions: { disabled_skills: [...disabled], mcp_servers: servers } })
   if (!saved) {
     record.enabled = !active
@@ -570,8 +633,14 @@ export async function rollbackPlugin(name) {
   const foreign = getMcpServers().filter(
     (server) => !current.connectors.includes(server?.name) && !backupRecord.connectors.includes(server?.name)
   )
+  const restoredEnabled = current.enabled !== false
+  const disabledSet = new Set(normalizeDisabledSkills(getConfig().extensions?.disabled_skills))
+  for (const skillName of backupRecord.skills) {
+    if (restoredEnabled) disabledSet.delete(skillName)
+    else disabledSet.add(skillName)
+  }
   const saved = await saveConfig({
-    extensions: { mcp_servers: [...foreign, ...connectors] }
+    extensions: { mcp_servers: [...foreign, ...connectors], disabled_skills: [...disabledSet] }
   })
   if (!saved) {
     return { success: false, error: t('恢复连接器配置失败') }
@@ -587,7 +656,7 @@ export async function rollbackPlugin(name) {
 
   const restored = {
     ...backupRecord,
-    enabled: current.enabled !== false,
+    enabled: restoredEnabled,
     updatedAt: new Date().toISOString()
   }
   await writeRegistry(records.map((item) => (item.name === name ? restored : item)))

@@ -6,11 +6,26 @@ import { log, getWindowIcon, getResourcesDir } from '../utils'
 import { getConfig, saveConfig } from '../services/config'
 import { t } from '../services/i18n'
 import { IPC_EVENTS } from '../../shared/ipc'
+import { createSettingsCloseGuard } from './settingsCloseGuard'
+import { createSettingsQuitCoordinator } from './settingsQuitCoordinator'
+import { traceStartup } from '../utils/startupTrace'
+import {
+  RENDERER_READY_TIMEOUT_MS,
+  waitForRendererReady,
+  type RendererReadinessTarget
+} from '../utils/rendererReadiness'
 
 let mainWindow = null
 let settingsWindow = null
+let settingsWindowCloseGuard: ReturnType<typeof createSettingsCloseGuard> | null = null
 let splashWindow = null
-let splashStartTime = null
+let mainWindowShown = false
+
+const settingsQuitCoordinator = createSettingsQuitCoordinator({
+  hasSettingsWindow: () => Boolean(settingsWindow && !settingsWindow.isDestroyed()),
+  requestClose: () => settingsWindowCloseGuard?.requestClose(),
+  resumeQuit: () => app.quit()
+})
 
 const STARTUP_BUDGET_MS = 4000
 const startupStartedAt = Date.now()
@@ -117,6 +132,7 @@ export function refreshWindowTheme() {
 }
 
 function createSplashWindow() {
+  traceStartup('window:splash:create:start')
   splashWindow = new BrowserWindow({
     width: 400,
     height: 300,
@@ -154,17 +170,20 @@ function createSplashWindow() {
   splashWindow.center()
 
   splashWindow.once('ready-to-show', () => {
-    if (splashWindow && !splashWindow.isDestroyed()) {
+    // 主窗口已完成 renderer 就绪并显示时，不再让迟到的 splash 盖到主窗口上
+    if (splashWindow && !splashWindow.isDestroyed() && !mainWindowShown) {
       splashWindow.show()
-      splashStartTime = Date.now()
+      traceStartup('window:splash:shown')
       log.info('启动窗口已显示')
     }
   })
 
   splashWindow.on('closed', () => {
+    traceStartup('window:splash:closed')
     splashWindow = null
   })
 
+  traceStartup('window:splash:create:end')
   return splashWindow
 }
 
@@ -175,7 +194,51 @@ function closeSplashWindow() {
   }
 }
 
+function waitForAnimationFrames(target: RendererReadinessTarget, frames: number, timeoutMs: number): Promise<boolean> {
+  if (target.isDestroyed()) return Promise.resolve(false)
+  const count = Math.max(1, Math.floor(frames))
+  return new Promise((resolve) => {
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      resolve(false)
+    }, timeoutMs)
+    target
+      .executeJavaScript(
+        `new Promise((resolve) => {
+          let remaining = ${count}
+          const tick = () => {
+            remaining -= 1
+            if (remaining <= 0) {
+              resolve(true)
+              return
+            }
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        })`,
+        true
+      )
+      .then(
+        () => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve(true)
+        },
+        () => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve(false)
+        }
+      )
+  })
+}
+
 function createMainWindow() {
+  traceStartup('window:main:create:start')
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 760,
@@ -202,22 +265,43 @@ function createMainWindow() {
   } else {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
+  traceStartup('window:main:load-requested')
 
   let revealScheduled = false
   const scheduleReveal = (reason) => {
     if (revealScheduled) return
     revealScheduled = true
-    const elapsed = Date.now() - (splashStartTime || Date.now())
-    const minSplashTime = 1500
-    const delay = Math.max(0, minSplashTime - elapsed)
+    traceStartup('window:reveal:scheduled', { reason, hidden: startHidden })
 
-    setTimeout(async () => {
+    void (async () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return
+      const ready = await waitForRendererReady(mainWindow.webContents, { timeoutMs: RENDERER_READY_TIMEOUT_MS })
       if (!mainWindow || mainWindow.isDestroyed()) return
 
-      const startupElapsed = Date.now() - startupStartedAt
+      if (ready.ready) {
+        traceStartup('window:renderer-ready', {
+          waitedMs: Math.round(ready.waitedMs),
+          attempts: ready.attempts
+        })
+      } else {
+        traceStartup('window:renderer-timeout', {
+          timedOut: ready.timedOut,
+          destroyed: ready.destroyed,
+          waitedMs: Math.round(ready.waitedMs),
+          attempts: ready.attempts
+        })
+        if (ready.timedOut) {
+          log.warn(`等待 renderer 首屏就绪超时 ${RENDERER_READY_TIMEOUT_MS} ms，仍显示主窗口（${reason}）`)
+        }
+      }
+
+      traceStartup('window:reveal:timer', { hidden: startHidden })
+      if (!mainWindow || mainWindow.isDestroyed()) return
+
       if (startHidden) {
         closeSplashWindow()
-        log.info(`主窗口已在后台就绪（${reason}，启动 ${startupElapsed} ms）`)
+        traceStartup('window:hidden-ready', { reason })
+        log.info(`主窗口已在后台就绪（${reason}，启动 ${Date.now() - startupStartedAt} ms）`)
         return
       }
 
@@ -230,32 +314,32 @@ function createMainWindow() {
         }
       }
 
-      // 先显示主窗口（splash 此时被盖住），完成首帧与最大化后再关闭 splash，避免关闭瞬间的空白/黑块闪烁
+      // renderer 已完成挂载与初始路由；先显示主窗口（splash 仍覆盖其上），再等待首帧与最大化
       mainWindow.show()
+      mainWindowShown = true
+      traceStartup('window:shown', { reason })
 
       if (process.platform === 'linux') {
         // Wayland 下若在首帧呈现前 maximize，窗口会永久无法 unmaximize（compositor 忽略后续还原），
         // 因此先 show 并等待首帧绘制完成，再最大化
-        await Promise.race([
-          mainWindow.webContents
-            .executeJavaScript(
-              'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))',
-              true
-            )
-            .catch(() => {}),
-          new Promise((resolve) => setTimeout(resolve, 800))
-        ])
-        await new Promise((resolve) => setTimeout(resolve, 60))
+        const framesBeforeMaximize = await waitForAnimationFrames(mainWindow.webContents, 2, 800)
+        traceStartup('window:frames:pre-maximize', { ok: framesBeforeMaximize })
       }
-
       if (!mainWindow || mainWindow.isDestroyed()) return
+
       mainWindow.maximize()
+      if (!mainWindow || mainWindow.isDestroyed()) return
+
       closeSplashWindow()
+      traceStartup('window:reveal:done', { reason })
+      const startupElapsed = Date.now() - startupStartedAt
       log.info(`主窗口已显示（${reason}，启动 ${startupElapsed} ms）`)
       if (startupElapsed > STARTUP_BUDGET_MS) {
         log.warn(`启动耗时 ${startupElapsed} ms 超出预算 ${STARTUP_BUDGET_MS} ms（${reason}）`)
       }
-    }, delay)
+    })().catch((error) => {
+      log.warn('显示主窗口失败:', error?.message || error)
+    })
   }
 
   // 隐藏窗口的首帧在部分环境下不会触发 ready-to-show，加载完成兜底，避免启动页常驻
@@ -339,7 +423,7 @@ export function createSettingsWindow(defaultTab = null) {
     return settingsWindow
   }
 
-  settingsWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 900,
     height: 650,
     minWidth: 720,
@@ -359,32 +443,51 @@ export function createSettingsWindow(defaultTab = null) {
     },
     title: '设置 - NToolBox'
   })
+  settingsWindow = win
 
-  hardenWindowNavigation(settingsWindow)
-  settingsWindow.setMenu(null)
+  hardenWindowNavigation(win)
+  win.setMenu(null)
 
   const sendMaximizedState = () => {
-    if (settingsWindow && !settingsWindow.isDestroyed()) {
-      settingsWindow.webContents.send(IPC_EVENTS.windowMaximized, settingsWindow.isMaximized())
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC_EVENTS.windowMaximized, win.isMaximized())
     }
   }
-  settingsWindow.on('maximize', sendMaximizedState)
-  settingsWindow.on('unmaximize', sendMaximizedState)
+  win.on('maximize', sendMaximizedState)
+  win.on('unmaximize', sendMaximizedState)
+
+  const closeGuard = createSettingsCloseGuard({
+    isMac,
+    isQuitting: () => Boolean((app as any).isQuitting),
+    sendRequest: () => {
+      if (!win.isDestroyed()) win.webContents.send(IPC_EVENTS.settingsCloseRequested)
+    },
+    closeWindow: () => {
+      if (!win.isDestroyed()) win.close()
+    }
+  })
+  settingsWindowCloseGuard = closeGuard
+  win.on('close', (event) => {
+    closeGuard.handleClose(event)
+  })
 
   const hash = defaultTab ? `/settings?tab=${defaultTab}` : '/settings'
   if (isDev) {
-    settingsWindow.loadURL(devServerUrl + '#' + hash)
+    win.loadURL(devServerUrl + '#' + hash)
   } else {
-    settingsWindow.loadFile(path.join(__dirname, '../renderer/index.html'), { hash })
+    win.loadFile(path.join(__dirname, '../renderer/index.html'), { hash })
   }
 
-  settingsWindow.on('closed', () => {
-    settingsWindow = null
+  win.on('closed', () => {
+    closeGuard.reset()
+    if (settingsWindowCloseGuard === closeGuard) settingsWindowCloseGuard = null
+    if (settingsWindow === win) settingsWindow = null
     log.info('设置窗口已关闭')
+    settingsQuitCoordinator.settingsWindowClosed()
   })
 
   log.info('设置窗口已创建')
-  return settingsWindow
+  return win
 }
 
 export function getMainWindow() {
@@ -393,6 +496,20 @@ export function getMainWindow() {
 
 export function getSettingsWindow() {
   return settingsWindow
+}
+
+export function allowSettingsWindowClose() {
+  settingsWindowCloseGuard?.allowNextClose()
+}
+
+/**
+ * Intercepts app.quit() until an open settings window gets a chance to flush
+ * its pending auto-save. Returns true when the quit was deferred.
+ */
+export function holdQuitForSettingsFlush(event: { preventDefault(): void }): boolean {
+  if (!settingsQuitCoordinator.beforeQuit()) return false
+  event.preventDefault()
+  return true
 }
 
 export function initWindows() {

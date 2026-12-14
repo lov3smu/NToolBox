@@ -107,7 +107,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { memoryClear, memoryOverview, memoryRemove, patchConfig } from '@/ipc'
 import { useConfig, useToast } from '@/composables'
 import { MessageDialog, AppIcon, AppButton, AppInput } from '@/components'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 
 const props = defineProps({
   workspace: { type: String, default: '' }
@@ -169,7 +169,7 @@ const workspaceName = computed(() => {
 
 function formatTime(timestamp) {
   if (!timestamp) return ''
-  return new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
+  return new Date(timestamp).toLocaleString(getLocale(), { hour12: false })
 }
 
 async function loadOverview() {

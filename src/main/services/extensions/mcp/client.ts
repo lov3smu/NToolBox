@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { t } from '../../i18n'
 import { log } from '../../../utils'
 import { netFetch } from '../../network'
@@ -334,8 +335,41 @@ export class McpClient {
     if (!this.child) return
     const child = this.child
     this.child = null
+    this._killChildTree(child)
+  }
+
+  _killChildTree(child) {
+    const pid = Number(child?.pid)
+    if (!Number.isFinite(pid) || pid <= 0) return
     try {
-      child.kill()
+      if (process.platform === 'win32') {
+        const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
+          windowsHide: true,
+          stdio: 'ignore'
+        })
+        killer.on('error', () => {
+          try {
+            child.kill()
+          } catch (error) {
+            log.debug(`MCP ${this.server.name} 停止失败: ${error.message}`)
+          }
+        })
+        return
+      }
+      try {
+        process.kill(-pid, 'SIGTERM')
+      } catch {
+        child.kill('SIGTERM')
+      }
+      const timer = setTimeout(() => {
+        try {
+          process.kill(-pid, 'SIGKILL')
+        } catch {
+          // 进程组已退出
+        }
+      }, 1500)
+      timer.unref?.()
+      child.once?.('exit', () => clearTimeout(timer))
     } catch (error) {
       log.debug(`MCP ${this.server.name} 停止失败: ${error.message}`)
     }

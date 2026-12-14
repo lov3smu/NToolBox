@@ -11,7 +11,6 @@ import {
   mdReadDocument,
   openExternal
 } from '@/ipc'
-import { renderMarkdownPreview } from '@/utils/markdownEditor'
 import { t } from '@/i18n'
 
 const PREFS_KEY = 'ntb_markdown_prefs'
@@ -82,15 +81,15 @@ export function useMarkdownWorkspace(documentApi) {
     recents,
     editorRef,
     previewScrollRef,
-    previewHtml,
-    docParts,
+    previewError,
     openMenuVisible,
     applyDocument,
     flushPendingSave,
     openDocument,
     saveDocument,
     loadRecentLists,
-    restoreSession
+    restoreSession,
+    renderPreviewNow
   } = documentApi
 
   const workbenchRef = ref(null)
@@ -333,7 +332,8 @@ export function useMarkdownWorkspace(documentApi) {
       (heading) => normalized(heading.textContent) === normalized(item.text)
     )
     const target = matched || headings[index]
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+    target?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
   async function uploadInsertImage(name, mime, data) {
@@ -537,7 +537,8 @@ export function useMarkdownWorkspace(documentApi) {
 
     if (href.startsWith('#')) {
       const target = previewScrollRef.value?.querySelector(`#${CSS.escape(href.slice(1))}`)
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+      target?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
       return
     }
 
@@ -545,8 +546,12 @@ export function useMarkdownWorkspace(documentApi) {
   }
 
   async function copyHtml() {
-    previewHtml.value = renderMarkdownPreview(docParts.value.body)
-    const ok = await copyToClipboard(previewHtml.value)
+    const html = await renderPreviewNow()
+    if (html === null) {
+      if (previewError.value) showError(previewError.value)
+      return
+    }
+    const ok = await copyToClipboard(html)
     if (ok) showSuccess(t('已复制渲染后的 HTML'))
     else showError(t('复制失败'))
   }

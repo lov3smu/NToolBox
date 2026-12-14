@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class OpenAIProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'OpenAI',
       apiKey,
@@ -31,7 +31,10 @@ class OpenAIProvider extends BaseProvider {
       thinkingStyle: getThinkingStyle('openai'),
       temperatureFixed: true,
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 

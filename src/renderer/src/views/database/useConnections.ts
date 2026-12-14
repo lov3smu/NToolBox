@@ -1,6 +1,7 @@
 import { t } from '@/i18n'
 import { dbGetActiveConnections, getConfig, patchConfig } from '@/ipc'
 import {
+  applyEngineDefaults,
   createDefaultConnection,
   generateConnectionName,
   normalizeConnectionRecord,
@@ -162,6 +163,7 @@ export function createConnections(state, api) {
     const oldName = editingOriginalName
     const connection = toPlainRecord(editingConnection.value)
     connection.name = name
+    if (oldName && oldName !== name) connection.previousName = oldName
 
     if (!connection.savePassword) {
       connection.password = ''
@@ -216,6 +218,34 @@ export function createConnections(state, api) {
     openCreateDialog()
   }
 
+  function openDraftConnection(draft) {
+    if (!draft || typeof draft !== 'object') return
+    resetNewConnection()
+    const previousEngine = newConnection.value.engine
+    const nextEngine = String(draft.engine || previousEngine)
+    newConnection.value.engine = nextEngine
+    applyEngineDefaults(newConnection.value, previousEngine)
+    const next = { ...newConnection.value }
+    for (const key of ['name', 'group', 'host', 'user', 'database', 'schema', 'filePath', 'jdbcUrl']) {
+      if (typeof draft[key] === 'string' && draft[key]) next[key] = draft[key]
+    }
+    if (typeof draft.port === 'number' && draft.port > 0) next.port = draft.port
+    if (typeof draft.readOnly === 'boolean') next.readOnly = draft.readOnly
+    if (typeof draft.savePassword === 'boolean') next.savePassword = draft.savePassword
+    if (draft.ssh && typeof draft.ssh === 'object') {
+      next.ssh = {
+        ...next.ssh,
+        ...draft.ssh,
+        enabled: draft.ssh.enabled !== undefined ? draft.ssh.enabled === true : next.ssh.enabled
+      }
+    }
+    newConnection.value = normalizeConnectionRecord(next)
+    newConnection.value.password = ''
+    createDialogBaseline = JSON.stringify(newConnection.value)
+    createDialogStep.value = 'form'
+    showCreateDialog.value = true
+  }
+
   return {
     loadConnections,
     toggleGroup,
@@ -226,6 +256,7 @@ export function createConnections(state, api) {
     editConnection,
     closeEditDialog,
     updateConnection,
-    showAddConnectionModal
+    showAddConnectionModal,
+    openDraftConnection
   }
 }

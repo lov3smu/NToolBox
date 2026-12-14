@@ -57,6 +57,14 @@ describe('trimHistory', () => {
     expect(trimHistory(entries, MAX_CLIPBOARD_ENTRIES)).toBe(entries)
   })
 
+  it('trims a large history to an arbitrary limit above 300', () => {
+    const entries = Array.from({ length: 1000 }, (_value, index) => makeEntry(`entry-${index}`))
+    const trimmed = trimHistory(entries, 500)
+    expect(trimmed).toHaveLength(500)
+    expect(trimmed[0].id).toBe('entry-0')
+    expect(trimmed[499].id).toBe('entry-499')
+  })
+
   it('drops older images once the total image budget is exceeded', () => {
     const entries = [makeImage('new', 100), makeImage('mid', 100), makeImage('old', 100)]
     const trimmed = trimHistory(entries, 10, 200)

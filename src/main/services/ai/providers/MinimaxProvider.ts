@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class MinimaxProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, groupId, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, groupId, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'MiniMax',
       apiKey,
@@ -18,7 +18,10 @@ class MinimaxProvider extends BaseProvider {
       defaultModel: 'MiniMax-M3',
       thinkingStyle: getThinkingStyle('minimax'),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
     this.groupId = groupId
   }

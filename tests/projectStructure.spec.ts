@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { listToolModules } from '../src/shared/toolModules/index'
 
 const root = path.resolve(__dirname, '..')
 
@@ -12,6 +13,10 @@ const requiredPaths = [
   'src/renderer/src/main.ts',
   'src/renderer/src/App.vue',
   'src/renderer/src/router/routes.ts',
+  'src/shared/toolModules/index.ts',
+  'src/shared/ipc.ts',
+  'src/shared/ipc',
+  'src/main/toolModules/index.ts',
   'src/renderer/src/router/guards.ts',
   'src/renderer/src/types/env.d.ts',
   'src/renderer/src/components/base',
@@ -40,7 +45,7 @@ const requiredPaths = [
   'tsconfig.web.json'
 ]
 
-const allowedJs = new Set(['bin/ntb-cli.mjs', 'bin/ntb-plugin-init.mjs'])
+const allowedJs = new Set(['bin/ntb-cli.mjs', 'bin/ntb-module-init.mjs', 'bin/ntb-plugin-init.mjs'])
 
 function walk(dir) {
   const result = []
@@ -157,11 +162,14 @@ describe('project structure', () => {
       const indexPath = path.join(viewsDir, entry.name, 'index.vue')
       expect(fs.existsSync(indexPath), entry.name).toBe(true)
       expect(text(indexPath), entry.name).toContain('defineOptions({ name: ')
+      const modulePath = path.join(viewsDir, entry.name, 'module.ts')
+      expect(fs.existsSync(modulePath), entry.name).toBe(true)
+      expect(text(modulePath), entry.name).toContain("export const loadView = () => import('./index.vue')")
     }
     const routeBody = text(path.join(root, 'src/renderer/src/router/routes.ts'))
-    expect(routeBody).not.toMatch(/component:\s*[A-Za-z]/)
-    expect((routeBody.match(/meta:\s*\{ title:/g) || []).length).toBe((routeBody.match(/name:\s*'/g) || []).length)
-    expect(routeBody).not.toMatch(/@\/views\/[a-z0-9-]+'/)
+    expect(routeBody).toContain('toolModuleManifests')
+    expect(routeBody).toContain("import.meta.glob<ToolViewModule>('../views/*/module.ts'")
+    expect(routeBody).toContain('loadView')
   })
 
   it('keeps native access behind the renderer API boundary', () => {
@@ -201,6 +209,12 @@ describe('project structure', () => {
       if (fs.existsSync(path.join(dir, 'handler.js'))) {
         throw new Error(`${entry.name} must keep handler.ts, not handler.js`)
       }
+    }
+  })
+
+  it('keeps a main-process module sidecar for every shared tool module', () => {
+    for (const module of listToolModules()) {
+      expect(fs.existsSync(path.join(root, 'src/main/toolModules', `${module.id}.ts`)), module.id).toBe(true)
     }
   })
 })

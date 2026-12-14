@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { onBeforeUnmount, watch } from 'vue'
 
 export function createLayout(state) {
   const { infoPanelWidth, layoutMode, isResizingInfoPanel, isResizingSidebar, limitSettingsDialog, sidebarWidth } =
@@ -19,6 +19,7 @@ export function createLayout(state) {
   }
 
   function startSidebarResize() {
+    if (isResizingSidebar.value) stopSidebarResize()
     isResizingSidebar.value = true
     document.addEventListener('mousemove', handleSidebarResize)
     document.addEventListener('mouseup', stopSidebarResize)
@@ -45,6 +46,7 @@ export function createLayout(state) {
   }
 
   function startInfoPanelResize() {
+    if (isResizingInfoPanel.value) stopInfoPanelResize()
     isResizingInfoPanel.value = true
     document.addEventListener('mousemove', handleInfoPanelResize)
     document.addEventListener('mouseup', stopInfoPanelResize)
@@ -72,6 +74,11 @@ export function createLayout(state) {
 
   watch(layoutMode, (newMode) => {
     localStorage.setItem('databaseLayoutMode', newMode)
+  })
+
+  onBeforeUnmount(() => {
+    if (isResizingSidebar.value) stopSidebarResize()
+    if (isResizingInfoPanel.value) stopInfoPanelResize()
   })
 
   return {

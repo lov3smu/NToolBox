@@ -69,7 +69,9 @@ export function useClipboardSnippets() {
 
   function persistSnippets() {
     if (!snippetsReady) return
-    void saveSnippets(snippets.value)
+    void saveSnippets(snippets.value).then((result) => {
+      if (!result?.success) showError(t('片段保存失败，请稍后重试'))
+    })
   }
 
   function openSnippetEditor(snippet, entry = null) {

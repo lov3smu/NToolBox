@@ -7,7 +7,12 @@ import { getDefaultShortcuts } from '@shared/shortcutActions'
 import { UPDATE_CHECK_INTERVAL_OPTIONS } from '@shared/updater'
 import { RECENT_TOOLS_LIMIT_OPTIONS } from '@shared/navTools'
 import { NOTIFICATION_CHANNEL_OPTIONS, NOTIFICATION_ITEMS, normalizeNotificationConfig } from '@shared/notifications'
-import { CLIPBOARD_HISTORY_LIMITS, normalizeClipboardHistoryConfig } from '@shared/clipboardSettings'
+import {
+  CLIPBOARD_HISTORY_PRESET_LIMITS,
+  normalizeClipboardHistoryConfig,
+  normalizeClipboardHistoryLimit,
+  parseClipboardHistoryLimit
+} from '@shared/clipboardSettings'
 import {
   PROXY_MODE_OPTIONS,
   DEFAULT_PROXY_BYPASS,
@@ -57,6 +62,7 @@ import {
   AI_RETRY_BASE_DELAY_OPTIONS
 } from '@shared/aiBehavior'
 import { toSelectOptions } from '../settingsOptions'
+import { AI_LOCAL_COMPRESSION_OPTIONS, AI_LOCAL_COMPRESSION_DEFAULT } from '@shared/aiLocal'
 
 export function createPreferencesState({ isMac }) {
   const language = ref(DEFAULT_LOCALE)
@@ -113,17 +119,33 @@ export function createPreferencesState({ isMac }) {
     hint: t(option.hint)
   }))
   const notifications = ref(normalizeNotificationConfig())
-  const clipboardLimitOptions = CLIPBOARD_HISTORY_LIMITS.map((limit) => ({
+  const clipboardLimitOptions = CLIPBOARD_HISTORY_PRESET_LIMITS.map((limit) => ({
     value: String(limit),
     label: t('{p0} 条', { p0: limit })
   }))
   const clipboardSettings = normalizeClipboardHistoryConfig()
   const clipboardPersist = ref(clipboardSettings.persist)
-  const clipboardMaxEntries = ref(clipboardSettings.max_entries)
-  const clipboardMaxEntriesModel = computed({
-    get: () => String(clipboardMaxEntries.value),
+  const clipboardMaxEntriesSaved = ref(clipboardSettings.max_entries)
+  const clipboardMaxEntriesDraft = ref(String(clipboardMaxEntriesSaved.value))
+  const clipboardMaxEntries = computed({
+    get: () => clipboardMaxEntriesSaved.value,
     set: (value) => {
-      clipboardMaxEntries.value = Number(value)
+      const next = normalizeClipboardHistoryLimit(value)
+      clipboardMaxEntriesSaved.value = next
+      clipboardMaxEntriesDraft.value = String(next)
+    }
+  })
+  const clipboardMaxEntriesModel = computed<string, string | null>({
+    get: () => clipboardMaxEntriesDraft.value,
+    set: (value) => {
+      if (value === null) {
+        clipboardMaxEntriesDraft.value = String(clipboardMaxEntriesSaved.value)
+        return
+      }
+      const next = String(value)
+      clipboardMaxEntriesDraft.value = next
+      const parsed = parseClipboardHistoryLimit(next)
+      if (parsed !== null) clipboardMaxEntriesSaved.value = parsed
     }
   })
 
@@ -288,6 +310,14 @@ export function createPreferencesState({ isMac }) {
   const aiToolAllowlist = ref<any[]>([])
   const aiMcpToolGrants = ref<any[]>([])
   const aiToolGrants = ref<any[]>([])
+  const localPureMode = ref(false)
+  const localCompression = ref(AI_LOCAL_COMPRESSION_DEFAULT)
+  const localCompressionOptions = toSelectOptions(AI_LOCAL_COMPRESSION_OPTIONS)
+  const localCompressionHint = computed(
+    () => AI_LOCAL_COMPRESSION_OPTIONS.find((option) => option.value === localCompression.value)?.hint || ''
+  )
+  const localAllowTools = ref<any[]>([])
+  const localBlockTools = ref<any[]>([])
   const version = ref('1.0.0')
   const author = ref('lov3smu')
   const databaseListRef = ref(null)
@@ -432,6 +462,12 @@ export function createPreferencesState({ isMac }) {
     aiToolAllowlist,
     aiMcpToolGrants,
     aiToolGrants,
+    localPureMode,
+    localCompression,
+    localCompressionOptions,
+    localCompressionHint,
+    localAllowTools,
+    localBlockTools,
     version,
     author,
     databaseListRef,

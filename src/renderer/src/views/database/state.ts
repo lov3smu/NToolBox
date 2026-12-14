@@ -116,7 +116,11 @@ export function createState(options: any = {}) {
     format: 'csv',
     scope: 'all',
     includeStructure: false,
-    exporting: false
+    exporting: false,
+    reportChartType: 'bar',
+    reportLabelField: '',
+    reportValueField: '',
+    reportIncludeTable: true
   })
 
   const historyDialog = ref({

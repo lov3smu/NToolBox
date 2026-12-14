@@ -1,11 +1,11 @@
 <template>
   <PageLayout tool-path="/profiles">
     <template #actions>
-      <AppButton size="sm" :disabled="loading" @click="reload">
+      <AppButton size="sm" :disabled="loading" @click="requestReload">
         <AppIcon name="refresh" />
         {{ loading ? t('加载中...') : t('刷新') }}
       </AppButton>
-      <AppButton variant="primary" size="sm" @click="startNewProject">{{ t('新建项目') }}</AppButton>
+      <AppButton variant="primary" size="sm" @click="requestStartNewProject">{{ t('新建项目') }}</AppButton>
     </template>
 
     <div class="page-body profiles-page">
@@ -25,7 +25,7 @@
               :key="project.id"
               class="profiles-card"
               :class="{ active: form.id === project.id }"
-              @click="selectProject(project.id)"
+              @click="requestSelectProject(project.id)"
             >
               <div class="profiles-card-head">
                 <span class="profiles-card-name" :title="project.name">{{ project.name }}</span>
@@ -128,7 +128,7 @@
             </div>
 
             <div class="profiles-form-actions">
-              <AppButton @click="startNewProject">{{ t('清空表单') }}</AppButton>
+              <AppButton @click="requestStartNewProject">{{ t('清空表单') }}</AppButton>
               <AppButton variant="primary" :disabled="saving" @click="saveProject">
                 {{ saving ? t('保存中...') : form.id ? t('保存修改') : t('创建项目') }}
               </AppButton>
@@ -234,6 +234,15 @@
       @cancel="credentialDeleteVisible = false"
       @close="credentialDeleteVisible = false"
     />
+    <MessageDialog
+      :visible="discardVisible"
+      type="confirm"
+      :title="t('放弃未保存的修改')"
+      :message="t('切换项目或刷新会丢弃当前项目未保存的修改，是否继续？')"
+      @confirm="confirmDiscard"
+      @cancel="cancelDiscard"
+      @close="cancelDiscard"
+    />
   </PageLayout>
 </template>
 
@@ -278,6 +287,7 @@ const saving = ref(false)
 const credSaving = ref(false)
 const errorText = ref('')
 const form = ref(blankProject())
+const formBaseline = ref(JSON.stringify(blankProject()))
 const editingEnvId = ref('')
 const environmentName = ref('')
 const variablesText = ref('')
@@ -287,10 +297,13 @@ const projectDeleteVisible = ref(false)
 const pendingProject = ref(null)
 const credentialDeleteVisible = ref(false)
 const pendingCredential = ref(null)
+const discardVisible = ref(false)
+let pendingDiscard = null
 
 const editingEnvironment = computed(
   () => form.value.environments.find((environment) => environment.id === editingEnvId.value) || null
 )
+const dirty = computed(() => JSON.stringify(form.value) !== formBaseline.value)
 
 const envHint = computed(() => t('每行一条 KEY=VALUE；值中可用 {{secret:别名}} 引用凭据中心的密钥'))
 const usageHint = computed(() => t('在 HTTP 客户端或计划任务中使用 {{secret:别名}}，发送前由主进程替换为真实密码。'))
@@ -336,6 +349,10 @@ function cloneProject(project) {
   )
 }
 
+function rememberFormBaseline() {
+  formBaseline.value = JSON.stringify(form.value)
+}
+
 function applyState(result) {
   projects.value = Array.isArray(result.projects) ? result.projects : []
   activeProjectId.value = result.activeProjectId || ''
@@ -366,6 +383,7 @@ function selectProject(id) {
     variablesText.value = ''
     envLineError.value = ''
   }
+  rememberFormBaseline()
 }
 
 function startNewProject() {
@@ -374,6 +392,41 @@ function startNewProject() {
   environmentName.value = ''
   variablesText.value = ''
   envLineError.value = ''
+  rememberFormBaseline()
+}
+
+function requestDiscard(action) {
+  if (!dirty.value) {
+    action()
+    return
+  }
+  pendingDiscard = action
+  discardVisible.value = true
+}
+
+function cancelDiscard() {
+  pendingDiscard = null
+  discardVisible.value = false
+}
+
+function confirmDiscard() {
+  const action = pendingDiscard
+  cancelDiscard()
+  action?.()
+}
+
+function requestReload() {
+  requestDiscard(() => {
+    void reload()
+  })
+}
+
+function requestSelectProject(id) {
+  requestDiscard(() => selectProject(id))
+}
+
+function requestStartNewProject() {
+  requestDiscard(() => startNewProject())
 }
 
 function addEnvironment() {
@@ -740,9 +793,9 @@ onMounted(reload)
   font-size: var(--font-size-xs);
   cursor: pointer;
   transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast),
-    background var(--transition-fast);
+    color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 
 .profiles-env-tab:hover {

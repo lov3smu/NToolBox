@@ -42,9 +42,10 @@ function fixtureConfig(overrides = {}) {
   }
 }
 
-afterEach(() => {
+afterEach(async () => {
   stopMcp()
-  clearMcpAuditLog()
+  // 等待审计清空写入队列落盘后再删除目录，否则迟到的追加写入会留下文件导致 ENOTEMPTY
+  await clearMcpAuditLog()
   fs.rmSync(path.join(process.cwd(), '.tmp-mcp-test', 'mcp'), { recursive: true, force: true })
 })
 

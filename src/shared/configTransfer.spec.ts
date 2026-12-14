@@ -15,11 +15,13 @@ function createConfig() {
     app: { shortcuts: { settings: 'CmdOrCtrl+,' } },
     ai: { provider: 'bailian', keys: { bailian: 'sk-real', moonshot: '' } },
     database: { connections: [{ id: 'c1', name: 'local', password: 'db-secret', savePassword: true }] },
+    redis: { connections: [{ name: 'cache', password: 'redis-secret', savePassword: true }] },
     network: { proxy: { mode: 'manual', url: 'http://user:proxy-secret@proxy.example.com:7890', bypass: '<local>' } },
     image_hosting: {
       providers: {
         github: { token: 'ghp-secret' },
-        s3: { secretKey: 's3-secret' }
+        s3: { secretKey: 's3-secret' },
+        custom: { url: 'https://upload.example.com', headers: '{"Authorization":"Bearer header-secret"}' }
       }
     },
     extensions: {
@@ -41,13 +43,15 @@ describe('buildConfigExport', () => {
     expect(payload.config.ai.provider).toBe('bailian')
   })
 
-  it('masks AI keys and image host secrets but blanks database passwords', () => {
+  it('masks AI keys, image host secrets and connection passwords', () => {
     const payload = buildConfigExport(createConfig())
     expect(payload.config.ai.keys.bailian).toBe(SECRET_MASK)
     expect(payload.config.ai.keys.moonshot).toBe('')
-    expect(payload.config.database.connections[0].password).toBe('')
+    expect(payload.config.database.connections[0].password).toBe(SECRET_MASK)
+    expect(payload.config.redis.connections[0].password).toBe(SECRET_MASK)
     expect(payload.config.image_hosting.providers.github.token).toBe(SECRET_MASK)
     expect(payload.config.image_hosting.providers.s3.secretKey).toBe(SECRET_MASK)
+    expect(payload.config.image_hosting.providers.custom.headers).toBe(SECRET_MASK)
     expect(payload.config.extensions.mcp_servers[0].env.FILES_TOKEN).toBe(SECRET_MASK)
     expect(payload.config.extensions.mcp_servers[1].env.DB_PASSWORD).toBe('')
     expect(payload.config.extensions.mcp_servers[2].headers.Authorization).toBe(SECRET_MASK)
@@ -60,6 +64,8 @@ describe('buildConfigExport', () => {
     buildConfigExport(config)
     expect(config.ai.keys.bailian).toBe('sk-real')
     expect(config.database.connections[0].password).toBe('db-secret')
+    expect(config.redis.connections[0].password).toBe('redis-secret')
+    expect(config.image_hosting.providers.custom.headers).toContain('header-secret')
     expect(config.extensions.mcp_servers[0].env.FILES_TOKEN).toBe('file-secret')
     expect(config.extensions.mcp_servers[2].headers.Authorization).toBe('Bearer abc')
   })

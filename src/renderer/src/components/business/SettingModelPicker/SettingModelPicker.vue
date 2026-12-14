@@ -95,34 +95,60 @@ watch(
   }
 )
 
+const PANEL_GAP = 6
+const PANEL_MARGIN = 8
+
+function horizontalLayout(trigger) {
+  const width = Math.min(Math.max(trigger.width, 240), 420, window.innerWidth - PANEL_MARGIN * 2)
+  const left = Math.min(Math.max(PANEL_MARGIN, trigger.left), window.innerWidth - width - PANEL_MARGIN)
+  return {
+    left: `${Math.round(left)}px`,
+    width: `${Math.round(width)}px`
+  }
+}
+
+function panelGeometry(trigger, panelHeight) {
+  const spaceBelow = window.innerHeight - trigger.bottom - PANEL_GAP - PANEL_MARGIN
+  const spaceAbove = trigger.top - PANEL_GAP - PANEL_MARGIN
+  const flipUp = spaceBelow < panelHeight && spaceAbove > spaceBelow
+  const maxHeight = Math.max(140, Math.min(300, flipUp ? spaceAbove : spaceBelow))
+  // 首次打开时面板尚未应用 max-height，必须按压缩后的有效高度计算翻转位置，否则整列表自然高度会把面板顶出视口
+  const effectiveHeight = Math.min(panelHeight, maxHeight)
+  const top = flipUp ? Math.max(PANEL_MARGIN, trigger.top - effectiveHeight - PANEL_GAP) : trigger.bottom + PANEL_GAP
+  return {
+    ...horizontalLayout(trigger),
+    top: `${Math.round(top)}px`,
+    maxHeight: `${Math.round(maxHeight)}px`
+  }
+}
+
 function measure() {
   const trigger = rootRef.value?.getBoundingClientRect()
   const panel = panelRef.value?.getBoundingClientRect()
   if (!trigger || !panel) return
-  const gap = 6
-  const margin = 8
-  const width = Math.min(Math.max(trigger.width, 240), 420, window.innerWidth - margin * 2)
-  const left = Math.min(Math.max(margin, trigger.left), window.innerWidth - width - margin)
-  const spaceBelow = window.innerHeight - trigger.bottom - gap - margin
-  const spaceAbove = trigger.top - gap - margin
-  const flipUp = spaceBelow < panel.height && spaceAbove > spaceBelow
-  const top = flipUp ? Math.max(margin, trigger.top - panel.height - gap) : trigger.bottom + gap
-  panelStyle.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-    width: `${Math.round(width)}px`,
-    maxHeight: `${Math.round(Math.max(140, Math.min(300, flipUp ? spaceAbove : spaceBelow)))}px`
-  }
+  panelStyle.value = panelGeometry(trigger, panel.height)
 }
 
 async function openPanel() {
   if (open.value) return
-  open.value = true
+  const trigger = rootRef.value?.getBoundingClientRect()
   query.value = ''
   const selectedIndex = props.options.findIndex((option) => option.value === props.modelValue)
   highlighted.value = Math.max(0, selectedIndex)
+  // 先按最终宽度隐藏渲染再测高，避免未定位时按收缩宽度排版导致高度失真
+  panelStyle.value = trigger ? { top: '0px', visibility: 'hidden', ...horizontalLayout(trigger) } : {}
+  open.value = true
   await nextTick()
-  measure()
+  if (!open.value) return
+  const activeTrigger = rootRef.value?.getBoundingClientRect()
+  const panel = panelRef.value?.getBoundingClientRect()
+  if (!activeTrigger || !panel) {
+    closePanel()
+    return
+  }
+  panelStyle.value = panelGeometry(activeTrigger, panel.height)
+  await nextTick()
+  if (!open.value) return
   window.addEventListener('pointerdown', onWindowPointerdown, true)
   window.addEventListener('resize', closePanel)
 }

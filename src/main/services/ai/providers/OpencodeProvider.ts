@@ -1,9 +1,10 @@
 import BaseProvider from './BaseProvider'
+import { getThinkingStyle } from '../thinking'
 import { ZEN_CATALOG } from '../catalogs/zen'
 
 class OpencodeProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'OpenCode',
       apiKey,
@@ -14,8 +15,12 @@ class OpencodeProvider extends BaseProvider {
       validateWithChat: true,
       models: ZEN_CATALOG.models,
       defaultModel: ZEN_CATALOG.defaultModel,
+      thinkingStyle: (model) => getThinkingStyle('opencode', model),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

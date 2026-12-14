@@ -79,7 +79,7 @@ describe('memory service', () => {
 
     const overview = await getMemoryOverview(workspace)
     expect(overview.global).toHaveLength(1)
-    expect(overview.global[0].tags).toEqual(['新标签'])
+    expect(overview.global[0].tags).toEqual(['偏好', '代码风格', '新标签'])
     expect(overview.project).toHaveLength(1)
     expect(overview.project[0].source).toBe('ai')
     expect(overview.projectPath).toBe(path.resolve(workspace))
@@ -322,6 +322,33 @@ describe('memory service', () => {
     expect(overview.knowledge).toHaveLength(1)
     expect(overview.knowledgeEnabled).toBe(1)
     expect(overview.knowledge[0].available).toBe(true)
+
+    fs.rmSync(path.join(docs, 'config.json'))
+    const afterRemoval = await searchKnowledge({ query: 'mysql57' })
+    expect(afterRemoval.results).toHaveLength(0)
+    expect(afterRemoval.index.fileCount).toBe(1)
+    expect(afterRemoval.index.indexedFiles).toBe(1)
+  })
+
+  it('can opt into local embedding reranking for knowledge search', async () => {
+    const docs = path.join(state.userDataDir, 'embedding-docs')
+    fs.mkdirSync(docs, { recursive: true })
+    fs.writeFileSync(path.join(docs, 'deploy.md'), '# 部署流程\n\n使用 Docker 构建并发布服务。\n', 'utf8')
+    await addKnowledgeSource({ type: 'directory', targetPath: docs })
+
+    vi.stubEnv('NTOOLBOX_KNOWLEDGE_LOCAL_EMBEDDING', '1')
+    try {
+      const result = await searchKnowledge({ query: 'Docker 部署' })
+      expect(result.success).toBe(true)
+      expect(result.index.localEmbedding).toBe(true)
+      expect(result.results[0].embeddingScore).toBeGreaterThan(0)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+
+    const disabled = await searchKnowledge({ query: 'Docker 部署' })
+    expect(disabled.index.localEmbedding).toBe(false)
+    expect(disabled.results[0].embeddingScore).toBeUndefined()
   })
 
   it('toggles and removes knowledge sources', async () => {
@@ -458,7 +485,7 @@ describe('memory service', () => {
     const near = await addMemory({ scope: 'global', content: '用户偏好 pnpm 单引号 无分号', tags: ['代码风格'] })
     expect(near.duplicated).toBe(true)
     expect(near.entry.id).toBe(first.entry.id)
-    expect(near.entry.tags).toEqual(['代码风格'])
+    expect(near.entry.tags).toEqual(['偏好', '代码风格'])
 
     const distinct = await addMemory({ scope: 'global', content: '数据库备份每天凌晨执行' })
     expect(distinct.duplicated).toBeUndefined()

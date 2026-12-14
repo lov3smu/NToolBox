@@ -1,3 +1,5 @@
+import { firstNonEmptyLine, normalizeMultilineText } from './text.js'
+
 export const STAGING_LIMITS = Object.freeze({
   max: 30,
   titleLength: 120,
@@ -13,16 +15,11 @@ export function createStagingItemId() {
 }
 
 function normalizeText(value) {
-  if (typeof value !== 'string') return ''
-  return value.replace(/\r\n/g, '\n').slice(0, STAGING_LIMITS.textLength)
+  return normalizeMultilineText(value, STAGING_LIMITS.textLength)
 }
 
 function firstLineOf(text) {
-  const line = text
-    .split('\n')
-    .map((item) => item.trim())
-    .find((item) => item)
-  return (line || '').slice(0, STAGING_LIMITS.titleLength)
+  return firstNonEmptyLine(text).slice(0, STAGING_LIMITS.titleLength)
 }
 
 export function normalizeStagingItem(raw = undefined) {

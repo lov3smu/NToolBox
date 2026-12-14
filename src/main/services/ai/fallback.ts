@@ -7,6 +7,7 @@ import {
   resolveProviderRuntimeConfig
 } from './index'
 import { getProviderEntry } from './registry'
+import { isLocalProviderType, normalizeAiLocalConfig } from '../../../shared/aiLocal'
 
 const MAX_AUTO_TARGETS = 3
 const MAX_TARGETS = 5
@@ -23,6 +24,7 @@ export function normalizeFallbackTarget(value) {
 
 export function resolveFallbackTargets(config, primaryType, primaryModel) {
   if (!config || config.ai?.fallback?.enabled === false) return []
+  const pureLocal = normalizeAiLocalConfig(config.ai?.local).pure_mode
 
   const targets: any[] = []
   const seen = new Set<any>()
@@ -40,8 +42,11 @@ export function resolveFallbackTargets(config, primaryType, primaryModel) {
       const target = normalizeFallbackTarget(item)
       if (target) push(target.provider, target.model)
     }
-    return targets.slice(0, MAX_TARGETS)
+    const filtered = pureLocal ? targets.filter((target) => isLocalProviderType(target.provider)) : targets
+    return filtered.slice(0, MAX_TARGETS)
   }
+
+  if (pureLocal) return []
 
   const apiKeys = config.ai?.keys || {}
   for (const type of AUTO_PRIORITY) {

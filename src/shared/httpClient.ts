@@ -9,6 +9,7 @@ export const HTTP_MAX_TIMEOUT_MS = 120000
 export const HTTP_MAX_HEADERS = 64
 export const HTTP_MAX_BODY_LENGTH = 1024 * 1024
 export const HTTP_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+const HTTP_HISTORY_HEADERS_LIMIT = 8000
 
 export const HTTP_ERROR_CODES = Object.freeze({
   METHOD: 'invalid-method',
@@ -37,6 +38,28 @@ export function parseHeaderLines(lines) {
     headers[name] = value
   }
   return { ok: true, headers }
+}
+
+export function normalizeHttpHistoryEntry(raw = undefined) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const url = typeof raw.url === 'string' ? raw.url.trim().slice(0, 2048) : ''
+  if (!url) return null
+  const method = typeof raw.method === 'string' ? raw.method.trim().toUpperCase() : ''
+  if (!HTTP_METHODS.includes(method)) return null
+  const timeout = Number(raw.timeoutSeconds)
+  return {
+    method,
+    url,
+    headersText: typeof raw.headersText === 'string' ? raw.headersText.slice(0, HTTP_HISTORY_HEADERS_LIMIT) : '',
+    body: typeof raw.body === 'string' ? raw.body.slice(0, HTTP_MAX_BODY_LENGTH) : '',
+    timeoutSeconds: Number.isFinite(timeout) && timeout > 0 ? Math.min(120, Math.max(1, Math.round(timeout))) : 30
+  }
+}
+
+export function httpHistoryEntryKey(raw = undefined) {
+  const entry = normalizeHttpHistoryEntry(raw)
+  if (!entry) return ''
+  return JSON.stringify([entry.method, entry.url, entry.headersText, entry.body, entry.timeoutSeconds])
 }
 
 function normalizeTimeout(value) {

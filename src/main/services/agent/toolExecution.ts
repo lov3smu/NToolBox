@@ -11,7 +11,7 @@ export function toolConcurrencyLimit(scopes, configured) {
 export async function runToolCalls(tasks, configuredLimit, worker) {
   if (!Array.isArray(tasks) || tasks.length === 0) return
 
-  const scopes = tasks.map((task) => toolWriteScope(task.name, task.args || {}))
+  const scopes = tasks.map((task) => toolWriteScope(task.name, task.args || {}, { workspacePath: task.workspacePath }))
   const limit = toolConcurrencyLimit(scopes, configuredLimit)
   const pending = new Set(tasks.map((_, index) => index))
   const locks = new Map<any, any>()

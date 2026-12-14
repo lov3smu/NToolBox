@@ -2,11 +2,7 @@ export default {
   本地自动化: 'Local Automation',
   '按事件触发 Recipe、AI 与 HTTP 动作': 'Trigger recipes, AI actions and HTTP requests from events',
   剪贴板内容变化: 'Clipboard changed',
-  图床上传完成: 'Image upload completed',
   数据库查询成功: 'Database query succeeded',
-  '运行 Recipe': 'Run Recipe',
-  'AI 处理': 'AI processing',
-  'HTTP 请求': 'HTTP request',
   新建规则: 'New rule',
   三步创建第一条自动化: 'Create your first automation in three steps',
   '选择触发事件与执行动作。': 'Pick a trigger event and an action.',
@@ -48,7 +44,6 @@ export default {
   '暂无执行记录，触发剪贴板、上传或查询事件后会自动执行':
     'No runs yet; clipboard, upload or query events will execute rules automatically',
   排队中: 'Queued',
-  执行中: 'Running',
   删除规则: 'Delete rule',
   '将删除自动化规则「{p0}」，此操作无法撤销。': 'Rule "{p0}" will be deleted. This cannot be undone.',
   清空执行记录: 'Clear run history',
@@ -60,7 +55,6 @@ export default {
   '已删除自动化规则「{p0}」': 'Automation rule "{p0}" deleted',
   清空执行记录失败: 'Failed to clear run history',
   执行记录已清空: 'Run history cleared',
-  '{p0} 个步骤': '{p0} steps',
   '自动化引用的 Recipe 不存在': 'The Recipe referenced by the automation rule does not exist',
   '自动化引用的 Recipe 没有可用步骤': 'The Recipe referenced by the automation rule has no usable steps',
   '（事件未包含文本）': '(the event contains no text)',
@@ -70,6 +64,33 @@ export default {
   请选择执行动作: 'Select an action',
   '请选择要运行的 Recipe': 'Select a Recipe to run',
   '所选 Recipe 没有可用步骤': 'The selected Recipe has no usable steps',
-  '请填写 AI 提示词': 'Enter an AI prompt',
-  '最多创建 {p0} 条自动化规则': 'Up to {p0} automation rules can be created'
+  '最多创建 {p0} 条自动化规则': 'Up to {p0} automation rules can be created',
+
+  // Background Agent tasks
+  'Agent 提示词': 'Agent prompt',
+  '例如：检查工作区最近改动并生成发布说明': 'e.g. review recent workspace changes and draft release notes',
+  '补充输入（可选）': 'Additional input (optional)',
+  '每次运行附加给 Agent 的上下文，可留空': 'Context appended for the Agent on each run; can be left empty',
+  '工作目录（可选）': 'Working directory (optional)',
+  '选择 Agent 可操作的工作目录': 'Choose the working directory the Agent can access',
+  最大轮次: 'Max rounds',
+  '超时上限（分钟）': 'Timeout limit (minutes)',
+  '后台运行无人值守：需要审批的写操作会被自动拒绝，确需写入请将审批策略设为「自动执行」。':
+    'Background runs are unattended: write operations requiring approval are denied automatically. Set the approval policy to "Auto run" if writes are required.',
+  携带上次运行摘要续跑: 'Continue with the previous run summary',
+  结果写入暂存区与活动时间线: 'Write results to staging and the activity timeline',
+  '到点以 Agent 模式后台调用工具执行任务，结果写入暂存区并记录活动时间线。':
+    'At the scheduled time, run the task in the background as an Agent with tools; results go to staging and the activity timeline.',
+  'Agent 任务': 'Agent task',
+  工作目录必须是绝对路径: 'Working directory must be an absolute path',
+  工作目录不存在: 'Working directory does not exist',
+  'Agent 任务执行失败': 'Agent task failed',
+  '请填写 Agent 任务提示词': 'Enter an Agent task prompt',
+  请填写任务目标: 'Enter a task goal',
+  '后台 Agent 任务': 'Background Agent task',
+  '以 Agent 模式后台执行提示词，可调用工具，结果写入暂存区与活动时间线':
+    'Run the prompt in the background as an Agent with tool access; results go to staging and the activity timeline',
+  '后台 Agent 任务完成': 'Background Agent task completed',
+  '后台 Agent 任务失败': 'Background Agent task failed',
+  '请填写 Agent 提示词': 'Enter an Agent prompt'
 }

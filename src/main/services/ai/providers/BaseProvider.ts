@@ -11,6 +11,14 @@ import {
   waitForDelay
 } from '../retry'
 import { classifyAiError } from '../../../../shared/aiErrors'
+import {
+  applyEmbeddedToolCallsToResult,
+  createToolCallContentGate,
+  extractLocalToolCallsFromContent,
+  normalizeLocalToolCalls
+} from './localToolAdapter'
+
+const DEFAULT_MAX_TOKENS = 8192
 
 function decorateError(result) {
   if (!result || result.success !== false || result.cancelled || result.category) return result
@@ -131,11 +139,15 @@ class BaseProvider {
       body.tools = tools
       body.tool_choice = 'auto'
     }
-    const modelMaxOutput = this.getModelInfo(model)?.maxOutput
-    let maxTokens = options.max_tokens
-    if (!maxTokens && modelMaxOutput) maxTokens = modelMaxOutput
-    if (maxTokens && modelMaxOutput && maxTokens > modelMaxOutput) maxTokens = modelMaxOutput
-    if (maxTokens) body.max_tokens = maxTokens
+    // 未显式指定时使用保守默认上限，避免把模型最大输出（可能达 128k）当作日常请求上限
+    const modelMaxOutput = Number(this.getModelInfo(model)?.maxOutput)
+    const requested = Number(options.max_tokens)
+    let maxTokens =
+      Number.isFinite(requested) && requested > 0
+        ? Math.floor(requested)
+        : Math.min(modelMaxOutput > 0 ? modelMaxOutput : DEFAULT_MAX_TOKENS, DEFAULT_MAX_TOKENS)
+    if (modelMaxOutput > 0 && maxTokens > modelMaxOutput) maxTokens = Math.floor(modelMaxOutput)
+    if (maxTokens > 0) body.max_tokens = maxTokens
     if (options.temperature !== undefined && !this.temperatureFixed) {
       body.temperature = options.temperature
     }
@@ -143,23 +155,30 @@ class BaseProvider {
     return body
   }
 
+  resolveThinkingStyle(model) {
+    if (typeof this.thinkingStyle === 'function') return this.thinkingStyle(model) || ''
+    return this.thinkingStyle || ''
+  }
+
   applyThinkingOptions(body, options) {
     const thinking = options.thinking
-    if (this.thinkingStyle === 'minimax') {
+    const style = this.resolveThinkingStyle(body.model)
+    if (!style) return
+    if (style === 'minimax') {
       this.applyMinimaxThinking(body, thinking)
       return
     }
     if (thinking === undefined || thinking === null) return
-    if (this.thinkingStyle === 'enable_thinking') {
+    if (style === 'enable_thinking') {
       body.enable_thinking = Boolean(thinking)
-    } else if (this.thinkingStyle === 'thinking') {
+    } else if (style === 'thinking') {
       body.thinking = { type: thinking ? 'enabled' : 'disabled' }
-    } else if (this.thinkingStyle === 'zhipu') {
+    } else if (style === 'zhipu') {
       this.applyZhipuThinking(body, thinking)
-    } else if (this.thinkingStyle === 'moonshot') {
+    } else if (style === 'moonshot') {
       if (!/kimi-k3/i.test(String(body.model || ''))) return
       body.reasoning_effort = thinking ? 'high' : 'low'
-    } else if (this.thinkingStyle === 'reasoning_effort') {
+    } else if (style === 'reasoning_effort') {
       body.reasoning_effort = thinking ? 'high' : 'low'
     }
   }
@@ -192,21 +211,24 @@ class BaseProvider {
     body.thinking = { type: thinking ? 'adaptive' : 'disabled' }
   }
 
-  parseResponse(responseData) {
+  parseResponse(responseData, tools = undefined) {
     const message = responseData.choices?.[0]?.message
-    return {
-      success: true,
-      content: message?.content || '',
-      thinking: message?.reasoning_content || message?.reasoning || '',
-      tool_calls: message?.tool_calls,
-      model: responseData.model,
-      usage: responseData.usage
-    }
+    return applyEmbeddedToolCallsToResult(
+      {
+        success: true,
+        content: message?.content || '',
+        thinking: message?.reasoning_content || message?.reasoning || '',
+        tool_calls: message?.tool_calls,
+        model: responseData.model,
+        usage: responseData.usage
+      },
+      tools
+    )
   }
 
   // 流式 SSE 协议差异由子类覆盖：状态容器 + 单行解析
   createStreamState() {
-    return { content: '', thinking: '', usage: null, toolCalls: [], error: '' }
+    return { content: '', thinking: '', thinkingBlocks: [], usage: null, toolCalls: [], error: '' }
   }
 
   handleStreamLine(line, state, onChunk) {
@@ -277,7 +299,8 @@ class BaseProvider {
     const responseData = result.data
     log.debug(`[${this.name}] chat 响应完成`)
 
-    return this.parseResponse(responseData)
+    const parsed = this.parseResponse(responseData, tools)
+    return applyEmbeddedToolCallsToResult(parsed, tools)
   }
 
   async chatStream(messages, tools, options: any = {}, onChunk) {
@@ -286,13 +309,28 @@ class BaseProvider {
 
     for (let attempt = 0; ; attempt += 1) {
       let emitted = false
-      const guardedChunk =
+      const deliver =
         typeof onChunk === 'function'
           ? (event) => {
               emitted = true
               onChunk(event)
             }
           : undefined
+      const contentGate =
+        deliver && Array.isArray(tools) && tools.length > 0
+          ? createToolCallContentGate(tools, (text) => deliver({ kind: 'content', text }))
+          : null
+      const guardedChunk = deliver
+        ? contentGate
+          ? (event) => {
+              if (event?.kind === 'content') {
+                contentGate.push(event.text || '')
+                return
+              }
+              deliver(event)
+            }
+          : deliver
+        : undefined
 
       let result
       try {
@@ -309,6 +347,10 @@ class BaseProvider {
         }
       }
 
+      contentGate?.flush()
+      if (result?.success && Array.isArray(tools) && tools.length > 0) {
+        result = applyEmbeddedToolCallsToResult(result, tools)
+      }
       if (result && emitted) result.emitted = true
       if (!result || result.success || result.cancelled || result.emitted || result.retryable !== true) {
         return decorateError(result)
@@ -337,6 +379,17 @@ class BaseProvider {
     }
   }
 
+  finalizeStreamedToolCalls(stream, validToolCalls, tools = undefined) {
+    if (Array.isArray(tools) && tools.length === 0) {
+      return { toolCalls: validToolCalls || [], content: stream?.content || '' }
+    }
+    const embedded = extractLocalToolCallsFromContent(stream?.content || '', validToolCalls || [], tools)
+    return {
+      toolCalls: normalizeLocalToolCalls(embedded.toolCalls),
+      content: embedded.embeddedCount > 0 ? embedded.content : stream?.content || ''
+    }
+  }
+
   chatStreamOnce(messages, tools, options: any = {}, onChunk) {
     return new Promise((resolve, reject) => {
       const shouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
@@ -354,29 +407,57 @@ class BaseProvider {
       const decoder = new TextDecoder('utf-8')
       let buffer = ''
       let settled = false
-      let streamTimeout = null
-      let keepAliveCheck = null
+      let connectTimeout = null
+      let inactivityTimeout = null
       let stopWatcher = null
       let req = null
 
-      const clearTimers = () => {
-        if (streamTimeout) clearTimeout(streamTimeout)
-        if (keepAliveCheck) clearInterval(keepAliveCheck)
-        if (stopWatcher) clearInterval(stopWatcher)
+      const clearInactivityTimer = () => {
+        if (inactivityTimeout) clearTimeout(inactivityTimeout)
+        inactivityTimeout = null
       }
+
+      const clearTimers = () => {
+        if (connectTimeout) clearTimeout(connectTimeout)
+        connectTimeout = null
+        clearInactivityTimer()
+        if (stopWatcher) clearInterval(stopWatcher)
+        stopWatcher = null
+      }
+
+      const armInactivityTimer = () => {
+        clearInactivityTimer()
+        inactivityTimeout = setTimeout(() => {
+          log.error(`${this.name} 流式响应超时（无数据传输）`)
+          fail({
+            success: false,
+            error: t('响应超时（{p0}秒），请稍后重试', { p0: this.timeout / 1000 }),
+            retryable: true
+          })
+          req?.cancel()
+        }, this.timeout)
+      }
+
+      const streamMeta = () => ({
+        content: stream.content,
+        thinking: stream.thinking,
+        ...(Array.isArray(stream.thinkingBlocks) && stream.thinkingBlocks.length > 0
+          ? { thinking_blocks: stream.thinkingBlocks }
+          : {})
+      })
 
       const finish = (payload) => {
         if (settled) return
         settled = true
         clearTimers()
-        resolve({ content: stream.content, thinking: stream.thinking, ...payload })
+        resolve({ ...streamMeta(), ...payload })
       }
 
       const fail = (payload) => {
         if (settled) return
         settled = true
         clearTimers()
-        reject({ content: stream.content, thinking: stream.thinking, ...payload })
+        reject({ ...streamMeta(), ...payload })
       }
 
       const stop = () => {
@@ -400,25 +481,11 @@ class BaseProvider {
           headers: this.getHeaders({}, this.apiKey, options)
         },
         (res) => {
-          let lastDataTime = Date.now()
-
-          streamTimeout = setTimeout(() => {
-            log.error(`${this.name} 流式响应超时（无数据传输）`)
-            fail({
-              success: false,
-              error: t('响应超时（{p0}秒），请稍后重试', { p0: this.timeout / 1000 }),
-              retryable: true
-            })
-            req.cancel()
-          }, this.timeout)
-
-          keepAliveCheck = setInterval(() => {
-            if (Date.now() - lastDataTime > this.timeout) {
-              log.error(`${this.name} 流式连接中断`)
-              fail({ success: false, error: t('连接中断，请稍后重试'), retryable: true })
-              req.cancel()
-            }
-          }, 5000)
+          if (connectTimeout) {
+            clearTimeout(connectTimeout)
+            connectTimeout = null
+          }
+          armInactivityTimer()
 
           if (res.statusCode !== 200) {
             let errorBody = ''
@@ -450,7 +517,7 @@ class BaseProvider {
               return
             }
 
-            lastDataTime = Date.now()
+            armInactivityTimer()
             buffer += decoder.decode(chunk, { stream: true })
             const lines = buffer.split('\n')
             buffer = lines.pop() || ''
@@ -462,6 +529,7 @@ class BaseProvider {
 
           res.on('end', () => {
             if (settled) return
+            clearInactivityTimer()
 
             if (shouldStop()) {
               stop()
@@ -474,18 +542,34 @@ class BaseProvider {
             }
 
             const validToolCalls = stream.toolCalls.filter((tc) => tc && tc.function?.name)
+            const finalized =
+              typeof this.finalizeStreamedToolCalls === 'function'
+                ? this.finalizeStreamedToolCalls(stream, validToolCalls, tools)
+                : { toolCalls: validToolCalls, content: stream.content }
 
             finish({
               success: true,
-              tool_calls: validToolCalls.length > 0 ? validToolCalls : undefined,
+              content: typeof finalized?.content === 'string' ? finalized.content : stream.content,
+              tool_calls: finalized?.toolCalls?.length > 0 ? finalized.toolCalls : undefined,
               usage: stream.usage
             })
           })
         }
       )
 
+      connectTimeout = setTimeout(() => {
+        log.error(`${this.name} 流式请求连接超时`)
+        fail({ success: false, error: t('连接超时，请检查网络或稍后重试'), retryable: true })
+        req?.cancel()
+      }, this.connectionTimeout)
+
       req.on('error', (e) => {
         if (settled) return
+        if (connectTimeout) {
+          clearTimeout(connectTimeout)
+          connectTimeout = null
+        }
+        clearInactivityTimer()
 
         log.error(`${this.name} 流式请求网络错误:`, e)
 

@@ -27,7 +27,7 @@
             <div class="form-grid">
               <div class="field field-wide">
                 <label>{{ t('脚本用途') }}</label>
-                <AppInput v-model="usage" type="text" :placeholder="t('请输入脚本用途')" @input="handleUsageInput" />
+                <AppInput v-model="usage" type="text" :placeholder="t('请输入脚本用途')" />
                 <span class="field-hint">{{ t('用于生成文件名与脚本历史记录备注') }}</span>
               </div>
 
@@ -229,7 +229,7 @@ const LAST_DIR_NAME_KEY = 'sqlGeneratorLastDirName'
 
 const { config } = useConfig()
 const usage = ref('')
-const { dirName, updateDirName } = useAutoDirName(usage)
+const { dirName, updateDirName, markDirNameManual } = useAutoDirName(usage)
 const lastDirName = ref((localStorage.getItem(LAST_DIR_NAME_KEY) || '').trim())
 const useLastDirName = ref(false)
 
@@ -310,7 +310,7 @@ const previewPath = computed(() => {
 
 function setOperateType(type) {
   operateType.value = type
-  if (!useLastDirName.value) updateDirName(true)
+  if (!useLastDirName.value) updateDirName()
 }
 
 async function generate() {
@@ -327,15 +327,8 @@ async function generate() {
     return
   }
 
-  let finalDirName = dirName.value.trim()
-  if (!finalDirName) {
-    const now = new Date()
-    const monthDay = now.toISOString().slice(5, 10).replace(/-/g, '')
-    finalDirName = usage.value.trim()
-      ? `${monthDay}-${usage.value.trim()}`
-      : t('{p0}-{p1}', { p0: monthDay, p1: t('脚本') })
-    dirName.value = finalDirName
-  }
+  if (!dirName.value.trim()) updateDirName(true)
+  const finalDirName = dirName.value.trim()
 
   loading.value = true
   result.value = null
@@ -374,18 +367,16 @@ async function openFolder() {
   }
 }
 
-function handleUsageInput() {
-  if (!useLastDirName.value) updateDirName()
-}
-
 function handleDirNameInput() {
   useLastDirName.value = false
+  markDirNameManual()
 }
 
 function toggleUseLastDirName(event) {
   useLastDirName.value = event.target.checked
   if (useLastDirName.value) {
     dirName.value = lastDirName.value
+    markDirNameManual()
   } else {
     updateDirName(true)
   }
@@ -396,7 +387,7 @@ onMounted(() => {
 })
 
 watch(config, () => {
-  if (!useLastDirName.value) updateDirName(true)
+  if (!useLastDirName.value) updateDirName()
 })
 </script>
 
@@ -634,6 +625,12 @@ watch(config, () => {
   border-top-color: var(--spinner-on-accent-head);
   border-radius: 50%;
   animation: generate-spin 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .generate-spinner {
+    animation: none;
+  }
 }
 
 @keyframes generate-spin {

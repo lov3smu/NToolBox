@@ -46,6 +46,7 @@ import {
   findPluginRoot,
   normalizeRegistry,
   parsePluginSource,
+  previewPluginBundleSource,
   sanitizeArchivePath,
   updatePlugin
 } from './pluginInstaller'
@@ -198,6 +199,36 @@ function npmResponse(body) {
   return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) }
 }
 
+describe('previewPluginBundleSource', () => {
+  it('previews manifest permissions without installing', async () => {
+    const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-plugin-preview-'))
+    fs.writeFileSync(
+      path.join(sourceDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'demo',
+        version: '1.2.0',
+        description: '演示插件',
+        permissions: ['skills'],
+        skills: ['alpha']
+      })
+    )
+    installPluginBundle.mockClear()
+    try {
+      const result: any = await previewPluginBundleSource(sourceDir)
+      expect(result.success).toBe(true)
+      expect(result.manifest).toMatchObject({
+        name: 'demo',
+        version: '1.2.0',
+        permissions: [{ id: 'skills', label: '运行插件技能', risk: 'medium' }],
+        counts: { skills: 1 }
+      })
+      expect(installPluginBundle).not.toHaveBeenCalled()
+    } finally {
+      fs.rmSync(sourceDir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('checkPluginUpdates', () => {
   it('classifies local and GitHub sources without network access', async () => {
     netFetch.mockClear()
@@ -223,6 +254,22 @@ describe('checkPluginUpdates', () => {
     const result: any = await checkPluginUpdates({ registry: 'https://registry.example.com' })
     expect(result.success).toBe(true)
     expect(result.items[0]).toMatchObject({ name: 'demo', status: 'update', latestVersion: '1.2.0' })
+    expect(netFetch).toHaveBeenCalledWith('https://registry.example.com/demo', expect.anything())
+  })
+
+  it('uses the registry persisted with the plugin when no registry is passed', async () => {
+    netFetch.mockClear()
+    getPluginRecords.mockResolvedValueOnce([
+      {
+        name: 'demo',
+        version: '1.0.0',
+        source: 'npm:demo@1.0.0',
+        registry: 'https://registry.example.com'
+      }
+    ])
+    netFetch.mockResolvedValueOnce(npmResponse({ 'dist-tags': { latest: '1.2.0' } }))
+    const result: any = await checkPluginUpdates()
+    expect(result.success).toBe(true)
     expect(netFetch).toHaveBeenCalledWith('https://registry.example.com/demo', expect.anything())
   })
 

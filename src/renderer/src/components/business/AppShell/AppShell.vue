@@ -43,8 +43,8 @@
                 v-if="canPin(tool)"
                 type="button"
                 :class="[$style.navPin, { [$style.isPinned]: isPinned(tool) }]"
-                :title="isPinned(tool) ? t('取消置顶') : t('置顶')"
-                :aria-label="isPinned(tool) ? t('取消置顶') : t('置顶')"
+                :title="isPinned(tool) ? t('取消侧栏置顶') : t('侧栏置顶')"
+                :aria-label="isPinned(tool) ? t('取消侧栏置顶') : t('侧栏置顶')"
                 :aria-pressed="isPinned(tool)"
                 @click.stop="togglePin(tool)"
               >
@@ -106,7 +106,16 @@ import {
   tools
 } from '@shared/navTools'
 import { canSendResourceTo, parseSendResource, SEND_TRANSFER_TYPE } from '@shared/sendTo'
-import { draggingKind, sendResourceTo, useChatAttention, useConfig, usePaneResize, useSidebar } from '@/composables'
+import { disabledToolModules } from '@/composables/toolModuleState'
+import {
+  draggingKind,
+  sendResourceTo,
+  useChatAttention,
+  useConfig,
+  usePaneResize,
+  useSidebar,
+  useToast
+} from '@/composables'
 import { t } from '@/i18n'
 import SplitHandle from '@/components/layout/SplitHandle/SplitHandle.vue'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -149,9 +158,10 @@ onUnmounted(() => narrowQuery.removeEventListener('change', syncNarrow))
 
 const homeTool = tools.find((tool) => tool.path === '/')
 const settingsTool = tools.find((tool) => tool.path === SETTINGS_PATH)
-const footerTools = getToolsByMenuGroup('extensions')
+const footerTools = computed(() => getToolsByMenuGroup('extensions', disabledToolModules.value))
 
 const { config } = useConfig()
+const { showWarning } = useToast()
 const pinnedPaths = ref([])
 watch(
   () => config.value?.app?.pinned_tools,
@@ -164,20 +174,23 @@ watch(
 )
 
 const pinnedTools = computed(() =>
-  pinnedPaths.value.map((path) => getToolByPath(path)).filter((tool) => isPinnableTool(tool))
+  pinnedPaths.value
+    .map((path) => getToolByPath(path))
+    .filter((tool) => isPinnableTool(tool) && !disabledToolModules.value.includes(tool.id))
 )
 
 const sections = computed(() => {
   const home = homeTool ? [homeTool] : []
-  const fileTools = getToolsByMenuGroup('file').filter((tool) => tool.path !== '/')
+  const disabled = disabledToolModules.value
+  const fileTools = getToolsByMenuGroup('file', disabled).filter((tool) => tool.path !== '/')
   return [
     ...(pinnedTools.value.length ? [{ title: t('已置顶'), tools: pinnedTools.value }] : []),
     { title: t('概览'), tools: home },
-    { title: t('核心'), tools: getToolsByMenuGroup('primary') },
+    { title: t('核心'), tools: getToolsByMenuGroup('primary', disabled) },
     ...(fileTools.length ? [{ title: t('文件'), tools: fileTools }] : []),
-    { title: t('开发工具'), tools: getToolsByMenuGroup('dev') },
-    { title: t('文本与内容'), tools: getToolsByMenuGroup('content') },
-    { title: t('系统与资源'), tools: getToolsByMenuGroup('system') }
+    { title: t('开发工具'), tools: getToolsByMenuGroup('dev', disabled) },
+    { title: t('文本与内容'), tools: getToolsByMenuGroup('content', disabled) },
+    { title: t('系统与资源'), tools: getToolsByMenuGroup('system', disabled) }
   ].filter((section) => section.tools.length > 0)
 })
 
@@ -190,6 +203,10 @@ function isPinned(tool) {
 }
 
 async function togglePin(tool) {
+  if (!isPinned(tool) && pinnedPaths.value.length >= PINNED_TOOLS_MAX) {
+    showWarning(t('最多置顶 {p0} 个工具', { p0: PINNED_TOOLS_MAX }))
+    return
+  }
   const next = isPinned(tool)
     ? pinnedPaths.value.filter((path) => path !== tool.path)
     : [...pinnedPaths.value, tool.path].slice(0, PINNED_TOOLS_MAX)

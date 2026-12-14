@@ -36,6 +36,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getSendTargets } from '@shared/sendTo'
 import { getToolByPath } from '@shared/navTools'
 import { sendResourceTo } from '@/composables'
+import { isToolModulePathEnabled } from '@/composables/toolModuleState'
 import { t } from '@/i18n'
 
 const props = withDefaults(defineProps<SendToMenuProps>(), {
@@ -55,10 +56,12 @@ const menuRef = ref(null)
 
 const targets = computed(() => {
   if (!props.resource) return []
-  return getSendTargets(props.resource.kind, props.excludePath, props.resource).map((target) => ({
-    ...target,
-    name: getToolByPath(target.path)?.name || target.path
-  }))
+  return getSendTargets(props.resource.kind, props.excludePath, props.resource)
+    .filter((target) => isToolModulePathEnabled(target.path))
+    .map((target) => ({
+      ...target,
+      name: getToolByPath(target.path)?.name || target.path
+    }))
 })
 
 function pick(target) {

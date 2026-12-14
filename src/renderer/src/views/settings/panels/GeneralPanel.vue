@@ -55,6 +55,19 @@
       </div>
       <div class="setting-row">
         <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('CLI 伴生服务') }}</span>
+          <span class="setting-row-desc">{{
+            t('仅监听 127.0.0.1，供命令行工具调用应用能力；关闭后命令行无法连接。当前状态：{status}', {
+              status: cliStatusText
+            })
+          }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppSwitch :model-value="cliEnabled" :disabled="cliBusy" @update:model-value="toggleCliServer" />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
           <span class="setting-row-label">{{ t('关闭行为') }}</span>
           <span class="setting-row-desc">{{ t('点击关闭按钮时默认执行的窗口操作') }}</span>
         </div>
@@ -114,14 +127,24 @@
       <div class="setting-row">
         <div class="setting-row-text">
           <span class="setting-row-label">{{ t('保留条数') }}</span>
-          <span class="setting-row-desc">{{ t('超出后自动清理最早的记录，置顶记录不受影响') }}</span>
+          <span class="setting-row-desc">
+            {{
+              t('超出后自动清理最早的记录，置顶记录不受影响；最少保留 {p0} 条，可输入任意整数', {
+                p0: clipboardMinEntries
+              })
+            }}
+          </span>
+          <span class="setting-row-desc">{{ t('常用值：{p0}', { p0: clipboardPresetHint }) }}</span>
         </div>
         <div class="setting-row-control">
-          <AppSelect
+          <AppInput
             v-model="clipboardMaxEntriesModel"
-            :options="clipboardLimitOptions"
+            type="number"
+            :min="clipboardMinEntries"
+            step="1"
             :disabled="!clipboardPersist"
-            :placeholder="t('选择条数')"
+            :placeholder="t('输入保留条数')"
+            @blur="restoreClipboardMaxEntries"
           />
         </div>
       </div>
@@ -267,7 +290,11 @@
     <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('团队共享') }}</h3>
       <span class="setting-section-desc">
-        {{ t('在团队间共享 Recipe、SQL 模板、邮件模板与知识库来源；导出文件不包含密钥、数据库连接与 MCP 凭据') }}
+        {{
+          t(
+            '在团队间共享 Recipe、SQL 模板、邮件模板、知识库来源与任务模板；Output 资源包请在任务总览的产物详情导出。导出文件不包含密钥、数据库连接与 MCP 凭据'
+          )
+        }}
       </span>
     </div>
     <div class="setting-section-body">
@@ -275,7 +302,7 @@
         <div class="setting-row-text">
           <span class="setting-row-label">{{ t('导出团队资源') }}</span>
           <span class="setting-row-desc">{{
-            t('将本机的 Recipe、SQL 模板、邮件模板与知识库来源打包为 JSON 文件')
+            t('将本机的 Recipe、SQL 模板、邮件模板、知识库来源与任务模板打包为 JSON 文件')
           }}</span>
         </div>
         <div class="setting-row-control">
@@ -291,6 +318,24 @@
         </div>
         <div class="setting-row-control">
           <AppButton :disabled="teamShareBusy" @click="previewTeamShareBundle">{{ t('导入') }}</AppButton>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('团队签名') }}</span>
+          <span class="setting-row-desc">{{
+            teamSigning.configured
+              ? t('已配置签名密钥，导出团队资源时会自动签名；接收方需将团队公钥保存为 managed-profile.pub。')
+              : t('尚未配置签名密钥。生成后将用于签名团队资源导出。')
+          }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppButton v-if="!teamSigning.configured" :disabled="teamSigningBusy" @click="generateTeamSigning">
+            {{ t('生成签名密钥') }}
+          </AppButton>
+          <AppButton v-else :disabled="!teamSigning.publicKey" @click="copyTeamSigningPublicKey">
+            {{ t('复制公钥') }}
+          </AppButton>
         </div>
       </div>
       <div v-if="teamShareStatus" class="setting-row">
@@ -476,7 +521,19 @@ import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { AppButton, AppInput, AppSwitch, AppCheckbox, AppSelect, MessageDialog } from '@/components'
 import { formatDateTime } from '@/utils/format'
-import { credentialsOverview, teamShareExport, teamSharePreview, teamShareApply } from '@/ipc'
+import {
+  credentialsOverview,
+  teamShareExport,
+  teamSharePreview,
+  teamShareApply,
+  teamShareSigningStatus,
+  teamShareSigningGenerate,
+  cliServerStatus,
+  cliServerSetEnabled
+} from '@/ipc'
+import { copyToClipboard } from '@/utils/clipboard'
+import { useConfig, useToast } from '@/composables'
+import { CLIPBOARD_HISTORY_MIN_ENTRIES } from '@shared/clipboardSettings'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 
 const {
@@ -544,6 +601,13 @@ const {
 
 const router = useRouter()
 
+const clipboardMinEntries = CLIPBOARD_HISTORY_MIN_ENTRIES
+const clipboardPresetHint = computed(() => clipboardLimitOptions.map((option) => option.value).join(' / '))
+
+function restoreClipboardMaxEntries() {
+  clipboardMaxEntriesModel.value = null
+}
+
 const CREDENTIAL_GROUP_META = {
   ai: { label: 'AI 服务商密钥', desc: '模型服务商的 API Key，可在「模型」中修改', tab: 'api' },
   'image-hosting': {
@@ -605,6 +669,8 @@ function openCredentialGroup(group) {
 }
 
 onMounted(loadCredentialOverview)
+onMounted(loadTeamSigning)
+onMounted(loadCliStatus)
 watch(activeTab, (tab) => {
   if (tab === 'general') void loadCredentialOverview()
 })
@@ -630,6 +696,18 @@ const syncSummary = computed(() => {
 
 const teamShareBusy = ref(false)
 const teamShareStatus = ref('')
+const teamSigningBusy = ref(false)
+const teamSigning = ref({ configured: false, publicKey: '', keyId: '' })
+const { config } = useConfig()
+const { showSuccess, showError } = useToast()
+const cliStatus = ref({ running: false, port: 0 })
+const cliBusy = ref(false)
+const cliEnabled = computed(() => config.value?.app?.cli_server_enabled !== false)
+const cliStatusText = computed(() =>
+  cliStatus.value.running
+    ? t('运行中 · 127.0.0.1:{port}（使用临时令牌）', { port: cliStatus.value.port || 0 })
+    : t('已停止')
+)
 const teamPreview = ref(null)
 const teamPreviewVisible = ref(false)
 
@@ -641,7 +719,10 @@ const teamPreviewMessage = computed(() => {
   const sql = preview.sqlTemplates || {}
   const email = preview.emailTemplates || {}
   const knowledge = preview.knowledge || {}
+  const taskTemplates = preview.taskTemplates || {}
+  const outputs = preview.outputs || {}
   const lines = [t('文件：{p0}', { p0: result.fileName || '' })]
+  lines.push(t(result.signatureStatus === 'verified' ? '签名校验：已通过' : '签名校验：未签名'))
   lines.push(
     t('Recipe：新增 {p0} 个 · 跳过重复 {p1} 个', { p0: recipes.newCount || 0, p1: recipes.duplicateCount || 0 })
   )
@@ -660,6 +741,18 @@ const teamPreviewMessage = computed(() => {
       p2: knowledge.missingCount || 0
     })
   )
+  lines.push(
+    t('任务模板：新增 {p0} 个 · 跳过重复 {p1} 个', {
+      p0: taskTemplates.newCount || 0,
+      p1: taskTemplates.duplicateCount || 0
+    })
+  )
+  lines.push(
+    t('运行产物：新增 {p0} 个 · 已存在 {p1} 个', {
+      p0: outputs.newCount || 0,
+      p1: outputs.duplicateCount || 0
+    })
+  )
   lines.push(t('导入后合并到当前配置，不会覆盖已有条目。'))
   return lines.join('\n')
 })
@@ -675,12 +768,72 @@ async function exportTeamShareBundle() {
     return
   }
   const counts = result.counts || {}
-  teamShareStatus.value = t('已导出 {p0} 个 Recipe、{p1} 个 SQL 模板、{p2} 个邮件模板、{p3} 个知识库来源', {
-    p0: counts.recipes || 0,
-    p1: counts.sqlTemplates || 0,
-    p2: counts.emailTemplates || 0,
-    p3: counts.knowledge || 0
-  })
+  teamShareStatus.value = t(
+    '已导出 {p0} 个 Recipe、{p1} 个 SQL 模板、{p2} 个邮件模板、{p3} 个知识库来源、{p4} 个任务模板',
+    {
+      p0: counts.recipes || 0,
+      p1: counts.sqlTemplates || 0,
+      p2: counts.emailTemplates || 0,
+      p3: counts.knowledge || 0,
+      p4: counts.taskTemplates || 0
+    }
+  )
+}
+
+async function loadTeamSigning() {
+  const result = await teamShareSigningStatus()
+  if (result && typeof result === 'object') {
+    teamSigning.value = {
+      configured: result.configured === true,
+      publicKey: result.publicKey || '',
+      keyId: result.keyId || ''
+    }
+  }
+}
+
+async function generateTeamSigning() {
+  if (teamSigningBusy.value) return
+  teamSigningBusy.value = true
+  const result = await teamShareSigningGenerate()
+  teamSigningBusy.value = false
+  if (!result?.success) {
+    teamShareStatus.value = result?.error || t('生成签名密钥失败')
+    return
+  }
+  teamSigning.value = {
+    configured: result.configured === true,
+    publicKey: result.publicKey || '',
+    keyId: result.keyId || ''
+  }
+  teamShareStatus.value = t('已生成团队签名密钥，请复制公钥并分发给接收方')
+}
+
+async function copyTeamSigningPublicKey() {
+  if (!teamSigning.value.publicKey) return
+  const ok = await copyToClipboard(teamSigning.value.publicKey)
+  teamShareStatus.value = ok ? t('已复制团队公钥') : t('复制失败')
+}
+
+async function loadCliStatus() {
+  const result = await cliServerStatus()
+  if (result && typeof result === 'object') {
+    cliStatus.value = { running: result.running === true, port: Number(result.port) || 0 }
+  }
+}
+
+async function toggleCliServer(value) {
+  if (cliBusy.value) return
+  cliBusy.value = true
+  const result = await cliServerSetEnabled(value === true)
+  cliBusy.value = false
+  if (result && typeof result === 'object') {
+    cliStatus.value = { running: result.running === true, port: Number(result.port) || 0 }
+  }
+  if (result?.success) {
+    showSuccess(value === true ? t('CLI 伴生服务已启动') : t('CLI 伴生服务已停止'))
+  } else {
+    showError(result?.error || t('操作失败'))
+  }
 }
 
 async function previewTeamShareBundle() {
@@ -714,12 +867,22 @@ async function applyTeamSharePreview() {
   const sql = summary.sqlTemplates || {}
   const email = summary.emailTemplates || {}
   const knowledge = summary.knowledge || {}
-  const skipped = (recipes.skipped || 0) + (sql.skipped || 0) + (email.skipped || 0) + (knowledge.skipped || 0)
-  let text = t('导入完成：Recipe {p0}、SQL 模板 {p1}、邮件模板 {p2}、知识库来源 {p3}', {
+  const taskTemplates = summary.taskTemplates || {}
+  const outputs = summary.outputs || {}
+  const skipped =
+    (recipes.skipped || 0) +
+    (sql.skipped || 0) +
+    (email.skipped || 0) +
+    (knowledge.skipped || 0) +
+    (taskTemplates.skipped || 0) +
+    (outputs.skipped || 0)
+  let text = t('导入完成：Recipe {p0}、SQL 模板 {p1}、邮件模板 {p2}、知识库来源 {p3}、任务模板 {p4}、运行产物 {p5}', {
     p0: recipes.imported || 0,
     p1: sql.imported || 0,
     p2: email.imported || 0,
-    p3: knowledge.imported || 0
+    p3: knowledge.imported || 0,
+    p4: taskTemplates.imported || 0,
+    p5: outputs.imported || 0
   })
   if (skipped) text += t(' · 跳过 {p0} 个重复项', { p0: skipped })
   if (knowledge.missing) text += t(' · {p0} 个知识库路径不存在', { p0: knowledge.missing })

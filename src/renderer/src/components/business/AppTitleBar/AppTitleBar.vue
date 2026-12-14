@@ -121,6 +121,7 @@ import { openUpdateCenter } from '@/composables'
 import { useChatAttention, useSidebar } from '@/composables'
 import { t } from '@/i18n'
 import { SETTINGS_PATH, getToolAccelerator, getToolByPath } from '@shared/navTools'
+import { PLUGIN_DEVELOPMENT_HELP_PATH } from '@shared/help'
 import WindowControls from '@/components/electron/WindowControls/WindowControls.vue'
 import NotificationCenter from '@/components/electron/NotificationCenter/NotificationCenter.vue'
 
@@ -346,6 +347,8 @@ const menus = computed(() => {
   ]
 
   const helpItems = [
+    { label: t('插件开发说明'), action: 'plugin-development' },
+    { type: 'separator' },
     { label: t('检查更新'), action: 'check-updates' },
     { label: t('关于软件'), action: 'about' },
     ...(isDev
@@ -399,6 +402,11 @@ async function selectItem(item) {
 
   if (item.action === 'check-updates') {
     await openUpdateCenter()
+    return
+  }
+
+  if (item.action === 'plugin-development') {
+    router.push(PLUGIN_DEVELOPMENT_HELP_PATH)
     return
   }
 

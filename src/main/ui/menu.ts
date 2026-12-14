@@ -4,6 +4,7 @@ import { getConfig } from '../services/config'
 import { destroyTray } from './tray'
 import { toggleDevTools } from '../windows'
 import { SETTINGS_PATH, getToolAccelerator, getToolByPath } from '../../shared/navTools'
+import { PLUGIN_DEVELOPMENT_HELP_PATH } from '../../shared/help'
 import { IPC_EVENTS } from '../../shared/ipc'
 import { t } from '../services/i18n'
 
@@ -79,15 +80,19 @@ export function handleMenuAction(event, action) {
   }
 }
 
+function openPath(mainWindow, path) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show()
+    mainWindow.webContents.send(IPC_EVENTS.navigateTo, path)
+  }
+}
+
 function openTool(mainWindow, tool, createSettingsWindowFn) {
   if (tool.path === SETTINGS_PATH) {
     if (createSettingsWindowFn) createSettingsWindowFn()
     return
   }
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.show()
-    mainWindow.webContents.send(IPC_EVENTS.navigateTo, tool.path)
-  }
+  openPath(mainWindow, tool.path)
 }
 
 function buildToolMenuItem(mainWindow, tool, shortcuts, createSettingsWindowFn) {
@@ -182,6 +187,11 @@ export function createAppMenu(mainWindow, checkForUpdatesFn, createSettingsWindo
     {
       label: t('帮助'),
       submenu: [
+        {
+          label: t('插件开发说明'),
+          click: () => openPath(mainWindow, PLUGIN_DEVELOPMENT_HELP_PATH)
+        },
+        { type: 'separator' },
         {
           label: t('检查更新'),
           click: () => {

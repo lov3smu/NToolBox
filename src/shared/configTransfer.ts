@@ -1,5 +1,5 @@
-import { IMAGE_HOST_PROVIDERS } from './imageHosts.js'
-import { maskMcpServers, maskProxyUrl, SECRET_MASK } from './secrets.js'
+import { IMAGE_HOST_PROVIDERS, isSecretProviderField } from './imageHosts.js'
+import { maskMcpServers, maskProxyUrl, maskSecret, SECRET_MASK } from './secrets.js'
 
 export const CONFIG_EXPORT_TYPE = 'ntoolbox-config'
 export const CONFIG_EXPORT_VERSION = 1
@@ -28,7 +28,17 @@ function maskSecretsForExport(config) {
 
   if (Array.isArray(config.database?.connections)) {
     for (const connection of config.database.connections) {
-      if (isPlainObject(connection)) connection.password = ''
+      if (isPlainObject(connection)) {
+        connection.password = connection.savePassword === false ? '' : maskSecret(connection.password)
+      }
+    }
+  }
+
+  if (Array.isArray(config.redis?.connections)) {
+    for (const connection of config.redis.connections) {
+      if (isPlainObject(connection)) {
+        connection.password = connection.savePassword === false ? '' : maskSecret(connection.password)
+      }
     }
   }
 
@@ -46,7 +56,7 @@ function maskSecretsForExport(config) {
       const values = providers[provider.id]
       if (!isPlainObject(values)) continue
       for (const field of provider.fields) {
-        if (field.type !== 'password') continue
+        if (!isSecretProviderField(field)) continue
         values[field.key] = typeof values[field.key] === 'string' && values[field.key].trim() ? SECRET_MASK : ''
       }
     }

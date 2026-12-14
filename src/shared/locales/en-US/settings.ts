@@ -1,12 +1,8 @@
 export default {
   展开菜单: 'Expand menu',
   收起菜单: 'Collapse menu',
-  返回上一页: 'Back',
-  前进下一页: 'Forward',
-  返回应用: 'Back to app',
   拖动调整设置菜单宽度: 'Drag to resize the settings menu',
   界面: 'Interface',
-  语言: 'Language',
   '界面显示语言，切换后立即生效': 'Display language for the interface; changes take effect immediately',
   选择语言: 'Select language',
   启动与窗口: 'Startup and window',
@@ -18,6 +14,14 @@ export default {
   应用运行期间按此间隔自动检查新版本: 'Check for new versions at this interval while the app is running',
   选择间隔: 'Select interval',
   开机自动启动: 'Launch at login',
+  'CLI 伴生服务': 'CLI companion server',
+  '仅监听 127.0.0.1，供命令行工具调用应用能力；关闭后命令行无法连接。当前状态：{status}':
+    'Listens only on 127.0.0.1 and lets the CLI call app capabilities. When off, the CLI cannot connect. Current status: {status}',
+  '运行中 · 127.0.0.1:{port}（使用临时令牌）': 'Running · 127.0.0.1:{port} (temporary token)',
+  'CLI 伴生服务已启动': 'CLI companion server started',
+  'CLI 伴生服务已停止': 'CLI companion server stopped',
+  '启动 CLI 伴生服务失败': 'Failed to start the CLI companion server',
+  'app.cli_server_enabled 必须是布尔值': 'app.cli_server_enabled must be a boolean',
   '开启后，系统启动时会自动运行本应用': 'When enabled, NToolBox starts automatically when the system boots',
   关闭行为: 'Close button behavior',
   点击关闭按钮时默认执行的窗口操作: 'Default window action when the close button is clicked',
@@ -46,6 +50,10 @@ export default {
     'When enabled, history is saved locally and survives restarts; when disabled, only the current session is kept',
   保留条数: 'Entries to keep',
   '超出后自动清理最早的记录，置顶记录不受影响': 'Oldest entries are removed automatically; pinned entries are kept',
+  '超出后自动清理最早的记录，置顶记录不受影响；最少保留 {p0} 条，可输入任意整数':
+    'Oldest entries are removed automatically; pinned entries are kept; keep at least {p0} entries and any larger integer',
+  '常用值：{p0}': 'Common values: {p0}',
+  输入保留条数: 'Enter entries to keep',
   选择条数: 'Select count',
   主题: 'Theme',
   主题模式: 'Theme mode',
@@ -73,7 +81,6 @@ export default {
   背景图片: 'Background image',
   '选择一张本地图片作为应用背景，会自动叠加主题色保证可读性':
     'Use a local image as the app background; a theme tint keeps content readable',
-  选择图片: 'Choose image',
   背景显示方式: 'Background display mode',
   控制背景图片的缩放与铺排方式: 'Controls how the background image is scaled and tiled',
   填充: 'Fill',
@@ -166,7 +173,6 @@ export default {
     'Works with any OpenAI-compatible service; a name and API URL are required',
   服务商文档: 'Provider docs',
   收起: 'Collapse',
-  编辑: 'Edit',
   'API 密钥': 'API key',
   '留空时会读取 {envKey} 环境变量': 'Leave empty to read the {envKey} environment variable',
   '填写服务商控制台生成的 API 密钥': 'Paste the API key generated in the provider console',
@@ -225,17 +231,14 @@ export default {
   输入类型: 'Input types',
   该模型支持的消息输入类型: 'Message input types supported by this model',
   文本: 'Text',
-  图片: 'Image',
   '暂无模型，请获取最新模型或手动添加': 'No models yet. Fetch the latest models or add one manually',
   '+ 添加模型': '+ Add model',
   移除服务商: 'Remove provider',
   取消添加: 'Cancel',
   还原: 'Revert',
   '保存中...': 'Saving...',
-  保存: 'Save',
   全部模型服务商已添加: 'All model providers added',
   '+ 添加模型服务商': '+ Add model provider',
-  添加: 'Add',
   故障转移: 'Failover',
   '主模型重试后仍失败时，按顺序切换备用模型；留空则自动选择其他已配置密钥的服务商':
     'If the primary model still fails after retries, fall back to backup models in order; if empty, any other provider with a configured key is used',
@@ -345,8 +348,8 @@ export default {
   '每轮请求都携带全部工具定义，兼容性最好但占用更多上下文':
     'Every request carries all tool definitions; best compatibility but uses more context',
   工具审批: 'Tool approval',
-  'AI 调用写操作工具前的确认策略；对话页可临时切换本次会话的策略':
-    'How AI write-tool calls are confirmed; the chat page can switch the policy for the current session',
+  'AI 调用写操作工具前的确认策略；对话页切换后会保存所选模式（“仅对话”单独保存）':
+    'How AI write-tool calls are confirmed; the mode selected in the chat page is saved ("Chat only" is stored separately)',
   审批策略: 'Approval policy',
   选择审批策略: 'Select approval policy',
   工具白名单: 'Tool allowlist',
@@ -449,12 +452,9 @@ export default {
   数据库列表: 'Databases',
   '生成脚本时可选的数据库，可拖动调整顺序': 'Databases available when generating scripts; drag to reorder',
   数据库名: 'Database name',
-  删除: 'Delete',
   '+ 添加数据库': '+ Add database',
   脚本类型: 'Script types',
   '生成脚本时可选的脚本类型，可拖动调整顺序': 'Script types available when generating scripts; drag to reorder',
-  名称: 'Name',
-  描述: 'Description',
   '+ 添加脚本类型': '+ Add script type',
   代理: 'Proxy',
   '所有联网功能（模型对话、扩展市场、类型注册表、更新检查、图床）统一走以下设置':
@@ -469,8 +469,6 @@ export default {
     '&lt;local&gt; means local addresses; separate rules with commas or spaces, e.g. &lt;local&gt; 10.0.0.0/8,*.corp',
   连通性测试: 'Connectivity test',
   '按当前设置发起一次请求，验证代理是否生效': 'Send one request with the current settings to verify the proxy',
-  '测试中...': 'Testing...',
-  测试: 'Test',
   自定义源: 'Custom sources',
   '留空使用官方默认地址；适合需要镜像或内网代理的场景':
     'Leave empty to use the official defaults; useful for mirrors or intranet proxies',
@@ -488,7 +486,6 @@ export default {
   '一款面向开发人员的多端工具集合平台，集成丰富工具 + AI大模型能力，启动快、功能全、更智能。':
     'A multi-platform toolbox for developers, combining rich utilities with LLM capabilities. Fast to start, full-featured and smarter.',
   '作者: {author}': 'Author: {author}',
-  检查更新: 'Check for updates',
   移除模型服务商: 'Remove model provider',
   '「{name}」尚未保存，移除后不会写入配置。':
     '"{name}" is not saved yet; removing it will not write anything to the config.',
@@ -561,18 +558,28 @@ export default {
   已开启: 'On',
   已关闭: 'Off',
   '还需要填写：{fields}': 'Still required: {fields}',
-  '测试中…': 'Testing...',
   测试连通性: 'Test connection',
   '保存中…': 'Saving...',
   '{description}（未配置）': '{description} (not configured)',
   保存图床配置失败: 'Failed to save image host settings',
   图床配置已保存: 'Image host settings saved',
+  '插件图床 Provider': 'Plugin image host providers',
+  '插件只提供声明式上传接口预设，实际由内置自定义 HTTP 上传器执行；填入后请检查并保存，再在「当前图床」选择自定义 HTTP':
+    'Plugins only declare upload endpoint presets executed by the built-in custom HTTP uploader; check and save after filling, then choose custom HTTP under Current host',
+  '填入自定义 HTTP': 'Fill custom HTTP',
+  填入并启用: 'Fill and enable',
+  填入插件图床预设: 'Apply plugin image host preset',
+  '将用「{name}」预设覆盖自定义 HTTP 图床字段，并自动保存、切换为当前图床。是否继续？':
+    'The "{name}" preset will overwrite the custom HTTP image host fields, then save and switch to it. Continue?',
+  '已填入并启用自定义 HTTP 图床': 'Filled and enabled the custom HTTP image host',
+  '已填入自定义 HTTP 配置，请检查并保存，再切换到自定义 HTTP':
+    'Custom HTTP settings filled; check and save, then switch to custom HTTP',
+  '来自插件 {name}': 'From plugin {name}',
   '正在测试连接…': 'Testing connection...',
   连接正常: 'Connection OK',
   连接测试失败: 'Connection test failed',
-  'MCP 连接器': 'MCP connectors',
   '{enabled} 个启用 · {total} 个已配置': '{enabled} enabled · {total} configured',
-  '检查中…': 'Checking...',
+  '检查中…': 'Checking…',
   刷新状态: 'Refresh status',
   按已保存的配置重启连接器: 'Restart connectors using the saved configuration',
   重启服务: 'Restart',
@@ -600,8 +607,6 @@ export default {
   '邮件 IMAP/SMTP': 'Email IMAP/SMTP',
   '该连接器已存在：{name}': 'Connector already exists: {name}',
   连接器名称: 'Connector name',
-  启用: 'Enabled',
-  停用: 'Disabled',
   '启动命令，如 npx（也可填完整命令行，保存时自动拆分）':
     'Start command, e.g. npx (a full command line is split automatically on save)',
   '参数，每行一个': 'Arguments, one per line',
@@ -612,6 +617,7 @@ export default {
   重连中: 'Reconnecting',
   '查看 {count} 个工具': 'View {count} tools',
   只读: 'Read-only',
+  按破坏性操作处理: 'Treated as a destructive operation',
   未启用: 'Disabled',
   连接失败: 'Connection failed',
   未连接: 'Not connected',
@@ -634,7 +640,6 @@ export default {
   请先填写服务名与连接信息: 'Enter a name and connection details first',
   '连接成功，发现 {count} 个工具': 'Connected, {count} tools found',
   '连接失败：{error}': 'Connection failed: {error}',
-  未知错误: 'Unknown error',
   '没有匹配的模型，可直接输入 provider:model': 'No matching models; you can type provider:model directly',
 
   外观: 'Appearance',
@@ -667,8 +672,8 @@ export default {
   '查看本地数据库与数据表占用，整理碎片空间，并按会话清理消息历史。':
     'Inspect local database and table usage, reclaim fragmented space, and clear message history per conversation.',
   保留策略: 'Retention policy',
-  '应用启动时自动清理超过保留期的历史数据；置顶会话与手动清理不受影响':
-    'Old history is cleaned automatically at startup; pinned conversations and manual cleanup are unaffected',
+  '应用启动时自动清理超过保留期的历史数据，修改后将在下次启动时生效；置顶会话与手动清理不受影响':
+    'Old history is cleaned automatically at startup; changes take effect on the next startup. Pinned conversations and manual cleanup are unaffected',
   会话保留: 'Conversation retention',
   '删除超过保留期的 AI 会话及其消息与全文索引，置顶会话始终保留':
     'Deletes AI conversations older than the retention period along with their messages and full-text index; pinned conversations are always kept',
@@ -697,7 +702,6 @@ export default {
   '更新于 {p0}': 'Updated {p0}',
   未获取: 'Not available',
   '主库 {p0} · WAL {p1} · 共享内存 {p2}': 'Main {p0} · WAL {p1} · shared memory {p2}',
-  剪贴板图片: 'Clipboard images',
   '{p0} 张图片 · 占用 {p1}': '{p0} images · {p1} used',
   页面使用: 'Page usage',
   '{p0} 页 × {p1}，空闲 {p2} 页（{p3}）': '{p0} pages × {p1}, {p2} free pages ({p3})',
@@ -801,6 +805,9 @@ export default {
   修改快捷键: 'Modify shortcut',
   当前快捷键: 'Current shortcut',
   按下新快捷键: 'Press a new shortcut',
+  '仅 Enter 可直接使用，其他快捷键需包含 Ctrl/Cmd 或 Alt':
+    'Only Enter can be used alone; other shortcuts must include Ctrl/Cmd or Alt',
+  '快捷键必须包含 Ctrl/Cmd 或 Alt': 'Shortcuts must include Ctrl/Cmd or Alt',
   '在输入区按下新的组合键，支持字母、F1–F12 与方向键等，Esc 取消':
     'Press a new key combination here; letters, F1–F12, arrow keys, and more are supported. Press Esc to cancel.',
   保存快捷键: 'Save shortcut',
@@ -933,8 +940,6 @@ export default {
   同步范围: 'Sync scope',
   '未勾选的分区不会写入共享文件，应用远端数据时也会跳过':
     'Unchecked sections are never written to the shared file and are skipped when applying remote data',
-  通知: 'Notifications',
-  剪贴板: 'Clipboard',
   镜像源: 'Mirrors',
   工作台布局: 'Workspace layout',
   数据库偏好: 'Database preferences',
@@ -1009,11 +1014,81 @@ export default {
   禁用的技能: 'Disabled skills',
   技能覆盖: 'Skill overrides',
   长期授权工具: 'Permanently allowed tools',
-  '在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 始终逐次确认':
-    'Choosing "Always allow" for a built-in tool in chat keeps it here permanently; run-command always asks every time',
+  '在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 不写入长期授权，非自动执行策略下仍逐次确认':
+    'Choosing "Always allow" for a built-in tool in chat keeps it here permanently; run-command is not stored as a permanent grant and still asks each time outside Auto run',
   暂无长期授权: 'No permanent grants',
   导出诊断信息: 'Export diagnostics',
   诊断信息已导出: 'Diagnostics exported',
   导出诊断信息失败: 'Failed to export diagnostics',
-  '最近 IPC 错误：{message}': 'Last IPC error: {message}'
+  '最近 IPC 错误：{message}': 'Last IPC error: {message}',
+
+  // Local AI deep mode
+  '本地 AI 深度模式': 'Local AI deep mode',
+  '为本地模型提供工具调用适配、本地上下文压缩与纯本地 Agent 隔离；非纯本地模式下工具清单仅对 Ollama / LM Studio 生效':
+    'Provides a tool-calling adapter, local context compression, and pure-local Agent isolation for local models; tool lists apply only to Ollama / LM Studio outside pure local mode',
+  '模型请求、上下文压缩与工具调用只在本机完成；联网、远程数据库、HTTP、MCP 与命令行工具会被强制禁用，请将服务商切换为 Ollama 或 LM Studio':
+    'Model requests, context compression, and tool calls stay on this machine; network access, remote databases, HTTP, MCP, and CLI tools are forcibly disabled. Switch the provider to Ollama or LM Studio',
+  本地压缩方式: 'Local compression mode',
+  选择压缩方式: 'Select compression mode',
+  本地工具允许清单: 'Local tool allowlist',
+  '仅勾选的工具可用于本地模型；全部不勾选表示不限制':
+    'Only checked tools can be used by local models; leave all unchecked for no restriction',
+  本地工具屏蔽清单: 'Local tool blocklist',
+  '勾选的工具禁止本地模型调用；纯本地模式下外部工具始终禁用':
+    'Checked tools cannot be called by local models; external tools are always disabled in pure local mode',
+  '自动（推荐）': 'Auto (recommended)',
+  '使用本地模型或纯本地模式时采用本地启发式压缩，不调用云端模型':
+    'Uses local heuristic compression with local models or pure local mode; no cloud model is called',
+  始终本地压缩: 'Always compress locally',
+  '不请求任何模型，按对话结构提取摘要并保留最近的完整消息':
+    'Does not call any model; summarizes from conversation structure and keeps recent messages intact',
+  模型压缩: 'Model compression',
+  '使用场景模型或当前模型生成摘要；纯本地模式下仍会自动回退到本地压缩':
+    'Uses the scenario or current model to summarize; pure local mode still falls back to local compression',
+
+  // MCP Server gateway
+  '启用后，本机 MCP 客户端可通过 HTTP 调用 NToolBox 的只读工具与自定义发布的技能；服务仅监听 127.0.0.1，请求需携带访问令牌，网关提供渐进式工具发现、权限白名单、限流、审计与 PII 脱敏。':
+    'When enabled, local MCP clients can call NToolBox read-only tools and custom published skills over HTTP; the server listens only on 127.0.0.1 and requires an access token. The gateway provides progressive tool discovery, permission allowlists, rate limiting, auditing, and PII masking.',
+  渐进式工具发现: 'Progressive tool discovery',
+  'PII 脱敏': 'PII masking',
+  审计日志: 'Audit log',
+  允许写操作: 'Allow write operations',
+  '允许破坏性操作（文件删除、命令执行等；默认关闭）':
+    'Allow destructive operations (file deletion, command execution, etc.; off by default)',
+  '渐进式工具发现开启后 tools/list 只返回搜索/描述/调用三个轻量入口，按需加载完整说明节省 token；默认只读网关会拒绝自定义技能的写操作，PII 脱敏会处理返回内容与审计参数中的邮箱、手机号、证件号和银行卡号。':
+    'With progressive discovery enabled, tools/list returns only three lightweight search/describe/call entry points and loads full descriptions on demand to save tokens. The read-only gateway rejects write actions from custom skills, and PII masking covers emails, phone numbers, ID numbers, and bank card numbers in results and audit arguments.',
+  限流: 'Rate limit',
+  '次/分钟（0 不限）': 'requests/min (0 = unlimited)',
+  允许工具: 'Allowed tools',
+  '逗号分隔的工具名，留空表示不限制': 'Comma-separated tool names; leave empty for no restriction',
+  自定义发布工具: 'Custom published tools',
+  '把任意 NToolBox 技能发布为 MCP 工具，留空名称将自动生成 ntb_ 前缀工具名':
+    'Publish any NToolBox skill as an MCP tool; leaving the name empty generates an ntb_ prefixed tool name',
+  使用技能默认说明: 'Use the skill default description',
+  移除工具: 'Remove tool',
+  '工具名（可选）': 'Tool name (optional)',
+  选择技能: 'Select a skill',
+  '工具说明（可选）': 'Tool description (optional)',
+  网关状态与审计: 'Gateway status and audit',
+  '累计调用 {calls} 次 · 成功 {success} 次 · 失败 {errors} 次 · 拒绝 {denied} 次 · 限流 {limited} 次':
+    '{calls} calls · {success} succeeded · {errors} failed · {denied} denied · {limited} rate-limited',
+  暂无审计记录: 'No audit records yet',
+  请选择技能: 'Select a skill',
+  工具名已存在: 'Tool name already exists',
+  '限流需在 0 到 {max} 之间': 'Rate limit must be between 0 and {max}',
+  工具模块: 'Tool modules',
+  '启用或禁用工具页与对应模块；禁用后导航、路由与模块后端入口会一起撤下。':
+    'Enable or disable tool pages and their modules; disabling removes navigation, routes, and the module backend entry',
+  核心模块始终启用: 'Core modules are always enabled',
+  '禁用后隐藏入口并停止注册该模块的后端能力；出现依赖时需先禁用依赖方。':
+    'Disabling hides the entry and stops registering the module backend; modules with dependents must be disabled after them.',
+  '依赖：{deps}': 'Dependencies: {deps}',
+  '被以下模块依赖：{deps}': 'Required by: {deps}',
+  '请先禁用依赖该模块的模块：{deps}': 'Disable the modules that depend on it first: {deps}',
+  模块保存失败: 'Failed to save module state',
+  '已启用模块：{name}': 'Module enabled: {name}',
+  '已禁用模块：{name}': 'Module disabled: {name}',
+
+  剪贴板图片存储: 'Clipboard images',
+  服务端点: 'Endpoint'
 }

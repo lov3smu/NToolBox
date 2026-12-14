@@ -5,7 +5,11 @@
 - 配置键变更必须保留旧键读取兼容，经 `src/main/services/config/` 归一化默认值
 - 每类配置在 `src/shared/<domain>.ts` 提供 `normalizeXxx`，`config.ts` 只负责编排调用，不重复定义枚举或默认值
 - `app` 下的 `onboarding_done`（首次启动引导）与 `pinned_tools`（侧栏置顶，最多 8 条）：`onboarding_done` 显式设置优先，否则按 `first_launch_done === true` 推断，保证老用户升级后不再弹引导、全新配置仍会引导；`pinned_tools` 经 `normalizePinnedTools` 按注册表校验并去重
-- 密钥字段（AI `keys`、图床 password 字段、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.ts` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
+- `app.disabled_modules` 持久化被禁用的工具模块 id：核心模块（首页/市场/设置）与未知模块不可写入，依赖被禁用模块的模块不能保持启用；渲染层与主进程模块宿主共同消费该配置，禁用后隐藏导航/搜索/路由并撤销模块 IPC
+- `app.disabled_plugin_modules` 持久化被单独停用的插件模块引用（`plugin/module` 小写键），只校验格式与去重，不要求插件/模块当前已安装；渲染层在插件模块列表、全局搜索与直接路由中过滤或提示停用状态
+- 新增本机默认项：`app.cli_server_enabled`（默认开启，控制 CLI 伴生服务启动与设置页开关）、`memory.local_embedding`（默认关闭，知识库页面可配置，环境变量优先）、`sql_generator.base_path` 与 `file_manager.root_path` 默认空字符串（不再指向不存在的安装目录；文件管理与 SQL 生成器使用独立根目录）
+- 密钥字段（AI `keys`、图床 secret 字段（含自定义 HTTP 的 Headers）、MCP `env` / `headers`）回传渲染层前统一脱敏为 `********`（`shared/secrets.ts` 的 `maskConfigForRenderer`），保存时用 `restoreMaskedAiApiKeys` / `restoreMaskedImageHostSettings` / `restoreMaskedMcpServers` 回填已存密钥；MCP 改名可通过 `previousName` 找回原密钥；同步白名单只包含 `ai.retry` / `ai.usage` 等非敏感字段
+- 配置导出时密码类字段同样输出 `********`；同机导入按 `id` / `name` 恢复数据库与 Redis 连接密码（`restoreMaskedDatabaseConnectionPasswords` / `restoreMaskedRedisConnectionPasswords`），不会因为一次配置恢复清空连接密码
 
 ## 团队托管配置
 
@@ -20,6 +24,7 @@
 - `services/sync/syncService.ts` 把非敏感设置快照写入用户选定的共享文件夹（`ntoolbox-sync.json`，1 MB 上限），本机状态存配置目录 `sync-state.json`（0600，state v2：分区哈希、设备 id、分区开关、自动同步、加密口令与最近结果）
 - 同步前先 `previewSync` 预览应用/推送/冲突，再由用户确认 `syncNow`；共享文件损坏、过大、不可读或与口令状态不匹配时返回可恢复错误码（`remote-invalid` / `remote-size` / `read-failed` / `locked` / `plaintext`），用户可选择「以本机覆盖」，覆盖前把原文件重命名为 `ntoolbox-sync.json.broken-<时间戳>`
 - 分区级开关（`disabled_sections`）让停用分区既不写入本机也不应用远端，但共享文件中的远端副本保留；可设置同步口令，`syncCrypto.ts` 用 scrypt + AES-256-GCM 加密快照，口令经 `utils/crypto` 加密后只存本机 `sync-state.json`；`startAutoSync` 在启动 15 秒后及每 10 分钟自动同步已启用的同步文件夹
+- 设置、更换或清除同步口令前先按当前口令读取远端，并立即把远端快照重写为新口令（清空则写明文）；远端已加密且既不能按旧口令也不能按新口令解密时拒绝修改并返回 `locked`，避免仅改本机口令后把共享文件永久锁死
 - **应用远端数据时只接受白名单字段**；密钥、数据库连接、MCP 凭据、代理认证与设备路径（如 SQL 生成器 base_path）不得进入同步文件
 
 ## 存储布局
@@ -43,3 +48,4 @@
 ## 保留策略
 
 - `app.retention`（`shared/retention.ts`，字段 `chat_days | activity_days | usage_days`）驱动 `services/retention.ts` 的 `applyRetentionPolicy()` 在启动时执行：`pruneChatSessions`（置顶会话永不清理，级联消息与 FTS）、`pruneActivityEventsBefore`、`pruneAiUsageEvents`；默认保守（chat 0 关闭、activity 90 天、usage 180 天），在 设置 → 存储 →「保留策略」编辑
+- `clipboard_history.max_entries`（`shared/clipboardSettings.ts`，默认 120、最小 50、无固定上限）同时驱动旧 JSON 导入、SQLite 历史裁剪与主进程加载；显式加载 limit 不再被 300 截断（省略 limit 的分页默认仍为 300），既有图片容量、置顶例外和按天 retention 语义不变

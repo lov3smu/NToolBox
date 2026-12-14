@@ -1,7 +1,7 @@
 import { shell } from 'electron'
 import { log } from '../../utils'
 import { checkForUpdates } from '../../services/updater'
-import { getMainWindow, createSettingsWindow } from '../../windows'
+import { allowSettingsWindowClose, getMainWindow, getSettingsWindow, createSettingsWindow } from '../../windows'
 import { createAppMenu, handleMenuAction } from '../../ui'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 import { getSenderWindow } from './common'
@@ -32,6 +32,7 @@ export function registerWindowHandlers(handle) {
   handle(IPC_CHANNELS.windowClose, async (event) => {
     const win = getSenderWindow(event)
     if (!win) return false
+    if (win === getSettingsWindow()) allowSettingsWindowClose()
     win.close()
     return true
   })

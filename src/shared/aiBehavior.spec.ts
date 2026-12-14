@@ -294,6 +294,13 @@ describe('tool allowlist and MCP grants', () => {
     expect(
       normalizeMcpToolGrants(['mcp:github:create_issue', 'file-ops:write', 'mcp:github:create_issue', 'mcp:'])
     ).toEqual(['mcp:github:create_issue'])
+    expect(normalizeMcpToolGrants([' mcp:fixture:echo ', 'mcp::echo', 'mcp:fixture:', 'mcp:fixture:echo'])).toEqual([
+      'mcp:fixture:echo'
+    ])
+    const capped = Array.from({ length: AI_TOOL_ALLOWLIST_MAX + 5 }, (_, index) => `mcp:fixture:tool-${index}`)
+    const normalized = normalizeMcpToolGrants(capped)
+    expect(normalized).toHaveLength(AI_TOOL_ALLOWLIST_MAX)
+    expect(normalized[normalized.length - 1]).toBe(`mcp:fixture:tool-${AI_TOOL_ALLOWLIST_MAX - 1}`)
   })
 
   it('normalizes persistent tool grants but never stores run-command', () => {
@@ -307,7 +314,10 @@ describe('tool allowlist and MCP grants', () => {
         '',
         'memory:update'
       ])
-    ).toEqual(['file-ops:write', 'memory:update'])
+    ).toEqual(['memory:update'])
+    expect(normalizeToolGrants(['file-ops:write:/tmp/a', 'db-query:execute:abc', 'http-request:send:GET:abc'])).toEqual(
+      ['file-ops:write:/tmp/a', 'db-query:execute:abc', 'http-request:send:GET:abc']
+    )
   })
 })
 
@@ -321,8 +331,9 @@ describe('tool loading mode', () => {
     expect(normalizeToolLoading(' all ')).toBe('all')
   })
 
-  it('pins the tool-search meta tool as core', () => {
+  it('pins tool-search and run-command as core', () => {
     expect(CORE_TOOL_NAMES).toContain('tool-search')
+    expect(CORE_TOOL_NAMES).toContain('run-command')
   })
 })
 
@@ -343,6 +354,10 @@ describe('retry and usage config', () => {
     expect(normalizeAiRetryConfig({ attempts: -1, base_delay_ms: 0 })).toEqual({
       attempts: 0,
       baseDelayMs: 200
+    })
+    expect(normalizeAiRetryConfig({ attempts: 1, baseDelayMs: 400 })).toEqual({
+      attempts: 1,
+      baseDelayMs: 400
     })
   })
 

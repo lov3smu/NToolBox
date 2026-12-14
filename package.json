@@ -1,6 +1,6 @@
 {
   "name": "NToolBox",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "NToolBox - 一款面向开发人员的多端工具集合平台，集成丰富工具 + AI大模型能力，启动快、功能全、更智能。",
   "desktopName": "ntoolbox.desktop",
   "main": "./out/main/index.js",
@@ -8,7 +8,8 @@
   "license": "MIT",
   "bin": {
     "ntb": "bin/ntb-cli.mjs",
-    "ntb-plugin": "bin/ntb-plugin-init.mjs"
+    "ntb-plugin": "bin/ntb-plugin-init.mjs",
+    "ntb-module": "bin/ntb-module-init.mjs"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -20,9 +21,15 @@
     "test": "vitest run",
     "check:structure": "vitest run tests/projectStructure.spec.ts",
     "check:docs": "node scripts/check-doc-counts.ts",
+    "scaffold:module": "node bin/ntb-module-init.mjs",
     "test:report": "vitest run --reporter=default --reporter=json --outputFile=node_modules/.cache/vitest-report.json",
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e-smoke.ts",
+    "test:staging": "node scripts/staging-smoke.ts",
+    "bench:lists": "node scripts/list-baseline.ts",
+    "bench:ipc": "node scripts/ipc-baseline.ts",
+    "bench:bundle": "node scripts/bundle-baseline.ts",
+    "bench:startup": "node scripts/startup-baseline.ts",
     "eval": "vitest run src/shared/agentEval.spec.ts --reporter=verbose",
     "build:jdbc": "node scripts/build-jdbc-bridge.ts",
     "typecheck": "vue-tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.node.json --noEmit",
@@ -38,8 +45,10 @@
     "electron-log": "^5.0.1",
     "electron-updater": "^6.1.7",
     "exceljs": "^4.4.0",
+    "ioredis": "^6.1.1",
     "js-yaml": "^4.1.1",
     "mysql2": "^3.22.1",
+    "node-pty": "^1.1.0",
     "pg": "^8.23.1",
     "pinia": "^4.1.0",
     "pptxgenjs": "^4.0.1",
@@ -64,6 +73,10 @@
     "@typescript-eslint/parser": "^8.75.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
     "codemirror": "^6.0.2",
     "dompurify": "^3.4.17",
     "electron": "^41.2.0",
@@ -97,6 +110,9 @@
       "output": "release"
     },
     "asar": true,
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
     "npmRebuild": false,
     "compression": "maximum",
     "electronLanguages": [
@@ -104,7 +120,15 @@
       "zh-CN"
     ],
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "!node_modules/node-pty/src/**",
+      "!node_modules/node-pty/deps/**",
+      "!node_modules/node-pty/scripts/**",
+      "!node_modules/node-pty/typings/**",
+      "!node_modules/node-pty/third_party/**",
+      "!node_modules/node-pty/binding.gyp",
+      "!node_modules/node-pty/lib/**/*.map",
+      "!node_modules/node-pty/prebuilds/**/*.pdb"
     ],
     "extraResources": [
       {
@@ -206,5 +230,8 @@
         "height": 380
       }
     }
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
   }
 }

@@ -136,11 +136,52 @@
           </div>
 
           <p v-if="error" class="plugin-dialog-error" role="alert">{{ error }}</p>
+          <div v-if="preview" class="plugin-preview">
+            <div class="plugin-preview-head">
+              <span>{{ t('插件预览') }}</span>
+              <strong>{{ preview.manifest.name }} · v{{ preview.manifest.version }}</strong>
+            </div>
+            <p v-if="preview.manifest.description" class="plugin-preview-desc">
+              {{ preview.manifest.description }}
+            </p>
+            <div class="plugin-preview-permissions">
+              <span class="plugin-preview-label">{{ t('声明权限') }}</span>
+              <span v-if="!preview.manifest.permissions.length">{{ t('未声明权限') }}</span>
+              <span
+                v-for="permission in preview.manifest.permissions"
+                :key="permission.id"
+                class="plugin-preview-permission"
+                :class="`is-${permission.risk}`"
+              >
+                {{ t(permission.label) }}
+              </span>
+            </div>
+            <p class="plugin-preview-counts">
+              {{
+                t(
+                  '包含 {skills} 个技能、{connectors} 个连接器、{commands} 个命令、{templates} 个模板、{panels} 个面板、{modules} 个模块、{providers} 个 Provider、{sandbox} 个沙箱动作',
+                  {
+                    skills: preview.manifest.counts.skills,
+                    connectors: preview.manifest.counts.connectors,
+                    commands: preview.manifest.counts.commands,
+                    templates: preview.manifest.counts.templates,
+                    panels: preview.manifest.counts.panels,
+                    modules: preview.manifest.counts.modules,
+                    providers: preview.manifest.counts.providers,
+                    sandbox: preview.manifest.counts.sandboxActions
+                  }
+                )
+              }}
+            </p>
+          </div>
         </div>
 
         <footer class="plugin-dialog-footer">
           <AppButton type="button" :disabled="submitting" @click="requestClose">
             {{ t('取消') }}
+          </AppButton>
+          <AppButton v-if="isPlugin" type="button" :disabled="!canSubmit" @click="previewSource">
+            {{ previewing ? t('预览中…') : t('预览权限') }}
           </AppButton>
           <AppButton type="button" variant="primary" :disabled="!canSubmit" @click="submit">
             {{ submitting ? t('安装中…') : t('安装') }}
@@ -155,7 +196,7 @@
 import { normalizeComponentSize } from '@/constants/ui'
 import type { PluginInstallDialogProps, PluginInstallDialogEmits } from './types'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { extensionsInstallSource, pluginsInstallSource } from '@/ipc'
+import { extensionsInstallSource, pluginsInstallSource, pluginsPreviewSource } from '@/ipc'
 import { t } from '@/i18n'
 import RadioOption from '@/components/base/RadioOption/RadioOption.vue'
 
@@ -178,6 +219,8 @@ const emit = defineEmits<PluginInstallDialogEmits>()
 const query = ref('')
 const error = ref('')
 const submitting = ref(false)
+const previewing = ref(false)
+const preview = ref(null)
 const guideOpen = ref(false)
 const sourceOpen = ref(false)
 const sourceMode = ref('default')
@@ -289,9 +332,13 @@ const customRegistryError = computed(() => {
 })
 
 const canSubmit = computed(() => {
-  if (submitting.value) return false
+  if (submitting.value || previewing.value) return false
   if (!query.value.trim()) return false
   return !customRegistryError.value
+})
+
+watch([query, sourceMode, customRegistry], () => {
+  preview.value = null
 })
 
 watch(
@@ -302,13 +349,14 @@ watch(
     sourceOpen.value = false
     sourceMode.value = 'default'
     guideOpen.value = false
+    preview.value = null
     nextTick(() => inputRef.value?.focus())
   },
   { immediate: true }
 )
 
 function requestClose() {
-  if (submitting.value) return
+  if (submitting.value || previewing.value) return
   emit('close')
 }
 
@@ -337,6 +385,23 @@ async function submit() {
     }
   } finally {
     submitting.value = false
+  }
+}
+
+async function previewSource() {
+  if (!isPlugin.value || !canSubmit.value) return
+  previewing.value = true
+  error.value = ''
+  preview.value = null
+  try {
+    const result = await pluginsPreviewSource({
+      input: query.value.trim(),
+      registry: resolvedRegistry.value
+    })
+    if (result?.success) preview.value = result
+    else error.value = result?.error || t('预览插件失败')
+  } finally {
+    previewing.value = false
   }
 }
 
@@ -749,6 +814,59 @@ onUnmounted(() => document.removeEventListener('keydown', onDocumentKeyDown))
   font-size: var(--font-size-xs);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.plugin-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  font-size: var(--font-size-xs);
+}
+
+.plugin-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-secondary);
+}
+
+.plugin-preview-head strong {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.plugin-preview-desc,
+.plugin-preview-counts {
+  margin: 0;
+  color: var(--text-tertiary);
+  line-height: 1.5;
+}
+
+.plugin-preview-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.plugin-preview-label {
+  color: var(--text-secondary);
+}
+
+.plugin-preview-permission {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.plugin-preview-permission.is-high {
+  color: var(--error-dark);
 }
 
 .plugin-dialog-footer {

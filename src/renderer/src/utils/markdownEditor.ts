@@ -1,9 +1,3 @@
-import { marked } from 'marked'
-import DOMPurify from 'dompurify'
-import hljs from 'highlight.js/lib/common'
-
-marked.setOptions({ gfm: true, breaks: true })
-
 const SANITIZE_CONFIG = {
   USE_PROFILES: { html: true },
   FORBID_TAGS: [
@@ -28,12 +22,14 @@ const SANITIZE_CONFIG = {
 }
 
 let hooksInstalled = false
+let markdownRendererPromise = null
+let highlightModulePromise = null
 
-function installHooks() {
+function installHooks(purify) {
   if (hooksInstalled) return
   hooksInstalled = true
 
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  purify.addHook('afterSanitizeAttributes', (node) => {
     if (!node.tagName) return
 
     if (node.tagName === 'A') {
@@ -52,10 +48,42 @@ function installHooks() {
   })
 }
 
-export function renderMarkdownPreview(source) {
-  installHooks()
+// marked 与 DOMPurify 只在首次真正渲染预览时加载；失败时清空缓存以便下次重试。
+function loadMarkdownRenderer() {
+  if (!markdownRendererPromise) {
+    markdownRendererPromise = Promise.all([import('marked'), import('dompurify')])
+      .then(([markedModule, purifyModule]) => {
+        const marked = markedModule.marked
+        const purify = purifyModule.default
+        marked.setOptions({ gfm: true, breaks: true })
+        installHooks(purify)
+        return { marked, purify }
+      })
+      .catch((error) => {
+        markdownRendererPromise = null
+        throw error
+      })
+  }
+  return markdownRendererPromise
+}
+
+// highlight.js 只在预览里确实出现待高亮代码块时加载；失败同样允许下次重试。
+function loadHighlight() {
+  if (!highlightModulePromise) {
+    highlightModulePromise = import('highlight.js/lib/common')
+      .then((module) => module.default)
+      .catch((error) => {
+        highlightModulePromise = null
+        throw error
+      })
+  }
+  return highlightModulePromise
+}
+
+export async function renderMarkdownPreview(source) {
+  const { marked, purify } = await loadMarkdownRenderer()
   const html = marked.parse(String(source || ''), { async: false, gfm: true, breaks: true })
-  return DOMPurify.sanitize(html, SANITIZE_CONFIG)
+  return purify.sanitize(html, SANITIZE_CONFIG)
 }
 
 function slugify(text) {
@@ -68,7 +96,7 @@ function slugify(text) {
   )
 }
 
-export function decorateMarkdownPreview(root) {
+export async function decorateMarkdownPreview(root: Element | null) {
   if (!root) return
 
   const usedIds = new Set()
@@ -85,7 +113,13 @@ export function decorateMarkdownPreview(root) {
     heading.id = id
   }
 
-  for (const block of root.querySelectorAll('pre code')) {
+  const codeBlocks = Array.from(root.querySelectorAll<HTMLElement>('pre code')).filter(
+    (block) => block.dataset.highlighted !== 'yes'
+  )
+  if (codeBlocks.length === 0) return
+
+  const hljs = await loadHighlight()
+  for (const block of codeBlocks) {
     if (block.dataset.highlighted === 'yes') continue
     try {
       hljs.highlightElement(block)

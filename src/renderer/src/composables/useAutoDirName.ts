@@ -1,31 +1,29 @@
-import { t } from '@/i18n'
-
 import { ref, watch } from 'vue'
+import { t } from '@/i18n'
 
 export function useAutoDirName(usage) {
   const dirName = ref('')
-  const lastAutoDirName = ref('')
+  const autoMode = ref(true)
 
   function updateDirName(force = false) {
+    if (force) autoMode.value = true
+    if (!autoMode.value && dirName.value.trim() !== '') return
+    autoMode.value = true
     const now = new Date()
     const monthDay = now.toISOString().slice(5, 10).replace(/-/g, '')
     const usageText = usage.value?.trim() || ''
-    const newAutoName = usageText ? `${monthDay}-${usageText}` : t('{p0}-脚本', { p0: monthDay })
-
-    if (force || dirName.value === '' || dirName.value === lastAutoDirName.value) {
-      dirName.value = newAutoName
-      lastAutoDirName.value = newAutoName
-    }
+    dirName.value = usageText ? `${monthDay}-${usageText}` : t('{p0}-脚本', { p0: monthDay })
   }
 
-  watch(dirName, (val) => {
-    if (val !== lastAutoDirName.value) {
-      lastAutoDirName.value = val
-    }
-  })
+  function markDirNameManual() {
+    autoMode.value = false
+  }
+
+  watch(usage, () => updateDirName())
 
   return {
     dirName,
-    updateDirName
+    updateDirName,
+    markDirNameManual
   }
 }

@@ -24,6 +24,9 @@ export async function generateSQLFile(scriptInfo) {
 
   try {
     const config = getConfig()
+    if (!config.sql_generator?.base_path) {
+      throw new Error(t('请先配置脚本根目录。'))
+    }
     log.info('开始生成SQL文件', scriptInfo)
 
     if (!scriptInfo || typeof scriptInfo !== 'object') {

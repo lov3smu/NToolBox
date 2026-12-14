@@ -53,6 +53,41 @@
         </div>
       </section>
 
+      <section v-if="pluginImageHostProviders.length" class="setting-section">
+        <div class="setting-section-head">
+          <h3 class="setting-section-title">{{ t('插件图床 Provider') }}</h3>
+          <span class="setting-section-desc">
+            {{
+              t(
+                '插件只提供声明式上传接口预设，实际由内置自定义 HTTP 上传器执行；填入后请检查并保存，再在「当前图床」选择自定义 HTTP'
+              )
+            }}
+          </span>
+        </div>
+        <div class="setting-section-body">
+          <div
+            v-for="preset in pluginImageHostProviders"
+            :key="`${preset.pluginName}:${preset.id}`"
+            class="setting-row"
+          >
+            <div class="setting-row-text">
+              <span class="setting-row-label">{{ t(preset.name) }}</span>
+              <span class="setting-row-desc">
+                {{ t(preset.description || '') }} · {{ t('来自插件 {name}', { name: preset.pluginName }) }}
+              </span>
+            </div>
+            <div class="setting-row-control">
+              <AppButton v-if="preset.docsUrl" size="sm" @click="openExternal(preset.docsUrl)">
+                {{ t(preset.docsLabel || '查看文档') }}
+              </AppButton>
+              <AppButton size="sm" variant="primary" @click="requestPluginPreset(preset)">
+                {{ t('填入并启用') }}
+              </AppButton>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="provider-cards">
         <div
           v-for="provider in providers"
@@ -192,13 +227,27 @@
         </div>
       </div>
     </template>
+    <MessageDialog
+      :visible="presetConfirmVisible"
+      type="confirm"
+      :title="t('填入插件图床预设')"
+      :message="
+        t('将用「{name}」预设覆盖自定义 HTTP 图床字段，并自动保存、切换为当前图床。是否继续？', {
+          name: pendingPreset ? t(pendingPreset.name) : ''
+        })
+      "
+      @confirm="confirmPluginPreset"
+      @cancel="cancelPluginPreset"
+      @close="cancelPluginPreset"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { imageHostSaveSettings, imageHostState, imageHostTest, openExternal } from '@/ipc'
+import { imageHostSaveSettings, imageHostState, imageHostTest, openExternal, pluginsList } from '@/ipc'
 import { useToast } from '@/composables'
+import { normalizePluginProvider } from '@shared/pluginBundle'
 import {
   IMAGE_HOST_HISTORY_LIMIT_OPTIONS,
   IMAGE_HOST_MAX_FILE_MB_OPTIONS,
@@ -206,7 +255,8 @@ import {
   createDefaultImageHostSettings,
   getMissingRequiredFields,
   isProviderConfigured,
-  normalizeImageHostSettings
+  normalizeImageHostSettings,
+  normalizeProviderSettings
 } from '@shared/imageHosts'
 import { t } from '@/i18n'
 import AppSelect from '@/components/base/AppSelect/AppSelect.vue'
@@ -216,6 +266,7 @@ import AppButton from '@/components/base/AppButton/AppButton.vue'
 import AppInput from '@/components/base/AppInput/AppInput.vue'
 import AppSwitch from '@/components/base/AppSwitch/AppSwitch.vue'
 import AppTextarea from '@/components/base/AppTextarea/AppTextarea.vue'
+import MessageDialog from '@/components/base/MessageDialog/MessageDialog.vue'
 const providers = IMAGE_HOST_PROVIDERS
 const historyLimitOptions = IMAGE_HOST_HISTORY_LIMIT_OPTIONS.map((option) => ({
   ...option,
@@ -233,6 +284,9 @@ const expanded = ref({})
 const secretsVisible = ref({})
 const testing = ref({})
 const testResults = ref({})
+const pluginImageHostProviders = ref<any[]>([])
+const presetConfirmVisible = ref(false)
+const pendingPreset = ref<any>(null)
 let saveQueue = Promise.resolve()
 
 const providerOptions = computed(() =>
@@ -280,6 +334,60 @@ function toggleSecrets(providerId) {
 
 function openDocs(provider) {
   if (provider.docsUrl) openExternal(provider.docsUrl)
+}
+
+function requestPluginPreset(preset) {
+  pendingPreset.value = preset
+  presetConfirmVisible.value = true
+}
+
+function cancelPluginPreset() {
+  pendingPreset.value = null
+  presetConfirmVisible.value = false
+}
+
+async function confirmPluginPreset() {
+  const preset = pendingPreset.value
+  cancelPluginPreset()
+  if (preset) await applyPluginPreset(preset)
+}
+
+async function applyPluginPreset(preset) {
+  const defaults = createDefaultImageHostSettings()
+  settings.value.providers.custom = normalizeProviderSettings('custom', {
+    ...(settings.value.providers.custom || defaults.providers.custom),
+    url: preset.url,
+    field: preset.field || 'file',
+    responsePath: preset.responsePath || '',
+    urlPrefix: preset.urlPrefix || ''
+  })
+  expanded.value = { ...expanded.value, custom: true }
+  const customProvider = providers.find((provider) => provider.id === 'custom')
+  if (!customProvider) return
+  const saved = await saveProvider(customProvider, { notify: false })
+  if (!saved) return
+  settings.value.active = 'custom'
+  await savePrefs()
+  if (settings.value.active !== 'custom') return
+  showSuccess(t('已填入并启用自定义 HTTP 图床'))
+}
+
+async function loadPluginPresets() {
+  try {
+    const plugins = await pluginsList()
+    const presets: any[] = []
+    for (const plugin of Array.isArray(plugins) ? plugins : []) {
+      if (!plugin || plugin.enabled === false) continue
+      for (const raw of Array.isArray(plugin.providers) ? plugin.providers : []) {
+        const preset = normalizePluginProvider(raw)
+        if (!preset || preset.kind !== 'image-host') continue
+        presets.push({ ...preset, pluginName: plugin.name || '' })
+      }
+    }
+    pluginImageHostProviders.value = presets
+  } catch {
+    pluginImageHostProviders.value = []
+  }
 }
 
 function syncPrefsFromSaved() {
@@ -348,8 +456,8 @@ function revertProvider(provider) {
   testResults.value = { ...testResults.value, [provider.id]: null }
 }
 
-async function saveProvider(provider) {
-  if (savingProvider.value) return
+async function saveProvider(provider, { notify = true } = {}) {
+  if (savingProvider.value) return false
   const providerId = provider.id
   savingProvider.value = providerId
   try {
@@ -365,9 +473,11 @@ async function saveProvider(provider) {
     }))
     syncProviderFromSaved(providerId)
     syncPrefsFromSaved()
-    showSuccess(t('图床配置已保存'))
+    if (notify) showSuccess(t('图床配置已保存'))
+    return true
   } catch (error) {
     showError(error?.message || t('保存图床配置失败'))
+    return false
   } finally {
     savingProvider.value = ''
   }
@@ -403,7 +513,7 @@ async function testConnection(provider) {
 async function load() {
   loading.value = true
   try {
-    const state = await imageHostState()
+    const [state] = await Promise.all([imageHostState(), loadPluginPresets()])
     const normalized = normalizeImageHostSettings(state?.settings)
     savedSettings.value = clone(normalized)
     settings.value = clone(normalized)

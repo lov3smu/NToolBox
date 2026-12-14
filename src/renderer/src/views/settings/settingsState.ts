@@ -1,10 +1,9 @@
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useToast } from '@/composables'
 import { platform as hostPlatform } from '@/ipc'
 import { tools } from '@shared/navTools'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { formatAccelerator } from '@/utils/shortcut'
-import { syncBackgroundImage } from '@/utils/background'
 import {
   normalizeToolPolicy,
   normalizeAiCompressThreshold,
@@ -38,20 +37,21 @@ import { createAutoSaveState } from './state/autosaveState'
 import { createPreferencesState } from './state/preferencesState'
 import { createActionsState } from './state/actionsState'
 import { createNavigationState } from './state/navigationState'
-import { loadSettingsConfig } from './state/configLoader'
+import { createSettingsLifecycle } from './state/lifecycle'
+import { createModelPersistence } from './state/modelPersistence'
 
 export function createSettingsState({ route, router }) {
   const { showError, showSuccess } = useToast()
   const isMac = hostPlatform === 'darwin'
+  const lifecycle = createSettingsLifecycle()
+  const modelPersistence = createModelPersistence()
 
   const syncState = createSyncState({
-    flush: (immediate, kind) => flushAutoSave(immediate, kind),
+    flush: lifecycle.flush,
     showError,
     showSuccess
   })
   const {
-    loadManagedProfileInfo,
-    loadSyncInfo,
     managedProfileBusy,
     managedProfileConfirm,
     managedProfileConfirmMessage,
@@ -131,7 +131,7 @@ export function createSettingsState({ route, router }) {
     updateBackgroundOpacity
   } = appearanceState
 
-  const providerState = createProviderState({ showError, showSuccess })
+  const providerState = createProviderState({ showError, showSuccess, modelPersistence })
   const {
     addCustomProvider,
     addFallbackModel,
@@ -163,7 +163,6 @@ export function createSettingsState({ route, router }) {
     hasInputType,
     hasProviderKey,
     hasStoredApiKey,
-    initModelConfigs,
     initialModelConfigs,
     isCustomSettingsOpen,
     isModelDragEnabled,
@@ -237,21 +236,20 @@ export function createSettingsState({ route, router }) {
   const navigationState = createNavigationState({
     route,
     router,
-    flush: (immediate, kind) => flushAutoSave(immediate, kind),
-    getKind: () => autoSaveKind()
+    flush: lifecycle.flush,
+    getKind: lifecycle.getKind
   })
   const {
     activeMeta,
     activeTab,
     canGoBackTab,
     canGoForwardTab,
-    dispose: disposeNavigation,
     goBackTab,
     goForwardTab,
-    initTabFromQuery,
     menuCollapsed,
     onSettingsSidebarKeydown,
     selectTab,
+    settingsContentRef,
     settingsSidebarResizing,
     settingsSidebarWidth,
     startSettingsSidebarResize
@@ -395,6 +393,12 @@ export function createSettingsState({ route, router }) {
     aiToolAllowlist,
     aiMcpToolGrants,
     aiToolGrants,
+    localPureMode,
+    localCompression,
+    localCompressionOptions,
+    localCompressionHint,
+    localAllowTools,
+    localBlockTools,
     version,
     author,
     databaseListRef,
@@ -411,34 +415,6 @@ export function createSettingsState({ route, router }) {
 
   const year = computed(() => new Date().getFullYear())
 
-  // IPC 结构化克隆不支持 Vue 响应式 Proxy，提交前需把其他服务商的模型转为纯对象
-
-  onMounted(async () => {
-    platform.value = navigator.platform.toLowerCase()
-    await loadSettingsConfig({
-      ...preferencesState,
-      ...appearanceState,
-      ...providerState,
-      initTabFromQuery,
-      showError,
-      loadManagedProfileInfo,
-      loadSyncInfo,
-      refreshAiBudgetStatus,
-      syncBackgroundImage,
-      initModelConfigs,
-      seedAutoSaveStates,
-      markAutoSaveReady,
-      autoSaveIo,
-      AUTO_SAVE_KINDS
-    })
-  })
-
-  onUnmounted(() => {
-    disposeNavigation()
-    void flushAutoSave(false, autoSaveKind())
-  })
-
-  const autoSaveIo = { lastAutoStart: null, lastChatModelState: '' }
   const actionsState = createActionsState({
     configDrag,
     configImportConfirm,
@@ -446,7 +422,7 @@ export function createSettingsState({ route, router }) {
     databaseListRef,
     databases,
     basePath,
-    flushAutoSave: (immediate, kind) => flushAutoSave(immediate, kind),
+    flushAutoSave: lifecycle.flush,
     networkTestResult,
     networkTesting,
     networkTestUrl,
@@ -484,8 +460,10 @@ export function createSettingsState({ route, router }) {
     checkUpdate
   } = actionsState
 
+  // IPC 结构化克隆不支持 Vue 响应式 Proxy，提交前需把其他服务商的模型转为纯对象
   const autoSaveState = createAutoSaveState({
-    io: autoSaveIo,
+    io: lifecycle.io,
+    modelPersistence,
     showError,
     activeTab,
     agentMaxIterations,
@@ -504,6 +482,10 @@ export function createSettingsState({ route, router }) {
     aiTimeout,
     aiToolAllowlist,
     aiToolGrants,
+    localAllowTools,
+    localBlockTools,
+    localCompression,
+    localPureMode,
     autoStart,
     autoUpdate,
     basePath,
@@ -588,16 +570,18 @@ export function createSettingsState({ route, router }) {
     fallbackEnabled,
     fallbackModels
   })
-  const {
-    AUTO_SAVE_KINDS,
-    aiBudgetStatus,
-    autoSaveKind,
-    flushAutoSave,
-    markAutoSaveReady,
-    onSettingsFocusOut,
-    refreshAiBudgetStatus,
-    seedAutoSaveStates
-  } = autoSaveState
+  const { aiBudgetStatus, onSettingsFocusOut, refreshAiBudgetStatus } = autoSaveState
+
+  lifecycle.start({
+    platform,
+    showError,
+    preferencesState,
+    appearanceState,
+    providerState,
+    syncState,
+    navigationState,
+    autoSaveState
+  })
 
   return {
     DEFAULT_SHORTCUT_ACTIONS,
@@ -913,6 +897,12 @@ export function createSettingsState({ route, router }) {
     aiToolAllowlist,
     aiMcpToolGrants,
     aiToolGrants,
+    localPureMode,
+    localCompression,
+    localCompressionOptions,
+    localCompressionHint,
+    localAllowTools,
+    localBlockTools,
     toolResultMaxKb,
     toolResultMaxKbOptions,
     toolResultRetentionDays,
@@ -923,6 +913,7 @@ export function createSettingsState({ route, router }) {
     updateCheckIntervalOptions,
     version,
     visibleProviders,
-    year
+    year,
+    settingsContentRef
   }
 }

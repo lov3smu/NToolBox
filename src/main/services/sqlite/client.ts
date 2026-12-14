@@ -53,6 +53,18 @@ function executeInline(db, statement) {
   }
 }
 
+function isDuplicateColumnError(error) {
+  return /duplicate column name/i.test(String(error?.message || error || ''))
+}
+
+function splitSqlStatements(sql) {
+  return String(sql || '')
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean)
+    .map((statement) => `${statement};`)
+}
+
 function applyPragmas(db) {
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA synchronous = NORMAL')
@@ -242,8 +254,33 @@ export class SqliteClient {
         } catch {
           // 连接失效时事务已由 SQLite 回滚
         }
-        throw error
+        if (!isDuplicateColumnError(error)) throw error
+        // 旧库可能已手工包含目标列：逐条重放并跳过重复列，使版本号可继续推进
+        await this._migrateSkippingDuplicateColumns(sql, index)
       }
+    }
+  }
+
+  async _migrateSkippingDuplicateColumns(sql, index) {
+    const statements = splitSqlStatements(sql)
+    await this._request({ type: 'exec', sql: 'BEGIN IMMEDIATE', params: [] }, false)
+    try {
+      for (const statement of statements) {
+        try {
+          await this._request({ type: 'exec', sql: statement, params: [] }, false)
+        } catch (error) {
+          if (!isDuplicateColumnError(error)) throw error
+        }
+      }
+      await this._request({ type: 'exec', sql: `PRAGMA user_version = ${index + 1}`, params: [] }, false)
+      await this._request({ type: 'exec', sql: 'COMMIT', params: [] }, false)
+    } catch (error) {
+      try {
+        await this._request({ type: 'exec', sql: 'ROLLBACK', params: [] }, false)
+      } catch {
+        // 连接失效时事务已由 SQLite 回滚
+      }
+      throw error
     }
   }
 

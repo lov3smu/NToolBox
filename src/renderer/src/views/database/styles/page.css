@@ -52,7 +52,7 @@
     height: 12px;
     flex-shrink: 0;
     opacity: 0.7;
-    transition: transform var(--transition-fast);
+    transition: transform var(--motion-fast) var(--motion-ease);
   }
 
   .header-ops {

@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import { normalizeAgentTaskMeta } from '@shared/agentTask'
 
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, markRaw, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   chatDeleteSession,
   chatExportMarkdown,
@@ -22,11 +22,15 @@ const SCROLL_SAVE_DELAY = 250
 const SESSIONS_KEY = 'chat_sessions'
 // 与 context-panel.css 中窄屏 overlay 的媒体查询保持一致
 const CONTEXT_PANEL_BREAKPOINT = '(max-width: 1100px)'
+// 首屏/向前补页与 MessageList 的初始可见窗口（60 条）保持一致；全量补齐使用主进程上限 200
+const VIEW_MESSAGE_PAGE = 60
+const FULL_MESSAGE_PAGE = 200
 
 function emptyViewState() {
   return {
     activeSessionId: '',
     drafts: {},
+    draftAttachments: {},
     scrolls: {},
     contextOpenWide: false,
     contextOpenNarrow: false,
@@ -40,6 +44,8 @@ function emptyViewState() {
 export function useChatSessions({
   inputText,
   messagesContainer,
+  attachments = ref([]),
+  cancelEditMessage,
   atBottom,
   selectedProvider,
   selectedModel,
@@ -87,30 +93,60 @@ export function useChatSessions({
   onUnmounted(() => narrowContextQuery?.removeEventListener('change', handleContextBreakpointChange))
   const editingSessionId = ref('')
   const editingTitle = ref('')
-  const pendingStream = ref(null)
+  const pendingStream = ref<any[]>([])
   const suppressAutoScroll = ref(false)
-  const messagesLoading = ref(false)
+  let disposed = false
+  let viewEpoch = 0
 
   const viewState = ref(emptyViewState())
+  const draftAttachmentCache = new Map<string, any[]>()
+  const MAX_PERSISTED_ATTACHMENT_CHARS = 500000
   let draftTimer = null
   let scrollTimer = null
+  let recoverStreamPromise: Promise<void> | null = null
+
+  function cancelPendingEdit() {
+    if (typeof cancelEditMessage === 'function') cancelEditMessage()
+  }
 
   const removeSessionsCleared = onChatSessionsCleared?.((sessionId) => {
     const id = String(sessionId || '')
     if (!id) return
     const session = sessions.value.find((item) => item.id === id)
     if (!session) return
+    session.messagesStateVersion = sessionMessageVersion(session) + 1
+    if (session.messagesInitialLoad) session.messagesInitialLoad.cancelled = true
+    if (session.messagesOlderLoad) session.messagesOlderLoad.cancelled = true
     session.messages = []
     session.messagesLoaded = true
+    session.messagesInitialized = true
+    session.messagesHasMore = false
+    session.messagesNextBeforeSeq = null
+    session.messagesTotal = 0
+    session.messagesLoading = false
+    session.messagesLoadingOlder = false
     delete session.usage
     delete session.contextUsage
     delete session.context
-    if (pendingStream.value?.sessionId === id) pendingStream.value = null
+    pendingStream.value = pendingStream.value.filter((entry) => entry?.sessionId !== id)
   })
   onUnmounted(() => removeSessionsCleared?.())
 
   const currentSession = computed(() => sessions.value.find((s) => s.id === currentSessionId.value))
+  const messagesLoading = computed(() => {
+    const session = currentSession.value
+    return Boolean(session && session.messagesLoading === true && session.messagesInitialized !== true)
+  })
   const menuSession = computed(() => sessions.value.find((s) => s.id === sessionMenu.value?.id) || null)
+
+  // 切换会话或卸载时同步推进视口代际，让仍在进行的首批/向前补页请求在返回后自行丢弃
+  watch(
+    currentSessionId,
+    () => {
+      viewEpoch += 1
+    },
+    { flush: 'sync' }
+  )
 
   function loadViewState() {
     try {
@@ -119,6 +155,8 @@ export function useChatSessions({
         viewState.value = {
           activeSessionId: typeof parsed.activeSessionId === 'string' ? parsed.activeSessionId : '',
           drafts: parsed.drafts && typeof parsed.drafts === 'object' ? parsed.drafts : {},
+          draftAttachments:
+            parsed.draftAttachments && typeof parsed.draftAttachments === 'object' ? parsed.draftAttachments : {},
           scrolls: parsed.scrolls && typeof parsed.scrolls === 'object' ? parsed.scrolls : {},
           contextOpenWide: parsed.contextOpenWide === true,
           contextOpenNarrow: parsed.contextOpenNarrow === true,
@@ -159,6 +197,15 @@ export function useChatSessions({
     const text = inputText.value
     if (text) viewState.value.drafts[id] = text
     else delete viewState.value.drafts[id]
+    const files = (Array.isArray(attachments.value) ? attachments.value : []).map((item) => ({ ...item }))
+    if (files.length) draftAttachmentCache.set(id, files)
+    else draftAttachmentCache.delete(id)
+    const serialized = files.length ? JSON.stringify(files) : ''
+    if (serialized && serialized.length <= MAX_PERSISTED_ATTACHMENT_CHARS) {
+      viewState.value.draftAttachments[id] = files
+    } else {
+      delete viewState.value.draftAttachments[id]
+    }
     persistViewState()
   }
 
@@ -172,6 +219,10 @@ export function useChatSessions({
 
   function applyDraft(id) {
     inputText.value = (id && viewState.value.drafts[id]) || ''
+    const cached = id ? draftAttachmentCache.get(id) : null
+    const files =
+      cached || (id && Array.isArray(viewState.value.draftAttachments[id]) ? viewState.value.draftAttachments[id] : [])
+    attachments.value = files.map((item) => ({ ...item }))
     nextTick(resizeInput)
   }
 
@@ -193,7 +244,7 @@ export function useChatSessions({
   }
 
   function restoreScroll() {
-    nextTick(() => {
+    return nextTick(() => {
       const container = messagesContainer.value
       if (!container) return
       const saved = viewState.value.scrolls[currentSessionId.value]
@@ -207,62 +258,298 @@ export function useChatSessions({
     })
   }
 
+  function normalizePendingEntries(value) {
+    const list = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []
+    const seen = new Set<any>()
+    return list.filter((entry) => {
+      if (!entry || typeof entry !== 'object') return false
+      if (typeof entry.requestId !== 'string' || !entry.requestId) return false
+      if (typeof entry.sessionId !== 'string' || !entry.sessionId) return false
+      if (seen.has(entry.requestId)) return false
+      seen.add(entry.requestId)
+      return true
+    })
+  }
+
   function loadPendingStream() {
     try {
       const parsed = JSON.parse(localStorage.getItem(PENDING_STREAM_KEY))
-      if (parsed && typeof parsed.requestId === 'string' && typeof parsed.sessionId === 'string') {
-        pendingStream.value = parsed
-      }
+      pendingStream.value = normalizePendingEntries(parsed)
     } catch {
-      pendingStream.value = null
+      pendingStream.value = []
     }
   }
 
   function persistPendingStream(value) {
-    pendingStream.value = value
+    const entries = normalizePendingEntries(value)
+    pendingStream.value = entries
     try {
-      if (value) localStorage.setItem(PENDING_STREAM_KEY, JSON.stringify(value))
+      if (entries.length) localStorage.setItem(PENDING_STREAM_KEY, JSON.stringify(entries))
       else localStorage.removeItem(PENDING_STREAM_KEY)
     } catch {
       // 本地存储不可用时只影响跨页面恢复
     }
   }
 
-  function loadSessionMessages(session) {
-    if (!session || session.messagesLoaded) return Promise.resolve()
-    if (session.messagesPromise) return session.messagesPromise
+  function sessionMessageVersion(session) {
+    return Number(session?.messagesStateVersion) || 0
+  }
+
+  function initSessionMessageState(session, { loaded = false } = {}) {
+    if (!Array.isArray(session.messages)) session.messages = []
+    session.messagesLoaded = loaded
+    session.messagesInitialized = loaded
+    session.messagesHasMore = false
+    session.messagesNextBeforeSeq = null
+    session.messagesTotal = loaded ? session.messages.length : 0
+    session.messagesLoading = false
+    session.messagesLoadingOlder = false
+    session.messagesStateVersion = 0
+    delete session.messagesPromise
+    delete session.messagesInitialLoad
+    delete session.messagesOlderLoad
+  }
+
+  function parseMessagePage(result) {
+    if (!result || typeof result !== 'object') return null
+    if (typeof result.hasMore !== 'boolean') return null
+    if (!Array.isArray(result.items)) return null
+    const items = result.items
+    const messages = items.map((item) => item?.message).filter((message) => message && typeof message === 'object')
+    const total = Number(result.total) || 0
+    if (!messages.length && total > 0) return null
+    return {
+      messages,
+      total,
+      hasMore: result.hasMore,
+      nextBeforeSeq: result.hasMore ? Number(result.nextBeforeSeq) : null
+    }
+  }
+
+  function isValidAdvancingCursor(nextBeforeSeq, previousBeforeSeq) {
+    if (!Number.isFinite(nextBeforeSeq) || nextBeforeSeq <= 0) return false
+    if (previousBeforeSeq !== undefined && nextBeforeSeq >= previousBeforeSeq) return false
+    return true
+  }
+
+  function prepareSessionMessages(messages) {
+    ensureMessageIds(messages)
+    for (const message of messages) normalizeLegacyThinking(message)
+  }
+
+  function isInitialLoadCurrent(session, load, epoch, version) {
+    return !disposed && !load.cancelled && epoch === viewEpoch && version === sessionMessageVersion(session)
+  }
+
+  function loadInitialSessionMessages(session) {
+    if (!session) return Promise.resolve(false)
+    if (disposed) return Promise.resolve(false)
+    if (session.messagesLoaded === true || session.messagesInitialized === true) return Promise.resolve(true)
+    if (session.messagesPromise) {
+      const fullPromise = session.messagesPromise
+      return fullPromise.then(() => {
+        if (session.messagesLoaded === true || session.messagesInitialized === true) return true
+        if (disposed) return false
+        return loadInitialSessionMessages(session)
+      })
+    }
+    const previous = session.messagesInitialLoad
+    if (previous && !previous.cancelled && previous.epoch === viewEpoch) return previous.promise
+    const epoch = viewEpoch
+    const version = sessionMessageVersion(session)
+    const load: any = markRaw({ epoch, version, cancelled: false, promise: null })
+    session.messagesInitialLoad = load
     session.messagesLoading = true
-    if (session.id === currentSessionId.value) messagesLoading.value = true
-    session.messagesPromise = (async () => {
+    const promise = (async () => {
       try {
-        const messages: any[] = []
-        let beforeSeq
-        for (let page = 0; page < 200; page += 1) {
-          const result = await chatMessagePage({ sessionId: session.id, limit: 200, beforeSeq })
-          const items = Array.isArray(result?.items) ? result.items : []
-          const older = items.map((item) => item.message).filter((message) => message && typeof message === 'object')
-          messages.unshift(...older)
-          if (!result?.hasMore || !Number.isFinite(Number(result?.nextBeforeSeq))) break
-          beforeSeq = result.nextBeforeSeq
+        const result = await chatMessagePage({ sessionId: session.id, limit: VIEW_MESSAGE_PAGE })
+        if (!isInitialLoadCurrent(session, load, epoch, version)) return false
+        const page = parseMessagePage(result)
+        if (!page) throw new Error('invalid page')
+        if (page.hasMore) {
+          if (!page.messages.length) throw new Error('empty page')
+          if (!isValidAdvancingCursor(page.nextBeforeSeq, undefined)) throw new Error('invalid cursor')
         }
-        ensureMessageIds(messages)
-        for (const message of messages) normalizeLegacyThinking(message)
-        session.messages = messages
-        session.messagesLoaded = true
+        prepareSessionMessages(page.messages)
+        if (!isInitialLoadCurrent(session, load, epoch, version)) return false
+        session.messages = page.messages
+        session.messagesInitialized = true
+        session.messagesHasMore = page.hasMore
+        session.messagesNextBeforeSeq = page.hasMore ? page.nextBeforeSeq : null
+        session.messagesLoaded = !page.hasMore
+        session.messagesTotal = page.total
+        return true
       } catch {
-        showError(t('会话消息加载失败，请重新打开会话'))
+        if (isInitialLoadCurrent(session, load, epoch, version)) {
+          showError(t('会话消息加载失败，请重新打开会话'))
+        }
+        return false
       } finally {
-        session.messagesLoading = false
-        delete session.messagesPromise
-        if (session.id === currentSessionId.value) messagesLoading.value = false
+        if (!disposed && session.messagesInitialLoad === load) {
+          delete session.messagesInitialLoad
+          session.messagesLoading = false
+        }
       }
     })()
-    return session.messagesPromise
+    load.promise = promise
+    return promise
+  }
+
+  function loadOlderMessages(session) {
+    if (!session) return Promise.resolve(false)
+    if (disposed) return Promise.resolve(false)
+    if (session.messagesLoaded === true || session.messagesInitialized !== true || session.messagesHasMore !== true) {
+      return Promise.resolve(false)
+    }
+    if (session.messagesPromise) {
+      const fullPromise = session.messagesPromise
+      return fullPromise.then(() => {
+        if (session.messagesLoaded === true) return true
+        if (disposed) return false
+        return loadOlderMessages(session)
+      })
+    }
+    const previous = session.messagesOlderLoad
+    if (previous && !previous.cancelled && previous.epoch === viewEpoch) return previous.promise
+    const beforeSeq = Number(session.messagesNextBeforeSeq)
+    if (!Number.isFinite(beforeSeq) || beforeSeq <= 0) {
+      if (!disposed) showError(t('加载更早消息失败，请重试'))
+      return Promise.resolve(false)
+    }
+    const epoch = viewEpoch
+    const version = sessionMessageVersion(session)
+    const load: any = markRaw({ epoch, version, cancelled: false, promise: null })
+    session.messagesOlderLoad = load
+    session.messagesLoadingOlder = true
+    const promise = (async () => {
+      try {
+        const result = await chatMessagePage({ sessionId: session.id, limit: VIEW_MESSAGE_PAGE, beforeSeq })
+        if (!isInitialLoadCurrent(session, load, epoch, version)) return false
+        const page = parseMessagePage(result)
+        if (!page) throw new Error('invalid page')
+        if (!page.messages.length) throw new Error('empty page')
+        if (page.hasMore) {
+          if (!isValidAdvancingCursor(page.nextBeforeSeq, beforeSeq)) throw new Error('invalid cursor')
+        }
+        prepareSessionMessages(page.messages)
+        if (!isInitialLoadCurrent(session, load, epoch, version)) return false
+        const existing = Array.isArray(session.messages) ? session.messages : []
+        session.messages = [...page.messages, ...existing]
+        session.messagesInitialized = true
+        session.messagesHasMore = page.hasMore
+        session.messagesNextBeforeSeq = page.hasMore ? page.nextBeforeSeq : null
+        session.messagesLoaded = !page.hasMore
+        session.messagesTotal = page.total || session.messagesTotal
+        return true
+      } catch {
+        if (isInitialLoadCurrent(session, load, epoch, version)) {
+          showError(t('加载更早消息失败，请重试'))
+        }
+        return false
+      } finally {
+        if (!disposed && session.messagesOlderLoad === load) {
+          delete session.messagesOlderLoad
+          session.messagesLoadingOlder = false
+        }
+      }
+    })()
+    load.promise = promise
+    return promise
   }
 
   function ensureSessionMessages(session) {
-    if (!session || session.messagesLoaded) return Promise.resolve(true)
-    return loadSessionMessages(session).then(() => session.messagesLoaded === true)
+    if (!session) return Promise.resolve(false)
+    if (session.messagesLoaded === true) return Promise.resolve(true)
+    if (disposed) return Promise.resolve(false)
+    if (session.messagesPromise) return session.messagesPromise.then(() => session.messagesLoaded === true)
+    const version = sessionMessageVersion(session)
+    const loadPromise = Promise.resolve()
+      .then(async () => {
+        try {
+          const initialLoad = session.messagesInitialLoad
+          if (initialLoad?.promise) {
+            try {
+              await initialLoad.promise
+            } catch {
+              // 首批失败或已取消时，显式全量操作继续尝试
+            }
+          }
+          if (disposed) return false
+          if (session.messagesLoaded === true) return true
+          if (version !== sessionMessageVersion(session)) return false
+          const olderLoad = session.messagesOlderLoad
+          if (olderLoad?.promise) {
+            try {
+              await olderLoad.promise
+            } catch {
+              // 忽略向前补页失败，继续补齐
+            }
+          }
+          if (disposed) return false
+          if (session.messagesLoaded === true) return true
+          if (version !== sessionMessageVersion(session)) return false
+
+          let messages =
+            session.messagesInitialized === true && Array.isArray(session.messages) ? session.messages.slice() : []
+          if (session.messagesInitialized === true && session.messagesHasMore !== true) {
+            prepareSessionMessages(messages)
+            if (disposed || version !== sessionMessageVersion(session)) return false
+            session.messages = messages
+            session.messagesLoaded = true
+            session.messagesHasMore = false
+            session.messagesNextBeforeSeq = null
+            return true
+          }
+          let beforeSeq
+          if (session.messagesInitialized === true) {
+            beforeSeq = Number(session.messagesNextBeforeSeq)
+            if (!Number.isFinite(beforeSeq) || beforeSeq <= 0) throw new Error('invalid cursor')
+          }
+          const hasPriorMessages = session.messagesInitialized === true
+          let pageIndex = 0
+          let total = Number(session.messagesTotal) || 0
+          while (true) {
+            if (disposed) return false
+            if (version !== sessionMessageVersion(session)) return false
+            const request: any = { sessionId: session.id, limit: FULL_MESSAGE_PAGE }
+            if (beforeSeq !== undefined) request.beforeSeq = beforeSeq
+            const result = await chatMessagePage(request)
+            if (disposed) return false
+            if (version !== sessionMessageVersion(session)) return false
+            const page = parseMessagePage(result)
+            if (!page) throw new Error('invalid page')
+            if (!page.messages.length && (page.hasMore || hasPriorMessages || pageIndex > 0)) {
+              throw new Error('empty page')
+            }
+            pageIndex += 1
+            if (page.hasMore) {
+              if (!isValidAdvancingCursor(page.nextBeforeSeq, beforeSeq)) throw new Error('invalid cursor')
+            }
+            total = page.total || total
+            messages = [...page.messages, ...messages]
+            if (!page.hasMore) {
+              prepareSessionMessages(messages)
+              if (disposed || version !== sessionMessageVersion(session)) return false
+              session.messages = messages
+              session.messagesInitialized = true
+              session.messagesHasMore = false
+              session.messagesNextBeforeSeq = null
+              session.messagesLoaded = true
+              session.messagesTotal = total
+              return true
+            }
+            beforeSeq = page.nextBeforeSeq
+          }
+        } catch {
+          if (!disposed) showError(t('会话消息加载失败，请重新打开会话'))
+          return false
+        }
+      })
+      .finally(() => {
+        if (session.messagesPromise === loadPromise) delete session.messagesPromise
+      })
+    session.messagesPromise = loadPromise
+    return loadPromise.then(() => session.messagesLoaded === true)
   }
 
   async function loadSessions() {
@@ -276,13 +563,15 @@ export function useChatSessions({
     } catch {
       // 旧版本数据损坏时忽略，避免阻塞启动
     }
+    if (disposed) return
     const loaded = await chatSessionMetas()
-    sessions.value = (Array.isArray(loaded) ? loaded : []).map((session) => ({
-      ...session,
-      messages: [],
-      messagesLoaded: false,
-      messagesLoading: false
-    }))
+    if (disposed) return
+    viewEpoch += 1
+    sessions.value = (Array.isArray(loaded) ? loaded : []).map((session) => {
+      const next = { ...session, messages: [] }
+      initSessionMessageState(next, { loaded: false })
+      return next
+    })
     for (const session of sessions.value) {
       if (typeof session.workspace !== 'string') session.workspace = ''
     }
@@ -290,13 +579,22 @@ export function useChatSessions({
     const active = sessions.value.find((session) => session.id === savedId) || sessions.value[0]
     currentSessionId.value = active?.id || ''
     viewState.value.activeSessionId = currentSessionId.value
-    if (active) await loadSessionMessages(active)
+    if (active) await loadInitialSessionMessages(active)
   }
 
   function serializeSession(session, { metaOnly = false } = {}) {
     try {
       const payload = JSON.parse(JSON.stringify(session))
       delete payload.messagesLoading
+      delete payload.messagesLoadingOlder
+      delete payload.messagesInitialLoad
+      delete payload.messagesOlderLoad
+      delete payload.messagesPromise
+      delete payload.messagesStateVersion
+      delete payload.messagesInitialized
+      delete payload.messagesHasMore
+      delete payload.messagesNextBeforeSeq
+      delete payload.messagesTotal
       if (metaOnly || session.messagesLoaded !== true) delete payload.messages
       return payload
     } catch {
@@ -403,7 +701,8 @@ export function useChatSessions({
   async function sinkSessionToRecipe(id) {
     const session = sessions.value.find((item) => item.id === id)
     if (!session) return
-    await ensureSessionMessages(session)
+    const loaded = await ensureSessionMessages(session)
+    if (disposed || !loaded || session.messagesLoaded !== true) return
     const messages = Array.isArray(session.messages) ? session.messages : []
     const lastUser = [...messages]
       .reverse()
@@ -432,9 +731,11 @@ export function useChatSessions({
   async function exportSessionMarkdown(id) {
     const session = sessions.value.find((item) => item.id === id)
     if (!session) return
-    await ensureSessionMessages(session)
+    const loaded = await ensureSessionMessages(session)
+    if (disposed || !loaded || session.messagesLoaded !== true) return
     const markdown = buildSessionMarkdown(session)
     const result = await chatExportMarkdown({ markdown, fileName: session.title || 'chat' })
+    if (disposed) return
     if (!result || result.canceled) return
     if (result.success) showSuccess(t('已导出会话'))
     else showError(result?.error || t('导出失败'))
@@ -451,9 +752,11 @@ export function useChatSessions({
   async function forkSession(id) {
     const session = sessions.value.find((item) => item.id === id)
     if (!session) return
+    cancelPendingEdit()
     saveDraft()
     saveScroll()
-    await ensureSessionMessages(session)
+    const loaded = await ensureSessionMessages(session)
+    if (disposed || !loaded || session.messagesLoaded !== true) return
     const messages = JSON.parse(JSON.stringify(session.messages || []))
     for (const message of messages) message.isStreaming = false
     const fork: Record<string, any> = {
@@ -468,6 +771,7 @@ export function useChatSessions({
       createdAt: Date.now(),
       updatedAt: Date.now()
     }
+    initSessionMessageState(fork, { loaded: true })
     if (session.usage) fork.usage = JSON.parse(JSON.stringify(session.usage))
     if (session.contextUsage) fork.contextUsage = { ...session.contextUsage }
     if (session.context) fork.context = { ...session.context }
@@ -506,6 +810,9 @@ export function useChatSessions({
       const next = sessions.value.find((item) => item.id !== id && !item.archived)
       if (next) selectSession(next.id)
       else {
+        cancelPendingEdit()
+        saveDraft()
+        saveScroll()
         viewState.value.activeSessionId = ''
         currentSessionId.value = ''
         applyDraft('')
@@ -537,21 +844,80 @@ export function useChatSessions({
     if (!message.notices.includes(t('生成已中断'))) message.notices.push(t('生成已中断'))
   }
 
-  function recoverStreamState() {
-    loadPendingStream()
+  function repairSessionStreamingIfStale(session, pendingSessionIds?: Set<string>) {
+    if (!session?.messagesLoaded) return false
+    const pendingIds =
+      pendingSessionIds || new Set(normalizePendingEntries(pendingStream.value).map((entry) => entry.sessionId))
+    if (pendingIds.has(session.id)) return false
+    let changed = false
+    for (const message of session.messages || []) {
+      if (!message?.isStreaming) continue
+      markStreamInterrupted(message)
+      changed = true
+    }
+    return changed
+  }
+
+  function repairLoadedStreamingSessions(pendingSessionIds?: Set<string>) {
+    const pendingIds =
+      pendingSessionIds || new Set(normalizePendingEntries(pendingStream.value).map((entry) => entry.sessionId))
     const changedSessions: any[] = []
     for (const session of sessions.value) {
-      const streamingMessages = (session.messages || []).filter((message) => message.isStreaming)
-      if (streamingMessages.length === 0) continue
-      const resumable = pendingStream.value && pendingStream.value.sessionId === session.id
-      if (resumable) continue
-      for (const message of streamingMessages) markStreamInterrupted(message)
-      changedSessions.push(session)
+      if (repairSessionStreamingIfStale(session, pendingIds)) changedSessions.push(session)
     }
     for (const session of changedSessions) saveSessions(session.id)
   }
 
+  function prunePendingEntriesForLoadedSessions(entries: any[]) {
+    let changed = false
+    const kept = entries.filter((entry) => {
+      const session = sessions.value.find((item) => item.id === entry.sessionId)
+      if (!session) {
+        changed = true
+        return false
+      }
+      if (session.messagesLoaded !== true) return true
+      const hasStreamingAssistant = (session.messages || []).some(
+        (message) => message?.role === 'assistant' && message.isStreaming
+      )
+      if (!hasStreamingAssistant) {
+        changed = true
+        return false
+      }
+      return true
+    })
+    if (changed) persistPendingStream(kept)
+    return kept
+  }
+
+  function recoverStreamState() {
+    if (recoverStreamPromise) return recoverStreamPromise
+    loadPendingStream()
+    const initialEntries = normalizePendingEntries(pendingStream.value)
+    repairLoadedStreamingSessions(new Set(initialEntries.map((entry) => entry.sessionId)))
+    if (initialEntries.length === 0) return Promise.resolve()
+    recoverStreamPromise = (async () => {
+      const sessionIds = Array.from(new Set(initialEntries.map((entry) => entry.sessionId)))
+      for (const sessionId of sessionIds) {
+        const session = sessions.value.find((item) => item.id === sessionId)
+        if (!session || session.messagesLoaded) continue
+        try {
+          await ensureSessionMessages(session)
+        } catch {
+          // 加载失败时保留 pendingStream 与占位消息，等待下次打开或恢复重试
+        }
+        if (disposed) return
+      }
+      const keptEntries = prunePendingEntriesForLoadedSessions(normalizePendingEntries(pendingStream.value))
+      repairLoadedStreamingSessions(new Set(keptEntries.map((entry) => entry.sessionId)))
+    })().finally(() => {
+      recoverStreamPromise = null
+    })
+    return recoverStreamPromise
+  }
+
   function createNewChat(workspace = '') {
+    cancelPendingEdit()
     saveDraft()
     saveScroll()
     const newSession = {
@@ -565,9 +931,12 @@ export function useChatSessions({
       createdAt: Date.now(),
       updatedAt: Date.now()
     }
+    initSessionMessageState(newSession, { loaded: true })
     sessions.value.unshift(newSession)
     delete viewState.value.scrolls[newSession.id]
     delete viewState.value.drafts[newSession.id]
+    draftAttachmentCache.delete(newSession.id)
+    delete viewState.value.draftAttachments[newSession.id]
     viewState.value.activeSessionId = newSession.id
     currentSessionId.value = newSession.id
     applyDraft(newSession.id)
@@ -575,6 +944,7 @@ export function useChatSessions({
   }
 
   function updateAgentTask(patch = {}) {
+    if (!currentSession.value) createNewChat('')
     const session = currentSession.value
     if (!session) return
     const previous = normalizeAgentTaskMeta(session.task)
@@ -608,9 +978,10 @@ export function useChatSessions({
   async function selectSession(id) {
     const existing = sessions.value.find((s) => s.id === id)
     if (id === currentSessionId.value) {
-      await ensureSessionMessages(existing)
+      if (existing && existing.messagesInitialized !== true) await loadInitialSessionMessages(existing)
       return
     }
+    cancelPendingEdit()
     saveDraft()
     saveScroll()
     viewState.value.activeSessionId = id
@@ -631,10 +1002,14 @@ export function useChatSessions({
       if (selectedProvider.value) {
         applyProviderModels(selectedProvider.value, session.model || '')
       }
-      await ensureSessionMessages(session)
+      if (session.messagesInitialized !== true) await loadInitialSessionMessages(session)
+      if (disposed) return
+      if (session.messagesLoaded === true && repairSessionStreamingIfStale(session)) saveSessions(session.id)
     }
     await nextTick()
-    restoreScroll()
+    if (disposed) return
+    await restoreScroll()
+    if (disposed) return
     suppressAutoScroll.value = false
   }
 
@@ -653,10 +1028,13 @@ export function useChatSessions({
   function deleteSession(id) {
     const index = sessions.value.findIndex((s) => s.id === id)
     if (index === -1) return
+    if (currentSessionId.value === id) cancelPendingEdit()
     saveDraft()
     saveScroll()
     sessions.value.splice(index, 1)
     delete viewState.value.drafts[id]
+    delete viewState.value.draftAttachments[id]
+    draftAttachmentCache.delete(id)
     delete viewState.value.scrolls[id]
     if (currentSessionId.value === id) {
       const nextSession = sessions.value.find((session) => !session.archived) || sessions.value[0]
@@ -664,6 +1042,11 @@ export function useChatSessions({
       suppressAutoScroll.value = true
       currentSessionId.value = nextSession?.id || ''
       applyDraft(viewState.value.activeSessionId)
+      if (nextSession && nextSession.messagesInitialized !== true) {
+        void loadInitialSessionMessages(nextSession).then((loaded) => {
+          if (loaded && !disposed) restoreScroll()
+        })
+      }
       nextTick(() => {
         restoreScroll()
         suppressAutoScroll.value = false
@@ -707,13 +1090,24 @@ export function useChatSessions({
 
   function clearDraft(id) {
     delete viewState.value.drafts[id]
+    delete viewState.value.draftAttachments[id]
+    draftAttachmentCache.delete(id)
     persistViewState()
   }
 
   watch(showArchived, persistViewState)
   watch(collapsedGroups, persistViewState, { deep: true })
+  watch(
+    attachments,
+    () => {
+      if (currentSessionId.value) scheduleDraftSave()
+    },
+    { deep: true }
+  )
 
   onUnmounted(() => {
+    disposed = true
+    viewEpoch += 1
     if (draftTimer) clearTimeout(draftTimer)
     if (scrollTimer) clearTimeout(scrollTimer)
   })
@@ -745,6 +1139,7 @@ export function useChatSessions({
     saveSessions,
     messagesLoading,
     ensureSessionMessages,
+    loadOlderMessages,
     loadPendingStream,
     persistPendingStream,
     saveDraft,

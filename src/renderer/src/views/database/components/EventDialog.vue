@@ -56,8 +56,8 @@
               v-model="eventDialog.status"
               block
               :options="[
-                { value: 'ENABLED', label: t('启用') },
-                { value: 'DISABLED', label: t('禁用') }
+                { value: 'ENABLED', label: t('已启用') },
+                { value: 'DISABLED', label: t('已停用') }
               ]"
             />
           </label>

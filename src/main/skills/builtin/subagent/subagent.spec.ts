@@ -48,6 +48,73 @@ describe('subagent skill', () => {
       runChat: vi.fn(async () => ({ success: false, error: '模型不可用' }))
     })
     const result: any = await handler({ task: '任务' }, runtime)
-    expect(result).toEqual({ success: false, error: '模型不可用' })
+    expect(result.success).toBe(false)
+    expect(result.error).toBe('模型不可用')
+    expect(result.metadata.subtasks[0]).toMatchObject({
+      task: '任务',
+      status: 'error',
+      error: '模型不可用'
+    })
+  })
+
+  it('runs multiple subtasks within selected domains and aggregates outputs', async () => {
+    const runChat = vi.fn(async (messages) => {
+      const prompt = messages[0].content
+      return { success: true, content: prompt.includes('表结构') ? 'users 表字段' : '接口返回 200' }
+    })
+    const runtime = createRuntime({ runChat })
+    const result: any = await handler(
+      { tasks: ['查一下表结构', '确认接口状态'], tool_domains: ['database'], max_concurrency: 2 },
+      runtime
+    )
+
+    expect(result.success).toBe(true)
+    expect(result.metadata.subtasks).toHaveLength(2)
+    expect(result.metadata.subtasks.every((entry) => entry.status === 'success')).toBe(true)
+    expect(result.metadata.domains).toEqual(['database'])
+    expect(result.metadata.tools).toEqual(['db-query'])
+    expect(result.content).toContain('users 表字段')
+    expect(result.content).toContain('接口返回 200')
+    expect(runChat).toHaveBeenCalledTimes(2)
+    for (const [, options] of runChat.mock.calls) {
+      expect(options.tools.map((item) => item.function.name)).toEqual(['db-query'])
+    }
+  })
+
+  it('stops queued subtasks when the token budget is exhausted', async () => {
+    const runChat = vi.fn(async () => ({
+      success: true,
+      content: '结论',
+      usage: { total_tokens: 1500 }
+    }))
+    const runtime = createRuntime({ runChat })
+    const result: any = await handler(
+      { tasks: ['任务一', '任务二'], tool_domains: ['web'], max_concurrency: 1, token_budget: 1000 },
+      runtime
+    )
+
+    expect(result.success).toBe(true)
+    expect(runChat).toHaveBeenCalledTimes(1)
+    expect(result.metadata.subtasks[0].status).toBe('success')
+    expect(result.metadata.subtasks[1].status).toBe('budget')
+    expect(result.metadata.totalTokens).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('rejects unsupported tool domains', async () => {
+    const result: any = await handler({ task: '任务', tool_domains: ['shell'] }, createRuntime())
+    expect(result.success).toBe(false)
+    expect(result.error).toContain('不支持的子代理工具域')
+  })
+
+  it('never exposes MCP tools to subagents', async () => {
+    const runtime = createRuntime({
+      listToolDefinitions: () => [tool('web-fetch'), tool('mcp__fixture__echo'), tool('mcp__fixture__send')]
+    })
+    const result: any = await handler({ task: '查一下协议' }, runtime)
+
+    expect(result.success).toBe(true)
+    expect(result.metadata.tools).toEqual(['web-fetch'])
+    const [, options] = runtime.runChat.mock.calls[0]
+    expect(options.tools.map((item) => item.function.name)).toEqual(['web-fetch'])
   })
 })

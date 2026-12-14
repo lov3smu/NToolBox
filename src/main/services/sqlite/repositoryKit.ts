@@ -3,8 +3,8 @@
 import { getStorage } from './index'
 
 export function createWriteQueue() {
-  let tail = Promise.resolve()
-  return function enqueue(task) {
+  let tail: Promise<unknown> = Promise.resolve()
+  return function enqueue<T>(task: () => Promise<T> | T): Promise<T> {
     const run = tail.catch(() => {}).then(task)
     tail = run.catch(() => {})
     return run

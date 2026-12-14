@@ -95,6 +95,21 @@
     white-space: nowrap;
   }
 
+  .tool-catalog-tag {
+    flex-shrink: 0;
+    padding: 0 6px;
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    line-height: 16px;
+    color: var(--text-tertiary);
+    background: var(--surface-muted);
+  }
+
+  .tool-catalog-tag.external {
+    color: var(--warning-darker);
+    background: rgba(var(--warning-rgb), 0.14);
+  }
+
   .tool-grant-list {
     display: flex;
     flex-wrap: wrap;

@@ -29,7 +29,7 @@
 
 ## ✨ 简介
 
-NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具箱：32 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
+NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具箱：34 个工具页面共享同一套设计系统、中英文界面与主题体系，工具之间可以互相传递内容（暂存架、发送到、分屏），并通过扩展系统加载插件、技能与 MCP 连接器。
 
 - **一个窗口** — 数据库、AI、编码、正则、Markdown、图床、剪贴板等日常工具不再开一堆网页
 - **AI 贯穿全局** — 独立的 Agent 助手，同时可对 Markdown / SQL 选中内容就地润色与转换
@@ -46,6 +46,8 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具�
 | 核心       | [AI 助手](#-ai-助手)           | 多模型 Agent 对话与工具调用                                   |
 | 核心       | 外挂知识库                     | 导入本地资料建立知识库，AI 检索后按来源路径与行号引用         |
 | 核心       | [数据库客户端](#-数据库客户端) | MySQL、PostgreSQL、SQLite、JDBC 连接与查询，ER 图与数据传输   |
+| 核心       | Redis 客户端                   | 键浏览 / 编辑、命令控制台、发布订阅与服务器信息               |
+| 核心       | 终端                           | 多标签本地 Shell（PTY），xterm 渲染与可选 Shell               |
 | 核心       | SQL 脚本生成                   | 快速生成规范化的 SQL 脚本文件（FIX / PUBLISH / QUERY）        |
 | 文件       | 文件管理器                     | 浏览脚本存储目录，列表 / 平铺 / 紧凑视图与排序搜索            |
 | 文件       | 图片浏览器                     | 本地图片缩放、平移与旋转                                      |
@@ -118,13 +120,19 @@ NToolBox 是一款面向开发者的 Electron + Vue 3 + TypeScript 桌面工具�
 - **安全与审计** — 安全模式、只读连接、SQL 审核规则、操作日志
 - **结果可视化** — 当前页数据一键切换表格 / 图表（柱状 / 折线 / 饼图），可拖拽调高结果区；结果网格支持行号、全量搜索与「仅匹配」、冻结列、整行 / 选区 JSON 复制与选区统计
 
+## 🧵 Redis 与终端
+
+- **Redis 客户端** — 与数据库客户端一致的布局（可拖拽与搜索的连接侧栏、展开列出当前连接的全部数据库、右键菜单、主面板页签栏与底部状态栏；双击数据库即选中并打开浏览器，刷新不会断开连接）、连接管理（加密存储密码 / 只读 / TLS / SSH 隧道）、SCAN 键浏览与类型过滤（键列表可按 `:` / `/` 命名空间切换树视图与列表视图，悬停删除、右键打开 / 复制键名 / 重命名 / 过期时间 / 删除）、字符串与集合类型分页查看与编辑（字符串支持复制与一键格式化 JSON）、TTL / 重命名 / 新建 / 删除、命令控制台（`host:port[db]>` 提示符、快捷命令、历史与结果复制）、发布订阅消息流、服务器 INFO 概览
+- **本地终端** — node-pty + xterm.js 多标签 Shell，自动列出系统可用 Shell，支持字体 / 滚动缓冲 / 光标闪烁 / 背景配色设置（跟随应用主题或自定义背景，自动匹配可读前景）、选中即复制、链接打开与进程退出提示
+
 ## 🧩 扩展系统
 
 扩展市场负责发现与安装，设置 →「扩展管理」负责查看、启用与卸载。
 
 - **插件** — 技能（instructions）+ 连接器（MCP）打包分发，支持本地目录与市场安装
-- **声明式贡献点** — `plugin.json` 可声明命令（跳转工具 / 打开设置 / 发送内容）与模板，安装后进入命令面板与模板中心，不执行任意脚本
+- **声明式贡献点** — `plugin.json` 可声明命令（跳转工具 / 打开设置 / 发送内容）、模板与只读面板（API v2），安装后进入命令面板、模板中心或扩展管理内查看，不执行任意脚本
 - **沙箱动作** — 声明由应用内置能力执行的动作（文本与编码转换、HTTP 请求、插件本地存储），按动作派生最小权限，首次运行逐项确认，主机访问受白名单限制
+- **插件开发** — 顶部「帮助 → 插件开发说明」内置插件清单、权限、声明式模块与示例参考；文档源码位于 `resources/help/plugin-development.md`
 - **技能** — 内置技能离线可用，可安装 ClawHub 开源技能，支持单技能覆盖与禁用
 - **Office 文档** — 内置 `word` / `ppt` / `excel` 技能，AI 可按结构化内容生成 DOCX、PPTX、XLSX 到当前工作区
 - **Git worktree** — 内置 `git-worktree` 技能可列出/创建/移除隔离工作树；绑定 linked worktree 时工作区面板显示 worktree 标记
@@ -255,10 +263,16 @@ macOS 使用 Cmd 替代 Ctrl。
 
 ```bash
 npm run dev           # 启动开发模式
-npm run test          # 运行全部测试（251 个文件 / 1762 个用例）
+npm run test          # 运行全部测试（365 个文件 / 2500 个用例）
 npm run test:watch    # 监听模式
 npm run test:e2e      # 构建产物上的 CDP 冒烟（路由 + 5 条真实业务流）
+npm run test:staging  # 隔离 staging 中安装生产依赖并启动构建产物
+npm run bench:lists   # Clipboard/FileExplorer 隔离列表基线（需构建产物）
+npm run bench:ipc     # 隔离主进程 IPC 负载/频率基线（需构建产物，opt-in 指标）
+npm run bench:bundle  # 隔离 renderer chunk/路由懒加载基线（需构建产物；测量时输出 manifest）
+npm run bench:startup # 隔离冷启动基线（需构建产物；默认 20 次 visible）
 npm run eval          # Agent 评测套件
+npm run scaffold:module -- <id> # 生成 ToolModule 最小脚手架（不自动注册）
 npm run lint:check    # ESLint 检查
 npm run format:check  # Prettier 检查
 npm run build         # 构建全部平台
@@ -279,11 +293,13 @@ npm run build:jdbc    # 重新编译 JDBC 桥接（目标 Java 8）
 ```
 NToolBox/
 ├── bin/ntb-cli.mjs         # 终端 CLI 瘦客户端
+├── bin/ntb-module-init.mjs # ToolModule 脚手架（ntb-module / scaffold:module）
 ├── scripts/                # e2e 冒烟与 JDBC 桥接构建脚本
 ├── src/
 │   ├── shared/             # 主进程与渲染进程共享契约
 │   │   ├── constants/app.ts    # 应用标识、更新间隔、配置枚举/范围
-│   │   ├── ipc.ts          # IPC 通道与方法定义
+│   │   ├── ipc.ts          # IPC 聚合 barrel（四个公开导出）
+│   │   ├── ipc/            # IPC 按 owner 域拆分的契约子文件
 │   │   ├── navTools.ts     # 导航注册表（侧边栏 / 菜单 / 托盘 / 搜索）
 │   │   ├── databaseEngines.ts  # 数据库引擎与能力矩阵
 │   │   ├── aiBehavior.ts   # 人设、温度、场景模型、审批策略
@@ -318,7 +334,7 @@ NToolBox/
 │       ├── composables/    # useConfig、useSidebar、useToast 等
 │       ├── styles/         # global/ 全局 CSS 变量、scss/ 工具层、按功能 CSS
 │       └── …               # api、utils、router、i18n
-├── tests/                  # vitest 测试（251 文件 / 1762 用例）
+├── tests/                  # vitest 测试（365 文件 / 2500 用例）
 ├── resources/              # 应用图标、JDBC 桥接产物与 Java 源码
 ├── AGENTS.md               # 规范总纲与路由索引（命令、架构、规则索引）
 ├── .agents/                # 规范详情库（conventions / constraints / rules/）

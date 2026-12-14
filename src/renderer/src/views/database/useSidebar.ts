@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { onBeforeUnmount, watch } from 'vue'
 import { t } from '@/i18n'
 import { dbQueryDatabases, dbQueryObjects, dbQueryTables } from '@/ipc'
 import { logError } from '@/utils/log'
@@ -414,6 +414,13 @@ export function createSidebar(state, api) {
       ].join('|'),
     scheduleSaveSidebarWorkspace
   )
+
+  onBeforeUnmount(() => {
+    if (workspaceSaveTimer === null) return
+    clearTimeout(workspaceSaveTimer)
+    workspaceSaveTimer = null
+    saveSidebarWorkspace()
+  })
 
   function handleSelectConnectionDatabase(conn, db) {
     api.selectConnection(conn)

@@ -4,6 +4,16 @@ import { TEXT_OPERATIONS, transformText } from '../../../../shared/textTools'
 import { runRegex } from '../../../../shared/regexTester'
 import { diffLines } from '../../../../shared/textDiff'
 import { BUILTIN_TEMPLATES, filterTemplates, getTemplateById } from '../../../../shared/templates'
+import {
+  buildColorPalette,
+  buildCssSnippet,
+  computeHash,
+  decodeJwt,
+  formatJwtSummary,
+  generateUuids,
+  parseColorValue,
+  verifyJwtHmac
+} from '../../../../shared/devTools'
 
 const MAX_TEXT_LENGTH = 200000
 const MAX_OUTPUT = 20000
@@ -295,6 +305,124 @@ async function runTemplateAction(params, context) {
   }
 }
 
+async function runJwt(params) {
+  const input = readText(params.token, 'token')
+  if (input.error) return { success: false, error: input.error }
+  const decoded = decodeJwt(input.text)
+  if (!decoded.ok) return { success: false, error: decoded.error }
+
+  const secret = typeof params.secret === 'string' ? params.secret : ''
+  let signatureValid: boolean | null = null
+  let signatureNote = ''
+  if (secret) {
+    const verified = await verifyJwtHmac(input.text, secret)
+    if (verified.ok) {
+      signatureValid = verified.valid
+      signatureNote = verified.valid ? '签名有效' : '签名无效'
+    } else {
+      signatureNote = verified.error
+    }
+  }
+  const content = formatJwtSummary(decoded) + (signatureNote ? `\n\n签名校验：${signatureNote}` : '')
+  return {
+    success: true,
+    content: truncate(content),
+    metadata: {
+      action: 'jwt',
+      algorithm: decoded.algorithm,
+      status: decoded.status,
+      expired: decoded.expired,
+      signatureValid
+    }
+  }
+}
+
+async function runHash(params) {
+  const result = await computeHash({
+    text: typeof params.text === 'string' ? params.text : '',
+    algorithm: params.algorithm || 'sha256',
+    secret: params.secret || '',
+    output: params.output || 'hex'
+  })
+  if (!result.ok) return { success: false, error: result.error }
+  return {
+    success: true,
+    content: result.value,
+    metadata: {
+      action: 'hash',
+      algorithm: result.algorithm,
+      mode: result.mode,
+      encoding: result.encoding
+    }
+  }
+}
+
+function runUuid(params) {
+  const result = generateUuids({
+    format: params.format || 'uuid',
+    count: params.count ?? 1,
+    uppercase: params.uppercase === true
+  })
+  if (!result.ok) return { success: false, error: result.error }
+  return {
+    success: true,
+    content: result.values.join('\n'),
+    metadata: { action: 'uuid', format: result.format, count: result.values.length }
+  }
+}
+
+function runColor(params) {
+  const color = parseColorValue(params.color)
+  if (!color.ok) return { success: false, error: color.error }
+  const palette = buildColorPalette(color)
+  if (!palette.ok) return { success: false, error: palette.error }
+  const lines = [
+    `HEX：${color.a < 1 ? color.alphaHex : color.hex}`,
+    `RGB：${color.rgb}`,
+    `RGBA：${color.rgba}`,
+    `HSL：${color.hsl}`,
+    `HSLA：${color.hsla}`,
+    '',
+    '色板：',
+    ...palette.palette.map((item) => `- ${item.step}: ${item.hex}`)
+  ]
+  return {
+    success: true,
+    content: lines.join('\n'),
+    metadata: {
+      action: 'color',
+      hex: color.hex,
+      rgb: color.rgb,
+      hsl: color.hsl,
+      palette: palette.palette.map((item) => ({ step: item.step, hex: item.hex }))
+    }
+  }
+}
+
+function runCss(params) {
+  const result = buildCssSnippet({
+    kind: params.css_kind || 'gradient',
+    from: params.color_a,
+    to: params.color_b,
+    color: params.color,
+    angle: params.angle,
+    x: params.x,
+    y: params.y,
+    blur: params.blur,
+    spread: params.spread,
+    inset: params.inset === true,
+    opacity: params.glass_opacity,
+    borderOpacity: params.border_opacity,
+    radius: params.radius
+  })
+  if (!result.ok) return { success: false, error: result.error }
+  return {
+    success: true,
+    content: result.css,
+    metadata: { action: 'css', kind: result.kind }
+  }
+}
+
 export default async function handler(params, context: any = {}) {
   switch (params.action) {
     case 'codec':
@@ -311,7 +439,20 @@ export default async function handler(params, context: any = {}) {
       return runJson(params)
     case 'yaml':
       return runYaml(params)
+    case 'jwt':
+      return runJwt(params)
+    case 'hash':
+      return runHash(params)
+    case 'uuid':
+      return runUuid(params)
+    case 'color':
+      return runColor(params)
+    case 'css':
+      return runCss(params)
     default:
-      return { success: false, error: 'action 必须是 codec、text、regex、diff、template、json 或 yaml' }
+      return {
+        success: false,
+        error: 'action 必须是 codec、text、regex、diff、template、json、yaml、jwt、hash、uuid、color 或 css'
+      }
   }
 }

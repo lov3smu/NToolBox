@@ -1,4 +1,4 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
 
@@ -20,7 +20,9 @@ export function useChatMessageList({
   const questionTipTop = ref(0)
   const sendMenu = ref({ show: false, x: 0, y: 0 })
   const sendResource = ref(null)
+  const BOTTOM_THRESHOLD = 32
   let scrollFrame = 0
+  let scrollFrameForce = false
 
   const currentMessages = computed(() => getCurrentSession()?.messages || [])
   const emptyWorkspaceLabel = computed(() => {
@@ -60,16 +62,43 @@ export function useChatMessageList({
     showSuccess(t('已发送到 {name}', { name: t(target.name) }))
   }
 
-  function scrollToBottom() {
+  function isNearBottom(container: HTMLElement) {
+    return container.scrollHeight - container.scrollTop - container.clientHeight < BOTTOM_THRESHOLD
+  }
+
+  function cancelScrollFrame() {
+    if (scrollFrame) {
+      window.cancelAnimationFrame(scrollFrame)
+      scrollFrame = 0
+    }
+    scrollFrameForce = false
+  }
+
+  function scheduleScroll(force = false) {
+    if (force) scrollFrameForce = true
     if (scrollFrame) return
     scrollFrame = window.requestAnimationFrame(() => {
+      const forced = scrollFrameForce
       scrollFrame = 0
+      scrollFrameForce = false
       const container = messagesContainer.value
       if (!container) return
+      if (!forced && !atBottom.value) return
       container.scrollTop = container.scrollHeight
       atBottom.value = true
     })
   }
+
+  function scrollToBottom() {
+    scheduleScroll(true)
+  }
+
+  function followBottom() {
+    if (!atBottom.value) return
+    scheduleScroll(false)
+  }
+
+  onBeforeUnmount(cancelScrollFrame)
 
   function questionText(message) {
     const text = (message.content || '').trim()
@@ -88,25 +117,33 @@ export function useChatMessageList({
   function handleMessagesScroll() {
     const container = messagesContainer.value
     if (!container) return
-    atBottom.value = container.scrollHeight - container.scrollTop - container.clientHeight < 32
+    const nearBottom = isNearBottom(container)
+    atBottom.value = nearBottom
+    if (!nearBottom && scrollFrame && !scrollFrameForce) {
+      window.cancelAnimationFrame(scrollFrame)
+      scrollFrame = 0
+    }
     scheduleScrollSave()
   }
 
   async function jumpToQuestion(index) {
     const container = messagesContainer.value
     if (!container) return
+    cancelScrollFrame()
     messageListRef.value?.revealMessage?.(index)
     await nextTick()
     const target = container.querySelector(`[data-message-index="${index}"]`)
     if (!target) return
-    const top = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8
-    container.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' })
+    const rawTop = target.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop - 8
+    const maxTop = Math.max(0, container.scrollHeight - container.clientHeight)
+    const top = Math.min(Math.max(rawTop, 0), maxTop)
+    atBottom.value = maxTop - top < BOTTOM_THRESHOLD
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+    container.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' })
   }
 
   function scrollToLatest() {
-    const container = messagesContainer.value
-    if (!container) return
-    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' })
+    scrollToBottom()
   }
 
   function showQuestionTip(question, event) {
@@ -150,6 +187,7 @@ export function useChatMessageList({
     openMessageSendMenu,
     onMessageSendDone,
     scrollToBottom,
+    followBottom,
     handleMessagesScroll,
     jumpToQuestion,
     scrollToLatest,

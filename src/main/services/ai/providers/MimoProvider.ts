@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class MimoProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: '小米 MiMo',
       apiKey,
@@ -39,7 +39,10 @@ class MimoProvider extends BaseProvider {
       // 深度思考下不支持自定义 temperature/top_p，统一省略让平台使用推荐值
       temperatureFixed: true,
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

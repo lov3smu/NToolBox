@@ -48,6 +48,7 @@ describe('运行轨迹', () => {
       result: '{"rows":[]}'
     })
     trace.addReflection({ name: 'db-query', status: 'warning', text: 'db-query 返回空结果' })
+    trace.addTiming({ phase: 'model_wait', durationMs: 420 })
     await trace.finish({
       status: 'goal_reached',
       termination: 'goal_reached',
@@ -67,6 +68,7 @@ describe('运行轨迹', () => {
       resultId: 'run-audit__call-1__1'
     })
     expect(detail.trace.reflections[0].status).toBe('warning')
+    expect(detail.trace.timings[0]).toMatchObject({ phase: 'model_wait', durationMs: 420 })
     expect(detail.trace.termination).toBe('goal_reached')
     expect(detail.trace.usage.total_tokens).toBe(15)
     expect(detail.trace.durationMs).toBeGreaterThanOrEqual(0)
@@ -147,6 +149,17 @@ describe('运行轨迹', () => {
     expect(detail.trace.steps).toHaveLength(0)
     expect(detail.trace.status).toBe('cancelled')
     expect(detail.trace.error).toBeNull()
+  })
+
+  it('超过步数上限时保持 40 步并标记已截断', async () => {
+    const trace = createRunTrace('run-limit')
+    for (let index = 0; index < 45; index += 1) {
+      trace.addStep({ type: 'tool', tool: 'db-query', index })
+    }
+    await trace.finish({ status: 'goal_reached', termination: 'goal_reached' })
+    const detail = await readRunTrace('run-limit')
+    expect(detail.trace.steps).toHaveLength(40)
+    expect(detail.trace.stepsTruncated).toBe(true)
   })
 
   it('支持导出并拒绝无效标识', async () => {

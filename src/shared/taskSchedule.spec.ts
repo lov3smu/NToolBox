@@ -103,6 +103,46 @@ describe('taskSchedule', () => {
     expect(long.prompt.length).toBe(SCHEDULE_LIMITS.promptLength)
   })
 
+  it('normalizes agent task fields and readiness', () => {
+    const defaults = normalizeScheduledTask({ id: 'g1', action: 'agent', prompt: '检查工作区' })
+    expect(defaults).toMatchObject({
+      action: 'agent',
+      prompt: '检查工作区',
+      workspace: '',
+      approvalPolicy: 'all',
+      maxIterations: 10,
+      timeoutMinutes: 10,
+      retries: 0,
+      useContext: true,
+      saveStaging: true
+    })
+    expect(scheduledTaskReady(defaults)).toBe(true)
+    expect(scheduleActionLabel(defaults)).toBe('后台 Agent 任务')
+
+    const empty = normalizeScheduledTask({ id: 'g2', action: 'agent', prompt: '  ' })
+    expect(scheduledTaskReady(empty)).toBe(false)
+
+    const clamped = normalizeScheduledTask({
+      id: 'g3',
+      action: 'agent',
+      prompt: 'x',
+      workspace: '  /tmp/work  ',
+      approvalPolicy: 'high-risk',
+      maxIterations: 99,
+      timeoutMinutes: 0,
+      retries: 9,
+      useContext: false,
+      saveStaging: false
+    })
+    expect(clamped.workspace).toBe('/tmp/work')
+    expect(clamped.approvalPolicy).toBe('high-risk')
+    expect(clamped.maxIterations).toBe(30)
+    expect(clamped.timeoutMinutes).toBe(1)
+    expect(clamped.retries).toBe(3)
+    expect(clamped.useContext).toBe(false)
+    expect(clamped.saveStaging).toBe(false)
+  })
+
   it('daily tasks wait for the next matching time', () => {
     const now = new Date(2026, 10, 26, 10, 0, 0).getTime()
     const task = normalizeScheduledTask({

@@ -96,6 +96,41 @@ describe('UTF-8 streaming decode', () => {
     expect(events.map((event) => event.text).join('')).toContain('你好，世界')
   })
 
+  it('filters and parses DeepSeek DSML tool calls from real SSE chunks', async () => {
+    const bar = '\uFF5C'
+    const raw = `\n\n<${bar}DSML${bar} calls>
+<${bar}DSML${bar} invoke name="tool-search">
+<${bar}DSML${bar} parameter name="query" string="true">file ops read write edit search 文件读写</${bar}DSML${bar} parameter>
+</${bar}DSML${bar} invoke>
+</${bar}DSML${bar} calls>`
+    enqueue(`data: ${JSON.stringify({ choices: [{ delta: { content: raw } }] })}\n\ndata: [DONE]\n\n`)
+    const tools = [
+      {
+        type: 'function',
+        function: {
+          name: 'tool-search',
+          parameters: { type: 'object', properties: { query: { type: 'string' } } }
+        }
+      }
+    ]
+    const events = []
+    const result: any = await createProvider().chatStream([{ role: 'user', content: 'hi' }], tools, {}, (event) =>
+      events.push(event)
+    )
+    const emittedContent = events
+      .filter((event) => event.kind === 'content')
+      .map((event) => event.text)
+      .join('')
+    expect(emittedContent.trim()).toBe('')
+    expect(emittedContent).not.toContain('DSML')
+    expect(result.success).toBe(true)
+    expect(result.content).toBe('')
+    expect(result.tool_calls?.[0]?.function.name).toBe('tool-search')
+    expect(JSON.parse(result.tool_calls?.[0]?.function.arguments)).toEqual({
+      query: 'file ops read write edit search 文件读写'
+    })
+  })
+
   it('keeps non-streaming responses intact when chunks split multibyte characters', async () => {
     const content = '非流式回复同样不能乱码。'
     enqueue(JSON.stringify({ choices: [{ message: { content } }] }))

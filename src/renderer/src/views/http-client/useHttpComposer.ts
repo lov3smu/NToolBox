@@ -76,6 +76,10 @@ export function useHttpComposer({ activeEnvironment, clientState, persistState, 
   function applyHistory(entry) {
     method.value = entry.method
     url.value = entry.url
+    if (typeof entry.headersText === 'string') headersText.value = entry.headersText
+    if (typeof entry.body === 'string') body.value = entry.body
+    if (entry.timeoutSeconds !== undefined) timeoutSeconds.value = clampTimeout(entry.timeoutSeconds)
+    requestName.value = ''
   }
 
   function ensureDefaultCollection() {
@@ -177,6 +181,18 @@ export function useHttpComposer({ activeEnvironment, clientState, persistState, 
     }
   }
 
+  function applyDraft(draft) {
+    if (!draft || typeof draft !== 'object') return
+    const incomingMethod = typeof draft.method === 'string' ? draft.method.toUpperCase() : ''
+    if (HTTP_METHODS.includes(incomingMethod)) method.value = incomingMethod
+    if (typeof draft.url === 'string') url.value = draft.url
+    if (typeof draft.headersText === 'string') headersText.value = draft.headersText
+    if (typeof draft.body === 'string') body.value = draft.body
+    if (typeof draft.name === 'string') requestName.value = draft.name
+    requestTab.value = bodyDisabled.value || !body.value ? 'headers' : 'body'
+    showSuccess(t('已载入工具页草稿'))
+  }
+
   function prepareRequest() {
     const variables = activeEnvironment.value?.variables || {}
     const urlResult = substituteHttpVariables(url.value.trim(), variables)
@@ -222,6 +238,7 @@ export function useHttpComposer({ activeEnvironment, clientState, persistState, 
     requestHeaderCount,
     optionsHint,
     curlCommand,
+    applyDraft,
     prepareRequest,
     applyHistory,
     saveRequest,

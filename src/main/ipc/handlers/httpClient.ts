@@ -28,6 +28,11 @@ function recordRequest(request, result) {
   })
 }
 
+function displayRequest(request) {
+  const displayUrl = typeof request?.displayUrl === 'string' ? request.displayUrl.trim() : ''
+  return displayUrl ? { ...request, url: displayUrl } : request
+}
+
 export function registerHttpClientHandlers(handle) {
   handle(IPC_CHANNELS.httpStateLoad, async () => {
     try {
@@ -58,13 +63,14 @@ export function registerHttpClientHandlers(handle) {
   })
 
   handle(IPC_CHANNELS.httpRequest, async (_event, request) => {
+    const activityRequest = displayRequest(request)
     const resolved = await resolveRequestSecrets(request)
     if (!resolved.ok) {
-      recordRequest(request, { success: false, error: resolved.error })
+      recordRequest(activityRequest, { success: false, error: resolved.error })
       return { success: false, status: 0, elapsedMs: 0, error: resolved.error }
     }
     const result = await sendHttpRequest(resolved.request)
-    recordRequest(resolved.request, result)
+    recordRequest(activityRequest, result)
     return result
   })
 }

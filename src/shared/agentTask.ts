@@ -50,6 +50,29 @@ export function normalizeAgentTaskTemplates(raw = []) {
   return result
 }
 
+// 团队资源导入时合并任务模板：只追加不覆盖，按 id / 名称去重，并遵守模板数量上限。
+export function mergeAgentTaskTemplates(currentRaw = [], incomingRaw = [], now = Date.now()) {
+  const current = normalizeAgentTaskTemplates(currentRaw)
+  const incoming = normalizeAgentTaskTemplates(incomingRaw)
+  const ids = new Set(current.map((task) => task.id))
+  const names = new Set(current.map((task) => task.name.toLowerCase()))
+  const templates = [...current]
+  let imported = 0
+  let skipped = 0
+  for (const template of incoming) {
+    const name = template.name.toLowerCase()
+    if (ids.has(template.id) || names.has(name) || templates.length >= AGENT_TASK_TEMPLATE_LIMITS.max) {
+      skipped += 1
+      continue
+    }
+    templates.push({ ...template, status: 'draft', createdAt: now, updatedAt: now })
+    ids.add(template.id)
+    names.add(name)
+    imported += 1
+  }
+  return { templates, imported, skipped }
+}
+
 function statusFromTermination(termination) {
   if (termination === 'goal_reached') return 'completed'
   if (termination === 'cancelled') return 'cancelled'

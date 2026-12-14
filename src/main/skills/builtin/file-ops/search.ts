@@ -29,7 +29,7 @@ function collectContentHits(text, term, maxHits = 3) {
 }
 
 async function searchDirectory(target, pattern, contentMatch, limit) {
-  const nameTerm = pattern.toLowerCase()
+  const nameTerm = pattern ? pattern.toLowerCase() : ''
   const contentTerm = contentMatch ? contentMatch.toLowerCase() : ''
   const matches = []
   const stack = [{ dir: target, depth: 0 }]
@@ -64,7 +64,7 @@ async function searchDirectory(target, pattern, contentMatch, limit) {
         continue
       }
 
-      const nameMatched = entry.name.toLowerCase().includes(nameTerm)
+      const nameMatched = Boolean(nameTerm) && entry.name.toLowerCase().includes(nameTerm)
       let contentMatched = false
       let contentHits = []
 
@@ -112,11 +112,12 @@ async function searchDirectory(target, pattern, contentMatch, limit) {
 }
 
 export async function searchAction({ action, params, target, relativePath, limit }) {
-  if (typeof params.pattern !== 'string' || !params.pattern.trim()) {
+  const pattern = typeof params.pattern === 'string' ? params.pattern.trim() : ''
+  const contentMatch = typeof params.content_match === 'string' ? params.content_match.trim() : ''
+  if (!pattern && !contentMatch) {
     return {
       success: false,
-      error:
-        'search 需要非空的 pattern 参数作为文件名关键字（例如 "ToolboxView"）；如需按文件内容查找，另传 content_match'
+      error: 'search 需要非空的 pattern（文件名关键字）或 content_match（文件内容关键字），至少提供一个'
     }
   }
 
@@ -125,14 +126,12 @@ export async function searchAction({ action, params, target, relativePath, limit
     return { success: false, error: `搜索起点不是目录：${relativePath}` }
   }
 
-  const result = await searchDirectory(
-    target,
-    params.pattern.trim(),
-    typeof params.content_match === 'string' ? params.content_match.trim() : '',
-    limit
-  )
+  const result = await searchDirectory(target, pattern, contentMatch, limit)
 
-  let content = `搜索 "${params.pattern}"：命中 ${result.matches.length} 项，扫描 ${result.scanned} 项\n`
+  const queryLabel = [pattern ? `"${pattern}"` : '', contentMatch ? `内容 "${contentMatch}"` : '']
+    .filter(Boolean)
+    .join(' + ')
+  let content = `搜索 ${queryLabel}：命中 ${result.matches.length} 项，扫描 ${result.scanned} 项\n`
   content += result.matches
     .map((item) => {
       if (item.matched === 'name') return `- ${item.path}（文件名）`
@@ -151,8 +150,8 @@ export async function searchAction({ action, params, target, relativePath, limit
     metadata: {
       action,
       path: relativePath,
-      pattern: params.pattern,
-      content_match: params.content_match || '',
+      pattern,
+      content_match: contentMatch,
       scanned: result.scanned,
       returned: result.matches.length,
       truncated: result.truncated,

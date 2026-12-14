@@ -1,0 +1,60 @@
+{
+  "name": "workflow",
+  "version": "1.0.0",
+  "description": "运行与管理持久化工作流 DAG：支持 list/save/run/runs/get/delete/cancel，节点可组合 Recipe、AI、HTTP、条件与 Agent，支持依赖、条件执行、重试、超时与运行记录。",
+  "author": "system",
+  "type": "builtin",
+  "category": "general",
+  "tags": ["工作流", "DAG", "编排", "自动化", "AI"],
+  "icon": "workflow",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["list", "save", "run", "runs", "get", "delete", "cancel"],
+        "description": "操作类型：列出/保存/运行工作流、查看运行记录、取消运行"
+      },
+      "workflow_id": {
+        "type": "string",
+        "description": "工作流 ID（run/get/runs 过滤）"
+      },
+      "run_id": {
+        "type": "string",
+        "description": "运行记录 ID（get/cancel）"
+      },
+      "workflow": {
+        "type": "object",
+        "description": "save 时保存的工作流定义对象"
+      },
+      "input": {
+        "type": "string",
+        "description": "run 时传给工作流的输入文本"
+      },
+      "workspace": {
+        "type": "string",
+        "description": "运行 Agent 节点使用的工作目录（绝对路径）"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 20,
+        "description": "runs 返回的运行记录数量上限"
+      }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "action: list",
+      "output": "列出已保存的工作流与最近运行记录"
+    },
+    {
+      "input": "action: run, workflow_id: wf_xxx, input: 今日发布内容",
+      "output": "执行工作流并返回各节点状态与产物"
+    }
+  ]
+}

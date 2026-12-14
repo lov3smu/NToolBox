@@ -465,6 +465,10 @@ onUnmounted(() => {
   .image-preview-overlay {
     animation: none;
   }
+
+  .preview-spinner {
+    animation: none;
+  }
 }
 
 @media (max-width: 720px) {

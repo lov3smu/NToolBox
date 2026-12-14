@@ -1,196 +1,45 @@
 import type { RouteRecordRaw } from 'vue-router'
+import { toolModuleManifests } from '@shared/toolModules/index.js'
+import { PLUGIN_DEVELOPMENT_HELP_PATH } from '@shared/help'
 
-export const routes: RouteRecordRaw[] = [
+type ToolViewModule = {
+  moduleId?: string
+  loadView?: () => Promise<any>
+}
+
+const viewModules = import.meta.glob<ToolViewModule>('../views/*/module.ts', { eager: true })
+const viewById = new Map<string, () => Promise<any>>()
+for (const viewModule of Object.values(viewModules)) {
+  if (viewModule.moduleId && typeof viewModule.loadView === 'function') {
+    viewById.set(viewModule.moduleId, viewModule.loadView)
+  }
+}
+
+const missingViews = toolModuleManifests.filter((module) => !viewById.has(module.id))
+if (missingViews.length) {
+  throw new Error(`Tool module views are missing: ${missingViews.map((module) => module.id).join(', ')}`)
+}
+
+const toolRoutes: RouteRecordRaw[] = toolModuleManifests.map((module) => ({
+  path: module.path,
+  name: module.routeName,
+  meta: { title: module.routeName },
+  component: viewById.get(module.id)!
+}))
+
+const hostRoutes: RouteRecordRaw[] = [
   {
-    path: '/',
-    name: 'Dashboard',
-    meta: { title: 'Dashboard' },
-    component: () => import('@/views/dashboard/index.vue')
+    path: '/plugin-module/:plugin/:module',
+    name: 'PluginModule',
+    meta: { title: 'PluginModule' },
+    component: () => import('@/views/plugin-module/index.vue')
   },
   {
-    path: '/sql-generator',
-    name: 'SqlGenerator',
-    meta: { title: 'SqlGenerator' },
-    component: () => import('@/views/sql-generator/index.vue')
-  },
-  {
-    path: '/market',
-    name: 'Market',
-    meta: { title: 'Market' },
-    component: () => import('@/views/market/index.vue')
-  },
-  {
-    path: '/settings',
-    name: 'Settings',
-    meta: { title: 'Settings' },
-    component: () => import('@/views/settings/index.vue')
-  },
-  {
-    path: '/password-manager',
-    name: 'PasswordManager',
-    meta: { title: 'PasswordManager' },
-    component: () => import('@/views/password-manager/index.vue')
-  },
-  {
-    path: '/profiles',
-    name: 'Profiles',
-    meta: { title: 'Profiles' },
-    component: () => import('@/views/profiles/index.vue')
-  },
-  {
-    path: '/cron',
-    name: 'Cron',
-    meta: { title: 'Cron' },
-    component: () => import('@/views/cron/index.vue')
-  },
-  {
-    path: '/unixtimestamp',
-    name: 'UnixTimestamp',
-    meta: { title: 'UnixTimestamp' },
-    component: () => import('@/views/unix-timestamp/index.vue')
-  },
-  {
-    path: '/yaml-editor',
-    name: 'YamlEditor',
-    meta: { title: 'YamlEditor' },
-    component: () => import('@/views/yaml-editor/index.vue')
-  },
-  {
-    path: '/file-manager',
-    name: 'FileManager',
-    meta: { title: 'FileManager' },
-    component: () => import('@/views/file-manager/index.vue')
-  },
-  {
-    path: '/image-viewer',
-    name: 'ImageViewer',
-    meta: { title: 'ImageViewer' },
-    component: () => import('@/views/image-viewer/index.vue')
-  },
-  {
-    path: '/image-hosting',
-    name: 'ImageHosting',
-    meta: { title: 'ImageHosting' },
-    component: () => import('@/views/image-hosting/index.vue')
-  },
-  {
-    path: '/markdown-editor',
-    name: 'MarkdownEditor',
-    meta: { title: 'MarkdownEditor' },
-    component: () => import('@/views/markdown/index.vue')
-  },
-  {
-    path: '/wechat-formatter',
-    name: 'WechatFormatter',
-    meta: { title: 'WechatFormatter' },
-    component: () => import('@/views/wechat-formatter/index.vue')
-  },
-  {
-    path: '/clipboard',
-    name: 'Clipboard',
-    meta: { title: 'Clipboard' },
-    component: () => import('@/views/clipboard/index.vue')
-  },
-  {
-    path: '/staging',
-    name: 'Staging',
-    meta: { title: 'Staging' },
-    component: () => import('@/views/staging/index.vue')
-  },
-  {
-    path: '/recipes',
-    name: 'Recipes',
-    meta: { title: 'Recipes' },
-    component: () => import('@/views/recipes/index.vue')
-  },
-  {
-    path: '/scheduled-tasks',
-    name: 'ScheduledTasks',
-    meta: { title: 'ScheduledTasks' },
-    component: () => import('@/views/scheduled-tasks/index.vue')
-  },
-  {
-    path: '/automation',
-    name: 'Automation',
-    meta: { title: 'Automation' },
-    component: () => import('@/views/automation/index.vue')
-  },
-  {
-    path: '/json-parser',
-    name: 'JsonParser',
-    meta: { title: 'JsonParser' },
-    component: () => import('@/views/json-parser/index.vue')
-  },
-  {
-    path: '/html-viewer',
-    name: 'HtmlViewer',
-    meta: { title: 'HtmlViewer' },
-    component: () => import('@/views/html-viewer/index.vue')
-  },
-  {
-    path: '/text-toolbox',
-    name: 'TextToolbox',
-    meta: { title: 'TextToolbox' },
-    component: () => import('@/views/text-toolbox/index.vue')
-  },
-  {
-    path: '/text-diff',
-    name: 'TextDiff',
-    meta: { title: 'TextDiff' },
-    component: () => import('@/views/text-diff/index.vue')
-  },
-  {
-    path: '/regex-tester',
-    name: 'RegexTester',
-    meta: { title: 'RegexTester' },
-    component: () => import('@/views/regex-tester/index.vue')
-  },
-  {
-    path: '/codec',
-    name: 'Codec',
-    meta: { title: 'Codec' },
-    component: () => import('@/views/codec/index.vue')
-  },
-  {
-    path: '/http-client',
-    name: 'HttpClient',
-    meta: { title: 'HttpClient' },
-    component: () => import('@/views/http-client/index.vue')
-  },
-  {
-    path: '/activity',
-    name: 'ActivityTimeline',
-    meta: { title: 'ActivityTimeline' },
-    component: () => import('@/views/activity/index.vue')
-  },
-  {
-    path: '/system-tools',
-    name: 'SystemTools',
-    meta: { title: 'SystemTools' },
-    component: () => import('@/views/system-tools/index.vue')
-  },
-  {
-    path: '/template-center',
-    name: 'TemplateCenter',
-    meta: { title: 'TemplateCenter' },
-    component: () => import('@/views/template-center/index.vue')
-  },
-  {
-    path: '/chat',
-    name: 'Chat',
-    meta: { title: 'Chat' },
-    component: () => import('@/views/chat/index.vue')
-  },
-  {
-    path: '/memory',
-    name: 'Memory',
-    meta: { title: 'Memory' },
-    component: () => import('@/views/memory/index.vue')
-  },
-  {
-    path: '/database',
-    name: 'Database',
-    meta: { title: 'Database' },
-    component: () => import('@/views/database/index.vue')
+    path: PLUGIN_DEVELOPMENT_HELP_PATH,
+    name: 'PluginDevelopmentHelp',
+    meta: { title: 'PluginDevelopmentHelp' },
+    component: () => import('@/views/help/index.vue')
   }
 ]
+
+export const routes: RouteRecordRaw[] = [...toolRoutes, ...hostRoutes]

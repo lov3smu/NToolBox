@@ -19,14 +19,29 @@ import {
   DATABASE_EDITOR_TAB_SIZES
 } from '../../../shared/databaseEditor'
 import { normalizeMcpServer } from '../../../shared/mcp'
+import {
+  MCP_SERVER_MAX_CUSTOM_TOOLS,
+  MCP_SERVER_MAX_PORT,
+  MCP_SERVER_MIN_PORT,
+  MCP_SERVER_RATE_LIMIT_MAX,
+  normalizeMcpCustomTool
+} from '../../../shared/mcpServer'
 import { SQL_AUDIT_RULES } from '../../../shared/sqlAudit'
 import { normalizeBackupTask } from '../../../shared/backupTasks'
 import { normalizeDisabledSkills, normalizeSkillOverrides, isValidSkillName } from '../../../shared/skillOverrides'
 import { PROXY_MODES, isHttpUrl, isProxyUrl } from '../../../shared/network'
 import { NOTIFICATION_CHANNELS, NOTIFICATION_KEYS } from '../../../shared/notifications'
-import { CLIPBOARD_HISTORY_LIMITS } from '../../../shared/clipboardSettings'
+import { isValidClipboardHistoryLimit } from '../../../shared/clipboardSettings'
+import { REDIS_MAX_SCAN_COUNT } from '../../../shared/redisClient'
+import {
+  TERMINAL_FONT_SIZES,
+  TERMINAL_SCROLLBACK_OPTIONS,
+  TERMINAL_THEME_MODES,
+  normalizeTerminalColor
+} from '../../../shared/terminalSettings'
 import { isCustomProviderId } from '../../../shared/customProviders'
 import { AI_MONTHLY_BUDGET_MAX } from '../../../shared/aiCost'
+import { AI_LOCAL_COMPRESSION_MODES } from '../../../shared/aiLocal'
 import { LOG_LEVEL_VALUES } from '../../../shared/logLevels'
 import {
   AI_RETRY_ATTEMPTS_MAX,
@@ -65,6 +80,8 @@ import {
   RECENT_TOOLS_LIMIT_MAX,
   RECENT_TOOLS_LIMIT_MIN
 } from '../../../shared/navTools'
+import { getDependentToolModules, getToolModuleById } from '../../../shared/toolModules/index.js'
+import { isPluginModuleKey } from '../../../shared/pluginModules'
 import { UPDATE_CHECK_INTERVALS } from '../../../shared/updater'
 import { DATABASE_ENGINES } from '../../../shared/databaseEngines'
 
@@ -110,6 +127,9 @@ function validateApp(app) {
   if (app.log_level !== undefined && !LOG_LEVEL_VALUES.includes(app.log_level)) {
     return t('app.log_level 值不合法')
   }
+  if (app.cli_server_enabled !== undefined && typeof app.cli_server_enabled !== 'boolean') {
+    return t('app.cli_server_enabled 必须是布尔值')
+  }
   if (app.pinned_tools !== undefined) {
     if (!Array.isArray(app.pinned_tools)) return t('app.pinned_tools 必须是数组')
     if (app.pinned_tools.length > PINNED_TOOLS_MAX) {
@@ -119,6 +139,37 @@ function validateApp(app) {
       if (typeof path !== 'string' || !isPinnableTool(getToolByPath(path))) {
         return t('app.pinned_tools 包含无效工具路径')
       }
+    }
+  }
+  if (app.disabled_modules !== undefined) {
+    if (!Array.isArray(app.disabled_modules)) return t('app.disabled_modules 必须是数组')
+    const disabled = new Set<string>()
+    for (const id of app.disabled_modules) {
+      if (typeof id !== 'string') return t('app.disabled_modules 包含无效模块标识')
+      const module = getToolModuleById(id)
+      if (!module) return t('app.disabled_modules 包含未知模块：{p0}', { p0: id })
+      if (module.core) return t('核心模块不可禁用：{p0}', { p0: id })
+      if (disabled.has(id)) return t('app.disabled_modules 包含重复模块：{p0}', { p0: id })
+      disabled.add(id)
+    }
+    for (const id of disabled) {
+      for (const dependent of getDependentToolModules(id)) {
+        if (!disabled.has(dependent.id)) {
+          return t('禁用模块 {p0} 会导致依赖它的模块 {p1} 不可用', { p0: id, p1: dependent.id })
+        }
+      }
+    }
+  }
+  if (app.disabled_plugin_modules !== undefined) {
+    if (!Array.isArray(app.disabled_plugin_modules)) return t('app.disabled_plugin_modules 必须是数组')
+    const disabled = new Set<string>()
+    for (const id of app.disabled_plugin_modules) {
+      if (typeof id !== 'string' || !isPluginModuleKey(id)) {
+        return t('app.disabled_plugin_modules 包含无效模块标识')
+      }
+      const key = id.trim().toLowerCase()
+      if (disabled.has(key)) return t('app.disabled_plugin_modules 包含重复模块：{p0}', { p0: key })
+      disabled.add(key)
     }
   }
   if (app.shortcuts !== undefined) {
@@ -390,6 +441,15 @@ function validateSqlGenerator(sqlGenerator) {
   return null
 }
 
+function validateFileManager(fileManager) {
+  if (fileManager === undefined) return null
+  if (!isPlainObject(fileManager)) return t('file_manager 必须是对象')
+  if (fileManager.root_path !== undefined && typeof fileManager.root_path !== 'string') {
+    return t('file_manager.root_path 必须是字符串')
+  }
+  return null
+}
+
 function validateAiModels(models) {
   if (!isPlainObject(models)) return t('ai.models 必须是对象')
   for (const [type, entry] of Object.entries(models)) {
@@ -567,6 +627,9 @@ function validateAi(ai) {
   if (ai.agent?.tool_policy !== undefined && !TOOL_POLICIES.includes(ai.agent.tool_policy)) {
     return t('ai.agent.tool_policy 值不合法')
   }
+  if (ai.agent?.chat_only !== undefined && typeof ai.agent.chat_only !== 'boolean') {
+    return t('ai.agent.chat_only 必须是布尔值')
+  }
   if (ai.agent?.tool_loading !== undefined && !TOOL_LOADING_MODES.includes(ai.agent.tool_loading)) {
     return t('ai.agent.tool_loading 值不合法')
   }
@@ -599,6 +662,31 @@ function validateAi(ai) {
       return t('ai.agent.tool_grants 中存在重复或无效的授权项')
     }
   }
+  if (ai.local !== undefined) {
+    if (!isPlainObject(ai.local)) return t('ai.local 必须是对象')
+    if (ai.local.pure_mode !== undefined && typeof ai.local.pure_mode !== 'boolean') {
+      return t('ai.local.pure_mode 必须是布尔值')
+    }
+    if (ai.local.compression !== undefined && !AI_LOCAL_COMPRESSION_MODES.includes(ai.local.compression)) {
+      return t('ai.local.compression 值不合法')
+    }
+    for (const [field, pathLabel] of [
+      ['allow_tools', 'ai.local.allow_tools'],
+      ['block_tools', 'ai.local.block_tools']
+    ]) {
+      const list = ai.local[field]
+      if (list === undefined) continue
+      if (!Array.isArray(list)) return t('{path} 必须是数组', { path: pathLabel })
+      for (const name of list) {
+        if (typeof name !== 'string' || !name.trim()) {
+          return t('{path} 中的每项必须是非空字符串', { path: pathLabel })
+        }
+      }
+      if (normalizeToolAllowlist(list).length !== list.length) {
+        return t('{path} 中存在重复或无效的工具名', { path: pathLabel })
+      }
+    }
+  }
   return null
 }
 
@@ -616,6 +704,73 @@ function validateExtensions(extensions) {
       }
       if (seen.has(normalized.name)) return t('extensions.mcp_servers 服务名重复：{p0}', { p0: normalized.name })
       seen.add(normalized.name)
+    }
+  }
+  if (extensions.mcp_server !== undefined) {
+    const raw = extensions.mcp_server
+    if (!isPlainObject(raw)) return t('extensions.mcp_server 必须是对象')
+    for (const field of [
+      'enabled',
+      'progressive_discovery',
+      'audit_log',
+      'mask_pii',
+      'allow_write',
+      'allow_destructive'
+    ]) {
+      if (raw[field] !== undefined && typeof raw[field] !== 'boolean') {
+        return t('extensions.mcp_server.{p0} 必须是布尔值', { p0: field })
+      }
+    }
+    if (raw.port !== undefined) {
+      if (!Number.isInteger(raw.port) || raw.port < MCP_SERVER_MIN_PORT || raw.port > MCP_SERVER_MAX_PORT) {
+        return t('extensions.mcp_server.port 必须是 {min} 到 {max} 之间的整数', {
+          min: MCP_SERVER_MIN_PORT,
+          max: MCP_SERVER_MAX_PORT
+        })
+      }
+    }
+    if (raw.rate_limit_per_min !== undefined) {
+      if (
+        !Number.isInteger(raw.rate_limit_per_min) ||
+        raw.rate_limit_per_min < 0 ||
+        raw.rate_limit_per_min > MCP_SERVER_RATE_LIMIT_MAX
+      ) {
+        return t('extensions.mcp_server.rate_limit_per_min 必须是 0 到 {max} 之间的整数', {
+          max: MCP_SERVER_RATE_LIMIT_MAX
+        })
+      }
+    }
+    if (raw.allowed_tools !== undefined) {
+      if (!Array.isArray(raw.allowed_tools)) return t('extensions.mcp_server.allowed_tools 必须是数组')
+      const seenAllowed = new Set<any>()
+      for (const name of raw.allowed_tools) {
+        if (typeof name !== 'string' || !name.trim()) {
+          return t('extensions.mcp_server.allowed_tools 中的每项必须是非空字符串')
+        }
+        if (seenAllowed.has(name.trim())) {
+          return t('extensions.mcp_server.allowed_tools 中存在重复的工具名：{p0}', { p0: name.trim() })
+        }
+        seenAllowed.add(name.trim())
+      }
+    }
+    if (raw.custom_tools !== undefined) {
+      if (!Array.isArray(raw.custom_tools)) return t('extensions.mcp_server.custom_tools 必须是数组')
+      if (raw.custom_tools.length > MCP_SERVER_MAX_CUSTOM_TOOLS) {
+        return t('extensions.mcp_server.custom_tools 最多允许 {max} 个工具', { max: MCP_SERVER_MAX_CUSTOM_TOOLS })
+      }
+      const seenTools = new Set<any>()
+      for (const item of raw.custom_tools) {
+        const normalized = normalizeMcpCustomTool(item, seenTools.size + 1)
+        if (!normalized) {
+          return t(
+            'extensions.mcp_server.custom_tools 中存在无效配置（需要 skill，name 仅允许小写字母、数字、下划线且不能与内置工具重名）'
+          )
+        }
+        if (seenTools.has(normalized.name)) {
+          return t('extensions.mcp_server.custom_tools 工具名重复：{p0}', { p0: normalized.name })
+        }
+        seenTools.add(normalized.name)
+      }
     }
   }
   if (extensions.disabled_skills !== undefined) {
@@ -656,12 +811,63 @@ function validateNotifications(notifications) {
   return null
 }
 
+function validateRedis(redis) {
+  if (!isPlainObject(redis)) return t('redis 必须是对象')
+  if (redis.scan_count !== undefined) {
+    const count = Number(redis.scan_count)
+    if (!Number.isInteger(count) || count < 10 || count > REDIS_MAX_SCAN_COUNT) {
+      return t('redis.scan_count 值不合法')
+    }
+  }
+  if (redis.connections !== undefined) {
+    if (!Array.isArray(redis.connections)) return t('redis.connections 必须是数组')
+    for (const connection of redis.connections) {
+      if (!isPlainObject(connection)) return t('redis.connections 中存在无效项')
+      if (!connection.name || typeof connection.name !== 'string') return t('redis 连接必须填写名称')
+      if (connection.port !== undefined) {
+        const port = Number(connection.port)
+        if (!Number.isInteger(port) || port <= 0 || port > 65535) return t('redis 连接端口值不合法')
+      }
+      if (connection.db !== undefined) {
+        const db = Number(connection.db)
+        if (!Number.isInteger(db) || db < 0 || db > 255) return t('redis 连接库号值不合法')
+      }
+    }
+  }
+  return null
+}
+
+function validateTerminal(terminal) {
+  if (!isPlainObject(terminal)) return t('terminal 必须是对象')
+  if (terminal.shell !== undefined && typeof terminal.shell !== 'string') {
+    return t('terminal.shell 必须是字符串')
+  }
+  if (terminal.font_size !== undefined && !TERMINAL_FONT_SIZES.includes(terminal.font_size)) {
+    return t('terminal.font_size 值不合法')
+  }
+  if (terminal.scrollback !== undefined && !TERMINAL_SCROLLBACK_OPTIONS.includes(terminal.scrollback)) {
+    return t('terminal.scrollback 值不合法')
+  }
+  if (terminal.theme_mode !== undefined && !TERMINAL_THEME_MODES.includes(terminal.theme_mode)) {
+    return t('terminal.theme_mode 值不合法')
+  }
+  if (terminal.background !== undefined && terminal.background !== '' && !normalizeTerminalColor(terminal.background)) {
+    return t('terminal.background 值不合法')
+  }
+  for (const key of ['cursor_blink', 'copy_on_select']) {
+    if (terminal[key] !== undefined && typeof terminal[key] !== 'boolean') {
+      return t('terminal.{p0} 必须是布尔值', { p0: key })
+    }
+  }
+  return null
+}
+
 function validateClipboardHistory(history) {
   if (!isPlainObject(history)) return t('clipboard_history 必须是对象')
   if (history.persist !== undefined && typeof history.persist !== 'boolean') {
     return t('clipboard_history.persist 必须是布尔值')
   }
-  if (history.max_entries !== undefined && !CLIPBOARD_HISTORY_LIMITS.includes(history.max_entries)) {
+  if (history.max_entries !== undefined && !isValidClipboardHistoryLimit(history.max_entries)) {
     return t('clipboard_history.max_entries 值不合法')
   }
   return null
@@ -678,7 +884,10 @@ export function validateConfig(cfg) {
     () => validateUpdate(cfg.update),
     () => validateNetwork(cfg.network),
     () => validateDatabase(cfg.database),
+    () => validateRedis(cfg.redis),
+    () => validateTerminal(cfg.terminal),
     () => validateSqlGenerator(cfg.sql_generator),
+    () => validateFileManager(cfg.file_manager),
     () => validateAi(cfg.ai),
     () => validateExtensions(cfg.extensions),
     () => validateNotifications(cfg.notifications),
@@ -691,6 +900,9 @@ export function validateConfig(cfg) {
     if (!isPlainObject(cfg.memory)) return t('memory 必须是对象')
     if (cfg.memory.auto_capture !== undefined && typeof cfg.memory.auto_capture !== 'boolean') {
       return t('memory.auto_capture 必须是布尔值')
+    }
+    if (cfg.memory.local_embedding !== undefined && typeof cfg.memory.local_embedding !== 'boolean') {
+      return t('memory.local_embedding 必须是布尔值')
     }
   }
   if (cfg.image_hosting !== undefined && !isPlainObject(cfg.image_hosting)) {

@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { autoUpdater, CancellationToken } from 'electron-updater'
 import { log } from '../utils'
 import { getConfig, patchConfig } from './config'
@@ -7,6 +7,7 @@ import { netFetch } from './network'
 import { getUpdateFeedUrl } from '../../shared/network'
 import { IPC_EVENTS } from '../../shared/ipc'
 import { notify } from './notifications'
+import { UPDATE_NOTIFICATION_TARGET } from '../../shared/notifications'
 import { t } from './i18n'
 
 autoUpdater.logger = log
@@ -45,9 +46,10 @@ function setTargetWindow(win) {
 
 function publish(patch: any = {}, { open = false } = {}) {
   updateState = { ...updateState, ...patch }
-  const win = targetWindow
-  if (!win || win.isDestroyed()) return
-  win.webContents.send(IPC_EVENTS.updateState, { ...updateState, open })
+  const windows = typeof BrowserWindow?.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : []
+  for (const win of windows) {
+    if (!win.isDestroyed()) win.webContents.send(IPC_EVENTS.updateState, { ...updateState, open })
+  }
 }
 
 function normalizeReleaseNotes(info) {
@@ -148,7 +150,8 @@ function initUpdater() {
     if (!manualCheck) {
       void notify('update_found', {
         title: t('发现新版本'),
-        body: t('NToolBox {version} 已发布，点击查看更新内容', { version: info.version })
+        body: t('NToolBox {version} 已发布，点击查看更新内容', { version: info.version }),
+        target: UPDATE_NOTIFICATION_TARGET
       })
     }
   })

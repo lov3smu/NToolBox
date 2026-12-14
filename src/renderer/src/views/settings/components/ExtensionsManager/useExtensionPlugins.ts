@@ -7,7 +7,7 @@ import {
   pluginsUninstall,
   pluginsUpdate
 } from '@/ipc'
-import { useToast } from '@/composables'
+import { openPluginPanel, useToast } from '@/composables'
 import { t } from '@/i18n'
 
 // 插件域：插件列表、更新检查/更新/回滚、启停、卸载与状态徽标
@@ -18,6 +18,7 @@ export function useExtensionPlugins({ busyName, search, reload }) {
   const pluginUpdates = ref<Record<string, any>>({})
   const pendingPlugin = ref(null)
   const pluginConfirmVisible = ref(false)
+  const pluginConfirmMode = ref('uninstall')
 
   const pluginUpdateCount = computed(
     () => Object.values(pluginUpdates.value).filter((item) => item.status === 'update').length
@@ -33,6 +34,10 @@ export function useExtensionPlugins({ busyName, search, reload }) {
         plugin.author,
         ...(plugin.skills || []),
         ...(plugin.connectors || []),
+        ...(plugin.panels || []).map((panel) => panel.title),
+        ...(plugin.modules || []).map((module) => module.title),
+        ...(plugin.modules || []).map((module) => module.keywords),
+        ...(plugin.providers || []).map((provider) => provider.name),
         ...(plugin.sandbox?.actions || []).map((action) => action.title)
       ]
         .filter(Boolean)
@@ -42,6 +47,11 @@ export function useExtensionPlugins({ busyName, search, reload }) {
 
   const pluginConfirmMessage = computed(() => {
     if (!pendingPlugin.value) return ''
+    if (pluginConfirmMode.value === 'rollback') {
+      return t('确定将插件 {name} 回滚到上一个版本吗？当前版本会被替换，且备份会被移除。', {
+        name: pendingPlugin.value.name
+      })
+    }
     const skillCount = pendingPlugin.value.skills?.length || 0
     const connectorCount = pendingPlugin.value.connectors?.length || 0
     return t('确定要卸载插件 {name} 吗？将同时移除随插件安装的 {skills} 个技能与 {connectors} 个连接器配置。', {
@@ -178,12 +188,34 @@ export function useExtensionPlugins({ busyName, search, reload }) {
 
   function requestPluginUninstall(plugin) {
     pendingPlugin.value = plugin
+    pluginConfirmMode.value = 'uninstall'
     pluginConfirmVisible.value = true
   }
 
   function cancelPluginUninstall() {
     pendingPlugin.value = null
+    pluginConfirmMode.value = 'uninstall'
     pluginConfirmVisible.value = false
+  }
+
+  function requestPluginRollback(plugin) {
+    if (!plugin || busyName.value) return
+    pendingPlugin.value = plugin
+    pluginConfirmMode.value = 'rollback'
+    pluginConfirmVisible.value = true
+  }
+
+  async function confirmPluginAction() {
+    const plugin = pendingPlugin.value
+    if (!plugin) return
+    if (pluginConfirmMode.value === 'rollback') {
+      await rollbackPluginEntry(plugin)
+      pendingPlugin.value = null
+      pluginConfirmMode.value = 'uninstall'
+      pluginConfirmVisible.value = false
+      return
+    }
+    await confirmPluginUninstall()
   }
 
   async function confirmPluginUninstall() {
@@ -209,6 +241,10 @@ export function useExtensionPlugins({ busyName, search, reload }) {
     }
   }
 
+  function openPluginPanelEntry(plugin, panel) {
+    openPluginPanel(plugin?.name || '', panel)
+  }
+
   return {
     plugins,
     pluginUpdates,
@@ -216,6 +252,7 @@ export function useExtensionPlugins({ busyName, search, reload }) {
     filteredPlugins,
     pluginConfirmVisible,
     pluginConfirmMessage,
+    pluginConfirmMode,
     isPluginEnabled,
     pluginUpdateInfo,
     canUpdatePlugin,
@@ -227,8 +264,11 @@ export function useExtensionPlugins({ busyName, search, reload }) {
     togglePlugin,
     updatePluginEntry,
     rollbackPluginEntry,
+    requestPluginRollback,
+    confirmPluginAction,
     requestPluginUninstall,
     cancelPluginUninstall,
-    confirmPluginUninstall
+    confirmPluginUninstall,
+    openPluginPanelEntry
   }
 }

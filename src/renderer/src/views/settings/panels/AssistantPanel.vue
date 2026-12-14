@@ -59,6 +59,79 @@
 
   <section class="setting-section">
     <div class="setting-section-head">
+      <h3 class="setting-section-title">{{ t('本地 AI 深度模式') }}</h3>
+      <span class="setting-section-desc">
+        {{
+          t(
+            '为本地模型提供工具调用适配、本地上下文压缩与纯本地 Agent 隔离；非纯本地模式下工具清单仅对 Ollama / LM Studio 生效'
+          )
+        }}
+      </span>
+    </div>
+    <div class="setting-section-body">
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('纯本地模式') }}</span>
+          <span class="setting-row-desc">
+            {{
+              t(
+                '模型请求、上下文压缩与工具调用只在本机完成；联网、远程数据库、HTTP、MCP 与命令行工具会被强制禁用，请将服务商切换为 Ollama 或 LM Studio'
+              )
+            }}
+          </span>
+        </div>
+        <div class="setting-row-control">
+          <AppSwitch v-model="localPureMode" />
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('本地压缩方式') }}</span>
+          <span class="setting-row-desc">{{ t(localCompressionHint) }}</span>
+        </div>
+        <div class="setting-row-control">
+          <AppSelect v-model="localCompression" :options="localCompressionOptions" :placeholder="t('选择压缩方式')" />
+        </div>
+      </div>
+      <div class="setting-row is-block">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('本地工具允许清单') }}</span>
+          <span class="setting-row-desc">{{ t('仅勾选的工具可用于本地模型；全部不勾选表示不限制') }}</span>
+        </div>
+        <div class="tool-catalog">
+          <label v-for="tool in toolCatalog" :key="`allow-${tool.name}`" class="tool-catalog-item">
+            <AppCheckbox
+              :model-value="localAllowTools.includes(tool.name)"
+              @update:model-value="toggleLocalAllowTool(tool.name)"
+            />
+            <span class="tool-catalog-name">{{ tool.name }}</span>
+            <span class="tool-catalog-tag" :class="tool.scope">{{ t(tool.scopeLabel) }}</span>
+          </label>
+          <span v-if="!toolCatalog.length" class="setting-row-desc">{{ t('暂无可用工具') }}</span>
+        </div>
+      </div>
+      <div class="setting-row is-block">
+        <div class="setting-row-text">
+          <span class="setting-row-label">{{ t('本地工具屏蔽清单') }}</span>
+          <span class="setting-row-desc">{{ t('勾选的工具禁止本地模型调用；纯本地模式下外部工具始终禁用') }}</span>
+        </div>
+        <div class="tool-catalog">
+          <label v-for="tool in toolCatalog" :key="`block-${tool.name}`" class="tool-catalog-item">
+            <AppCheckbox
+              :model-value="localBlockTools.includes(tool.name)"
+              @update:model-value="toggleLocalBlockTool(tool.name)"
+            />
+            <span class="tool-catalog-name">{{ tool.name }}</span>
+            <span class="tool-catalog-tag" :class="tool.scope">{{ t(tool.scopeLabel) }}</span>
+          </label>
+          <span v-if="!toolCatalog.length" class="setting-row-desc">{{ t('暂无可用工具') }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="setting-section">
+    <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('系统提示词') }}</h3>
       <span class="setting-section-desc">
         {{ t('查看当前发送给模型的内置系统提示词，包含工具说明、记忆与仓库结构；内容只读') }}
@@ -350,7 +423,9 @@
   <section class="setting-section">
     <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('工具审批') }}</h3>
-      <span class="setting-section-desc">{{ t('AI 调用写操作工具前的确认策略；对话页可临时切换本次会话的策略') }}</span>
+      <span class="setting-section-desc">{{
+        t('AI 调用写操作工具前的确认策略；对话页切换后会保存所选模式（“仅对话”单独保存）')
+      }}</span>
     </div>
     <div class="setting-section-body">
       <div class="setting-row">
@@ -382,7 +457,9 @@
         <div class="setting-row-text">
           <span class="setting-row-label">{{ t('长期授权工具') }}</span>
           <span class="setting-row-desc">{{
-            t('在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 始终逐次确认')
+            t(
+              '在对话中授权内置工具时选择「总是允许」会在此长期保留；run-command 不写入长期授权，非自动执行策略下仍逐次确认'
+            )
           }}</span>
         </div>
         <div class="tool-grant-list">
@@ -458,6 +535,7 @@ import {
 import { t } from '@/i18n'
 import { SETTINGS_CONTEXT } from '../settingsContext'
 import { skillsGetToolDefinitions } from '@/ipc'
+import { resolveToolExecutionScope } from '@shared/aiLocal'
 
 const {
   agentMaxIterations,
@@ -497,6 +575,12 @@ const {
   toolPolicy,
   toolPolicyHint,
   toolPolicyOptions,
+  localPureMode,
+  localCompression,
+  localCompressionOptions,
+  localCompressionHint,
+  localAllowTools,
+  localBlockTools,
   toolLoadingMode,
   toolLoadingHint,
   toolLoadingOptions,
@@ -514,7 +598,11 @@ onMounted(async () => {
   try {
     const definitions = await skillsGetToolDefinitions()
     toolCatalog.value = (Array.isArray(definitions) ? definitions : [])
-      .map((item) => ({ name: item?.function?.name || '' }))
+      .map((item) => {
+        const name = item?.function?.name || ''
+        const scope = resolveToolExecutionScope(name)
+        return { name, scope, scopeLabel: scope === 'external' ? '外部工具' : '本机工具' }
+      })
       .filter((item) => item.name)
   } catch {
     toolCatalog.value = []
@@ -524,6 +612,19 @@ onMounted(async () => {
 function toggleAllowlistTool(name) {
   const current = aiToolAllowlist.value
   aiToolAllowlist.value = current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
+}
+
+function toggleLocalToolList(listRef, name) {
+  const current = listRef.value
+  listRef.value = current.includes(name) ? current.filter((item) => item !== name) : [...current, name]
+}
+
+function toggleLocalAllowTool(name) {
+  toggleLocalToolList(localAllowTools, name)
+}
+
+function toggleLocalBlockTool(name) {
+  toggleLocalToolList(localBlockTools, name)
 }
 
 function removeMcpGrant(key) {

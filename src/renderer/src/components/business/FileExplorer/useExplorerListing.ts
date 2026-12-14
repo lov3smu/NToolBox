@@ -134,7 +134,10 @@ export function useExplorerListing(props) {
     const token = ++sizeToken
 
     try {
-      const result = await readDirectory(dirPath, { withDirectorySize: sortField.value === 'size' })
+      const result = await readDirectory(dirPath, {
+        withDirectorySize: sortField.value === 'size',
+        scope: props.rootScope === 'file-manager' ? 'file-manager' : 'sql'
+      })
       if (result.success) {
         directories.value = result.directories
         files.value = result.files
@@ -154,7 +157,10 @@ export function useExplorerListing(props) {
 
   async function loadDirectorySizes(dirPath, token) {
     try {
-      const result = await readDirectory(dirPath, { withDirectorySize: true })
+      const result = await readDirectory(dirPath, {
+        withDirectorySize: true,
+        scope: props.rootScope === 'file-manager' ? 'file-manager' : 'sql'
+      })
       if (!result.success || token !== sizeToken || currentPath.value !== dirPath) return
       const sizes = new Map(result.directories.map((item) => [item.path, item.size]))
       directories.value = directories.value.map((item) =>
@@ -289,7 +295,10 @@ export function useExplorerListing(props) {
 
     searching.value = true
     try {
-      const result = await searchDirectory(base, keyword, { withDirectorySize: sortField.value === 'size' })
+      const result = await searchDirectory(base, keyword, {
+        withDirectorySize: sortField.value === 'size',
+        scope: props.rootScope === 'file-manager' ? 'file-manager' : 'sql'
+      })
       if (token !== searchToken) return
 
       if (result.success) {

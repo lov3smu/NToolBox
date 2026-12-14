@@ -1,7 +1,8 @@
-// 导出内容序列化：CSV / JSON / SQL / Markdown 文本构建与文件名时间戳
+// 导出内容序列化：CSV / JSON / SQL / Markdown / HTML 报告构建与文件名时间戳
 import { applyDataMasking } from '@shared/dataMasking'
+import { buildDatabaseReportHtml } from '@shared/databaseReport'
 
-export const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown']
+export const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown', 'html']
 
 export function timestamp() {
   const now = new Date()
@@ -32,10 +33,42 @@ function quoteIdentifier(name) {
   return `\`${String(name).replace(/`/g, '``')}\``
 }
 
-export function buildExportContent(tab, format, maskPresets: any[] = [], csvOptions: any = {}, rowsOverride?: any[]) {
+export function buildExportContent(
+  tab,
+  format,
+  maskPresets: any[] = [],
+  csvOptions: any = {},
+  rowsOverride?: any[],
+  reportOptions: any = {}
+) {
   const delimiter = csvOptions.delimiter || ','
   const includeHeader = csvOptions.header !== false
-  const rows = applyDataMasking(rowsOverride || tab.queryResult?.rows || [], maskPresets).rows
+  const rawRows = rowsOverride || tab.queryResult?.rows || []
+
+  if (format === 'html') {
+    const result = tab.queryResult || {}
+    const content = buildDatabaseReportHtml({
+      fields: result.fields || [],
+      rows: rawRows,
+      maskPresets,
+      chartType: reportOptions.chartType,
+      labelField: reportOptions.labelField,
+      valueField: reportOptions.valueField,
+      includeTable: reportOptions.includeTable,
+      locale: reportOptions.locale,
+      generatedAt: reportOptions.generatedAt,
+      sqlQuery: result.displaySql || result.sql || '',
+      connectionName: tab.connectionName || '',
+      database: tab.database || '',
+      tableName: tab.tableName || '',
+      truncated: Boolean(result.truncated),
+      fetchedRows: result.rowCount || result.totalRows || rawRows.length,
+      duration: result.duration
+    })
+    return { content, rowCount: rawRows.length }
+  }
+
+  const rows = applyDataMasking(rawRows, maskPresets).rows
   const fields = (tab.queryResult?.fields || []).map((field) => field.name)
   const tableRef = tab.tableName ? quoteIdentifier(tab.tableName) : 'query_result'
 

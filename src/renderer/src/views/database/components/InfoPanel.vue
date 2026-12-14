@@ -142,7 +142,7 @@
           <span class="info-value">{{ selectedObject?.database }}</span>
         </div>
         <div class="info-item">
-          <span class="info-label">{{ t('行数') }}</span>
+          <span class="info-label">{{ t('记录数') }}</span>
           <span class="info-value">{{ tableInfo?.TABLE_ROWS ?? '--' }}</span>
         </div>
         <div class="info-item">

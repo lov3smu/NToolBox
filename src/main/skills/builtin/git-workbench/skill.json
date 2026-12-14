@@ -1,0 +1,95 @@
+{
+  "name": "git-workbench",
+  "version": "1.0.0",
+  "description": "Git 工作台：查看状态与差异、暂存/取消暂存、提交、分支列表与切换、提交历史与详情，以及按变更自动生成提交信息。所有路径限制在仓库范围内，执行类写操作走主 Agent 审批。",
+  "author": "system",
+  "type": "builtin",
+  "category": "code",
+  "tags": ["Git", "提交", "分支", "diff", "历史", "版本控制"],
+  "icon": "git",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "status",
+          "diff",
+          "stage",
+          "unstage",
+          "commit",
+          "branches",
+          "create-branch",
+          "checkout",
+          "log",
+          "show",
+          "generate-message"
+        ],
+        "description": "操作类型"
+      },
+      "path": {
+        "type": "string",
+        "description": "Git 仓库或仓库内目录路径；省略时使用当前工作区"
+      },
+      "files": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "stage/unstage 的文件相对路径列表"
+      },
+      "all": {
+        "type": "boolean",
+        "description": "stage/unstage 是否作用于全部改动"
+      },
+      "file": {
+        "type": "string",
+        "description": "diff 时只查看指定文件"
+      },
+      "staged": {
+        "type": "boolean",
+        "description": "diff 时查看暂存区差异"
+      },
+      "message": {
+        "type": "string",
+        "description": "commit 的提交信息"
+      },
+      "branch": {
+        "type": "string",
+        "description": "create-branch/checkout 使用的分支名"
+      },
+      "hash": {
+        "type": "string",
+        "description": "show 的提交哈希"
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 30,
+        "description": "log 返回的提交数量"
+      },
+      "style": {
+        "type": "string",
+        "enum": ["conventional", "simple"],
+        "default": "conventional",
+        "description": "generate-message 的提交信息风格"
+      },
+      "scope": {
+        "type": "string",
+        "description": "generate-message 可选的作用域提示"
+      }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "action: status, path: /repo/app",
+      "output": "返回当前分支、暂存与未暂存文件列表"
+    },
+    {
+      "input": "action: generate-message, path: /repo/app",
+      "output": "根据暂存区 diff 生成一条提交信息"
+    }
+  ]
+}

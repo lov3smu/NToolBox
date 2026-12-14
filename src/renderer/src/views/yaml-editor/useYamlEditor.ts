@@ -2,7 +2,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useAutoDraft, usePaneResize, useSendReceiver, useToast } from '@/composables'
 import * as yaml from 'js-yaml'
 import { t } from '@/i18n'
-import { highlight, renderTree } from './yamlEditorUtils'
+import { escapeHtml, highlight, renderTree } from './yamlEditorUtils'
 import { describeYamlError } from './yamlErrorMessages'
 
 // YAML 编辑器页面状态：输入/输出、语法校验、格式化/压缩/转换、文件加载、发送与 AI 处理。
@@ -53,6 +53,11 @@ export function useYamlEditor() {
   const statusIcon = ref('')
   const errorDetail = ref('')
   const treeHtml = ref('')
+  const highlightedInput = ref('')
+  const highlightedOutput = ref('')
+  const highlightError = ref(false)
+  const highlightLoading = ref(false)
+  let highlightSeq = 0
 
   const inputLines = computed(() => {
     if (!yamlInput.value) return 1
@@ -61,7 +66,36 @@ export function useYamlEditor() {
 
   const inputChars = computed(() => yamlInput.value.length)
 
-  const highlightedInput = computed(() => highlight(yamlInput.value, 'yaml'))
+  async function refreshHighlights() {
+    const seq = ++highlightSeq
+    const input = yamlInput.value
+    const output = outputContent.value
+    const outputLanguage = outputType.value === 'json' ? 'json' : 'yaml'
+    highlightError.value = false
+    highlightLoading.value = true
+    try {
+      const [inputHtml, outputHtml] = await Promise.all([highlight(input, 'yaml'), highlight(output, outputLanguage)])
+      if (seq !== highlightSeq) return
+      highlightedInput.value = inputHtml
+      highlightedOutput.value = outputHtml
+      highlightError.value = false
+    } catch {
+      if (seq !== highlightSeq) return
+      highlightedInput.value = escapeHtml(input)
+      highlightedOutput.value = escapeHtml(output)
+      highlightError.value = true
+    } finally {
+      if (seq === highlightSeq) highlightLoading.value = false
+    }
+  }
+
+  function retryHighlight() {
+    void refreshHighlights()
+  }
+
+  watch([yamlInput, outputContent, outputType], () => {
+    void refreshHighlights()
+  })
 
   function syncScroll() {
     const textarea = textareaRef.value?.el
@@ -94,10 +128,6 @@ export function useYamlEditor() {
 
   const outputChars = computed(() => outputContent.value.length)
 
-  const highlightedOutput = computed(() =>
-    highlight(outputContent.value, outputType.value === 'json' ? 'json' : 'yaml')
-  )
-
   function onInputChange() {
     errorDetail.value = ''
     if (!yamlInput.value.trim()) {
@@ -115,33 +145,6 @@ export function useYamlEditor() {
           errorDetail.value = describeYamlError(warning)
         }
       })
-
-      const lines = yamlInput.value.split('\n')
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]
-        const trimmedLine = line.trim()
-
-        if (trimmedLine.startsWith('#') || trimmedLine.startsWith('-') || trimmedLine === '') {
-          continue
-        }
-
-        if (line.includes(':') && !line.includes(': ')) {
-          const colonIndex = line.indexOf(':')
-          const beforeColon = line.substring(0, colonIndex).trim()
-          const afterColon = line.substring(colonIndex + 1).trim()
-
-          if (
-            beforeColon &&
-            afterColon !== '' &&
-            !afterColon.startsWith('#') &&
-            afterColon !== '|' &&
-            afterColon !== '>' &&
-            !afterColon.startsWith(':')
-          ) {
-            throw new yaml.YAMLException(t('第 {line} 行：冒号后缺少空格', { line: i + 1 }))
-          }
-        }
-      }
 
       statusText.value = t('YAML 格式正确')
       statusClass.value = 'status-valid'
@@ -463,11 +466,14 @@ settings:
     inputLines,
     inputChars,
     highlightedInput,
+    highlightedOutput,
+    highlightError,
+    highlightLoading,
+    retryHighlight,
     syncScroll,
     syncOutputScroll,
     outputLines,
     outputChars,
-    highlightedOutput,
     onInputChange,
     formatYaml,
     compressYaml,

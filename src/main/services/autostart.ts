@@ -1,6 +1,6 @@
 import { app, dialog } from 'electron'
 import { log } from '../utils'
-import { getConfig, saveConfig } from './config'
+import { getConfig, patchConfig } from './config'
 import { t } from './i18n'
 
 export async function setAutoStart(enable) {
@@ -67,9 +67,9 @@ export async function promptAutoStartOnFirstLaunch(mainWindow) {
 
       const enableAutoStart = result.response === 0
       await setAutoStart(enableAutoStart)
-      config.app.auto_start = enableAutoStart
-      config.app.first_launch_done = true
-      await saveConfig(config)
+      await patchConfig({
+        app: { auto_start: enableAutoStart, first_launch_done: true }
+      })
 
       log.info(`首次启动询问结果: ${enableAutoStart ? '开启' : '关闭'}开机启动`)
     } catch (error) {

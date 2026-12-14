@@ -35,7 +35,7 @@
             <div class="backup-task-head">
               <span class="backup-task-name" :title="task.name">{{ task.name }}</span>
               <span :class="['backup-chip', task.enabled ? 'ok' : 'muted']">{{
-                task.enabled ? t('启用') : t('停用')
+                task.enabled ? t('已启用') : t('已停用')
               }}</span>
             </div>
             <div class="backup-task-meta">

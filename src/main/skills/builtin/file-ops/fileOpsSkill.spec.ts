@@ -352,8 +352,23 @@ describe('file-ops search', () => {
     expect(byContent.content).toContain('schema.sql:1')
   })
 
-  it('requires a pattern and a directory', async () => {
+  it('supports content-only search when pattern is omitted', async () => {
+    fs.writeFileSync(path.join(baseDir, 'content-only.md'), 'unique needle inside this file')
+    fs.writeFileSync(path.join(baseDir, 'unrelated.md'), 'nothing to see')
+
+    const result = await run({ action: 'search', path: '.', content_match: 'unique needle' })
+    expect(result.success).toBe(true)
+    expect(result.metadata.pattern).toBe('')
+    expect(result.metadata.content_match).toBe('unique needle')
+    expect(result.metadata.matches.map((item) => item.name)).toEqual(['content-only.md'])
+    expect(result.content).toContain('搜索 内容 "unique needle"')
+    expect(result.content).toContain('content-only.md:1')
+  })
+
+  it('requires pattern or content_match and a directory', async () => {
     expect((await run({ action: 'search', path: '.' })).success).toBe(false)
+    expect((await run({ action: 'search', path: '.', pattern: '   ' })).success).toBe(false)
+    expect((await run({ action: 'search', path: '.', content_match: '  ' })).success).toBe(false)
     expect((await run({ action: 'search', path: 'nested/report.md', pattern: 'x' })).success).toBe(false)
   })
 })

@@ -10,7 +10,8 @@ export function useKeyboardNavigation({
   quickFinding,
   openQuickTarget,
   rememberAction,
-  close
+  close,
+  pendingAction
 }) {
   function scrollActiveIntoView() {
     nextTick(() => {
@@ -43,6 +44,10 @@ export function useKeyboardNavigation({
 
   function selectCurrent(e) {
     if (e && e.isComposing) return
+    if (pendingAction?.value) {
+      confirmPendingAction()
+      return
+    }
     if (quickText.value && quickFinding.value?.send) {
       openQuickTarget()
       return
@@ -51,16 +56,40 @@ export function useKeyboardNavigation({
     if (action) selectEntry(action)
   }
 
-  function selectEntry(action) {
+  function executeAction(action) {
     rememberAction(action)
     action.run()
     close()
+  }
+
+  function selectEntry(action) {
+    if (!action) return
+    if (action.risk && action.risk !== 'read') {
+      if (pendingAction) pendingAction.value = action
+      return
+    }
+    executeAction(action)
+  }
+
+  function confirmPendingAction() {
+    const action = pendingAction?.value
+    if (!action) return
+    pendingAction.value = null
+    executeAction(action)
+  }
+
+  function cancelPendingAction() {
+    if (pendingAction) pendingAction.value = null
   }
 
   function onOverlayKeydown(event) {
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
+      if (pendingAction?.value) {
+        cancelPendingAction()
+        return
+      }
       close()
       return
     }
@@ -94,6 +123,8 @@ export function useKeyboardNavigation({
     navigateUp,
     selectCurrent,
     selectEntry,
+    confirmPending: confirmPendingAction,
+    cancelPending: cancelPendingAction,
     onOverlayKeydown
   }
 }

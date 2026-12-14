@@ -115,7 +115,7 @@
         <div v-else class="tables-list">
           <div class="tables-header">
             <span class="col-name">{{ t('名称') }}</span>
-            <span class="col-rows">{{ t('行数') }}</span>
+            <span class="col-rows">{{ t('记录数') }}</span>
             <span class="col-size">{{ t('数据长度') }}</span>
             <span class="col-engine">{{ t('引擎') }}</span>
             <span class="col-modified">{{ t('修改日期') }}</span>

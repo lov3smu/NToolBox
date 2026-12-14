@@ -588,6 +588,28 @@
   color: var(--text-secondary);
 }
 
+.run-phase-timings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.run-phase-timings li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.run-phase-timings strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
 .run-reflections li {
   display: flex;
   gap: 6px;

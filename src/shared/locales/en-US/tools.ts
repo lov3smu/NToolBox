@@ -75,7 +75,6 @@ export default {
   '最近 5 次运行时间': 'Next 5 run times',
   按当前表达式推算: 'Calculated from the current expression',
   请输入表达式查看执行计划: 'Enter an expression to see the schedule',
-  说明: 'Help',
   'Cron 语法速查': 'Cron syntax cheat sheet',
   'Cron 表达式由 6-7 个字段组成，依次表示秒、分钟、小时、天数、月份、星期几和年份（可选）。':
     'A Cron expression has 6-7 fields: seconds, minutes, hours, day of month, month, day of week and an optional year.',
@@ -229,7 +228,6 @@ export default {
   查询结果: 'Result',
   'JSONPath 语法说明': 'JSONPath syntax',
   语法: 'Syntax',
-  示例: 'Example',
   根对象: 'Root object',
   子属性访问: 'Child property access',
   数组索引或属性访问: 'Array index or property access',
@@ -273,7 +271,6 @@ export default {
   校验: 'Validate',
   '转 JSON': 'To JSON',
   'YAML 输入': 'YAML input',
-  文件: 'File',
   '请输入 YAML 代码...': 'Enter YAML code...',
   行数: 'Lines',
   字符: 'Chars',
@@ -373,7 +370,6 @@ export default {
   已加载示例: 'Example loaded',
   '已加载文件: {name}': 'File loaded: {name}',
   读取文件失败: 'Failed to read file',
-  没有可复制的内容: 'Nothing to copy',
 
   // HTML viewer
   复制输入: 'Copy input',
@@ -395,16 +391,11 @@ export default {
   '请输入 HTML 代码': 'Enter HTML code',
 
   // Shared actions used by the tools above
-  复制: 'Copy',
-  清空: 'Clear',
-  复制失败: 'Copy failed',
   已复制到剪贴板: 'Copied to clipboard',
   '已复制密码，30 秒后自动清除': 'Password copied, clipboard clears in 30 seconds',
-  未知错误: 'Unknown error',
 
   // Password manager
   密码分组: 'Password groups',
-  密码条目: 'Passwords',
   根分组: 'Root group',
   新建分组: 'New group',
   新建子分组: 'New subgroup',
@@ -418,7 +409,7 @@ export default {
   清除搜索: 'Clear search',
   所有条目: 'All entries',
   排序: 'Sort',
-  暂无分组: 'No groups yet',
+  暂无分组: 'No groups',
   暂无密码条目: 'No passwords yet',
   没有匹配的密码: 'No matching passwords',
   从左侧选择或新建一条密码: 'Select a password or create a new one',
@@ -441,9 +432,8 @@ export default {
   无用户名: 'No username',
   请输入标题: 'Enter a title',
   请输入分组名称: 'Enter a group name',
-  分组名称已存在: 'That group name already exists',
+  分组名称已存在: 'Group name already exists',
   分组不存在: 'Group not found',
-  密码条目不存在: 'Password not found',
   密码已保存: 'Password saved',
   密码已删除: 'Password deleted',
   分组已保存: 'Group saved',

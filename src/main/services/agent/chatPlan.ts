@@ -2,8 +2,9 @@ import { log } from '../../utils'
 import { AI_AGENT_PLAN_STEPS_DEFAULT } from '../../../shared/aiBehavior'
 import { buildContextSummaryBlock, extractLastUserText } from './prompts'
 import { t } from '../i18n'
-import { recordUsage } from './chatUsage'
+import { priceFor, recordUsage } from './chatUsage'
 import { summarizeToolResult } from './chatTools'
+import { runChatWithFallback } from './chatModelRuntime'
 
 const PLANNER_MIN_INPUT_LENGTH = 8
 const MAX_PROGRESS_ASSESSMENTS = 3
@@ -147,12 +148,19 @@ async function generatePlan(provider, messages, tools, options: any = {}) {
   ]
 
   try {
-    const planResult = await provider.chat(plannerMessages, [], {
+    const outcome = await runChatWithFallback({
+      provider,
+      providerType: options.providerType,
       model: options.model,
-      max_tokens: 600,
-      temperature: 0.2,
-      conversationId: options.conversationId
+      messages: plannerMessages,
+      options: {
+        max_tokens: 600,
+        temperature: 0.2,
+        conversationId: options.conversationId,
+        shouldStop
+      }
     })
+    const planResult = outcome?.result
 
     if (!planResult?.success) {
       log.warn('生成执行计划失败:', planResult?.error)
@@ -222,13 +230,23 @@ async function assessProgress(provider, model, messages, state, entries, options
   ]
 
   try {
-    const result = await provider.chat(promptMessages, [], {
+    const outcome = await runChatWithFallback({
+      provider,
+      providerType: options.providerType,
       model,
-      max_tokens: 400,
-      temperature: 0.2,
-      conversationId: options.conversationId
+      messages: promptMessages,
+      options: {
+        max_tokens: 400,
+        temperature: 0.2,
+        conversationId: options.conversationId,
+        shouldStop
+      }
     })
-    recordUsage(state, result?.usage, promptMessages, [], result, options.price)
+    const result = outcome?.result
+    const activePrice = outcome?.active
+      ? priceFor(outcome.active.type, outcome.active.model, outcome.active.provider)
+      : options.price
+    recordUsage(state, result?.usage, promptMessages, [], result, activePrice)
     if (!result?.success) return null
     return parsePlannerJson(result.content)
   } catch (error) {

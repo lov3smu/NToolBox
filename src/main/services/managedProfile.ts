@@ -5,9 +5,11 @@ import { log } from '../utils'
 import { writeFileAtomic } from '../utils/atomicFile'
 import { getConfigPath } from '../utils/path'
 import { netFetch } from './network'
+import { verifyTeamSignaturePayload } from './teamSignature'
 import {
   MANAGED_PROFILE_ERROR_CODES,
   MANAGED_PROFILE_MAX_BYTES,
+  MANAGED_PROFILE_SIGNATURE_ALGORITHM,
   MANAGED_PROFILE_TYPE,
   MANAGED_PROFILE_VERSION,
   buildManagedProfileSignaturePayload,
@@ -89,6 +91,20 @@ function loadManagedPublicKey() {
   } catch (error) {
     if (error.code !== 'ENOENT') log.warn('读取托管配置公钥失败:', error.message)
     return null
+  }
+}
+
+// 团队资源与托管配置共用同一个团队公钥（managed-profile.pub 或 NTOOLBOX_MANAGED_PROFILE_PUBLIC_KEY）。
+export function verifyManagedPayloadSignature(payload, signature) {
+  const publicKey = loadManagedPublicKey()
+  if (!publicKey) return { ok: false, code: MANAGED_PROFILE_ERROR_CODES.SIGNATURE_KEY }
+  const valid = verifyTeamSignaturePayload(payload, signature, publicKey)
+  if (!valid) log.warn('校验团队签名失败')
+  if (!valid) return { ok: false, code: MANAGED_PROFILE_ERROR_CODES.SIGNATURE }
+  return {
+    ok: true,
+    algorithm: signature?.algorithm || MANAGED_PROFILE_SIGNATURE_ALGORITHM,
+    keyId: signature?.keyId || ''
   }
 }
 

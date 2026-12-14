@@ -1,0 +1,76 @@
+{
+  "name": "http-request",
+  "version": "1.0.0",
+  "description": "调试和发送 HTTP 请求：列出/查看应用内 HTTP 客户端集合与请求，发送 GET/POST 等请求并返回状态、响应头与响应体；缺少请求配置时可生成打开 HTTP 客户端并预填草稿的工具页链接。写请求会经过审批，敏感占位符从凭据库解析。",
+  "author": "system",
+  "type": "builtin",
+  "category": "network",
+  "tags": ["HTTP", "接口调试", "API", "请求", "集合"],
+  "icon": "globe",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["list_collections", "describe", "send", "guide"],
+        "description": "list_collections 列出集合；describe 查看请求定义；send 发送请求；guide 生成打开 HTTP 客户端并预填配置的链接"
+      },
+      "collection_name": {
+        "type": "string",
+        "description": "集合名称，配合 describe 或 send 使用"
+      },
+      "request_name": {
+        "type": "string",
+        "description": "集合内请求名称，配合 describe 或 send 使用"
+      },
+      "request_id": {
+        "type": "string",
+        "description": "请求 id，配合 describe 或 send 使用"
+      },
+      "method": {
+        "type": "string",
+        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+        "description": "请求方法；未指定时使用请求定义中的方法或 GET"
+      },
+      "url": {
+        "type": "string",
+        "description": "请求地址（http/https），配合 send 或 guide 使用"
+      },
+      "headers_text": {
+        "type": "string",
+        "description": "请求头文本，每行「名称: 值」"
+      },
+      "body": {
+        "type": "string",
+        "description": "请求体文本"
+      },
+      "timeout_seconds": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 120,
+        "description": "请求超时秒数"
+      },
+      "environment_name": {
+        "type": "string",
+        "description": "要使用的环境名称；未指定时使用当前激活环境"
+      }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "查看 HTTP 客户端里的接口集合",
+      "output": "http-request({action: 'list_collections'})"
+    },
+    {
+      "input": "调用用户集合里的获取用户接口",
+      "output": "http-request({action: 'send', collection_name: '用户', request_name: '获取用户'})"
+    },
+    {
+      "input": "帮我配置一个调用订单接口的 HTTP 请求",
+      "output": "http-request({action: 'guide', method: 'GET', url: 'https://api.example.com/orders'})"
+    }
+  ]
+}

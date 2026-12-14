@@ -31,6 +31,8 @@ jobs:
         run: npm run check:docs -- --report=node_modules/.cache/vitest-report.json
       - name: E2E smoke
         run: xvfb-run -a npm run test:e2e
+      - name: Staging smoke
+        run: xvfb-run -a npm run test:staging
 
   build:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'

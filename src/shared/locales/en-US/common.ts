@@ -170,7 +170,35 @@ export default {
   '配置已导出到 {path}': 'Config exported to {path}',
   '将覆盖当前配置：模型服务商 {providers} 个、数据库连接 {connections} 个、MCP 连接器 {mcpServers} 个、快捷键 {shortcuts} 项。导出文件不含密钥与密码，数据库密码需重新填写。':
     'This will overwrite the current configuration: {providers} model providers, {connections} database connections, {mcpServers} MCP connectors, {shortcuts} shortcuts. Exported files contain no keys or passwords; database passwords must be re-entered.',
+  '将覆盖当前配置：模型服务商 {providers} 个、数据库连接 {connections} 个、MCP 连接器 {mcpServers} 个、快捷键 {shortcuts} 项。导出文件不含密钥与密码；同机导入时匹配连接的已保存密码会保留。':
+    'This will overwrite the current configuration: {providers} model providers, {connections} database connections, {mcpServers} MCP connectors, {shortcuts} shortcuts. Exported files contain no keys or passwords; on the same machine, saved passwords for matching connections are preserved.',
   '配置已导入，设置窗口即将刷新': 'Config imported; the settings window will refresh shortly',
   选择颜色: 'Choose color',
-  十六进制颜色值: 'Hex color'
+  十六进制颜色值: 'Hex color',
+  成果: 'Outputs',
+  运行产物: 'Run output',
+  未命名产物: 'Untitled output',
+  读取运行产物失败: 'Failed to read run output',
+  任务总览: 'All tasks',
+  打开任务总览: 'Open task overview',
+  'AI 会话 / 计划任务 / 自动化': 'AI conversations / scheduled tasks / automation',
+  '切换项目或刷新会丢弃当前项目未保存的修改，是否继续？':
+    'Switching projects or refreshing will discard unsaved changes to the current project. Continue?',
+  '统一查看 AI 会话、计划任务与自动化运行': 'View AI conversations, scheduled tasks and automation runs together',
+  全部来源: 'All sources',
+  暂无任务: 'No tasks',
+  读取任务列表失败: 'Failed to load tasks',
+  '共 {count} 项': '{count} items',
+  未找到运行产物: 'Run output not found',
+  导出运行产物资源包: 'Export run output package',
+  已导出运行产物资源包: 'Run output package exported',
+  导出运行产物资源包失败: 'Failed to export run output package',
+  没有可导出的运行产物: 'No run output to export',
+  发送到暂存架: 'Send to staging',
+  打开来源任务: 'Open source task',
+  不支持发送到该目标: 'This target cannot receive the resource',
+  查看产物: 'View output',
+  暂无运行产物: 'No run output yet',
+
+  使用说明: 'Help'
 }

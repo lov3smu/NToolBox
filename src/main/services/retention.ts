@@ -10,6 +10,7 @@ import { pruneClipboardEntriesBefore } from './sqlite/clipboardRepository'
 import { pruneAuditRecordsBefore } from './sqlite/auditRepository'
 import { pruneRunTraces } from './sqlite/runTraceRepository'
 import { pruneArtifacts } from './sqlite/artifactRepository'
+import { pruneWorkOutputs } from './sqlite/workOutputRepository'
 import { pruneActivityEventsBefore } from './activity'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -49,6 +50,7 @@ export async function applyRetentionPolicy({ now = Date.now() } = {}) {
     clipboardEntries: 0,
     agentArtifacts: 0,
     auditRecords: 0,
+    workOutputs: 0,
     settings: retention
   }
 
@@ -93,6 +95,11 @@ export async function applyRetentionPolicy({ now = Date.now() } = {}) {
       return 0
     })
   }
+
+  report.workOutputs = await pruneWorkOutputs({ now }).catch((error) => {
+    log.warn('清理过期运行产物失败:', error.message)
+    return 0
+  })
 
   return report
 }

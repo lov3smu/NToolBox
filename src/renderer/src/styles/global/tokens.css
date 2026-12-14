@@ -194,10 +194,20 @@
   --sql-identifier: #0969da;
   --sql-comment: #6e7781;
 
-  /* 过渡 */
-  --transition-fast: all 0.15s ease;
-  --transition-normal: all 0.2s ease;
-  --transition-slow: all 0.3s ease;
+  /* 过渡：显式列出可过渡的视觉属性，避免 all 带动布局属性 */
+  --transition-fast:
+    color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease,
+    transform 0.15s ease, filter 0.15s ease, backdrop-filter 0.15s ease, outline 0.15s ease, outline-offset 0.15s ease,
+    fill 0.15s ease, stroke 0.15s ease, text-shadow 0.15s ease, text-decoration-color 0.15s ease,
+    border-radius 0.15s ease;
+  --transition-normal:
+    color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease,
+    transform 0.2s ease, filter 0.2s ease, backdrop-filter 0.2s ease, outline 0.2s ease, outline-offset 0.2s ease,
+    fill 0.2s ease, stroke 0.2s ease, text-shadow 0.2s ease, text-decoration-color 0.2s ease, border-radius 0.2s ease;
+  --transition-slow:
+    color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease,
+    transform 0.3s ease, filter 0.3s ease, backdrop-filter 0.3s ease, outline 0.3s ease, outline-offset 0.3s ease,
+    fill 0.3s ease, stroke 0.3s ease, text-shadow 0.3s ease, text-decoration-color 0.3s ease, border-radius 0.3s ease;
 
   /* 动效 */
   --motion-fast: 120ms;
@@ -225,10 +235,12 @@
     --motion-panel: 1ms;
     --motion-slow: 1ms;
     --motion-pulse: 1ms;
-    /* 复合过渡同样降级，覆盖 transition: var(--transition-*) 用法 */
-    --transition-fast: all 1ms ease;
-    --transition-normal: all 1ms ease;
-    --transition-slow: all 1ms ease;
+    /* 加载指示器为功能性反馈：reduced-motion 下停转（各 spinner 另有本地 animation: none） */
+    --spinner-duration: 0s;
+    /* 复合过渡直接关闭，覆盖 transition: var(--transition-*) 用法 */
+    --transition-fast: none;
+    --transition-normal: none;
+    --transition-slow: none;
   }
 }
 

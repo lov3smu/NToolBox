@@ -9,6 +9,23 @@ import { isSandboxHostAllowed, SANDBOX_HTTP_PREVIEW, SANDBOX_STORAGE_MAX_BYTES }
 
 const HTTP_MAX_BYTES = 2 * 1024 * 1024
 const HTTP_MAX_REDIRECTS = 5
+const storageQueues = new Map<string, Promise<void>>()
+
+// 同一插件的 storage 读改写必须串行，否则并发 increment 会基于旧快照互相覆盖
+function withStorageLock<T>(pluginName: string, task: () => Promise<T>): Promise<T> {
+  const key = String(pluginName || '')
+  const previous = storageQueues.get(key) || Promise.resolve()
+  const run = previous.catch(() => {}).then(task)
+  const tail = run.then(
+    () => {},
+    () => {}
+  )
+  storageQueues.set(key, tail)
+  tail.then(() => {
+    if (storageQueues.get(key) === tail) storageQueues.delete(key)
+  })
+  return run
+}
 
 function getStorageDirectory() {
   return path.join(getDataDir(), 'plugin-storage')
@@ -124,6 +141,10 @@ async function runHttpAction(action) {
 }
 
 async function runStorageAction(pluginName, action) {
+  return withStorageLock(pluginName, () => runStorageActionLocked(pluginName, action))
+}
+
+async function runStorageActionLocked(pluginName, action) {
   const { key, mode, value, delta } = action.params
   const store = await readStorage(pluginName)
 
@@ -157,5 +178,5 @@ export async function executeSandboxAction(pluginName, action, { text = '' } = {
 }
 
 export async function clearPluginSandboxStorage(pluginName) {
-  await fs.promises.rm(getStoragePath(pluginName), { force: true }).catch(() => {})
+  await withStorageLock(pluginName, () => fs.promises.rm(getStoragePath(pluginName), { force: true }).catch(() => {}))
 }

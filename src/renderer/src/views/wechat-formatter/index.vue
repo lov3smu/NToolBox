@@ -188,6 +188,9 @@
             >
             <span class="wx-pane-stats wx-width-badge">{{ widthLabel }}</span>
             <span class="wx-pane-spacer" />
+            <span v-if="renderError" class="wx-render-status">{{ renderError }}</span>
+            <AppButton v-if="renderError" size="sm" @click="retryRender">{{ t('重试') }}</AppButton>
+            <span v-else-if="renderPending" class="wx-render-status">{{ t('正在加载…') }}</span>
             <span v-if="mermaidPending" class="wx-render-status">{{ t('图表渲染中…') }}</span>
           </header>
 
@@ -511,6 +514,9 @@ const {
   onPreviewClick,
   articleHtml,
   mermaidPending,
+  renderPending,
+  renderError,
+  retryRender,
   fileInputRef,
   onImportFile,
   imageInputRef,

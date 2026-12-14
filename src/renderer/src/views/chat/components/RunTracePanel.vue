@@ -148,6 +148,16 @@
             </div>
           </div>
 
+          <section v-if="trace.timings?.length" class="run-section">
+            <div class="run-section-title">{{ t('阶段耗时') }}</div>
+            <ul class="run-phase-timings">
+              <li v-for="(item, index) in trace.timings" :key="index">
+                <span>{{ phaseTimingLabel(item.phase) }}</span>
+                <strong>{{ formatDurationMs(item.durationMs) }}</strong>
+              </li>
+            </ul>
+          </section>
+
           <section v-if="trace.plan?.steps?.length" class="run-section">
             <div class="run-section-title">{{ t('执行计划') }}</div>
             <ol class="run-plan">
@@ -301,6 +311,21 @@ import { AppButton, AppIcon, AppInput } from '@/components'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
 import { useRunTrace } from '../composables/useRunTrace'
+
+const PHASE_TIMING_LABELS = {
+  preparing: '准备上下文',
+  planning: '规划任务',
+  model_wait: '等待模型',
+  tool_execution: '执行工具',
+  progress_review: '检查进度',
+  finalizing: '整理回复',
+  memory: '整理记忆'
+}
+
+function phaseTimingLabel(phase) {
+  const label = PHASE_TIMING_LABELS[phase]
+  return label ? t(label) : String(phase || '')
+}
 
 const props = defineProps({
   focusRunId: {

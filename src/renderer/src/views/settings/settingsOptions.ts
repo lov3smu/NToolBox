@@ -100,6 +100,14 @@ export const tabMeta = {
       return t('配置打开设置窗口、聊天发送、数据库执行查询与全局搜索的快捷键。')
     }
   },
+  modules: {
+    get title() {
+      return t('工具模块')
+    },
+    get description() {
+      return t('启用或禁用工具页与对应模块；禁用后导航、路由与模块后端入口会一起撤下。')
+    }
+  },
   storage: {
     get title() {
       return t('存储')

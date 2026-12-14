@@ -110,7 +110,7 @@
 
           <TransferSidePanel
             side="target"
-            :title="t('目标')"
+            :title="t('目标端')"
             :connection-label="t('目标连接')"
             :database-label="t('目标数据库')"
             :connection="dataTransferDialog.targetConnection"

@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { clampFrozenCount, DEFAULT_RESULT_COLUMN_WIDTH, RESULT_ROW_INDEX_WIDTH } from '../resultGrid'
 
@@ -92,8 +92,11 @@ export function useResultGridColumns(props, { visibleFields, hiddenColumns, sele
     return Object.keys(style).length ? style : undefined
   }
 
+  let stopColumnResize = null
+
   function startColumnResize(event, fieldName) {
     if (event.button !== 0) return
+    stopColumnResize?.()
     const th = event.currentTarget.closest('th')
     const startX = event.clientX
     const startWidth = th?.offsetWidth || 120
@@ -101,18 +104,27 @@ export function useResultGridColumns(props, { visibleFields, hiddenColumns, sele
       const width = Math.min(720, Math.max(60, Math.round(startWidth + moveEvent.clientX - startX)))
       columnWidths.value = { ...columnWidths.value, [fieldName]: width }
     }
-    const onUp = () => {
+    const removeListeners = () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
       document.body.classList.remove('db-resizing-query')
+      if (stopColumnResize === removeListeners) stopColumnResize = null
+    }
+    const onUp = () => {
+      removeListeners()
       saveColumnWidths()
     }
+    stopColumnResize = removeListeners
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
     document.body.classList.add('db-resizing-query')
   }
+
+  onBeforeUnmount(() => {
+    stopColumnResize?.()
+  })
 
   function hideColumn(fieldName) {
     if (visibleFields.value.length <= 1) return
