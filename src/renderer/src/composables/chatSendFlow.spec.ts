@@ -66,13 +66,15 @@ vi.mock('@/i18n', () => ({ t: (key) => key }))
 
 vi.mock('@/ipc', () => api)
 
-function createChatSession({ editingMessageIndex = ref(null) } = {}) {
+function createChatSession({ editingMessageIndex = ref(null), scrollToBottom = vi.fn(), followBottom = vi.fn() } = {}) {
   const inputText = ref('')
+  const attachments = ref([])
   const selectedProvider = ref('bailian')
   const selectedModel = ref('qwen-max')
   return inComponent(() => {
     const session = useChatSessions({
       inputText,
+      attachments,
       messagesContainer: ref(null),
       atBottom: ref(true),
       selectedProvider,
@@ -91,7 +93,7 @@ function createChatSession({ editingMessageIndex = ref(null) } = {}) {
       currentSession: session.currentSession,
       inputText,
       editingMessageIndex,
-      attachments: ref([]),
+      attachments,
       hasCurrentApiKey: ref(true),
       currentProvider: ref({ name: '百炼' }),
       selectedProvider,
@@ -110,7 +112,8 @@ function createChatSession({ editingMessageIndex = ref(null) } = {}) {
       clearDraft: session.clearDraft,
       createNewChat: session.createNewChat,
       finishMessageTiming: session.finishMessageTiming,
-      scrollToBottom: vi.fn(),
+      scrollToBottom,
+      followBottom,
       refreshWorkspaceInfo: vi.fn(),
       refreshRunStats: vi.fn(),
       resizeInput: vi.fn(),
@@ -118,7 +121,7 @@ function createChatSession({ editingMessageIndex = ref(null) } = {}) {
       showError: vi.fn(),
       toggleContextPanel: vi.fn()
     })
-    return { inputText, session, stream, editingMessageIndex }
+    return { inputText, attachments, session, stream, editingMessageIndex, scrollToBottom, followBottom }
   })
 }
 
@@ -161,6 +164,142 @@ describe('chat send flow', () => {
     expect(current.messages).toHaveLength(2)
     expect(current.messages[1]).toMatchObject({ role: 'assistant', isStreaming: true })
     expect(stream.loading.value).toBe(true)
+  })
+
+  it('follows stream updates at the bottom without forcing scroll for new user messages', async () => {
+    const { inputText, session, stream, scrollToBottom, followBottom } = createChatSession()
+    session.createNewChat()
+    inputText.value = '流式回复'
+    await stream.sendMessage()
+
+    expect(scrollToBottom).toHaveBeenCalledTimes(1)
+    expect(followBottom).not.toHaveBeenCalled()
+
+    const requestId = stream.currentRequestId.value
+    const chunkListener = api.onChatStreamChunk.mock.calls.at(-1)[0]
+    const approvalListener = api.onChatApprovalRequest.mock.calls.at(-1)[0]
+    const endListener = api.onChatStreamEnd.mock.calls.at(-1)[0]
+
+    vi.useFakeTimers()
+    chunkListener({ requestId, kind: 'content', text: '正在输出' })
+    vi.advanceTimersByTime(48)
+    vi.useRealTimers()
+    expect(followBottom).toHaveBeenCalledTimes(1)
+
+    approvalListener({ requestId, approvalId: 'approval-1', tool: 'file-ops', risk: 'write' })
+    expect(followBottom).toHaveBeenCalledTimes(2)
+
+    endListener({ requestId, success: true, cancelled: false })
+    expect(followBottom).toHaveBeenCalledTimes(3)
+    expect(scrollToBottom).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not send legacy session tool allowlist as the tool name filter', async () => {
+    const { inputText, session, stream } = createChatSession()
+    session.createNewChat()
+    session.currentSession.value.toolAllowlist = ['file-ops:write', 'tool-search:*']
+    inputText.value = '查看文件'
+
+    await stream.sendMessage()
+
+    const [, options] = api.chatStream.mock.calls.at(-1)
+    expect(options.toolsEnabled).toBe(true)
+    expect(options.allowedTools).toBeUndefined()
+  })
+
+  it('keeps approval decisions in the main process instead of writing the session allowlist', async () => {
+    const { session, stream } = createChatSession()
+    session.createNewChat()
+    const sessionApproval = { approvalId: 'approval-session', status: 'pending', key: 'file-ops:write' }
+    const alwaysApproval = { approvalId: 'approval-always', status: 'pending', key: 'tool-search:*' }
+    session.currentSession.value.messages = [
+      { role: 'assistant', content: '', approvals: [sessionApproval, alwaysApproval] }
+    ]
+    api.respondChatApproval.mockResolvedValue({ ok: true, reason: 'allowed' })
+
+    await stream.respondApproval(sessionApproval, 'allow_session')
+    await stream.respondApproval(alwaysApproval, 'allow_always')
+
+    expect(sessionApproval.status).toBe('session')
+    expect(alwaysApproval.status).toBe('always')
+    expect(session.currentSession.value.toolAllowlist).toBeUndefined()
+    expect(api.respondChatApproval).toHaveBeenNthCalledWith(1, 'approval-session', { decision: 'allow_session' })
+    expect(api.respondChatApproval).toHaveBeenNthCalledWith(2, 'approval-always', { decision: 'allow_always' })
+  })
+
+  it('keeps chat draft attachments scoped to each conversation', async () => {
+    const { inputText, attachments, session } = createChatSession()
+    session.createNewChat()
+    const firstId = session.currentSessionId.value
+    inputText.value = '第一会话草稿'
+    attachments.value = [{ id: 'att-1', kind: 'file', name: 'notes.txt', content: 'hello' }]
+
+    session.createNewChat()
+    const secondId = session.currentSessionId.value
+    expect(secondId).not.toBe(firstId)
+    expect(attachments.value).toEqual([])
+
+    await session.selectSession(firstId)
+    expect(inputText.value).toBe('第一会话草稿')
+    expect(attachments.value).toEqual([{ id: 'att-1', kind: 'file', name: 'notes.txt', content: 'hello' }])
+
+    await session.selectSession(secondId)
+    expect(attachments.value).toEqual([])
+  })
+
+  it('allows running another conversation while a run is active', async () => {
+    const { inputText, session, stream } = createChatSession()
+    session.createNewChat()
+    const firstId = session.currentSessionId.value
+    inputText.value = '第一条消息'
+    await stream.sendMessage()
+    expect(api.chatStream).toHaveBeenCalledTimes(1)
+    const firstRequestId = stream.currentRequestId.value
+    const endFirst = api.onChatStreamEnd.mock.calls.at(-1)[0]
+    const chunkFirst = api.onChatStreamChunk.mock.calls.at(-1)[0]
+    expect(stream.loading.value).toBe(true)
+
+    session.createNewChat()
+    const secondId = session.currentSessionId.value
+    inputText.value = '另一个会话的消息'
+    expect(stream.sessionLoading.value).toBe(false)
+    await stream.sendMessage()
+
+    expect(api.chatStream).toHaveBeenCalledTimes(2)
+    const secondRequestId = stream.currentRequestId.value
+    expect(secondRequestId).not.toBe(firstRequestId)
+    expect(stream.loading.value).toBe(true)
+    expect(session.pendingStream.value).toHaveLength(2)
+
+    vi.useFakeTimers()
+    chunkFirst({ requestId: firstRequestId, kind: 'content', text: '第一个会话仍在生成' })
+    vi.advanceTimersByTime(48)
+    vi.useRealTimers()
+    expect(session.currentSession.value.messages.at(-1).content).toBe('')
+
+    await session.selectSession(firstId)
+    expect(stream.loading.value).toBe(true)
+    expect(stream.currentRequestId.value).toBe(firstRequestId)
+    expect(session.currentSession.value.messages.at(-1).content).toContain('第一个会话仍在生成')
+    endFirst({ requestId: firstRequestId, success: true, cancelled: false })
+    expect(stream.loading.value).toBe(false)
+    expect(session.currentSession.value.messages.at(-1)).toMatchObject({ role: 'assistant', isStreaming: false })
+    expect(session.pendingStream.value).toHaveLength(1)
+
+    await session.selectSession(secondId)
+    expect(stream.loading.value).toBe(true)
+    expect(stream.currentRequestId.value).toBe(secondRequestId)
+  })
+
+  it('persists the streaming assistant placeholder before the model responds', async () => {
+    const { inputText, session, stream } = createChatSession()
+    session.createNewChat()
+    inputText.value = '保存占位'
+    await stream.sendMessage()
+
+    const saved = api.chatSaveSession.mock.calls.at(-1)?.[0]
+    expect(saved.messages.at(-1)).toMatchObject({ role: 'assistant', isStreaming: true })
+    expect(saved.messages.at(-1).id).toBe(session.currentSession.value.messages.at(-1).id)
   })
 
   it('truncates following messages and restarts from an edited user message', async () => {
@@ -242,5 +381,34 @@ describe('chat send flow', () => {
     const assistant = session.currentSession.value.messages.at(-1)
     expect(assistant.steps).toHaveLength(1)
     expect(assistant.steps[0]).toMatchObject({ status: 'success', statusText: '完成', result: 'ok' })
+  })
+
+  it('updates the live run phase from phase, thinking and content stream events', async () => {
+    const { inputText, session, stream } = createChatSession()
+    session.createNewChat()
+    inputText.value = '测试运行状态'
+    await stream.sendMessage()
+
+    const chunkListener = api.onChatStreamChunk.mock.calls.at(-1)[0]
+    const requestId = stream.currentRequestId.value
+    vi.useFakeTimers()
+    chunkListener({
+      requestId,
+      kind: 'phase',
+      phase: 'planning',
+      text: '正在分析任务并制定计划',
+      iteration: 2
+    })
+    vi.advanceTimersByTime(48)
+    expect(stream.runPhase.value).toMatchObject({ phase: 'planning', text: '正在分析任务并制定计划', iteration: 2 })
+
+    chunkListener({ requestId, kind: 'thinking', text: 'thinking...' })
+    vi.advanceTimersByTime(48)
+    expect(stream.runPhase.value.phase).toBe('thinking')
+
+    chunkListener({ requestId, kind: 'content', text: 'answer' })
+    vi.advanceTimersByTime(48)
+    vi.useRealTimers()
+    expect(stream.runPhase.value.phase).toBe('streaming')
   })
 })

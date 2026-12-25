@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import ts from 'typescript'
 import { DEFAULT_LOCALE, LOCALE_VALUES, LOCALE_OPTIONS, normalizeLocale, interpolate } from '../src/shared/i18n'
 import enUS from '../src/shared/locales/en-US/index'
 import { t as mainT, getLocale, setLocale } from '../src/main/services/i18n'
@@ -62,6 +63,29 @@ describe('shared i18n helpers', () => {
 })
 
 describe('English catalog', () => {
+  it('defines each key exactly once across all locale modules', () => {
+    const localeDir = path.join(root, 'src/shared/locales/en-US')
+    const seen = new Map()
+    const duplicates = []
+    for (const file of fs.readdirSync(localeDir).filter((name) => name.endsWith('.ts') && name !== 'index.ts')) {
+      const source = fs.readFileSync(path.join(localeDir, file), 'utf8')
+      const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+      const exported = sourceFile.statements.find(ts.isExportAssignment)?.expression
+      if (!exported || !ts.isObjectLiteralExpression(exported)) continue
+      for (const property of exported.properties) {
+        if (!ts.isPropertyAssignment(property)) continue
+        if (!ts.isIdentifier(property.name) && !ts.isStringLiteral(property.name)) continue
+        const key = property.name.text
+        if (seen.has(key)) {
+          duplicates.push(`${key} (${seen.get(key)}, ${file})`)
+        } else {
+          seen.set(key, file)
+        }
+      }
+    }
+    expect(duplicates).toEqual([])
+  })
+
   it('contains only non-empty string translations', () => {
     for (const [key, value] of Object.entries(enUS)) {
       expect(key.length, key).toBeGreaterThan(0)

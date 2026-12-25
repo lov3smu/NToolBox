@@ -17,13 +17,7 @@
           class="provider-card"
           :class="{ expanded: isProviderExpanded(provider.type) }"
         >
-          <div
-            class="provider-card-header"
-            role="button"
-            tabindex="0"
-            @click="toggleProviderExpanded(provider.type)"
-            @keydown.enter.prevent="toggleProviderExpanded(provider.type)"
-          >
+          <div class="provider-card-header" @click="toggleProviderExpanded(provider.type)">
             <div class="provider-title">
               <span class="provider-name">{{ provider.custom ? provider.name : t(provider.name) }}</span>
               <span class="provider-id">{{ provider.type }}</span>

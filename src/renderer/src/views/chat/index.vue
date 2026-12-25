@@ -117,6 +117,21 @@
             </button>
           </div>
           <button
+            type="button"
+            class="chat-local-badge"
+            :class="{
+              'is-active': localPureMode,
+              'is-warning': localModeHint.active && localModeHint.tone === 'warning'
+            }"
+            :title="localModeActionTitle"
+            :aria-pressed="localPureMode"
+            :disabled="localModeBusy"
+            @click="toggleLocalPureMode"
+          >
+            <span class="chat-local-dot" aria-hidden="true" />
+            {{ localModeBadge.label }}
+          </button>
+          <button
             class="header-icon-btn"
             :class="{ active: contextPanelOpen }"
             :title="contextPanelOpen ? t('收起上下文面板') : t('展开上下文面板')"
@@ -124,6 +139,19 @@
           >
             <AppIcon name="panel-right" />
           </button>
+        </div>
+        <div v-if="localModeHint.active" class="chat-local-banner" :class="`is-${localModeHint.tone}`" role="status">
+          <AppIcon name="lock" class="chat-local-banner-icon" />
+          <span class="chat-local-banner-text">{{ localModeHint.text }}</span>
+          <AppButton
+            v-if="localModeHint.actionLabel"
+            type="button"
+            size="xs"
+            :disabled="localModeBusy"
+            @click="activateLocalModel"
+          >
+            {{ localModeHint.actionLabel }}
+          </AppButton>
         </div>
         <div v-show="chatTab === 'chat'" class="messages-wrap">
           <MessageList
@@ -135,8 +163,11 @@
             :rollback-busy="rollbackBusy"
             :busy="loading"
             :animate-entry="!suppressAutoScroll"
+            :has-more="currentSession?.messagesHasMore === true"
+            :loading-earlier="currentSession?.messagesLoadingOlder === true"
             :format-tokens="formatTokens"
             @scroll="handleMessagesScroll"
+            @load-earlier="loadEarlierMessages"
             @use-starter="useStarter"
             @respond-approval="respondApproval"
             @open-trace="openRunTrace"
@@ -197,6 +228,8 @@
           @rollback="requestRollback"
           @update-task="updateAgentTask"
           @select-session="selectSession"
+          @open-work="openWorkOverview"
+          @create-task="createTaskFromTemplate"
         />
         <RunTracePanel
           v-if="chatTab === 'traces'"
@@ -394,42 +427,44 @@
                     </div>
                   </div>
                 </div>
-                <button
-                  v-if="loading && inputText.trim()"
-                  class="send-circle"
-                  :title="t('发送补充指令')"
-                  :aria-label="t('发送补充指令')"
-                  @click="sendMessage"
-                >
-                  <AppIcon name="arrow-up" :size="16" />
-                </button>
-                <button
-                  v-if="loading"
-                  class="send-circle pause"
-                  :title="t('暂停（当前步骤完成后生效）')"
-                  :aria-label="t('暂停（当前步骤完成后生效）')"
-                  @click="pauseResponse"
-                >
-                  <AppIcon name="pause" :size="14" />
-                </button>
-                <button
-                  v-if="!loading"
-                  class="send-circle"
-                  :disabled="!canSend"
-                  :title="t('发送')"
-                  @click="sendMessage"
-                >
-                  <AppIcon name="arrow-up" :size="16" />
-                </button>
-                <button
-                  v-else
-                  class="send-circle stop"
-                  :title="t('停止（Esc）')"
-                  :aria-label="t('停止（Esc）')"
-                  @click="stopResponse"
-                >
-                  <AppIcon name="stop" :size="14" />
-                </button>
+                <div class="composer-actions">
+                  <button
+                    v-if="loading && inputText.trim()"
+                    class="send-circle"
+                    :title="t('发送补充指令')"
+                    :aria-label="t('发送补充指令')"
+                    @click="sendMessage"
+                  >
+                    <AppIcon name="arrow-up" :size="16" />
+                  </button>
+                  <button
+                    v-if="loading"
+                    class="send-circle pause"
+                    :title="t('暂停（当前步骤完成后生效）')"
+                    :aria-label="t('暂停（当前步骤完成后生效）')"
+                    @click="pauseResponse"
+                  >
+                    <AppIcon name="pause" :size="14" />
+                  </button>
+                  <button
+                    v-if="!loading"
+                    class="send-circle"
+                    :disabled="!canSend"
+                    :title="t('发送')"
+                    @click="sendMessage"
+                  >
+                    <AppIcon name="arrow-up" :size="16" />
+                  </button>
+                  <button
+                    v-else
+                    class="send-circle stop"
+                    :title="t('停止（Esc）')"
+                    :aria-label="t('停止（Esc）')"
+                    @click="stopResponse"
+                  >
+                    <AppIcon name="stop" :size="14" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -485,6 +520,12 @@
             </div>
             <div v-if="loading" class="run-clock" :class="{ 'is-near': runNearLimit }">
               <AppIcon name="clock" :size="13" />
+              <span v-if="runPhase?.text" class="run-clock-phase" role="status" aria-live="polite">
+                {{ runPhase.text }}
+              </span>
+              <span v-if="runPhase?.iteration" class="run-clock-iteration">
+                {{ t('第 {count} 轮', { count: runPhase.iteration }) }}
+              </span>
               <span>{{ t('已运行 {time}', { time: formatRunClock(runElapsedMs) }) }}</span>
               <template v-if="runDeadline?.timeoutMs">
                 <span class="run-clock-limit"
@@ -778,7 +819,16 @@
                 >
                   <span class="ctx-run-dot" />
                   <div class="ctx-run-main">
-                    <span class="ctx-run-name">{{ run.task }}</span>
+                    <div class="ctx-run-text">
+                      <span class="ctx-run-name">{{ run.task }}</span>
+                      <span
+                        v-if="run.output || run.error"
+                        class="ctx-run-output"
+                        :class="{ 'is-error': run.error && !run.output }"
+                      >
+                        {{ subagentOutputPreview(run.output || run.error) }}
+                      </span>
+                    </div>
                     <span class="ctx-run-meta">
                       {{ run.statusText }}{{ run.duration ? ` · ${formatDurationMs(run.duration)}` : '' }}
                     </span>
@@ -1073,7 +1123,7 @@
       @close="rollbackTarget = null"
     />
     <Teleport to="body">
-      <div v-if="workspaceDialogOpen" class="workspace-dialog-overlay">
+      <div v-if="workspaceDialogOpen" v-modal-shell="closeWorkspaceDialog" class="workspace-dialog-overlay">
         <div
           class="workspace-dialog"
           role="dialog"
@@ -1166,7 +1216,7 @@
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="branchDialogOpen" class="branch-popover-backdrop" @pointerdown.self="closeBranchDialog">
+      <div v-if="branchDialogOpen" v-modal-shell="closeBranchDialog" class="branch-popover-backdrop">
         <div
           ref="branchPopoverRef"
           class="branch-popover"
@@ -1254,7 +1304,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { openSettings } from '@/ipc'
-import { previewImage } from '@/composables'
+import { previewImage, useWorkOverview } from '@/composables'
 import {
   MessageDialog,
   SendToMenu,
@@ -1282,6 +1332,8 @@ import MessageList from './MessageList.vue'
 import { useChatView } from './composables/useChatView'
 
 defineOptions({ name: 'Chat' })
+
+const { openWorkOverview } = useWorkOverview()
 
 const branchPopoverRef = ref(null)
 let branchTriggerRect = null
@@ -1333,6 +1385,7 @@ onBeforeUnmount(() => {
 })
 
 const {
+  activateLocalModel,
   approvalMode,
   approvalModeOptions,
   atBottom,
@@ -1414,6 +1467,12 @@ const {
   isSectionCollapsed,
   jumpToQuestion,
   loading,
+  loadEarlierMessages,
+  localModeActionTitle,
+  localModeBadge,
+  localModeBusy,
+  localModeHint,
+  localPureMode,
   menuSession,
   messageListRef,
   messagesLoading,
@@ -1454,6 +1513,7 @@ const {
   rollbackBusy,
   rollbackTarget,
   router,
+  runPhase,
   runDeadline,
   runElapsedMs,
   runNearLimit,
@@ -1496,6 +1556,7 @@ const {
   toggleCommandMenu,
   toggleContextPanel,
   toggleGroup,
+  toggleLocalPureMode,
   toggleModelMenu,
   toggleSection,
   toggleSectionCollapsed,
@@ -1565,6 +1626,14 @@ watch(branchDialogOpen, async (open) => {
     branchResizeObserver.observe(panel)
   }
 })
+
+function subagentOutputPreview(value) {
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text) return ''
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text
+}
 </script>
 
 <style src="./styles/chat.css"></style>

@@ -36,19 +36,31 @@ function run(el) {
   clampToViewport(el, el.__clampMargin)
 }
 
+function schedule(el) {
+  if (el.__clampRaf) window.cancelAnimationFrame(el.__clampRaf)
+  el.__clampRaf = window.requestAnimationFrame(() => {
+    el.__clampRaf = 0
+    run(el)
+  })
+}
+
 export const clampViewportDirective = {
   mounted(el, binding) {
     el.__clampMargin = Number(binding.value) > 0 ? Number(binding.value) : DEFAULT_MARGIN
     el.__clampHandler = () => run(el)
     run(el)
-    window.requestAnimationFrame(el.__clampHandler)
+    schedule(el)
     el.__clampTimer = window.setTimeout(el.__clampHandler, 120)
     window.addEventListener('resize', el.__clampHandler)
   },
   updated(el) {
-    window.requestAnimationFrame(() => run(el))
+    schedule(el)
   },
   unmounted(el) {
+    if (el.__clampRaf) {
+      window.cancelAnimationFrame(el.__clampRaf)
+      el.__clampRaf = 0
+    }
     if (el.__clampTimer) window.clearTimeout(el.__clampTimer)
     if (el.__clampHandler) window.removeEventListener('resize', el.__clampHandler)
   }

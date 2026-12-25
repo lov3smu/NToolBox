@@ -46,4 +46,28 @@ describe('SqliteClient 迁移事务', () => {
       'ROLLBACK'
     ])
   })
+
+  it('遇到重复列时逐条重放并跳过已存在的列，推进版本号', async () => {
+    const client = new SqliteClient(':memory:')
+    const executed = []
+    let failedOnce = false
+    client._request = async (request) => {
+      const sql = String(request.sql || '')
+      executed.push(sql)
+      if (sql === 'PRAGMA user_version') return { row: { user_version: 0 } }
+      if (sql === MIGRATIONS[2] && !failedOnce) {
+        failedOnce = true
+        throw new Error('SqliteError: duplicate column name: updated_at')
+      }
+      if (sql.startsWith('ALTER TABLE chat_messages ADD COLUMN updated_at')) {
+        throw new Error('duplicate column name: updated_at')
+      }
+      return { type: 'exec' }
+    }
+
+    await client._migrate()
+    expect(executed).toContain(`PRAGMA user_version = ${MIGRATIONS.length}`)
+    expect(executed.filter((sql) => sql === 'ROLLBACK')).toHaveLength(1)
+    expect(executed.some((sql) => sql.startsWith('UPDATE chat_messages SET updated_at'))).toBe(true)
+  })
 })

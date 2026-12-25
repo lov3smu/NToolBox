@@ -1,0 +1,22 @@
+{
+  "name": "image-host-provider",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "description": "示例：通过插件贡献声明式图片上传 Provider 预设",
+  "author": "",
+  "permissions": ["providers"],
+  "providers": [
+    {
+      "id": "zerozero",
+      "kind": "image-host",
+      "name": "0x0.st",
+      "description": "免注册临时文件上传；仅填入内置自定义 HTTP 的接口与字段，不执行插件代码",
+      "url": "https://0x0.st",
+      "field": "file",
+      "responsePath": "",
+      "urlPrefix": "",
+      "docsUrl": "https://0x0.st",
+      "docsLabel": "查看 0x0.st"
+    }
+  ]
+}

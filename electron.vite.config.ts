@@ -3,6 +3,7 @@ import { defineConfig } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
 import fs from 'fs'
 import ts from 'typescript'
+import { MAIN_RUNTIME_EXTERNALS, PRELOAD_RUNTIME_EXTERNALS } from './scripts/runtimeDependencyPolicy'
 
 const copySplashAssetsPlugin = () => {
   return {
@@ -104,24 +105,7 @@ export default defineConfig(({ command }) => {
           input: {
             index: resolve(__dirname, 'src/main/index.ts')
           },
-          external: [
-            'electron',
-            'electron-log',
-            'electron-updater',
-            'better-sqlite3',
-            'fs',
-            'path',
-            'child_process',
-            'crypto',
-            'stream',
-            'events',
-            'util',
-            'os',
-            'mysql2',
-            'docx',
-            'exceljs',
-            'pptxgenjs'
-          ]
+          external: [...MAIN_RUNTIME_EXTERNALS]
         }
       },
       plugins: [copySkillsPlugin()]
@@ -132,7 +116,7 @@ export default defineConfig(({ command }) => {
           input: {
             index: resolve(__dirname, 'src/preload/index.ts')
           },
-          external: ['electron']
+          external: [...PRELOAD_RUNTIME_EXTERNALS]
         }
       }
     },
@@ -160,6 +144,8 @@ export default defineConfig(({ command }) => {
       },
       base: '/',
       build: {
+        // BUNDLE-01 基线需要 Vite manifest；默认不把它带进发布产物
+        manifest: process.env.NTB_BUILD_MANIFEST === '1',
         outDir: resolve(__dirname, 'out/renderer'),
         assetsInlineLimit: 0,
         rollupOptions: {

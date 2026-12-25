@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { listCapabilities } from '../../../shared/capabilities'
 
 const mocks = vi.hoisted(() => ({
   executeSkill: vi.fn(async () => ({ success: true, content: 'skill-ok', metadata: { from: 'skill' } })),
@@ -190,11 +191,132 @@ describe('CLI 命令归一化', () => {
     expect(normalizeCliCommand('nope', {}).ok).toBe(false)
   })
 
+  it('开发工具能力命令归一化到 toolbox 技能', () => {
+    expect(normalizeCliCommand('jwt', { token: 'a.b.c', secret: 's' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'toolbox',
+      params: { action: 'jwt', token: 'a.b.c', secret: 's' }
+    })
+    expect(normalizeCliCommand('jwt', { token: '' }).ok).toBe(false)
+    expect(normalizeCliCommand('hash', { text: 'hello', algorithm: 'SHA-256', output: 'base64' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'toolbox',
+      params: { action: 'hash', text: 'hello', algorithm: 'sha256', output: 'base64' }
+    })
+    expect(normalizeCliCommand('hash', { text: 'hello', algorithm: 'md5' }).ok).toBe(false)
+    expect(normalizeCliCommand('uuid', { format: 'ulid', count: 3, uppercase: true })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'toolbox',
+      params: { action: 'uuid', format: 'ulid', count: 3, uppercase: true }
+    })
+    expect(normalizeCliCommand('uuid', { count: 0 }).ok).toBe(false)
+    expect(normalizeCliCommand('color', { color: '#3366ff' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'toolbox',
+      params: { action: 'color', color: '#3366ff' }
+    })
+    expect(normalizeCliCommand('color', { color: '' }).ok).toBe(false)
+    expect(
+      normalizeCliCommand('css', {
+        css_kind: 'glass',
+        color: '#ffffff',
+        blur: 18,
+        glass_opacity: 16,
+        radius: 16,
+        inset: false
+      })
+    ).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'toolbox',
+      params: {
+        action: 'css',
+        css_kind: 'glass',
+        color: '#ffffff',
+        blur: 18,
+        glass_opacity: 16,
+        radius: 16,
+        inset: false
+      }
+    })
+    expect(normalizeCliCommand('css', { css_kind: 'bad' }).ok).toBe(false)
+    expect(normalizeCliCommand('css', { css_kind: 'gradient', angle: 'abc' }).ok).toBe(false)
+  })
+
+  it('网络诊断能力命令归一化到 network-diagnostics 技能', () => {
+    expect(normalizeCliCommand('dns', { host: 'Example.COM', type: 'mx' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'network-diagnostics',
+      params: { action: 'dns', host: 'example.com', type: 'MX' }
+    })
+    expect(normalizeCliCommand('dns', { host: 'bad host' }).ok).toBe(false)
+    expect(normalizeCliCommand('dns', { host: 'example.com', type: 'SOA' }).ok).toBe(false)
+
+    expect(normalizeCliCommand('port-probe', { host: 'example.com', port: 443, timeout_ms: 2000 })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'network-diagnostics',
+      params: { action: 'port', host: 'example.com', port: 443, timeout_ms: 2000 }
+    })
+    expect(normalizeCliCommand('port-probe', { host: 'example.com', port: 0 }).ok).toBe(false)
+    expect(normalizeCliCommand('port-probe', { host: 'example.com', port: 443, timeout_ms: 100 }).ok).toBe(false)
+
+    expect(normalizeCliCommand('headers', { url: 'https://example.com', method: 'head' })).toEqual({
+      ok: true,
+      kind: 'skill',
+      skill: 'network-diagnostics',
+      params: { action: 'headers', url: 'https://example.com/', method: 'HEAD' }
+    })
+    expect(normalizeCliCommand('headers', { url: 'ftp://example.com' }).ok).toBe(false)
+    expect(normalizeCliCommand('headers', { url: 'https://example.com', method: 'POST' }).ok).toBe(false)
+  })
+
   it('resolveToolPath 只返回已知路径', () => {
     expect(resolveToolPath('/chat')).toBe('/chat')
     expect(resolveToolPath('AI助手')).toBe('/chat')
     expect(resolveToolPath('/unknown')).toBe('')
     expect(CLI_COMMANDS).toContain('codec')
+  })
+
+  it('能力命令由共享能力清单驱动', () => {
+    const commands = listCapabilities().flatMap((capability) =>
+      capability.surfaces.cli ? [capability.surfaces.cli.command] : []
+    )
+    expect(CLI_COMMANDS.filter((command) => commands.includes(command))).toEqual(commands)
+    const examples: Record<string, any> = {
+      codec: { mode: 'base64', text: 'x' },
+      text: { operation: 'upper', text: 'x' },
+      regex: { pattern: 'a', text: 'a' },
+      diff: { left: 'a', right: 'b' },
+      timestamp: { timestamp: 1 },
+      json: { text: '{}' },
+      jwt: { token: 'a.b.c' },
+      hash: { text: 'hello' },
+      uuid: { format: 'uuid', count: 2 },
+      color: { color: '#3366ff' },
+      css: { css_kind: 'glass', color: '#ffffff' },
+      dns: { host: 'example.com', type: 'A' },
+      'port-probe': { host: 'example.com', port: 443 },
+      headers: { url: 'https://example.com' }
+    }
+    for (const command of commands) {
+      const input = examples[command]
+      if (!input) continue
+      const normalized = normalizeCliCommand(command, input)
+      expect(normalized.ok, command).toBe(true)
+      expect(normalized.kind, command).toBe('skill')
+    }
+    expect(normalizeCliCommand('yaml', { yaml_string: 'a: 1' }).ok).toBe(false)
+  })
+
+  it('禁用模块后能力命令不可用', () => {
+    mocks.getConfig.mockReturnValueOnce({ app: { disabled_modules: ['codec'] } })
+    expect(normalizeCliCommand('codec', { mode: 'base64', text: 'x' }).ok).toBe(false)
   })
 })
 
@@ -244,6 +366,15 @@ describe('CLI 伴生服务', () => {
     expect(data.metadata).toMatchObject({ version: '9.9.9', pid: process.pid })
     expect(data.metadata.commands).toContain('codec')
     expect(data.metadata.aiActions).toContain('polish')
+    expect(data.metadata.capabilities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'codec',
+          command: 'codec',
+          usage: expect.stringContaining('codec <')
+        })
+      ])
+    )
     expect(JSON.stringify(data)).not.toContain(token)
   })
 

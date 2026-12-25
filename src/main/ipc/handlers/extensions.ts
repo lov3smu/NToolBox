@@ -24,6 +24,7 @@ import {
   checkPluginUpdates,
   installPluginSource,
   installPluginBundleSource,
+  previewPluginBundleSource,
   updatePlugin
 } from '../../services/extensions/pluginInstaller'
 import {
@@ -67,7 +68,7 @@ function describeSandboxPermissions(ids) {
     .join('\n')
 }
 
-async function ensureSandboxApproval(record, action) {
+async function ensureSandboxApproval(record, action, event = null) {
   const hash = getSandboxHash(record.sandbox, record.version)
   if (record.approvedSandbox === hash) return true
   const hosts = [...new Set((record.sandbox.actions || []).flatMap((item) => item.params?.hosts || []))]
@@ -75,7 +76,7 @@ async function ensureSandboxApproval(record, action) {
   const scopeText = hosts.length
     ? `${permissionText}\n\n${t('允许访问的主机：{p0}', { p0: hosts.join('、') })}`
     : permissionText
-  const { response } = await dialog.showMessageBox(getDialogParentWindow(), {
+  const { response } = await dialog.showMessageBox(getDialogParentWindow(event), {
     type: 'warning',
     title: t('插件权限确认'),
     message: t('插件 {p0} 请求运行「{p1}」', { p0: record.name, p1: action.title }),
@@ -129,12 +130,12 @@ export function registerExtensionHandlers(handle) {
     return getSkillToolDefinitions()
   })
 
-  handle(IPC_CHANNELS.skillsExport, async (_event, name) => {
+  handle(IPC_CHANNELS.skillsExport, async (event, name) => {
     await initSkills()
     const bundle = exportSkillBundle(name)
     if (!bundle.success) return bundle
 
-    const result: any = await dialog.showSaveDialog(getDialogParentWindow(), {
+    const result: any = await dialog.showSaveDialog(getDialogParentWindow(event), {
       title: t('导出技能'),
       defaultPath: bundle.fileName,
       filters: [{ name: t('NToolBox 技能包'), extensions: ['json'] }]
@@ -150,8 +151,8 @@ export function registerExtensionHandlers(handle) {
     }
   })
 
-  handle(IPC_CHANNELS.skillsImport, async () => {
-    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
+  handle(IPC_CHANNELS.skillsImport, async (event) => {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(event), {
       title: t('导入技能'),
       filters: [{ name: t('NToolBox 技能包'), extensions: ['json'] }],
       properties: ['openFile']
@@ -173,13 +174,13 @@ export function registerExtensionHandlers(handle) {
     return getSkillApproval(String(name || ''))
   })
 
-  handle(IPC_CHANNELS.skillsApprove, async (_event, name) => {
+  handle(IPC_CHANNELS.skillsApprove, async (event, name) => {
     await initSkills()
     const skillName = String(name || '')
     const status = getSkillApproval(skillName)
     if (!status.required) return { success: false, error: t('该技能没有需要授权的脚本') }
     const skill = getSkill(skillName)
-    const { response } = await dialog.showMessageBox(getDialogParentWindow(), {
+    const { response } = await dialog.showMessageBox(getDialogParentWindow(event), {
       type: 'warning',
       title: t('技能权限确认'),
       message: t('技能 {p0} 包含可执行脚本', { p0: skillName }),
@@ -242,8 +243,8 @@ export function registerExtensionHandlers(handle) {
     return await installMarketSkill(name)
   })
 
-  handle(IPC_CHANNELS.extensionsInstallFromFolder, async () => {
-    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
+  handle(IPC_CHANNELS.extensionsInstallFromFolder, async (event) => {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(event), {
       title: t('选择技能扩展目录'),
       properties: ['openDirectory']
     })
@@ -281,8 +282,8 @@ export function registerExtensionHandlers(handle) {
     return await getInstalledPlugins()
   })
 
-  handle(IPC_CHANNELS.pluginsInstallFromFolder, async () => {
-    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
+  handle(IPC_CHANNELS.pluginsInstallFromFolder, async (event) => {
+    const result: any = await dialog.showOpenDialog(getDialogParentWindow(event), {
       title: t('选择插件目录（需包含 plugin.json）'),
       properties: ['openDirectory']
     })
@@ -296,6 +297,10 @@ export function registerExtensionHandlers(handle) {
 
   handle(IPC_CHANNELS.pluginsInstallSource, async (_event, payload: any = {}) => {
     return await installPluginBundleSource(payload?.input, { registry: payload?.registry })
+  })
+
+  handle(IPC_CHANNELS.pluginsPreviewSource, async (_event, payload: any = {}) => {
+    return await previewPluginBundleSource(payload?.input, { registry: payload?.registry })
   })
 
   handle(IPC_CHANNELS.pluginsUninstall, async (_event, name) => {
@@ -318,15 +323,20 @@ export function registerExtensionHandlers(handle) {
     return await rollbackPlugin(String(name || ''))
   })
 
-  handle(IPC_CHANNELS.pluginsRunAction, async (_event, name, actionId) => {
+  handle(IPC_CHANNELS.pluginsRunAction, async (event, name, actionId, options: any = {}) => {
     const record = await getPluginRecord(String(name || ''))
     if (!record) return { success: false, error: t('插件 {p0} 不存在', { p0: name }) }
     if (record.enabled === false) return { success: false, error: t('插件 {p0} 已停用', { p0: record.name }) }
     const action = record.sandbox.actions.find((item) => item.id === actionId)
     if (!action) return { success: false, error: t('插件动作不存在') }
-    if (!(await ensureSandboxApproval(record, action))) return { success: false, canceled: true }
+    if (!(await ensureSandboxApproval(record, action, event))) return { success: false, canceled: true }
 
-    const text = action.input === 'clipboard' ? clipboard.readText() : ''
+    const text =
+      action.input === 'clipboard'
+        ? typeof options?.text === 'string'
+          ? options.text.slice(0, SANDBOX_OUTPUT_MAX)
+          : clipboard.readText()
+        : ''
     const result: any = await executeSandboxAction(record.name, action, { text })
     if (!result.success) return result
 

@@ -3,11 +3,13 @@ import { getConfig } from '../config'
 import { t } from '../i18n'
 import { buildInlineAiMessages, normalizeInlineAiRequest } from '../../../shared/inlineAi'
 import { normalizeScenarioModels, parseScenarioModel } from '../../../shared/aiBehavior'
+import { isLocalProviderType, normalizeAiLocalConfig } from '../../../shared/aiLocal'
 import { getProvider, resolveProviderRuntimeConfig } from './index'
 import { normalizeUsage } from './tokens'
 import { recordAiUsage } from './usage'
 import { estimateUsageCost, resolveModelPrice } from '../../../shared/aiCost'
 import { aiErrorHint, classifyAiError } from '../../../shared/aiErrors'
+import { runChatWithFallback } from '../agent/chatModelRuntime'
 
 const pending = new Map<any, any>()
 
@@ -16,16 +18,29 @@ function fail(error, category) {
 }
 
 function resolveInlineRoute(config) {
+  const local = normalizeAiLocalConfig(config.ai?.local)
   const scenario = parseScenarioModel(normalizeScenarioModels(config.ai?.agent?.scenario_models).inline)
   if (scenario) {
-    const scenarioProvider = getProvider(scenario.provider, resolveProviderRuntimeConfig(scenario.provider, config))
-    if (scenarioProvider) {
-      const validation = scenarioProvider.validateConfig()
-      if (validation.valid) return { provider: scenarioProvider, type: scenario.provider, model: scenario.model }
-      log.warn(`就地 AI 场景模型 ${scenario.provider}:${scenario.model} 不可用：${validation.error}`)
+    if (local.pure_mode && !isLocalProviderType(scenario.provider)) {
+      log.warn(`纯本地模式已禁用云端就地 AI 模型 ${scenario.provider}:${scenario.model}`)
+    } else {
+      const scenarioProvider = getProvider(scenario.provider, resolveProviderRuntimeConfig(scenario.provider, config))
+      if (scenarioProvider) {
+        const validation = scenarioProvider.validateConfig()
+        if (validation.valid) return { provider: scenarioProvider, type: scenario.provider, model: scenario.model }
+        log.warn(`就地 AI 场景模型 ${scenario.provider}:${scenario.model} 不可用：${validation.error}`)
+      }
     }
   }
   const providerType = config.ai?.provider || 'bailian'
+  if (local.pure_mode && !isLocalProviderType(providerType)) {
+    return {
+      provider: null,
+      type: providerType,
+      model: '',
+      error: t('纯本地模式已开启，请切换到 Ollama 或 LM Studio 本地服务商')
+    }
+  }
   const provider = getProvider(providerType, resolveProviderRuntimeConfig(providerType, config))
   return { provider, type: providerType, model: provider?.getDefaultModel() }
 }
@@ -40,9 +55,9 @@ export async function runOneShotAi({
 }: any) {
   if (!Array.isArray(messages) || !messages.length) return fail(t('缺少 AI 消息'), 'config')
   const config = getConfig()
-  const { provider, type: providerType, model } = resolveInlineRoute(config)
+  const { provider, type: providerType, model, error: routeError } = resolveInlineRoute(config)
   if (!provider) {
-    return fail(t('未知的 AI Provider: {p0}', { p0: providerType }), 'config')
+    return fail(routeError || t('未知的 AI Provider: {p0}', { p0: providerType }), 'config')
   }
   const validation = provider.validateConfig()
   if (!validation.valid) {
@@ -50,13 +65,19 @@ export async function runOneShotAi({
   }
 
   try {
-    const result: any = await provider.chat(messages, [], {
+    const outcome = await runChatWithFallback({
+      provider,
+      providerType,
       model,
-      max_tokens: maxTokens,
-      temperature,
-      thinking,
-      shouldStop: typeof shouldStop === 'function' ? shouldStop : undefined
+      messages,
+      options: {
+        max_tokens: maxTokens,
+        temperature,
+        thinking,
+        shouldStop: typeof shouldStop === 'function' ? shouldStop : undefined
+      }
     })
+    const result: any = (outcome?.result || { success: false, error: t('AI 请求失败') }) as any
     if (!result.success) {
       const category = result.category || classifyAiError({ status: result.status, message: result.error })
       return fail(result.error || t('AI 请求失败'), category)
@@ -66,17 +87,19 @@ export async function runOneShotAi({
       return fail(t('AI 未返回内容'), 'unknown')
     }
     const usage = normalizeUsage(result.usage)
-    const usedModel = result.model || model
-    const info = provider.getModelInfo(usedModel)
+    const usedProvider = outcome?.active?.provider || provider
+    const usedType = outcome?.active?.type || providerType
+    const usedModel = result.model || outcome?.active?.model || model
+    const info = usedProvider.getModelInfo(usedModel)
     const price = resolveModelPrice({
-      provider: providerType,
+      provider: usedType,
       model: usedModel,
       inputPrice: info?.inputPrice,
       outputPrice: info?.outputPrice
     })
     const costUSD = estimateUsageCost(usage, price)
     try {
-      await recordAiUsage({ source, provider: providerType, model: usedModel, usage, costUSD, calls: 1 })
+      await recordAiUsage({ source, provider: usedType, model: usedModel, usage, costUSD, calls: 1 })
     } catch (error) {
       log.warn('记录 AI 成本失败:', error.message)
     }

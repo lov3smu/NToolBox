@@ -127,10 +127,9 @@ export function useJsonParser() {
       validationStatus.value = 'valid'
       validationMessage.value = t('JSON 格式正确')
     } catch (e) {
-      if (!parsedJson.value) {
-        validationStatus.value = 'error'
-        validationMessage.value = t('格式错误: {message}', { message: e.message })
-      }
+      parsedJson.value = null
+      validationStatus.value = 'error'
+      validationMessage.value = t('格式错误: {message}', { message: e.message })
       renderHighlight(jsonInput.value)
     }
   }
@@ -207,6 +206,7 @@ export function useJsonParser() {
       validationMessage.value = t('JSON 格式正确')
       showSuccess(t('格式化成功'))
     } catch (e) {
+      parsedJson.value = null
       validationStatus.value = 'error'
       validationMessage.value = t('格式错误: {message}', { message: e.message })
       showError(t('JSON 格式错误'))
@@ -229,6 +229,7 @@ export function useJsonParser() {
       validationMessage.value = t('JSON 格式正确')
       showSuccess(t('压缩成功'))
     } catch (e) {
+      parsedJson.value = null
       validationStatus.value = 'error'
       validationMessage.value = t('格式错误: {message}', { message: e.message })
       showError(t('JSON 格式错误'))

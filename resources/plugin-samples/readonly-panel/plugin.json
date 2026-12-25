@@ -1,0 +1,16 @@
+{
+  "name": "readonly-panel-example",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "description": "只读面板示例插件：不执行任何脚本，只在扩展管理里展示一段团队规范说明。",
+  "author": "NToolBox",
+  "permissions": ["panels"],
+  "panels": [
+    {
+      "id": "team-guide",
+      "title": "团队规范速览",
+      "description": "只读 Markdown 面板，由插件清单声明，不运行插件代码。",
+      "content": "# 团队规范\n\n- 提交前运行测试\n- 变更说明写清影响范围\n- 不在插件面板中放置凭据"
+    }
+  ]
+}

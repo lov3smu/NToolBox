@@ -3,11 +3,13 @@ import { normalizeDisabledSkills, normalizeSkillOverrides } from '../../../../sh
 import { getSkillApprovalStatus } from '../skillApproval'
 import { getMcpSkill, getMcpToolDefinitions, isMcpToolName } from '../mcp'
 import { resolveBuiltinHandler } from './paths'
+import { isSkillAvailable } from '../../../../shared/toolModules/index.js'
 
 export const listingMethods = {
   getSkills() {
     const config = getConfig()
     const disabled = new Set(normalizeDisabledSkills(config.extensions?.disabled_skills))
+    const disabledModules = Array.isArray(config.app?.disabled_modules) ? config.app.disabled_modules : []
     const overrides = normalizeSkillOverrides(config.extensions?.skill_overrides)
 
     return Array.from(this.skills.values()).map((skill: any) => {
@@ -22,7 +24,7 @@ export const listingMethods = {
         type: skill.type,
         builtin: skill.type === 'builtin',
         canUninstall: skill.type !== 'builtin',
-        enabled: !disabled.has(skill.name),
+        enabled: !disabled.has(skill.name) && isSkillAvailable(skill.name, disabledModules),
         category: skill.category,
         tags: skill.tags || [],
         icon: skill.icon,
@@ -45,11 +47,13 @@ export const listingMethods = {
   },
 
   getToolDefinitions() {
-    const extensions = getConfig().extensions || {}
+    const config = getConfig()
+    const extensions = config.extensions || {}
     const disabled = new Set(normalizeDisabledSkills(extensions.disabled_skills))
+    const disabledModules = Array.isArray(config.app?.disabled_modules) ? config.app.disabled_modules : []
     const overrides = normalizeSkillOverrides(extensions.skill_overrides)
     const definitions = Array.from(this.skills.values())
-      .filter((skill: any) => !disabled.has(skill.name))
+      .filter((skill: any) => !disabled.has(skill.name) && isSkillAvailable(skill.name, disabledModules))
       .map((skill: any) => ({
         type: 'function',
         function: {

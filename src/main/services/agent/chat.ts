@@ -1,9 +1,10 @@
+import { randomUUID } from 'crypto'
 import { log } from '../../utils'
 import { getConfig } from '../config'
 import {
   getProvider,
   createProvider,
-  getAvailableProviders,
+  getAvailableProvidersCached,
   fetchProviderModels,
   getDefaultProviderModels,
   resolveProviderModels,
@@ -22,6 +23,13 @@ import { buildRepoMap } from './repoMap'
 import { collectRemainingSteps, computeIterationBudget } from './budget'
 import { recordAiUsage } from '../ai/usage'
 import { formatCostUSD } from '../../../shared/aiCost'
+import { normalizeAiUsageSource } from '../../../shared/costReport'
+import {
+  filterToolsForAiMode,
+  isLocalProviderType,
+  normalizeAiLocalConfig,
+  resolveToolExecutionScope
+} from '../../../shared/aiLocal'
 import { aiErrorHint, classifyAiError } from '../../../shared/aiErrors'
 import { trimToolMessagesForBudget } from './contextTrim'
 import { needsApproval, summarizeToolArgs } from './toolPolicy'
@@ -31,6 +39,7 @@ import { isSecretMask } from '../../../shared/secrets'
 import { detectPromptInjection, isUntrustedTool, wrapUntrustedContent } from './promptSafety'
 import { notify } from '../notifications'
 import { t } from '../i18n'
+import { saveWorkOutput } from '../workOutputs'
 import { buildAgentSummary, priceFor, recordUsage, usageSnapshot } from './chatUsage'
 import { captureConversationMemory } from './chatMemory'
 import {
@@ -59,6 +68,7 @@ import {
 import {
   TIMEOUT_FINAL_PROMPT,
   buildModelChain,
+  filterModelChainForPolicy,
   finishAtStepLimit,
   getAgentRuntime,
   getAiBehavior,
@@ -71,6 +81,28 @@ import {
 const LONG_TASK_NOTIFY_MS = 60 * 1000
 // 剩余轮次低于该比例时向模型注入一次收束提醒
 const BUDGET_WARN_RATIO = 0.8
+
+function pureLocalGuard(providerType) {
+  const localConfig = normalizeAiLocalConfig(getConfig().ai?.local)
+  if (!localConfig.pure_mode || isLocalProviderType(providerType)) return null
+  return {
+    success: false,
+    error: t('纯本地模式已开启，请切换到 Ollama 或 LM Studio 本地服务商'),
+    category: 'config',
+    hint: aiErrorHint('config')
+  }
+}
+
+function filterToolsForProvider(tools, providerType) {
+  const localConfig = normalizeAiLocalConfig(getConfig().ai?.local)
+  return filterToolsForAiMode(tools, localConfig, { localProvider: isLocalProviderType(providerType) })
+}
+
+function pureLocalPromptBlock() {
+  const localConfig = normalizeAiLocalConfig(getConfig().ai?.local)
+  if (!localConfig.pure_mode) return ''
+  return '\n\n[本地模式] 当前为纯本地模式：模型与上下文压缩均在本机完成，联网、远程数据库、HTTP 与 MCP 工具已禁用，只可使用允许的本机工具。'
+}
 
 function createAgentState(plan, options: any = {}) {
   const runtime = options.runtime || getAgentRuntime()
@@ -85,6 +117,7 @@ function createAgentState(plan, options: any = {}) {
     assessments: 0,
     budgetWarned: false,
     onPlanChange: null,
+    onPhase: null,
     timeout,
     configuredMaxIterations: runtime.maxIterations,
     maxIterations: runtime.maxIterations,
@@ -119,148 +152,45 @@ function createAgentState(plan, options: any = {}) {
   }
 }
 
-async function chatWithToolsInternal(messages, options: any = {}, iteration = 0) {
-  const { providerType, providerConfig } = getProviderConfig(options.provider)
-  const provider = getProvider(providerType, providerConfig)
-
-  if (!provider) {
-    return {
-      success: false,
-      error: `未知的 AI Provider: ${providerType}`,
-      category: 'config',
-      hint: aiErrorHint('config')
-    }
-  }
-
-  const validation = provider.validateConfig()
-  if (!validation.valid) {
-    return {
-      success: false,
-      error: `${provider.name} ${validation.error}，请在设置中配置`,
-      category: 'config',
-      hint: aiErrorHint('config')
-    }
-  }
-
-  const configuredMaxIterations = Number(options.maxIterations)
-  const maxIterations =
-    Number.isFinite(configuredMaxIterations) && configuredMaxIterations > 0
-      ? Math.floor(configuredMaxIterations)
-      : getAgentRuntime().maxIterations
-  if (iteration >= maxIterations) {
-    return { success: false, error: `已达到最大执行轮次（${maxIterations}），已停止自动循环` }
-  }
-
-  log.debug(`[chatWithTools] provider=${provider.name} messages=${messages.length}`)
-
-  const model = options.model || provider.getDefaultModel()
-  const toolsEnabled = options.toolsEnabled !== false
-  const toolContext = toolsEnabled ? options.toolContext || null : null
-  const contextWindow = provider.getModelInfo?.(model)?.contextWindow || getContextWindow(providerType)
-  const tools = resolveIterationTools(toolContext, contextWindow)
-  trimToolMessagesForBudget(messages, {
-    contextWindow,
-    toolsTokens: estimateToolsTokens(tools)
-  })
-
-  const result = await provider.chat(sanitizeMessagesForModel(messages, provider, model), tools, {
-    model,
-    ...options
-  })
-
-  if (!result.success) return result
-
-  if (result.tool_calls && result.tool_calls.length > 0) {
-    log.debug(`[chatWithTools] tool_calls=${result.tool_calls.length}`)
-
-    const assistantMessage: any = {
-      role: 'assistant',
-      content: result.content || '',
-      tool_calls: result.tool_calls
-    }
-    // DeepSeek/MiniMax/Kimi 在工具调用多轮中要求回传 reasoning_content，否则返回 400
-    if (result.thinking) assistantMessage.reasoning_content = result.thinking
-    messages.push(assistantMessage)
-
-    for (const call of result.tool_calls) {
-      log.debug(`执行工具: ${call.function.name}`)
-      const runtime = {
-        provider,
-        providerType,
-        model,
-        workspacePath: options.workspacePath,
-        snapshots: options.snapshots,
-        approvalPolicy: options.approvalPolicy,
-        isToolAllowed: options.isToolAllowed,
-        requestApproval: options.requestApproval,
-        toolCallId: call.id,
-        runChat: chat,
-        allowedTools: options.allowedTools,
-        ...toolRuntimeOptions(toolContext, null)
-      }
-      const approval = await requestToolApproval(call.function.name, call.function.arguments, runtime)
-      const toolResult = approval.approved
-        ? await executeToolCall(call.function.name, call.function.arguments, runtime)
-        : { success: false, denied: true, error: approval.error }
-      log.debug(`工具执行结果: ${toolResult.success ? 'success' : 'failed'}`)
-      const budgeted =
-        call.function.name === 'result-read'
-          ? { content: stringifyToolResult(toolResult), truncated: false, resultId: '' }
-          : await budgetToolResult(toolResult, call.id, options.toolResults, {
-              tool: call.function.name,
-              conversationId: options.conversationId
-            })
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        content: wrapUntrustedContent(call.function.name, budgeted.content)
-      })
-    }
-
-    return await chatWithToolsInternal(messages, { model, ...options }, iteration + 1)
-  }
-
-  return result
+function emitPhase(onChunk, phase, text = '', details: any = {}) {
+  if (typeof onChunk !== 'function') return
+  onChunk({ kind: 'phase', phase, text, at: Date.now(), ...details })
 }
 
-async function chatWithTools(messages, options: any = {}) {
-  const toolsEnabled = options.toolsEnabled !== false
-  const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
-  const toolMode = toolsEnabled && !options.tools ? getAgentRuntime().toolLoading : 'all'
-  const toolContext = toolsEnabled
-    ? createToolContext(allTools, { mode: toolMode, seedNames: options.activeTools })
-    : null
-  const promptTools = resolveIterationTools(toolContext, 0)
-  const memoryBlock = await buildMemoryPrompt(options.workspacePath, toolsEnabled, extractLastUserText(messages))
-  const behavior = getAiBehavior()
-  const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
-  const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
-  const taskContextBlock = await buildTaskContextBlock(options.workspacePath, options.taskContext)
-  const systemPrompt = buildSystemPrompt(
-    toolsEnabled,
-    options.contextSummary,
-    promptTools,
-    options.workspacePath,
-    memoryBlock,
-    behavior.persona,
-    repoMap,
-    toolsHintForContext(toolContext),
-    taskContextBlock
-  )
-  const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...messages]
-  const behaviorOptions = behavior.temperature === null ? options : { ...options, temperature: behavior.temperature }
-  const allowedTools = Array.isArray(options.tools)
-    ? new Set(options.tools.map((tool) => tool?.function?.name).filter(Boolean))
-    : null
+// 非流式入口复用流式 Agent 运行时，统一模型降级、审批、预算、快照与安全包装
+const TOOL_GUARD_POLL_MS = 200
 
-  return chatWithToolsInternal(messagesWithSystem, { ...behaviorOptions, toolContext, allowedTools })
+// 工具调用保护：超时或用户停止时尽快返回，避免单个工具永久挂起拖死整个 Agent 任务
+function runWithToolGuard(factory, shouldStop, deadline) {
+  const promise = Promise.resolve().then(factory)
+  return new Promise((resolve, reject) => {
+    let settled = false
+    const finish = (fn, value) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearInterval(watcher)
+      fn(value)
+    }
+    const timer = setTimeout(
+      () => finish(reject, new Error(t('工具执行超时或已取消'))),
+      Math.max(0, Number(deadline) - Date.now())
+    )
+    const watcher = setInterval(() => {
+      if (shouldStop()) finish(reject, new Error(t('工具执行超时或已取消')))
+    }, TOOL_GUARD_POLL_MS)
+    promise.then(
+      (value) => finish(resolve, value),
+      (error) => finish(reject, error)
+    )
+  })
 }
 
 export async function chat(messages, options: any = {}) {
-  return chatWithTools(messages, options)
+  return await chatStream(messages, options)
 }
 
-export async function chatStream(messages, options: any = {}, onChunk) {
+export async function chatStream(messages, options: any = {}, onChunk?: any) {
   const startedAt = Date.now()
   const { providerType, providerConfig } = getProviderConfig(options.provider)
   const provider = getProvider(providerType, providerConfig)
@@ -274,6 +204,9 @@ export async function chatStream(messages, options: any = {}, onChunk) {
     }
   }
 
+  const localGuard = pureLocalGuard(providerType)
+  if (localGuard) return localGuard
+
   const validation = provider.validateConfig()
   if (!validation.valid) {
     return {
@@ -285,10 +218,44 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   }
 
   const toolsEnabled = options.toolsEnabled !== false
+  const phaseTimings: any[] = []
+  let currentPhase = ''
+  let currentPhaseAt = 0
+  const setPhase = (phase, text = '', details: any = {}) => {
+    if (currentPhase && currentPhaseAt) {
+      const durationMs = Math.max(0, Date.now() - currentPhaseAt)
+      phaseTimings.push({ phase: currentPhase, durationMs })
+      if (typeof options.trace?.addTiming === 'function') {
+        options.trace.addTiming({ phase: currentPhase, durationMs })
+      }
+    }
+    currentPhase = phase
+    currentPhaseAt = Date.now()
+    emitPhase(onChunk, phase, text, details)
+  }
+  const completePhase = () => {
+    if (!currentPhase || !currentPhaseAt) return
+    const durationMs = Math.max(0, Date.now() - currentPhaseAt)
+    phaseTimings.push({ phase: currentPhase, durationMs })
+    if (typeof options.trace?.addTiming === 'function') {
+      options.trace.addTiming({ phase: currentPhase, durationMs })
+    }
+    currentPhase = ''
+    currentPhaseAt = 0
+  }
+  setPhase('preparing', t('正在准备对话上下文'))
   const model = options.model || provider.getDefaultModel()
   const safeMessages = sanitizeMessagesForModel(messages, provider, model)
   if (typeof options.trace?.setGoal === 'function') options.trace.setGoal(extractLastUserText(safeMessages))
-  const allTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  const rawTools = toolsEnabled ? options.tools || (await getAllToolDefinitions()) : []
+  let allTools = toolsEnabled ? filterToolsForProvider(rawTools, providerType) : []
+  if (toolsEnabled && Array.isArray(options.allowedTools) && options.allowedTools.length > 0) {
+    const allowlist = new Set(options.allowedTools.map((item) => String(item)))
+    allTools = allTools.filter((tool) => allowlist.has(tool?.function?.name || tool?.name))
+  }
+  const allowedToolNames = toolsEnabled
+    ? new Set(allTools.map((tool) => tool?.function?.name || tool?.name).filter(Boolean))
+    : new Set<any>()
   const toolMode = toolsEnabled && !options.tools ? getAgentRuntime().toolLoading : 'all'
   const toolContext = toolsEnabled
     ? createToolContext(allTools, { mode: toolMode, seedNames: options.activeTools })
@@ -300,32 +267,42 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const hasFileTools = promptTools.some((tool) => (tool?.function?.name || tool?.name) === 'file-ops')
   const repoMap = toolsEnabled && hasFileTools ? await buildRepoMap(options.workspacePath) : ''
   const taskContextBlock = await buildTaskContextBlock(options.workspacePath, options.taskContext)
-  const systemPrompt = buildSystemPrompt(
-    toolsEnabled,
-    options.contextSummary,
-    promptTools,
-    options.workspacePath,
-    memoryBlock,
-    behavior.persona,
-    repoMap,
-    toolsHintForContext(toolContext),
-    taskContextBlock
-  )
+  const systemPrompt =
+    buildSystemPrompt(
+      toolsEnabled,
+      options.contextSummary,
+      promptTools,
+      options.workspacePath,
+      memoryBlock,
+      behavior.persona,
+      repoMap,
+      toolsHintForContext(toolContext),
+      taskContextBlock
+    ) + pureLocalPromptBlock()
   const messagesWithSystem = [{ role: 'system', content: systemPrompt }, ...safeMessages]
 
   if (typeof options.shouldStop === 'function' && options.shouldStop()) {
     return { success: false, cancelled: true, content: '', error: t('已停止') }
   }
 
-  const runtime = getAgentRuntime()
+  const baseRuntime = getAgentRuntime()
+  const configuredMaxIterations = Number(options.maxIterations)
+  const runtime = {
+    ...baseRuntime,
+    ...(Number.isFinite(configuredMaxIterations) && configuredMaxIterations > 0
+      ? { maxIterations: Math.floor(configuredMaxIterations) }
+      : {})
+  }
   const userShouldStop = typeof options.shouldStop === 'function' ? options.shouldStop : () => false
   const taskTimeout = Number(options.agentTimeout) > 0 ? Number(options.agentTimeout) : runtime.timeoutMs
   const deadline = startedAt + taskTimeout
   const plannerShouldStop = () => userShouldStop() || Date.now() >= deadline
   const plannerRoute = toolsEnabled ? resolveScenarioRoute('planner') : null
+  if (toolsEnabled) setPhase('planning', t('正在分析任务并制定计划'))
   const planResult = toolsEnabled
     ? await generatePlan(plannerRoute?.provider || provider, safeMessages, promptTools, {
         model: plannerRoute?.model || model,
+        providerType: plannerRoute?.type || providerType,
         shouldStop: plannerShouldStop,
         contextSummary: options.contextSummary,
         conversationId: options.conversationId,
@@ -333,6 +310,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
       })
     : null
   const state = createAgentState(planResult?.plan || null, { ...options, runtime, startedAt })
+  state.onPhase = setPhase
   state.maxIterations = computeIterationBudget(state.plan, runtime.maxIterations)
   // 统一停止判定：用户停止优先，其次为任务截止时间，超时只提示一次并保留收尾机会
   const emitDeadline = () => {
@@ -380,6 +358,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
     ...options,
     providerType,
     model,
+    allowedTools: allowedToolNames,
     modelChain: buildModelChain(provider, providerType, model),
     shouldStop,
     userShouldStop
@@ -420,8 +399,10 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const fileChanges = typeof options.snapshots?.entries === 'function' ? options.snapshots.entries() : []
 
   if (toolsEnabled && result?.success && !result?.cancelled) {
+    setPhase('memory', t('正在整理本轮对话记忆'))
     const memoryUsage = await captureConversationMemory({
       provider,
+      providerType,
       model,
       messages,
       reply: result.content,
@@ -434,13 +415,18 @@ export async function chatStream(messages, options: any = {}, onChunk) {
       state.usage.contextTokens = contextTokens
     }
   }
+  completePhase()
 
   let budgetStatus = null
   const costUSD = Number(state.usage.costUSD) || 0
   if (costUSD > 0 || state.usage.calls > 0) {
     try {
+      const usageSource =
+        options.usageSource === 'scheduled' || options.usageSource === 'automation'
+          ? normalizeAiUsageSource(options.usageSource)
+          : 'chat'
       budgetStatus = await recordAiUsage({
-        source: 'chat',
+        source: usageSource,
         provider: providerType,
         model,
         sessionId: options.conversationId,
@@ -470,6 +456,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
   const finalResult = {
     ...result,
     termination: state.termination,
+    denied: state.denied,
     summary: shouldSummarize ? summary : undefined,
     plan: state.plan,
     reflections: state.reflections,
@@ -487,6 +474,7 @@ export async function chatStream(messages, options: any = {}, onChunk) {
     fallback: state.fallbackModel ? { provider: state.fallbackProvider, model: state.fallbackModel } : null,
     contextWindow: state.fallbackContextWindow || modelInfo?.contextWindow || getContextWindow(providerType)
   }
+  finalResult.phaseTimings = phaseTimings
 
   if (!finalResult.success && !finalResult.cancelled) {
     if (!finalResult.category) {
@@ -494,6 +482,31 @@ export async function chatStream(messages, options: any = {}, onChunk) {
         state.termination === 'timeout' ? 'timeout' : classifyAiError({ message: finalResult.error })
     }
     finalResult.hint = aiErrorHint(finalResult.category)
+  }
+
+  const hasTaskContext = Boolean(
+    options.taskContext &&
+    (String(options.taskContext.goal || '').trim() || String(options.taskContext.status || '').trim())
+  )
+  if (options.conversationId && (hasTaskContext || fileChanges.length)) {
+    try {
+      await saveWorkOutput({
+        source: 'chat-run',
+        sourceId: options.conversationId,
+        runId: finalResult.traceId || randomUUID(),
+        status: finalResult.cancelled ? 'cancelled' : finalResult.success ? 'completed' : 'failed',
+        title:
+          String(options.taskContext?.goal || '').trim() ||
+          String(finalResult.plan?.goal || '').trim() ||
+          extractLastUserText(safeMessages) ||
+          t('AI 任务'),
+        content: String(finalResult.content || finalResult.summary || finalResult.error || ''),
+        files: fileChanges,
+        workspace: options.workspacePath || ''
+      })
+    } catch (error) {
+      log.warn('记录 AI 会话运行产物失败:', error?.message)
+    }
   }
   return finalResult
 }
@@ -557,6 +570,12 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
     })
   }
 
+  if (typeof state.onPhase === 'function') {
+    state.onPhase('model_wait', t('正在等待模型响应'), { iteration: iteration + 1 })
+  } else {
+    emitPhase(onChunk, 'model_wait', t('正在等待模型响应'), { iteration: iteration + 1 })
+  }
+
   // 接近轮次上限时提醒模型主动收束，只注入一次
   const remainingRounds = Math.max(0, state.maxIterations - iteration)
   if (
@@ -594,8 +613,9 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
   log.debug(`[chatStream] provider=${provider.name} messages=${messages.length} iteration=${iteration}`)
 
   // 备用链在会话开始时构建一次，后续迭代复用，避免每轮重建 Provider
-  const chain =
+  const rawChain =
     orderChainFrom(options.modelChain, provider) || buildModelChain(provider, options.providerType || '', model)
+  const chain = filterModelChainForPolicy(rawChain)
   const windowProvider = chain[0]?.provider || provider
   const windowModel = chain[0]?.model || model
   const contextWindow =
@@ -648,6 +668,10 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
     }
     // DeepSeek/MiniMax/Kimi 在工具调用多轮中要求回传 reasoning_content，否则返回 400
     if (result.thinking) assistantMessage.reasoning_content = result.thinking
+    // Anthropic 扩展思考要求原样回传带签名的 thinking 块
+    if (Array.isArray(result.thinking_blocks) && result.thinking_blocks.length > 0) {
+      assistantMessage.thinking_blocks = result.thinking_blocks
+    }
     messages.push(assistantMessage)
 
     const planned: any[] = []
@@ -666,9 +690,13 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
         approvalPolicy: options.approvalPolicy,
         isToolAllowed: options.isToolAllowed,
         requestApproval: options.requestApproval,
+        shouldStop,
+        deadline: state.deadline,
+        usageSource: options.usageSource,
         toolCallId: call.id,
         runChat: chat,
         fileMap: state.fileMap,
+        allowedTools: options.allowedTools,
         ...toolRuntimeOptions(toolContext, onChunk)
       }
 
@@ -686,6 +714,9 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
     if (shouldStop()) return stopResult(result.content || '')
 
     const approved = planned.filter((entry) => entry.approval.approved)
+    if (typeof state.onPhase === 'function') {
+      state.onPhase('tool_execution', t('正在执行工具'), { iteration: iteration + 1 })
+    }
     const planStepIndex = advancePlanStep(state)
     const planFailedBefore = state.toolFailed
     if (onChunk) {
@@ -694,18 +725,28 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
           kind: 'tool_start',
           id: entry.call.id,
           name: entry.toolName,
-          arguments: entry.call.function.arguments
+          arguments: entry.call.function.arguments,
+          scope: resolveToolExecutionScope(entry.toolName)
         })
       }
     }
 
-    const toolTasks = approved.map((entry) => ({ name: entry.toolName, args: entry.approval.args, entry }))
+    const toolTasks = approved.map((entry) => ({
+      name: entry.toolName,
+      args: entry.approval.args,
+      entry,
+      workspacePath: entry.runtime?.workspacePath
+    }))
     await runToolCalls(toolTasks, state.maxParallelTools, async (task) => {
       const entry = task.entry
       const startedAt = Date.now()
       let toolResult
       try {
-        toolResult = await executeToolCall(entry.toolName, entry.call.function.arguments, entry.runtime)
+        toolResult = await runWithToolGuard(
+          () => executeToolCall(entry.toolName, entry.call.function.arguments, entry.runtime),
+          shouldStop,
+          state.deadline
+        )
       } catch (error) {
         log.error(`工具 ${entry.toolName} 执行异常:`, error)
         toolResult = { success: false, error: error?.message || String(error) }
@@ -741,7 +782,8 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
           resultId: entry.budgeted.resultId || '',
           metadata: toolResult?.metadata || null,
           untrusted: entry.untrusted,
-          injectionSuspected: Boolean(entry.injection)
+          injectionSuspected: Boolean(entry.injection),
+          scope: resolveToolExecutionScope(entry.toolName)
         })
         if (entry.reflection) {
           onChunk({
@@ -781,7 +823,8 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
             resultId: entry.budgeted.resultId || '',
             metadata: null,
             untrusted: false,
-            injectionSuspected: false
+            injectionSuspected: false,
+            scope: resolveToolExecutionScope(toolName)
           })
           if (entry.reflection) {
             onChunk({
@@ -840,6 +883,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
           untrusted: Boolean(entry.untrusted),
           injectionSuspected: Boolean(entry.injection),
           injectionSnippet: entry.injection?.snippet || '',
+          scope: resolveToolExecutionScope(toolName),
           result: summarizeToolResult(toolResult)
         })
       }
@@ -864,6 +908,9 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
       completePlanStep(state, planStepIndex, state.toolFailed === planFailedBefore)
 
       if (planStepIndex >= 0 && !shouldStop()) {
+        if (typeof state.onPhase === 'function') {
+          state.onPhase('progress_review', t('正在检查执行进度'), { iteration: iteration + 1 })
+        }
         await reflectOnProgress({
           provider: active.provider,
           model: active.model,
@@ -887,6 +934,7 @@ async function chatStreamInternal(provider, messages, toolContext, options, onCh
     )
   }
 
+  if (typeof state.onPhase === 'function') state.onPhase('finalizing', t('正在整理最终回复'))
   return result
 }
 
@@ -949,8 +997,9 @@ export async function getSystemPromptPreview({ toolsEnabled = true, workspacePat
 export async function getProviderModels(providerType, options: any = {}) {
   const config = getConfig()
   const apiKeys = config.ai.keys || {}
+  const endpointId = providerType === PROVIDER_TYPES.VOLCENGINE ? apiKeys.volcengine_endpoint_id || '' : ''
   const localModels = resolveProviderModels(providerType, config.ai.models)
-  const defaultModel = resolveProviderDefaultModel(providerType, config.ai.models)
+  const defaultModel = resolveProviderDefaultModel(providerType, config.ai.models, endpointId)
 
   if (options.defaults) {
     const models = getDefaultProviderModels(providerType)
@@ -961,7 +1010,6 @@ export async function getProviderModels(providerType, options: any = {}) {
     return { success: true, models: localModels, defaultModel, source: 'config', error: null }
   }
 
-  const endpointId = providerType === 'volcengine' ? apiKeys.volcengine_endpoint_id || '' : ''
   const baseUrls = config.ai.base_urls || {}
   const storedKey = typeof apiKeys[providerType] === 'string' ? apiKeys[providerType].trim() : ''
   const requestedKey = String(options.apiKey || '').trim()
@@ -992,7 +1040,7 @@ export async function getProviderModels(providerType, options: any = {}) {
 }
 
 export function getAiProviderCatalog() {
-  return getAvailableProviders(getConfig())
+  return getAvailableProvidersCached(getConfig())
 }
 
 export { PROVIDER_TYPES, PROVIDER_INFO }

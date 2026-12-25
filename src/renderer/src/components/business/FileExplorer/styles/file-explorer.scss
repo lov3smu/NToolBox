@@ -9,6 +9,9 @@
   --fx-compact-grid-min: 100px;
   --fx-search-h: var(--control-height-sm);
   --fx-search-w: 170px;
+  --fx-list-gap: 2px;
+  --fx-grid-gap: 10px;
+  --fx-virtual-grid-height: calc(2 * 16px + var(--fx-grid-icon) + 8px + 2.8 * var(--font-size-sm) + 2px);
 }
 
 .file-explorer.size-xl {
@@ -61,6 +64,12 @@
   --fx-compact-grid-min: 80px;
   --fx-search-h: var(--control-height-xs);
   --fx-search-w: 130px;
+}
+
+.file-explorer.compact {
+  --fx-list-gap: 0px;
+  --fx-grid-gap: 8px;
+  --fx-virtual-grid-height: calc(2 * 10px + 22px + 4px + 2.8 * var(--font-size-sm) + 2px);
 }
 
 .file-explorer {
@@ -140,17 +149,27 @@
 }
 
 .file-explorer.page .fx-body {
-  padding: 0 0 20px;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
 }
 
 .fx-scroll {
   min-width: 0;
+  overflow-anchor: none;
 }
 
 .file-explorer.panel .fx-scroll {
   margin-top: 8px;
   max-height: 360px;
   overflow-y: auto;
+}
+
+.file-explorer.page .fx-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 20px;
 }
 
 .breadcrumb {
@@ -304,7 +323,7 @@
 .file-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--fx-list-gap);
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border-color);
@@ -314,7 +333,7 @@
 .file-list.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--fx-grid-min), 1fr));
-  gap: 10px;
+  gap: var(--fx-grid-gap);
   background: transparent;
   border: none;
   padding: 0;
@@ -437,10 +456,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.file-list.compact {
-  gap: 0;
-}
-
 .file-list.compact .file-item {
   padding: 4px 8px;
 }
@@ -470,7 +485,6 @@
 }
 
 .file-list.grid.compact {
-  gap: 8px;
   grid-template-columns: repeat(auto-fill, minmax(var(--fx-compact-grid-min), 1fr));
 }
 
@@ -486,6 +500,47 @@
 
 .file-list.grid.compact .item-name {
   font-size: var(--font-size-sm);
+}
+
+.virtual-space,
+.virtual-window {
+  display: contents;
+}
+
+.file-list.virtualized {
+  display: block;
+}
+
+.file-list.virtualized .virtual-space {
+  display: block;
+  position: relative;
+}
+
+.file-list.virtualized .virtual-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-list-gap);
+}
+
+.file-list.virtualized .virtual-window.grid {
+  display: grid;
+  gap: var(--fx-grid-gap);
+}
+
+.file-list.grid.virtualized .file-item {
+  height: var(--fx-virtual-grid-height);
+  overflow: hidden;
+}
+
+.file-list.grid.virtualized .item-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .context-menu {

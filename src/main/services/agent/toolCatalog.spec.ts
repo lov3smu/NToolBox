@@ -51,6 +51,13 @@ describe('searchToolCatalog', () => {
     expect(searchToolCatalog(catalog, 'github').map((hit) => hit.name)).toContain('mcp__github__create_issue')
   })
 
+  it('matches multi-token Chinese queries when only part of the tokens hit', () => {
+    const hits = searchToolCatalog(catalog, '数据库 查询')
+    expect(hits.map((hit) => hit.name)).toContain('db-query')
+    const longHits = searchToolCatalog(catalog, '读取编辑')
+    expect(longHits.map((hit) => hit.name)).toContain('file-ops')
+  })
+
   it('honors exclude and limit and ignores empty queries', () => {
     expect(searchToolCatalog(catalog, '文件', { exclude: ['file-ops'] })).toEqual([])
     expect(searchToolCatalog(catalog, '无关词')).toEqual([])
@@ -102,6 +109,13 @@ describe('selectToolDefinitions', () => {
         .sort((a, b) => a.localeCompare(b))
         .slice(0, MAX_ACTIVE_EXTRA_TOOLS)
     )
+  })
+
+  it('keeps run-command resident in core mode', () => {
+    const selected = selectToolDefinitions([tool('run-command'), tool('web-fetch')], {
+      activeNames: ['web-fetch']
+    })
+    expect(selected.map((entry) => entry.function.name)).toEqual(['run-command', 'web-fetch'])
   })
 
   it('trims extras when the token budget is exceeded', () => {

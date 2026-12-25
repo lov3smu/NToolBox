@@ -824,6 +824,12 @@ onBeforeUnmount(() => {
   animation: image-viewer-spin 0.8s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
 @keyframes image-viewer-spin {
   to {
     transform: rotate(360deg);

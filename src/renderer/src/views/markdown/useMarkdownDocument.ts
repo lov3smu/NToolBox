@@ -65,8 +65,11 @@ export function useMarkdownDocument() {
   const editorRef = ref(null)
   const previewScrollRef = ref(null)
   const previewHtml = ref('')
+  const previewLoading = ref(false)
+  const previewError = ref('')
   const openGroupRef = ref(null)
   const clearVisible = ref(false)
+  const exampleVisible = ref(false)
   const openMenuVisible = ref(false)
   const savedAt = ref(0)
   const content = ref('')
@@ -80,6 +83,8 @@ export function useMarkdownDocument() {
   let draftTimer = null
   let fileSaveTimer = null
   let lastSaveErrorAt = 0
+  let previewSeq = 0
+  let disposed = false
 
   const stats = computed(() => {
     const text = content.value
@@ -109,14 +114,42 @@ export function useMarkdownDocument() {
     return t('已自动保存 {time}', { time: savedTime.value })
   })
 
+  async function renderPreviewNow() {
+    const seq = ++previewSeq
+    const source = docParts.value.body
+    clearTimeout(renderTimer)
+    previewError.value = ''
+    previewLoading.value = true
+    try {
+      const html = await renderMarkdownPreview(source)
+      if (seq !== previewSeq || disposed || source !== docParts.value.body) return null
+      previewHtml.value = html
+      await nextTick()
+      if (seq !== previewSeq || disposed) return null
+      try {
+        await decorateMarkdownPreview(previewScrollRef.value)
+      } catch {
+        if (seq === previewSeq && !disposed) previewError.value = t('加载失败')
+      }
+      return html
+    } catch {
+      if (seq === previewSeq && !disposed) previewError.value = t('加载失败')
+      return null
+    } finally {
+      if (seq === previewSeq && !disposed) previewLoading.value = false
+    }
+  }
+
   function scheduleRender() {
     clearTimeout(renderTimer)
     renderTimer = setTimeout(() => {
-      previewHtml.value = renderMarkdownPreview(docParts.value.body)
+      void renderPreviewNow()
     }, 80)
   }
 
-  watch(previewHtml, () => decorateMarkdownPreview(previewScrollRef.value), { flush: 'post' })
+  function retryPreview() {
+    void renderPreviewNow()
+  }
 
   watch(
     content,
@@ -185,7 +218,6 @@ export function useMarkdownDocument() {
     openMenuVisible.value = false
     nextTick(() => {
       scheduleRender()
-      decorateMarkdownPreview(previewScrollRef.value)
       editorRef.value?.focus()
     })
   }
@@ -270,6 +302,11 @@ export function useMarkdownDocument() {
   }
 
   function loadExample() {
+    exampleVisible.value = true
+  }
+
+  function confirmLoadExample() {
+    exampleVisible.value = false
     detachDocument()
     content.value = buildExample()
     showInfo(t('已加载示例内容'))
@@ -353,7 +390,6 @@ export function useMarkdownDocument() {
     draftReady.value = true
     scheduleRender()
     nextTick(() => {
-      decorateMarkdownPreview(previewScrollRef.value)
       editorRef.value?.focus()
     })
   }
@@ -370,6 +406,8 @@ export function useMarkdownDocument() {
   })
 
   onUnmounted(() => {
+    disposed = true
+    previewSeq += 1
     document.removeEventListener('pointerdown', closeOpenMenuOnOutside)
     void flushPendingSave()
     clearTimeout(renderTimer)
@@ -385,12 +423,15 @@ export function useMarkdownDocument() {
     savedAt,
     recents,
     clearVisible,
+    exampleVisible,
     openMenuVisible,
     openGroupRef,
     draftReady,
     editorRef,
     previewScrollRef,
     previewHtml,
+    previewLoading,
+    previewError,
     stats,
     savedTime,
     docParts,
@@ -409,8 +450,11 @@ export function useMarkdownDocument() {
     closeOpenMenuOnOutside,
     clearContent,
     loadExample,
+    confirmLoadExample,
     loadRecentLists,
     restoreSession,
-    scheduleRender
+    scheduleRender,
+    renderPreviewNow,
+    retryPreview
   }
 }

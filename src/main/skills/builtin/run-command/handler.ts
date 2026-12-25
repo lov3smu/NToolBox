@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { t } from '../../../services/i18n.js'
+import { getNetworkEnv } from '../../../services/network'
+import { getRunCommandAutoInstallPackage } from '../../../../shared/runCommand'
 
 const MAX_ARGS = 40
 const MAX_ARG_LENGTH = 300
@@ -14,6 +16,7 @@ const ALLOWED_COMMANDS = new Set([
   'npm',
   'pnpm',
   'yarn',
+  'npx',
   'node',
   'tsc',
   'eslint',
@@ -60,6 +63,8 @@ const NODE_DENY_FLAGS = ['-e', '--eval', '-p', '--print', '-i', '--interactive']
 const CARGO_VERBS = new Set(['test', 'check', 'build', 'clippy', 'metadata', 'tree', '--version', '-V'])
 const GO_VERBS = new Set(['test', 'vet', 'build', 'version', 'env', 'list'])
 const DOTNET_VERBS = new Set(['test', 'build', '--version', '--info'])
+const NPX_PACKAGE_SPEC_PATTERN = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[a-zA-Z0-9][a-zA-Z0-9._+~^-]*)?$/
+const NPX_BIN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 function isDeniedFlag(arg, flag) {
   if (arg === flag) return true
@@ -90,6 +95,60 @@ function looksLikeEscapingPath(arg) {
   return arg.split(/[\\/]/).includes('..')
 }
 
+function prepareNpxArgs(args) {
+  const rest = [...args]
+  const prepared: string[] = ['--yes']
+  let packageCount = 0
+  while (rest.length > 0) {
+    const arg = rest[0]
+    if (arg === '-y' || arg === '--yes') {
+      rest.shift()
+      continue
+    }
+    if (arg === '-p' || arg === '--package') {
+      rest.shift()
+      const spec = rest.shift()
+      if (packageCount > 0) return { error: t('npx 只支持指定一个 -p/--package') }
+      if (typeof spec !== 'string' || !NPX_PACKAGE_SPEC_PATTERN.test(spec)) {
+        return { error: t('npx 的 -p/--package 后需要有效的 npm 包名') }
+      }
+      packageCount += 1
+      prepared.push('--package', spec)
+      continue
+    }
+    if (arg.startsWith('--package=')) {
+      rest.shift()
+      const spec = arg.slice('--package='.length)
+      if (packageCount > 0) return { error: t('npx 只支持指定一个 -p/--package') }
+      if (!NPX_PACKAGE_SPEC_PATTERN.test(spec)) {
+        return { error: t('npx 的 -p/--package 后需要有效的 npm 包名') }
+      }
+      packageCount += 1
+      prepared.push('--package', spec)
+      continue
+    }
+    if (arg === '--') {
+      rest.shift()
+      break
+    }
+    if (arg.startsWith('-')) {
+      return {
+        error: t('npx 不支持该选项：{p0}；请在包名之后传递命令参数，或使用 -y/--yes、-p/--package', { p0: arg })
+      }
+    }
+    break
+  }
+  if (!rest.length) return { error: t('npx 需要指定要运行的 npm 包，例如 npx create-vite') }
+  const command = rest.shift()
+  if (packageCount > 0) {
+    if (!NPX_BIN_PATTERN.test(command)) return { error: t('npx 的命令名无效：{p0}', { p0: command }) }
+  } else if (!NPX_PACKAGE_SPEC_PATTERN.test(command)) {
+    return { error: t('npx 的包名无效：{p0}', { p0: command }) }
+  }
+  prepared.push(command, ...rest)
+  return { args: prepared }
+}
+
 function validateCommand(command, args) {
   if (typeof command !== 'string' || !command.trim()) return { error: '请提供 command 参数' }
   const name = command.trim()
@@ -109,6 +168,12 @@ function validateCommand(command, args) {
     if (looksLikeEscapingPath(arg)) {
       return { error: `命令参数不能引用工作区外的绝对路径或上级目录：${arg}` }
     }
+  }
+
+  if (normalized === 'npx') {
+    const prepared = prepareNpxArgs(args)
+    if (prepared.error) return { error: prepared.error }
+    return { name: normalized, args: prepared.args }
   }
 
   if (['npm', 'pnpm', 'yarn'].includes(normalized)) {
@@ -163,7 +228,7 @@ function validateCommand(command, args) {
     return { error: 'python 不允许 -c 内联执行代码，请运行工作区内的脚本文件' }
   }
 
-  return { name: normalized }
+  return { name: normalized, args }
 }
 
 function quoteWindowsArg(arg) {
@@ -187,12 +252,21 @@ function buildEnv(baseEnv) {
     'TMP',
     'LANG',
     'LC_ALL',
-    'SHELL'
+    'SHELL',
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'NO_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+    'no_proxy'
   ]
   const env: any = {}
   for (const key of allowed) {
     if (typeof baseEnv[key] === 'string') env[key] = baseEnv[key]
   }
+  Object.assign(env, getNetworkEnv())
   env.NO_COLOR = '1'
   env.FORCE_COLOR = '0'
   env.CI = '1'
@@ -222,10 +296,49 @@ function detectPackageManager(root) {
 }
 
 function missingCommandHint(name, root) {
-  if (!['npm', 'pnpm', 'yarn'].includes(name)) return ''
+  if (['npm', 'npx', 'node'].includes(name)) {
+    return t('请先安装 Node.js（含 npm/npx）并确保其在 PATH 中')
+  }
+  if (!['pnpm', 'yarn'].includes(name)) return ''
   const expected = detectPackageManager(root)
   if (!expected || expected === name) return ''
-  return `；当前工作区使用的包管理器是 ${expected}，请改用 ${expected} 运行脚本`
+  return t('当前工作区使用的包管理器是 {p0}，请改用 {p0} 运行脚本', { p0: expected })
+}
+
+function resolveExecutable(name) {
+  const pathValue = process.env.PATH || process.env.Path || ''
+  const directories = String(pathValue)
+    .split(path.delimiter)
+    .map((entry) => entry.trim().replace(/^"(.*)"$/, '$1'))
+    .filter(Boolean)
+  const extensions =
+    process.platform === 'win32'
+      ? String(process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD')
+          .split(';')
+          .filter(Boolean)
+      : ['']
+  for (const directory of directories) {
+    for (const extension of extensions) {
+      const candidate = path.join(directory, `${name}${extension}`)
+      try {
+        const stat = fs.statSync(candidate)
+        if (!stat.isFile()) continue
+        if (process.platform !== 'win32') fs.accessSync(candidate, fs.constants.X_OK)
+        return candidate
+      } catch {
+        continue
+      }
+    }
+  }
+  return ''
+}
+
+function missingExecutableError(name, root, suffix = '') {
+  const hint = missingCommandHint(name, root)
+  const parts = [t('无法启动命令 {p0}：未在 PATH 中找到可执行文件', { p0: name })]
+  if (hint) parts.push(hint)
+  if (suffix) parts.push(suffix)
+  return parts.join('；')
 }
 
 function resolveWorkspace(workspacePath) {
@@ -309,7 +422,11 @@ function runProcess(name, args, root, timeout) {
     child.on('error', (error) => {
       clearTimeout(timer)
       const hint = error.code === 'ENOENT' ? missingCommandHint(name, root) : ''
-      resolve({ success: false, error: `无法启动命令 ${name}：${error.message}${hint}` })
+      resolve({
+        success: false,
+        missing: error.code === 'ENOENT',
+        error: `无法启动命令 ${name}：${error.message}${hint ? `；${hint}` : ''}`
+      })
     })
 
     child.on('close', (code, signal) => {
@@ -354,6 +471,7 @@ export default async function handler(params, context: any = {}) {
   const { log } = context
   const validation = validateCommand(params.command, params.args ?? [])
   if (validation.error) return { success: false, error: validation.error }
+  const args = Array.isArray(validation.args) ? validation.args : (params.args ?? [])
 
   const workspace = resolveWorkspace(context.workspacePath)
   if (workspace.error) return { success: false, error: workspace.error }
@@ -361,5 +479,44 @@ export default async function handler(params, context: any = {}) {
   const timeout = Math.max(1000, Math.min(Number(params.timeout_ms) || DEFAULT_TIMEOUT, MAX_TIMEOUT))
   log?.debug?.(`执行 run-command: ${validation.name}，工作区 ${workspace.root}`)
 
-  return await runProcess(validation.name, params.args ?? [], workspace.root, timeout)
+  if (!resolveExecutable(validation.name)) {
+    const autoInstall = getRunCommandAutoInstallPackage(validation.name)
+    if (!autoInstall) {
+      return { success: false, error: missingExecutableError(validation.name, workspace.root) }
+    }
+    const missingNpxMessage = t('自动安装失败：未找到 npx，请先安装 Node.js（含 npm/npx）并确保其在 PATH 中')
+    if (!resolveExecutable('npx')) {
+      return {
+        success: false,
+        error: missingExecutableError(validation.name, workspace.root, missingNpxMessage)
+      }
+    }
+    const npxArgs = ['--yes', '--package', autoInstall.package, autoInstall.bin, ...args]
+    const result: any = await runProcess('npx', npxArgs, workspace.root, timeout)
+    if (result.missing) {
+      return {
+        success: false,
+        error: missingExecutableError(validation.name, workspace.root, missingNpxMessage)
+      }
+    }
+    const notice = t('未找到 {p0}，尝试通过 npx 自动获取 {p1} 并运行', {
+      p0: validation.name,
+      p1: autoInstall.package
+    })
+    return {
+      ...result,
+      content: result.content ? `${notice}\n${result.content}` : notice,
+      ...(result.metadata
+        ? {
+            metadata: {
+              ...result.metadata,
+              autoInstalledPackage: autoInstall.package,
+              requestedCommand: validation.name
+            }
+          }
+        : {})
+    }
+  }
+
+  return await runProcess(validation.name, args, workspace.root, timeout)
 }

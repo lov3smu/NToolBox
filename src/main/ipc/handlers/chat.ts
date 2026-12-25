@@ -4,6 +4,7 @@ import { log } from '../../utils'
 import { t } from '../../services/i18n'
 import { getConfig, patchConfig } from '../../services/config'
 import { chat, chatStream, compressChatContext } from '../../services/agent/chat'
+import { sanitizeChatOptions } from '../../services/agent/chatOptions'
 import {
   clearChatSessionMessages,
   deleteChatSession,
@@ -21,19 +22,6 @@ import {
   listGitBranches,
   openWorkspaceItem
 } from '../../services/agent/workspace'
-import {
-  KNOWLEDGE_FILE_EXTENSIONS,
-  getMemoryOverview,
-  addMemory,
-  updateMemory,
-  removeMemory,
-  clearMemory,
-  clearProjectMemory,
-  addKnowledgeSource,
-  removeKnowledgeSource,
-  setKnowledgeSourceEnabled,
-  searchKnowledge
-} from '../../services/agent/memory'
 import { sanitizeSessionAttachments } from '../../services/agent/chatAttachments'
 import { createSnapshotStore, restoreSnapshot } from '../../services/agent/snapshots'
 import { createToolResultStore, readToolResult } from '../../services/agent/toolResults'
@@ -55,6 +43,7 @@ import {
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
 import { notify } from '../../services/notifications'
 import { detectLocalModels } from '../../services/ai/localModels'
+import { startAgentTaskNow } from '../../services/automation/agentTasks'
 import { sanitizeFileSegment } from '../../../shared/backupTasks'
 import { getDialogParentWindow } from './common'
 
@@ -67,17 +56,51 @@ export function registerChatHandlers(handle) {
   const pendingApprovals = new Map<any, any>()
 
   handle(IPC_CHANNELS.chat, async (_event, messages, options) => {
-    return await chat(messages, options)
+    const prepared = sanitizeChatOptions(options, getConfig())
+    if (prepared.error) return { success: false, error: prepared.error, category: 'config' }
+    return await chat(messages, prepared.options)
   })
 
-  handle(IPC_CHANNELS.chatStream, async (event, messages, options: any = {}) => {
+  handle(IPC_CHANNELS.chatStream, async (event, messages, rawOptions: any = {}) => {
+    const prepared = sanitizeChatOptions(rawOptions, getConfig())
+    if (prepared.error) return { success: false, error: prepared.error, category: 'config' }
+    const options = prepared.options
     const requestId = options.requestId || `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    if (activeChatStreams.has(requestId)) {
+      return { success: false, error: t('对话请求正在进行中') }
+    }
     const controller = { cancelled: false, paused: false, instructions: [] }
     activeChatStreams.set(requestId, controller)
-    const sendChunk = (payload) => {
+    let contentBuffer = ''
+    let contentTimer: any = null
+    const rawSendChunk = (eventPayload) => {
       if (event.sender.isDestroyed()) return
-      const eventPayload = typeof payload === 'string' ? { kind: 'content', text: payload } : payload
       event.sender.send(IPC_EVENTS.chatStreamChunk, { requestId, ...eventPayload })
+    }
+    const flushContent = () => {
+      if (contentTimer) {
+        clearTimeout(contentTimer)
+        contentTimer = null
+      }
+      if (!contentBuffer) return
+      const text = contentBuffer
+      contentBuffer = ''
+      rawSendChunk({ kind: 'content', text })
+    }
+    const sendChunk = (payload) => {
+      const eventPayload = typeof payload === 'string' ? { kind: 'content', text: payload } : payload
+      if (eventPayload?.kind === 'content' && typeof eventPayload.text === 'string') {
+        contentBuffer += eventPayload.text
+        if (!contentTimer) {
+          contentTimer = setTimeout(() => {
+            contentTimer = null
+            flushContent()
+          }, 30)
+        }
+        return
+      }
+      flushContent()
+      rawSendChunk(eventPayload)
     }
 
     const snapshots = createSnapshotStore(requestId, {
@@ -98,7 +121,7 @@ export function registerChatHandlers(handle) {
       approvalPolicy: options.approvalPolicy,
       toolsEnabled: options.toolsEnabled !== false
     })
-    const allowedTools = new Set(Array.isArray(options.allowedTools) ? options.allowedTools.filter(Boolean) : [])
+    const sessionGrantedKeys = new Set<any>()
     const persistentMcpGrants = new Set(normalizeMcpToolGrants(getConfig().ai.agent.mcp_tool_grants))
     const persistentToolGrants = new Set(normalizeToolGrants(getConfig().ai.agent.tool_grants))
     const isPersistableGrant = (key) => Boolean(key) && !String(key).startsWith('run-command')
@@ -126,7 +149,7 @@ export function registerChatHandlers(handle) {
           approvalsForRequest.delete(approvalId)
           clearTimeout(timer)
           if (decision?.approved && request?.key && (decision.always || decision.session)) {
-            allowedTools.add(request.key)
+            sessionGrantedKeys.add(request.key)
           }
           if (decision?.always && isPersistableGrant(request?.key)) {
             if (request.key.startsWith('mcp:')) {
@@ -216,7 +239,8 @@ export function registerChatHandlers(handle) {
           toolResults,
           trace,
           requestApproval,
-          isToolAllowed: (key) => allowedTools.has(key) || persistentMcpGrants.has(key) || persistentToolGrants.has(key)
+          isToolAllowed: (key) =>
+            sessionGrantedKeys.has(key) || persistentMcpGrants.has(key) || persistentToolGrants.has(key)
         },
         sendChunk
       )
@@ -230,11 +254,13 @@ export function registerChatHandlers(handle) {
         content: result?.content || ''
       })
 
+      flushContent()
       if (!event.sender.isDestroyed()) {
         event.sender.send(IPC_EVENTS.chatStreamEnd, { requestId, ...result })
       }
       return result
     } finally {
+      flushContent()
       await trace.finish({ status: 'error', error: '执行中断' })
       for (const approvalId of approvalsForRequest) {
         const settle = pendingApprovals.get(approvalId)
@@ -357,7 +383,10 @@ export function registerChatHandlers(handle) {
   handle(IPC_CHANNELS.importRunTraceEval, async () => await pickAndEvaluateRunTrace(getDialogParentWindow()))
 
   handle(IPC_CHANNELS.compressChatContext, async (_event, messages, options) => {
-    return await compressChatContext(messages, options)
+    const prepared = sanitizeChatOptions(options, getConfig())
+    if (prepared.error) return { success: false, error: prepared.error, category: 'config' }
+    const { keepRecent, contextSummary, provider, model } = prepared.options
+    return await compressChatContext(messages, { keepRecent, contextSummary, provider, model })
   })
 
   handle(IPC_CHANNELS.chatSessionMetas, async () => await loadChatSessionMetaRows())
@@ -433,54 +462,5 @@ export function registerChatHandlers(handle) {
     return await createGitBranch(workspacePath, branch)
   })
 
-  handle(IPC_CHANNELS.memorySelectFiles, async () => {
-    const result: any = await dialog.showOpenDialog(getDialogParentWindow(), {
-      properties: ['openFile', 'multiSelections'],
-      filters: [
-        { name: t('文本与文档'), extensions: [...KNOWLEDGE_FILE_EXTENSIONS] },
-        { name: t('所有文件'), extensions: ['*'] }
-      ]
-    })
-    return { canceled: result.canceled, paths: result.filePaths || [] }
-  })
-
-  handle(IPC_CHANNELS.memoryOverview, async (_event, workspacePath) => {
-    return await getMemoryOverview(workspacePath)
-  })
-
-  handle(IPC_CHANNELS.memoryAdd, async (_event, input) => {
-    return await addMemory(input)
-  })
-
-  handle(IPC_CHANNELS.memoryUpdate, async (_event, input) => {
-    return await updateMemory(input)
-  })
-
-  handle(IPC_CHANNELS.memoryRemove, async (_event, input) => {
-    return await removeMemory(input)
-  })
-
-  handle(IPC_CHANNELS.memoryClear, async (_event, input) => {
-    return await clearMemory(input)
-  })
-
-  handle(IPC_CHANNELS.memoryClearProject, async (_event, workspacePath) => {
-    return await clearProjectMemory(workspacePath)
-  })
-
-  handle(IPC_CHANNELS.memoryKnowledgeAdd, async (_event, input) => {
-    return await addKnowledgeSource(input)
-  })
-
-  handle(IPC_CHANNELS.memoryKnowledgeRemove, async (_event, id) => {
-    return await removeKnowledgeSource(id)
-  })
-
-  handle(IPC_CHANNELS.memoryKnowledgeToggle, async (_event, id, enabled) => {
-    return await setKnowledgeSourceEnabled(id, enabled)
-  })
-
-  handle(IPC_CHANNELS.memoryKnowledgeSearch, async (_event, input) => {
-    return await searchKnowledge(input)
-  })
+  handle(IPC_CHANNELS.agentTaskStart, async (_event, payload) => startAgentTaskNow(payload))
 }

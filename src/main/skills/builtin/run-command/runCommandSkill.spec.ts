@@ -14,6 +14,16 @@ function run(params): any {
   return runCommand(params, context)
 }
 
+function createFakeNpx() {
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ntoolbox-fake-bin-'))
+  const argsFile = path.join(binDir, 'args.txt')
+  const escapedArgsFile = argsFile.replace(/'/g, `'\\''`)
+  const scriptPath = path.join(binDir, 'npx')
+  fs.writeFileSync(scriptPath, `#!/bin/sh\nprintf '%s\\n' "$@" > '${escapedArgsFile}'\necho npx-ok\n`, 'utf8')
+  fs.chmodSync(scriptPath, 0o755)
+  return { binDir, argsFile, cleanup: () => fs.rmSync(binDir, { recursive: true, force: true }) }
+}
+
 beforeAll(() => {
   fs.writeFileSync(path.join(workspace, 'index.js'), 'console.log(1)\n')
 })
@@ -24,8 +34,25 @@ afterAll(() => {
 
 describe('run-command validation', () => {
   it('only allows whitelisted command names', async () => {
-    for (const command of ['bash', 'sh', 'npx', 'rm', './node_modules/.bin/tsc', ' node']) {
+    for (const command of ['bash', 'sh', 'npx.cmd', 'rm', './node_modules/.bin/tsc', ' node']) {
       const result: any = await run({ command, args: [] })
+      expect(result.success).toBe(false)
+      expect(result.metadata).toBeUndefined()
+    }
+  })
+
+  it('validates npx packages, options and package manager escaping', async () => {
+    const cases = [
+      { command: 'npx', args: [] },
+      { command: 'npx', args: ['-c', 'echo hi'] },
+      { command: 'npx', args: ['--call', 'echo'] },
+      { command: 'npx', args: ['-p'] },
+      { command: 'npx', args: ['--package=not a package', 'bin'] },
+      { command: 'npx', args: ['../evil'] },
+      { command: 'npx', args: ['-p', 'typescript', '../bad'] }
+    ]
+    for (const params of cases) {
+      const result: any = await run(params)
       expect(result.success).toBe(false)
       expect(result.metadata).toBeUndefined()
     }
@@ -77,6 +104,84 @@ describe('run-command validation', () => {
 })
 
 describe('run-command execution', () => {
+  it.skipIf(process.platform === 'win32')(
+    'runs npx with --yes and auto-installs missing whitelisted npm CLIs',
+    async () => {
+      const fake = createFakeNpx()
+      const originalPath = process.env.PATH
+      try {
+        process.env.PATH = fake.binDir
+
+        const direct: any = await run({ command: 'npx', args: ['-y', 'create-vite@latest', 'my-app'] })
+        expect(direct.success).toBe(true)
+        expect(fs.readFileSync(fake.argsFile, 'utf8').trim().split('\n')).toEqual([
+          '--yes',
+          'create-vite@latest',
+          'my-app'
+        ])
+
+        const withPackage: any = await run({ command: 'npx', args: ['-p', 'typescript', 'tsc', '--noEmit'] })
+        expect(withPackage.success).toBe(true)
+        expect(fs.readFileSync(fake.argsFile, 'utf8').trim().split('\n')).toEqual([
+          '--yes',
+          '--package',
+          'typescript',
+          'tsc',
+          '--noEmit'
+        ])
+
+        const withSeparator: any = await run({
+          command: 'npx',
+          args: ['--yes', '--package=typescript', '--', 'tsc', '--noEmit']
+        })
+        expect(withSeparator.success).toBe(true)
+        expect(fs.readFileSync(fake.argsFile, 'utf8').trim().split('\n')).toEqual([
+          '--yes',
+          '--package',
+          'typescript',
+          'tsc',
+          '--noEmit'
+        ])
+
+        const auto: any = await run({ command: 'tsc', args: ['--noEmit'] })
+        expect(auto.success).toBe(true)
+        expect(auto.metadata.autoInstalledPackage).toBe('typescript')
+        expect(auto.metadata.requestedCommand).toBe('tsc')
+        expect(auto.content).toContain('npx-ok')
+        expect(fs.readFileSync(fake.argsFile, 'utf8').trim().split('\n')).toEqual([
+          '--yes',
+          '--package',
+          'typescript',
+          'tsc',
+          '--noEmit'
+        ])
+      } finally {
+        process.env.PATH = originalPath
+        fake.cleanup()
+      }
+    }
+  )
+
+  it.skipIf(process.platform === 'win32')('reports missing npm tooling without downloading system tools', async () => {
+    const emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'ntoolbox-empty-bin-'))
+    const originalPath = process.env.PATH
+    try {
+      process.env.PATH = emptyBin
+      const auto: any = await run({ command: 'tsc', args: ['--noEmit'] })
+      expect(auto.success).toBe(false)
+      expect(auto.error).toContain('自动安装失败')
+      expect(auto.error).toContain('Node.js')
+
+      const npx: any = await run({ command: 'npx', args: ['create-vite'] })
+      expect(npx.success).toBe(false)
+      expect(npx.error).toContain('无法启动命令 npx')
+      expect(npx.error).toContain('Node.js')
+    } finally {
+      process.env.PATH = originalPath
+      fs.rmSync(emptyBin, { recursive: true, force: true })
+    }
+  })
+
   it('runs node --version inside the workspace', async () => {
     const result: any = await run({ command: 'node', args: ['--version'] })
     expect(result.success).toBe(true)

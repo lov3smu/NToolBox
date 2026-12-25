@@ -25,7 +25,9 @@ function priceFor(providerType, model, provider) {
       provider: providerType,
       model,
       inputPrice: info?.inputPrice,
-      outputPrice: info?.outputPrice
+      outputPrice: info?.outputPrice,
+      cachedInputPrice: info?.cachedInputPrice,
+      cacheWritePrice: info?.cacheWritePrice
     })
   } catch {
     return null
@@ -44,10 +46,24 @@ function recordUsage(state, rawUsage, messages, tools, output, price = null) {
   usage.completion_tokens += completionTokens
   usage.total_tokens += normalized?.total_tokens ?? promptTokens + completionTokens
   usage.cached_tokens = (Number(usage.cached_tokens) || 0) + (normalized?.cached_tokens || 0)
+  if (normalized?.reasoning_tokens) {
+    usage.reasoning_tokens = (Number(usage.reasoning_tokens) || 0) + normalized.reasoning_tokens
+  }
+  if (normalized?.cache_creation_tokens) {
+    usage.cache_creation_tokens = (Number(usage.cache_creation_tokens) || 0) + normalized.cache_creation_tokens
+  }
   usage.calls += 1
   usage.contextTokens = promptTokens
   if (price) {
-    const cost = estimateUsageCost({ prompt_tokens: promptTokens, completion_tokens: completionTokens }, price)
+    const cost = estimateUsageCost(
+      {
+        prompt_tokens: promptTokens,
+        completion_tokens: completionTokens,
+        cached_tokens: normalized?.cached_tokens || 0,
+        cache_creation_tokens: normalized?.cache_creation_tokens || 0
+      },
+      price
+    )
     usage.costUSD = Math.round(((Number(usage.costUSD) || 0) + cost) * 1000000) / 1000000
   }
   if (!normalized) usage.estimated = true

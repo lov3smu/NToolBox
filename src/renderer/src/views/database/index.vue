@@ -193,6 +193,7 @@ import { PageLayout, AppIcon } from '@/components'
 import { useConfig } from '@/composables'
 import { useSendReceiver } from '@/composables/useSendTo'
 import { normalizeDatabaseEditorConfig } from '@shared/databaseEditor'
+import { parseToolPageDraft } from '@shared/toolLinks'
 import { useDatabase } from './useDatabase'
 import ConnectionSidebar from './components/ConnectionSidebar.vue'
 import QueryTabBar from './components/QueryTabBar.vue'
@@ -260,6 +261,7 @@ const {
   layoutMode,
   createQueryTab,
   showAddConnectionModal,
+  openDraftConnection,
   connectSavedConnection,
   openUserDialog,
   openDataTransferDialog,
@@ -289,6 +291,18 @@ function consumeRouteConnection() {
 }
 
 watch(() => route.query.connect, consumeRouteConnection)
+
+function consumeRouteDraft() {
+  const raw = typeof route.query.draft === 'string' ? route.query.draft : ''
+  if (!raw) return
+  const draft = parseToolPageDraft('database', raw)
+  const query = { ...route.query }
+  delete query.draft
+  router.replace({ path: route.path, query })
+  if (draft) openDraftConnection(draft)
+}
+
+watch(() => route.query.draft, consumeRouteDraft)
 
 useSendReceiver(
   '/database',
@@ -331,6 +345,7 @@ function runHeaderAction(action) {
 
 onMounted(() => {
   consumeRouteConnection()
+  consumeRouteDraft()
   document.addEventListener('click', onHeaderOpsOutsideClick)
   document.addEventListener('keydown', onHeaderOpsKeydown)
 })

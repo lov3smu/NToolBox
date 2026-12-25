@@ -13,6 +13,11 @@ import sqlTemplates from './sqlTemplates.js'
 import automation from './automation.js'
 import teamShare from './teamShare.js'
 import cost from './cost.js'
+import redis from './redis.js'
+import terminal from './terminal.js'
+import devToolbox from './devToolbox.js'
+import workflow from './workflow.js'
+import git from './git.js'
 
 export default {
   ...common,
@@ -29,5 +34,10 @@ export default {
   ...sqlTemplates,
   ...automation,
   ...teamShare,
-  ...cost
+  ...cost,
+  ...redis,
+  ...terminal,
+  ...devToolbox,
+  ...workflow,
+  ...git
 }

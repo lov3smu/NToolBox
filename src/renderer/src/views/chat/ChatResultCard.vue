@@ -1,12 +1,29 @@
 <template>
-  <div v-if="kind" class="result-card" :class="`is-${kind}`">
+  <div v-if="kind || guides.length" class="result-card" :class="`is-${kind || 'guide'}`">
     <div class="result-card-head">
       <span class="result-card-title">{{ title }}</span>
       <span class="result-card-meta">
         <span v-for="(chip, chipIndex) in chips" :key="chipIndex">{{ chip }}</span>
       </span>
     </div>
-    <div v-if="kind === 'table'" class="result-card-table-wrap">
+    <ul v-if="kind === 'subtasks'" class="result-card-subtasks">
+      <li
+        v-for="(entry, entryIndex) in subtasks"
+        :key="entry.id || entryIndex"
+        :class="`is-${entry.status || 'pending'}`"
+      >
+        <div class="subtask-head">
+          <span class="subtask-dot" />
+          <span class="subtask-index">#{{ Number(entryIndex) + 1 }}</span>
+          <span class="subtask-status">{{ subtaskStatusLabel(entry.status) }}</span>
+          <span v-if="entry.durationMs" class="subtask-duration">{{ formatDurationMs(entry.durationMs) }}</span>
+        </div>
+        <div class="subtask-task">{{ entry.task || t('子智能体任务') }}</div>
+        <pre v-if="entry.output" class="subtask-output">{{ entry.output }}</pre>
+        <div v-else-if="entry.error" class="subtask-error">{{ entry.error }}</div>
+      </li>
+    </ul>
+    <div v-else-if="kind === 'table'" class="result-card-table-wrap">
       <table class="result-card-table">
         <thead>
           <tr>
@@ -47,17 +64,31 @@
         <p class="citation-excerpt">{{ citation.excerpt }}</p>
       </li>
     </ul>
-    <ul v-else class="result-card-files">
+    <ul v-else-if="kind === 'files'" class="result-card-files">
       <li v-for="file in files" :key="file">{{ file }}</li>
     </ul>
+    <div v-if="guides.length" class="result-card-guides">
+      <button
+        v-for="(guide, guideIndex) in guides"
+        :key="`${guideIndex}-${guide.path}`"
+        type="button"
+        class="result-guide"
+        @click="openGuide(guide)"
+      >
+        <span class="result-guide-label">{{ t(guide.label) }}</span>
+        <span class="result-guide-path">{{ guide.page ? `/${guide.page}` : guide.path }}</span>
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { openExternal } from '@/ipc'
 import { t } from '@/i18n'
 import { formatDurationMs } from '@shared/format'
+import { normalizeToolGuide } from '@shared/toolLinks'
 
 const props = defineProps({
   metadata: { type: Object as any, default: null }
@@ -66,7 +97,27 @@ const props = defineProps({
 const MAX_ROWS = 8
 const MAX_CELL_CHARS = 80
 
+const router = useRouter()
+
 const rows = computed(() => (Array.isArray(props.metadata?.rows) ? props.metadata.rows : []))
+const subtasks = computed(() =>
+  Array.isArray(props.metadata?.subtasks)
+    ? props.metadata.subtasks.filter((item) => item && typeof item === 'object')
+    : []
+)
+const guides = computed(() => {
+  const list = []
+  if (props.metadata?.guide) list.push(props.metadata.guide)
+  if (Array.isArray(props.metadata?.guides)) list.push(...props.metadata.guides)
+  const seen = new Set()
+  return list
+    .map((item) => normalizeToolGuide(item))
+    .filter((guide) => {
+      if (!guide || seen.has(guide.path)) return false
+      seen.add(guide.path)
+      return true
+    })
+})
 const links = computed(() =>
   (Array.isArray(props.metadata?.results) ? props.metadata.results : []).filter(
     (item) => item && typeof item.url === 'string' && item.url
@@ -92,6 +143,7 @@ const columns = computed(() => {
 })
 
 const kind = computed(() => {
+  if (subtasks.value.length) return 'subtasks'
   if (rows.value.length && columns.value.length) return 'table'
   if (links.value.length) return 'links'
   if (citations.value.length) return 'citations'
@@ -100,15 +152,25 @@ const kind = computed(() => {
 })
 
 const title = computed(() => {
+  if (kind.value === 'subtasks') return t('子任务汇总')
   if (kind.value === 'table') return t('查询结果')
   if (kind.value === 'links') return t('搜索结果')
   if (kind.value === 'citations') return t('知识库引用')
-  return t('产出文件')
+  if (kind.value === 'files') return t('产出文件')
+  return t('在工具页中继续配置')
 })
 
 const chips = computed(() => {
   const list = []
-  if (kind.value === 'table') {
+  if (kind.value === 'subtasks') {
+    const succeeded = subtasks.value.filter((entry) => entry.status === 'success').length
+    list.push(t('{count} 个子任务', { count: subtasks.value.length }))
+    list.push(t('{count} 个成功', { count: succeeded }))
+    if (props.metadata?.totalTokens) list.push(t('Token 用量 {count}', { count: props.metadata.totalTokens }))
+    if (props.metadata?.durationMs) {
+      list.push(t('耗时 {value}', { value: formatDurationMs(props.metadata.durationMs) }))
+    }
+  } else if (kind.value === 'table') {
     list.push(t('{count} 行', { count: props.metadata?.rowCount ?? rows.value.length }))
     if (props.metadata?.duration) list.push(t('耗时 {value}', { value: formatDurationMs(props.metadata.duration) }))
   } else if (kind.value === 'links') {
@@ -123,6 +185,7 @@ const chips = computed(() => {
       list.push(t('退出码 {value}', { value: props.metadata.exitCode }))
     }
   }
+  if (guides.value.length) list.push(t('{count} 个配置入口', { count: guides.value.length }))
   return list
 })
 
@@ -138,5 +201,19 @@ function cellText(row, field) {
 
 function openLink(url) {
   if (/^https?:\/\//i.test(url || '')) openExternal(url)
+}
+
+function openGuide(guide) {
+  if (guide?.path) router.push(guide.path)
+}
+
+function subtaskStatusLabel(status) {
+  if (status === 'success') return t('成功')
+  if (status === 'error') return t('失败')
+  if (status === 'timeout') return t('超时')
+  if (status === 'budget') return t('预算不足')
+  if (status === 'cancelled') return t('已取消')
+  if (status === 'running') return t('执行中')
+  return t('未执行')
 }
 </script>

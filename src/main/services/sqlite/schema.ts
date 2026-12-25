@@ -388,5 +388,65 @@ export const MIGRATIONS = [
     updated_at INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS idx_http_history_created ON http_history (created_at DESC);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS work_outputs (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL DEFAULT '',
+    source_id TEXT NOT NULL DEFAULT '',
+    run_id TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'text',
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    excerpt TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '',
+    workspace TEXT NOT NULL DEFAULT '',
+    files_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_work_outputs_created ON work_outputs (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_work_outputs_source ON work_outputs (source, source_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_work_outputs_updated ON work_outputs (updated_at DESC);
+  CREATE VIRTUAL TABLE IF NOT EXISTS work_outputs_fts USING fts5(
+    title,
+    content,
+    output_id UNINDEXED,
+    tokenize = 'trigram'
+  );
+  `,
+  `
+  ALTER TABLE http_history ADD COLUMN headers TEXT NOT NULL DEFAULT '';
+  ALTER TABLE http_history ADD COLUMN body TEXT NOT NULL DEFAULT '';
+  ALTER TABLE http_history ADD COLUMN timeout_seconds INTEGER NOT NULL DEFAULT 30;
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS workflows (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    nodes_json TEXT NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_workflows_updated ON workflows (updated_at DESC);
+  CREATE TABLE IF NOT EXISTS workflow_runs (
+    id TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL DEFAULT '',
+    workflow_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'running',
+    input TEXT NOT NULL DEFAULT '',
+    workflow_json TEXT NOT NULL DEFAULT '{}',
+    results_json TEXT NOT NULL DEFAULT '{}',
+    error TEXT NOT NULL DEFAULT '',
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    started_at INTEGER NOT NULL DEFAULT 0,
+    ended_at INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_workflow_runs_created ON workflow_runs (created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_workflow_runs_workflow ON workflow_runs (workflow_id, created_at DESC);
   `
 ]

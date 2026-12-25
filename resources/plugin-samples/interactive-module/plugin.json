@@ -1,0 +1,172 @@
+{
+  "name": "interactive-module-example",
+  "version": "0.1.0",
+  "apiVersion": 4,
+  "description": "交互模块示例插件：通过声明式表单与按钮提供受控动作，不执行插件渲染代码。",
+  "author": "NToolBox",
+  "permissions": ["modules", "ui", "sandbox"],
+  "sandbox": {
+    "actions": [
+      {
+        "id": "upper",
+        "title": "转大写",
+        "description": "对输入文本执行大写转换，并写入剪贴板",
+        "op": "toolbox",
+        "params": {
+          "action": "text",
+          "operation": "upper"
+        },
+        "output": "clipboard"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "quick-note",
+      "title": "快捷笔记",
+      "description": "填写文本后点击按钮复制到剪贴板",
+      "keywords": "快捷 笔记 表单 复制",
+      "ui": [
+        {
+          "type": "section",
+          "title": "快捷笔记",
+          "description": "填写文本后执行动作",
+          "nodes": [
+            {
+              "type": "text",
+              "text": "表单内容只保存在当前页面，按钮动作由宿主执行。"
+            },
+            {
+              "type": "input",
+              "id": "note",
+              "label": "内容",
+              "inputType": "textarea",
+              "placeholder": "输入要复制的文本",
+              "required": true,
+              "minLength": 2,
+              "maxLength": 500
+            },
+            {
+              "type": "columns",
+              "columns": [
+                [
+                  {
+                    "type": "input",
+                    "id": "email",
+                    "label": "邮箱（可选）",
+                    "inputType": "text",
+                    "format": "email",
+                    "placeholder": "name@example.com"
+                  }
+                ],
+                [
+                  {
+                    "type": "input",
+                    "id": "count",
+                    "label": "数量",
+                    "inputType": "number",
+                    "format": "integer",
+                    "defaultValue": "3",
+                    "min": 1,
+                    "max": 10
+                  }
+                ]
+              ]
+            },
+            {
+              "type": "switch",
+              "id": "showadvanced",
+              "label": "显示高级选项",
+              "defaultValue": false
+            },
+            {
+              "type": "input",
+              "id": "advanced",
+              "label": "高级内容",
+              "inputType": "text",
+              "help": "由上方开关控制显示",
+              "when": {
+                "all": [
+                  {
+                    "input": "showadvanced",
+                    "op": "equals",
+                    "value": true
+                  },
+                  {
+                    "input": "count",
+                    "op": "greaterThan",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            {
+              "type": "divider"
+            },
+            {
+              "type": "button",
+              "label": "复制内容",
+              "variant": "primary",
+              "disabledWhen": {
+                "input": "note",
+                "op": "isEmpty"
+              },
+              "action": {
+                "type": "copy",
+                "text": "{{note}}"
+              }
+            },
+            {
+              "type": "button",
+              "label": "转大写",
+              "variant": "ghost",
+              "resultFormat": "markdown",
+              "action": {
+                "type": "sandbox",
+                "actionId": "upper",
+                "text": "{{note}}"
+              }
+            },
+            {
+              "type": "button",
+              "label": "重置",
+              "variant": "ghost",
+              "action": {
+                "type": "reset"
+              }
+            },
+            {
+              "type": "steps",
+              "title": "补充信息",
+              "description": "声明式多步骤表单示例",
+              "steps": [
+                {
+                  "title": "确认信息",
+                  "description": "确认人可留空",
+                  "nodes": [
+                    {
+                      "type": "input",
+                      "id": "confirm",
+                      "label": "确认人（可选）",
+                      "inputType": "text"
+                    }
+                  ]
+                },
+                {
+                  "title": "完成",
+                  "description": "可返回上一步修改",
+                  "nodes": [
+                    {
+                      "type": "text",
+                      "text": "没有其他需要填写的内容。"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

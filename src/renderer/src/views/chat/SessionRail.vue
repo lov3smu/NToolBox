@@ -138,7 +138,11 @@
                   'session-item',
                   { active: currentSessionId === session.id, 'menu-open': sessionMenu?.id === session.id }
                 ]"
+                role="button"
+                :tabindex="editingSessionId === session.id ? -1 : 0"
+                :aria-current="currentSessionId === session.id ? 'page' : undefined"
                 @click="$emit('select-session', session.id)"
+                @keydown="onSessionKeydown($event, session)"
               >
                 <span v-if="session.active" class="session-dot is-run" :title="t('运行中')" aria-hidden="true" />
                 <span v-else class="session-dot" :class="{ 'is-unread': session.unread }" aria-hidden="true" />
@@ -253,6 +257,13 @@ const emit = defineEmits([
 ])
 
 const searchInput = ref(null)
+
+function onSessionKeydown(event, session) {
+  if (event.target !== event.currentTarget) return
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  emit('select-session', session.id)
+}
 
 const searchModel = computed({
   get: () => props.search,

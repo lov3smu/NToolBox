@@ -220,7 +220,9 @@ async function initItems() {
 
 function persistItems() {
   if (!storageReady) return
-  void saveItems(items.value)
+  void saveItems(items.value).then((result) => {
+    if (!result?.success) showError(t('暂存内容保存失败，请稍后重试'))
+  })
 }
 
 function previewText(text) {
@@ -315,9 +317,10 @@ async function copyItem(item) {
 }
 
 function togglePin(item) {
+  const nextPinned = !item.pinned
   items.value = toggleStagingPin(items.value, item.id)
   persistItems()
-  showInfo(item.pinned ? t('已取消置顶') : t('已置顶'))
+  showInfo(nextPinned ? t('已置顶') : t('已取消置顶'))
 }
 
 function removeItem(item) {

@@ -266,6 +266,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .attentionPill .attentionDot.spin {
-    animation-duration: 3s;
+    animation: none;
   }
 }

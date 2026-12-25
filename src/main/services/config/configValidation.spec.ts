@@ -15,6 +15,16 @@ function createConfig(overrides = {}) {
     update: { auto_update: true },
     network: {},
     database: {},
+    redis: { connections: [], scan_count: 200 },
+    terminal: {
+      shell: '',
+      font_size: 13,
+      scrollback: 5000,
+      theme_mode: 'auto',
+      background: '',
+      cursor_blink: true,
+      copy_on_select: true
+    },
     sql_generator: {
       base_path: '/tmp/scripts',
       developer: { ch_name: '张三', en_name: 'zhangsan' },
@@ -73,6 +83,8 @@ describe('validateConfig', () => {
       update: 'update 必须是对象',
       network: 'network 必须是对象',
       database: 'database 必须是对象',
+      redis: 'redis 必须是对象',
+      terminal: 'terminal 必须是对象',
       sql_generator: 'sql_generator 必须是对象',
       ai: 'ai 必须是对象',
       extensions: 'extensions 必须是对象',
@@ -99,6 +111,41 @@ describe('validateConfig', () => {
     )
     const many = Array.from({ length: 9 }, (_, index) => `/tool-${index}`)
     expect(validateConfig(createConfig(withApp({ pinned_tools: many })))).toBe('app.pinned_tools 最多置顶 8 个工具')
+  })
+
+  it('validates disabled tool modules and their dependencies', () => {
+    expect(validateConfig(createConfig(withApp({ disabled_modules: {} })))).toBe('app.disabled_modules 必须是数组')
+    expect(validateConfig(createConfig(withApp({ disabled_modules: [1] })))).toBe(
+      'app.disabled_modules 包含无效模块标识'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['missing'] })))).toBe(
+      'app.disabled_modules 包含未知模块：missing'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['home'] })))).toBe('核心模块不可禁用：home')
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['json-parser', 'json-parser'] })))).toBe(
+      'app.disabled_modules 包含重复模块：json-parser'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['file-manager'] })))).toBe(
+      '禁用模块 file-manager 会导致依赖它的模块 sql-generator 不可用'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['file-manager', 'sql-generator'] })))).toBeNull()
+    expect(validateConfig(createConfig(withApp({ disabled_modules: ['json-parser'] })))).toBeNull()
+  })
+
+  it('validates disabled plugin module references', () => {
+    expect(validateConfig(createConfig(withApp({ disabled_plugin_modules: {} })))).toBe(
+      'app.disabled_plugin_modules 必须是数组'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_plugin_modules: [1] })))).toBe(
+      'app.disabled_plugin_modules 包含无效模块标识'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_plugin_modules: ['plugin-only'] })))).toBe(
+      'app.disabled_plugin_modules 包含无效模块标识'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_plugin_modules: ['demo/note', 'Demo/Note'] })))).toBe(
+      'app.disabled_plugin_modules 包含重复模块：demo/note'
+    )
+    expect(validateConfig(createConfig(withApp({ disabled_plugin_modules: ['demo/note'] })))).toBeNull()
   })
 
   it('validates required sql_generator fields', () => {
@@ -347,6 +394,10 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withAi({ agent: { tool_policy: 'chat' } })))).toBe(
       'ai.agent.tool_policy 值不合法'
     )
+    expect(validateConfig(createConfig(withAi({ agent: { chat_only: true } })))).toBeNull()
+    expect(validateConfig(createConfig(withAi({ agent: { chat_only: 'yes' } })))).toBe(
+      'ai.agent.chat_only 必须是布尔值'
+    )
     expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'core' } })))).toBeNull()
     expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'all' } })))).toBeNull()
     expect(validateConfig(createConfig(withAi({ agent: { tool_loading: 'eager' } })))).toBe(
@@ -394,13 +445,18 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig({ notifications: { upload_done: 'panel', backup_done: 'off' } }))).toBeNull()
     expect(validateConfig(createConfig({ clipboard_history: { persist: false, max_entries: 50 } }))).toBeNull()
     expect(validateConfig(createConfig({ clipboard_history: { persist: false, max_entries: 200 } }))).toBeNull()
+    expect(validateConfig(createConfig({ clipboard_history: { persist: false, max_entries: 301 } }))).toBeNull()
+    expect(validateConfig(createConfig({ clipboard_history: { persist: false, max_entries: 500 } }))).toBeNull()
+    expect(validateConfig(createConfig({ clipboard_history: { persist: false, max_entries: 50000 } }))).toBeNull()
     expect(validateConfig(createConfig({ clipboard_history: 'nope' }))).toBe('clipboard_history 必须是对象')
     expect(validateConfig(createConfig({ clipboard_history: { persist: 'yes' } }))).toBe(
       'clipboard_history.persist 必须是布尔值'
     )
-    expect(validateConfig(createConfig({ clipboard_history: { max_entries: 77 } }))).toBe(
-      'clipboard_history.max_entries 值不合法'
-    )
+    for (const invalid of [49, 0, -1, 50.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1, '500']) {
+      expect(validateConfig(createConfig({ clipboard_history: { max_entries: invalid } }))).toBe(
+        'clipboard_history.max_entries 值不合法'
+      )
+    }
   })
 
   it('validates memory settings', () => {
@@ -528,6 +584,38 @@ describe('validateConfig', () => {
     expect(validateConfig(createConfig(withDatabase({ safe_mode: 'yes' })))).toBe('database.safe_mode 必须是布尔值')
   })
 
+  it('validates redis settings', () => {
+    expect(
+      validateConfig(createConfig({ redis: { connections: [{ name: 'cache', port: 6379, db: 0 }], scan_count: 500 } }))
+    ).toBeNull()
+    expect(validateConfig(createConfig({ redis: { scan_count: 5 } }))).toBe('redis.scan_count 值不合法')
+    expect(validateConfig(createConfig({ redis: { scan_count: 'many' } }))).toBe('redis.scan_count 值不合法')
+    expect(validateConfig(createConfig({ redis: { connections: {} } }))).toBe('redis.connections 必须是数组')
+    expect(validateConfig(createConfig({ redis: { connections: [{}] } }))).toBe('redis 连接必须填写名称')
+    expect(validateConfig(createConfig({ redis: { connections: [{ name: 'cache', port: 70000 }] } }))).toBe(
+      'redis 连接端口值不合法'
+    )
+    expect(validateConfig(createConfig({ redis: { connections: [{ name: 'cache', db: 256 }] } }))).toBe(
+      'redis 连接库号值不合法'
+    )
+  })
+
+  it('validates terminal settings', () => {
+    expect(validateConfig(createConfig({ terminal: { font_size: 16, scrollback: 10000 } }))).toBeNull()
+    expect(validateConfig(createConfig({ terminal: { theme_mode: 'custom', background: '#0d1117' } }))).toBeNull()
+    expect(validateConfig(createConfig({ terminal: { shell: 1 } }))).toBe('terminal.shell 必须是字符串')
+    expect(validateConfig(createConfig({ terminal: { font_size: 20 } }))).toBe('terminal.font_size 值不合法')
+    expect(validateConfig(createConfig({ terminal: { scrollback: 300 } }))).toBe('terminal.scrollback 值不合法')
+    expect(validateConfig(createConfig({ terminal: { theme_mode: 'neon' } }))).toBe('terminal.theme_mode 值不合法')
+    expect(validateConfig(createConfig({ terminal: { background: 'midnight' } }))).toBe('terminal.background 值不合法')
+    expect(validateConfig(createConfig({ terminal: { cursor_blink: 'yes' } }))).toBe(
+      'terminal.cursor_blink 必须是布尔值'
+    )
+    expect(validateConfig(createConfig({ terminal: { copy_on_select: 1 } }))).toBe(
+      'terminal.copy_on_select 必须是布尔值'
+    )
+  })
+
   it('validates database query, export and loading options', () => {
     expect(
       validateConfig(
@@ -639,6 +727,122 @@ describe('validateConfig logging and retry', () => {
     expect(validateConfig(createConfig(withAi({ retry: { base_delay_ms: 10 } })))).toBe(
       'ai.retry.base_delay_ms 必须是 200 到 5000 之间的整数（毫秒）'
     )
+  })
+})
+
+describe('validateConfig local AI and MCP server gateway', () => {
+  it('accepts valid ai.local and extensions.mcp_server settings', () => {
+    expect(
+      validateConfig(
+        createConfig(
+          withAi({
+            local: {
+              pure_mode: true,
+              compression: 'heuristic',
+              allow_tools: ['toolbox', 'timestamp'],
+              block_tools: ['redis']
+            }
+          })
+        )
+      )
+    ).toBeNull()
+    expect(
+      validateConfig(
+        createConfig(
+          withExtensions({
+            mcp_server: {
+              enabled: true,
+              port: 40000,
+              progressive_discovery: true,
+              allowed_tools: ['ntb_toolbox'],
+              rate_limit_per_min: 120,
+              audit_log: true,
+              mask_pii: false,
+              allow_write: false,
+              custom_tools: [{ name: 'ntb_custom_ts', skill: 'timestamp', description: '时间戳' }]
+            }
+          })
+        )
+      )
+    ).toBeNull()
+  })
+
+  it('rejects invalid ai.local values', () => {
+    expect(validateConfig(createConfig(withAi({ local: [] })))).toBe('ai.local 必须是对象')
+    expect(validateConfig(createConfig(withAi({ local: { pure_mode: 'yes' } })))).toBe(
+      'ai.local.pure_mode 必须是布尔值'
+    )
+    expect(validateConfig(createConfig(withAi({ local: { compression: 'cloud' } })))).toBe(
+      'ai.local.compression 值不合法'
+    )
+    expect(validateConfig(createConfig(withAi({ local: { allow_tools: 'toolbox' } })))).toBe(
+      'ai.local.allow_tools 必须是数组'
+    )
+    expect(validateConfig(createConfig(withAi({ local: { block_tools: [''] } })))).toBe(
+      'ai.local.block_tools 中的每项必须是非空字符串'
+    )
+    expect(validateConfig(createConfig(withAi({ local: { allow_tools: ['toolbox', 'toolbox'] } })))).toBe(
+      'ai.local.allow_tools 中存在重复或无效的工具名'
+    )
+  })
+
+  it('rejects invalid extensions.mcp_server values', () => {
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: 'on' })))).toBe('extensions.mcp_server 必须是对象')
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { enabled: 1 } })))).toBe(
+      'extensions.mcp_server.enabled 必须是布尔值'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { allow_write: 'true' } })))).toBe(
+      'extensions.mcp_server.allow_write 必须是布尔值'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { port: 80 } })))).toBe(
+      'extensions.mcp_server.port 必须是 1024 到 65535 之间的整数'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { port: 39217.5 } })))).toBe(
+      'extensions.mcp_server.port 必须是 1024 到 65535 之间的整数'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { rate_limit_per_min: -1 } })))).toBe(
+      'extensions.mcp_server.rate_limit_per_min 必须是 0 到 600 之间的整数'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { rate_limit_per_min: 601 } })))).toBe(
+      'extensions.mcp_server.rate_limit_per_min 必须是 0 到 600 之间的整数'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { allowed_tools: 'ntb_toolbox' } })))).toBe(
+      'extensions.mcp_server.allowed_tools 必须是数组'
+    )
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { allowed_tools: [' '] } })))).toBe(
+      'extensions.mcp_server.allowed_tools 中的每项必须是非空字符串'
+    )
+    expect(
+      validateConfig(createConfig(withExtensions({ mcp_server: { allowed_tools: ['ntb_toolbox', 'ntb_toolbox'] } })))
+    ).toBe('extensions.mcp_server.allowed_tools 中存在重复的工具名：ntb_toolbox')
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { custom_tools: {} } })))).toBe(
+      'extensions.mcp_server.custom_tools 必须是数组'
+    )
+    const tooMany = Array.from({ length: 51 }, (_, index) => ({ name: `ntb_custom_${index}`, skill: 'timestamp' }))
+    expect(validateConfig(createConfig(withExtensions({ mcp_server: { custom_tools: tooMany } })))).toBe(
+      'extensions.mcp_server.custom_tools 最多允许 50 个工具'
+    )
+    expect(
+      validateConfig(
+        createConfig(withExtensions({ mcp_server: { custom_tools: [{ name: 'ntb_toolbox', skill: 'x' }] } }))
+      )
+    ).toBe(
+      'extensions.mcp_server.custom_tools 中存在无效配置（需要 skill，name 仅允许小写字母、数字、下划线且不能与内置工具重名）'
+    )
+    expect(
+      validateConfig(
+        createConfig(
+          withExtensions({
+            mcp_server: {
+              custom_tools: [
+                { name: 'ntb_dup', skill: 'timestamp' },
+                { name: 'ntb_dup', skill: 'timestamp' }
+              ]
+            }
+          })
+        )
+      )
+    ).toBe('extensions.mcp_server.custom_tools 工具名重复：ntb_dup')
   })
 })
 

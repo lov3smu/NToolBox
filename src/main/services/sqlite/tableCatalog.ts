@@ -355,9 +355,73 @@ export const TABLE_SPECS = [
   },
   {
     name: 'http_history',
-    columns: ['id', 'method', 'url', 'created_at', 'updated_at'],
+    columns: ['id', 'method', 'url', 'headers', 'body', 'timeout_seconds', 'created_at', 'updated_at'],
     primaryKey: ['id'],
     indexes: [{ name: 'idx_http_history_created', columns: ['created_at'] }],
+    relations: []
+  },
+  {
+    name: 'work_outputs',
+    columns: [
+      'id',
+      'source',
+      'source_id',
+      'run_id',
+      'kind',
+      'title',
+      'content',
+      'excerpt',
+      'status',
+      'workspace',
+      'files_json',
+      'created_at',
+      'updated_at'
+    ],
+    primaryKey: ['id'],
+    indexes: [
+      { name: 'idx_work_outputs_created', columns: ['created_at'] },
+      { name: 'idx_work_outputs_source', columns: ['source', 'source_id', 'created_at'] },
+      { name: 'idx_work_outputs_updated', columns: ['updated_at'] }
+    ],
+    relations: [{ table: 'work_outputs_fts', column: 'output_id', references: 'id', onDelete: 'cascade' }]
+  },
+  {
+    name: 'work_outputs_fts',
+    kind: 'fts5',
+    columns: ['title', 'content', 'output_id'],
+    primaryKey: [],
+    indexes: [],
+    relations: []
+  },
+  {
+    name: 'workflows',
+    columns: ['id', 'name', 'description', 'enabled', 'nodes_json', 'created_at', 'updated_at'],
+    primaryKey: ['id'],
+    indexes: [{ name: 'idx_workflows_updated', columns: ['updated_at'] }],
+    relations: [{ table: 'workflow_runs', column: 'workflow_id', references: 'id', onDelete: 'none' }]
+  },
+  {
+    name: 'workflow_runs',
+    columns: [
+      'id',
+      'workflow_id',
+      'workflow_name',
+      'status',
+      'input',
+      'workflow_json',
+      'results_json',
+      'error',
+      'duration_ms',
+      'started_at',
+      'ended_at',
+      'created_at',
+      'updated_at'
+    ],
+    primaryKey: ['id'],
+    indexes: [
+      { name: 'idx_workflow_runs_created', columns: ['created_at'] },
+      { name: 'idx_workflow_runs_workflow', columns: ['workflow_id', 'created_at'] }
+    ],
     relations: []
   }
 ]

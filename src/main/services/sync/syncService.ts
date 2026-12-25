@@ -196,6 +196,69 @@ async function backupBrokenRemote(remotePath) {
   return backupPath
 }
 
+function assertSnapshotSize(text) {
+  const bytes = Buffer.byteLength(String(text || ''), 'utf8')
+  if (bytes > SYNC_MAX_BYTES) {
+    const error: any = new Error(`同步文件超过上限 (${bytes} > ${SYNC_MAX_BYTES})`)
+    error.code = 'remote-size'
+    throw error
+  }
+}
+
+async function writeRemoteSnapshot(remotePath, snapshot, passphrase) {
+  const text = passphrase
+    ? encryptSnapshotText(
+        JSON.stringify({ updated_at: snapshot.updated_at, device: snapshot.device, sections: snapshot.sections }),
+        passphrase
+      )
+    : JSON.stringify(
+        {
+          type: SYNC_FORMAT,
+          version: SYNC_VERSION,
+          updated_at: snapshot.updated_at,
+          device: snapshot.device,
+          sections: snapshot.sections
+        },
+        null,
+        2
+      )
+  assertSnapshotSize(text)
+  await writeFileAtomic(remotePath, text, 'utf8')
+}
+
+async function rewriteRemoteForPassphrase(remotePath, oldPassphrase, newPassphrase) {
+  const remote = await readRemoteSnapshot(remotePath, oldPassphrase)
+  if (remote.ok) {
+    if (!remote.exists || oldPassphrase === newPassphrase) return { ok: true }
+    try {
+      await writeRemoteSnapshot(remotePath, remote.snapshot, newPassphrase)
+      return { ok: true }
+    } catch (error) {
+      log.warn('重写同步文件加密状态失败:', error.message)
+      return { ok: false, code: error?.code === 'remote-size' ? 'remote-size' : 'write-failed' }
+    }
+  }
+
+  if (remote.code === 'plaintext') {
+    const plain = await readRemoteSnapshot(remotePath, '')
+    if (!plain.ok) return { ok: false, code: plain.code }
+    if (!plain.exists) return { ok: true }
+    try {
+      await writeRemoteSnapshot(remotePath, plain.snapshot, newPassphrase)
+      return { ok: true }
+    } catch (error) {
+      log.warn('重写同步文件加密状态失败:', error.message)
+      return { ok: false, code: error?.code === 'remote-size' ? 'remote-size' : 'write-failed' }
+    }
+  }
+
+  if (newPassphrase) {
+    const byNewPassphrase = await readRemoteSnapshot(remotePath, newPassphrase)
+    if (byNewPassphrase.ok) return { ok: true }
+  }
+  return { ok: false, code: remote.code }
+}
+
 async function verifyDirectory(directory) {
   if (typeof directory !== 'string' || !directory.trim() || !path.isAbsolute(directory)) return false
   try {
@@ -272,6 +335,15 @@ export async function setSyncPassphrase(passphrase) {
   const value = typeof passphrase === 'string' ? passphrase : ''
   if (value.length > MAX_PASSPHRASE_LENGTH) return { success: false, code: 'invalid-passphrase' }
   const state = await readState()
+  const oldPassphrase = readPassphrase(state)
+  if (state.directory) {
+    const syncResult = await rewriteRemoteForPassphrase(
+      path.join(state.directory, SYNC_FILE_NAME),
+      oldPassphrase,
+      value
+    )
+    if (!syncResult.ok) return { success: false, code: syncResult.code }
+  }
   try {
     state.passphrase_enc = value ? encrypt(value) : ''
   } catch (error) {
@@ -470,10 +542,11 @@ async function runSync(options: any = {}) {
         )
       : JSON.stringify(snapshot, null, 2)
     try {
+      assertSnapshotSize(text)
       await writeFileAtomic(remotePath, text, 'utf8')
     } catch (error) {
       log.warn('写入同步文件失败:', error.message)
-      return { success: false, code: 'write-failed' }
+      return { success: false, code: error?.code === 'remote-size' ? 'remote-size' : 'write-failed' }
     }
   }
 

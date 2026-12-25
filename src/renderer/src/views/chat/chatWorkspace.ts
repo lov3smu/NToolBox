@@ -92,25 +92,72 @@ export function collectWebPages(runs) {
   return [...pages.values()]
 }
 
+function parseMetadata(value) {
+  if (value && typeof value === 'object') return value
+  if (typeof value !== 'string' || !value.trim()) return null
+  try {
+    const parsed = JSON.parse(value)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function subtaskStatusInfo(status, fallbackStatus, fallbackText) {
+  if (status === 'success') return { status: 'success', statusText: t('成功') }
+  if (status === 'error') return { status: 'error', statusText: t('失败') }
+  if (status === 'timeout') return { status: 'error', statusText: t('超时') }
+  if (status === 'budget') return { status: 'error', statusText: t('预算不足') }
+  if (status === 'cancelled') return { status: 'error', statusText: t('已取消') }
+  if (status === 'pending' || status === 'running') return { status: 'running', statusText: t('执行中') }
+  return { status: fallbackStatus || 'done', statusText: fallbackText || t('完成') }
+}
+
 export function collectSubagents(runs) {
-  return runs
-    .filter((run) => run.name === 'subagent')
-    .map((run) => {
-      const args = parseToolArgs(run.arguments)
-      const task = typeof args.task === 'string' ? args.task.trim() : ''
-      return {
-        key: run.key,
-        status: run.status || 'done',
-        statusText: run.statusText,
-        task:
-          task ||
-          String(run.result || '')
-            .trim()
-            .slice(0, 80) ||
-          t('子智能体任务'),
-        duration: run.duration
-      }
+  const collected: any[] = []
+  for (const run of runs) {
+    if (run.name !== 'subagent') continue
+    const args = parseToolArgs(run.arguments)
+    const meta = parseMetadata(run.metadata)
+    const subtasks = Array.isArray(meta?.subtasks)
+      ? meta.subtasks.filter((item) => item && typeof item === 'object')
+      : []
+    if (subtasks.length) {
+      subtasks.forEach((entry, index) => {
+        const info = subtaskStatusInfo(entry.status, run.status, run.statusText)
+        collected.push({
+          key: `${run.key}:sub-${entry.id || index + 1}`,
+          status: info.status,
+          statusText: info.statusText,
+          task: (typeof entry.task === 'string' && entry.task.trim()) || t('子智能体任务'),
+          duration: entry.durationMs,
+          output: typeof entry.output === 'string' ? entry.output : '',
+          error: typeof entry.error === 'string' ? entry.error : '',
+          usage: entry.usage || null,
+          parentKey: run.key
+        })
+      })
+      continue
+    }
+    const task = typeof args.task === 'string' ? args.task.trim() : ''
+    collected.push({
+      key: run.key,
+      status: run.status || 'done',
+      statusText: run.statusText,
+      task:
+        task ||
+        String(run.result || '')
+          .trim()
+          .slice(0, 80) ||
+        t('子智能体任务'),
+      duration: run.duration,
+      output: typeof run.result === 'string' ? run.result.trim() : '',
+      error: '',
+      usage: null,
+      parentKey: run.key
     })
+  }
+  return collected
 }
 
 export function collectSources(webPages, artifacts, sessionList) {

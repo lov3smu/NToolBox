@@ -4,11 +4,12 @@ import { openSettings } from '@/ipc'
 import { t } from '@/i18n'
 import { iconSvg } from '@/icons'
 
-// 顶部统计卡片：可用工具 / 技能 / 连接器 / 数据库连接 / 模型服务商
+// 顶部统计卡片：可用工具 / 技能 / 连接器 / 数据库 / Redis / 模型服务商
 export function useDashboardStats({ config, skills, tools, toolGroups, emit }) {
   const router = useRouter()
 
   const connectionCount = computed(() => (config.value?.database?.connections || []).length)
+  const redisCount = computed(() => (config.value?.redis?.connections || []).length)
   const connectorCount = computed(
     () => (config.value?.extensions?.mcp_servers || []).filter((server) => server && server.enabled !== false).length
   )
@@ -25,7 +26,7 @@ export function useDashboardStats({ config, skills, tools, toolGroups, emit }) {
     {
       key: 'tools',
       label: t('可用工具'),
-      value: tools.length,
+      value: tools.value.length,
       hint: t('{count} 个分类', { count: toolGroups.value.length }),
       tone: 'accent',
       actionLabel: t('搜索工具'),
@@ -66,6 +67,16 @@ export function useDashboardStats({ config, skills, tools, toolGroups, emit }) {
       actionLabel: t('打开数据库客户端'),
       action: () => router.push('/database'),
       icon: iconSvg('database')
+    },
+    {
+      key: 'redis',
+      label: t('Redis 连接'),
+      value: redisCount.value,
+      hint: redisCount.value ? t('已保存的连接') : t('尚未添加连接'),
+      tone: 'brand-redis',
+      actionLabel: t('打开 Redis 客户端'),
+      action: () => router.push('/redis'),
+      icon: iconSvg('redis')
     },
     {
       key: 'ai',

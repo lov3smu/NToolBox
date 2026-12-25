@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeHttpClientState } from '../../../shared/httpCollections'
-import { HTTP_HISTORY_LIMIT, HTTP_METHODS } from '../../../shared/httpClient'
+import { HTTP_HISTORY_LIMIT, httpHistoryEntryKey, normalizeHttpHistoryEntry } from '../../../shared/httpClient'
 import { decrypt, encrypt, isCryptoReady, isEncrypted } from '../../utils/crypto'
 import { getStorage } from './index'
 import { createWriteQueue, insertStatement, parseJsonObject } from './repositoryKit'
@@ -147,14 +147,12 @@ function normalizeHistory(raw) {
   const seen = new Set<any>()
   const result: any[] = []
   for (const entry of Array.isArray(raw) ? raw : []) {
-    const url = typeof entry?.url === 'string' ? entry.url.trim().slice(0, 2048) : ''
-    if (!url) continue
-    const method = typeof entry?.method === 'string' ? entry.method.trim().toUpperCase() : ''
-    if (!HTTP_METHODS.includes(method)) continue
-    const key = `${method}\n${url}`
+    const normalized = normalizeHttpHistoryEntry(entry)
+    if (!normalized) continue
+    const key = httpHistoryEntryKey(normalized)
     if (seen.has(key)) continue
     seen.add(key)
-    result.push({ method, url })
+    result.push(normalized)
     if (result.length >= HTTP_HISTORY_LIMIT) break
   }
   return result
@@ -165,7 +163,13 @@ export async function loadHttpHistory() {
   const rows = await db.all('SELECT * FROM http_history ORDER BY created_at DESC, id DESC LIMIT ?', [
     HTTP_HISTORY_LIMIT
   ])
-  return (rows || []).map((row) => ({ method: row.method, url: row.url }))
+  return (rows || []).map((row) => ({
+    method: row.method,
+    url: row.url,
+    headersText: row.headers || '',
+    body: row.body || '',
+    timeoutSeconds: Number(row.timeout_seconds) || 30
+  }))
 }
 
 export async function saveHttpHistory(rawHistory) {
@@ -179,6 +183,9 @@ export async function saveHttpHistory(rawHistory) {
         id: randomUUID(),
         method: entry.method,
         url: entry.url,
+        headers: entry.headersText || '',
+        body: entry.body || '',
+        timeout_seconds: Number(entry.timeoutSeconds) || 30,
         created_at: now - index,
         updated_at: now
       }

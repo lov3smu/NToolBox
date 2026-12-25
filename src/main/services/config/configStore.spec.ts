@@ -39,11 +39,24 @@ vi.mock('../../utils/crypto', () => ({
   decryptDbPassword: (value) =>
     typeof value === 'string' && value.startsWith('enc:')
       ? Buffer.from(value.slice(4), 'base64').toString('utf8')
-      : value
+      : value,
+  getDecryptFailures: () => 0,
+  resetDecryptFailures: () => {}
 }))
 
-import { getConfig, getPublicConfig, loadConfig, normalizeConfig, patchConfig, saveConfig, setConfig } from './config'
+import {
+  getConfig,
+  getPublicConfig,
+  loadConfig,
+  normalizeConfig,
+  patchConfig,
+  reloadConfig,
+  saveConfig,
+  setConfig
+} from './config'
 import { SECRET_MASK } from '../../../shared/secrets'
+import { buildConfigExport } from '../../../shared/configTransfer'
+import { CONFIG_VERSION } from './configMigrations'
 
 function decode(value) {
   return typeof value === 'string' && value.startsWith('enc:')
@@ -100,7 +113,7 @@ describe('config secret storage', () => {
     await expect(saveConfig({ appearance: { theme: 'dark' } })).resolves.toBe(true)
 
     const disk = readDisk()
-    expect(disk.config_version).toBe(3)
+    expect(disk.config_version).toBe(CONFIG_VERSION)
     expect(disk.appearance.theme).toBe('dark')
     expect(disk.ai.keys.openai.startsWith('enc:')).toBe(true)
     expect(decode(disk.ai.keys.openai)).toBe('sk-legacy')
@@ -169,6 +182,27 @@ describe('config secret storage', () => {
     expect(decode(disk.extensions.mcp_servers[1].headers.Authorization)).toBe('Bearer abc')
     expect(getConfig().extensions.mcp_servers[0].env.SLACK_BOT_TOKEN).toBe('xoxb-secret')
     expect(getConfig().extensions.mcp_servers[1].headers.Authorization).toBe('Bearer abc')
+  })
+
+  it('preserves matching database and Redis passwords when restoring an exported config', async () => {
+    await seedConfig({
+      config_version: 3,
+      database: {
+        connections: [{ id: 'db-1', name: 'local', host: 'localhost', password: 'db-secret', savePassword: true }]
+      },
+      redis: {
+        connections: [{ name: 'cache', host: '127.0.0.1', port: 6379, password: 'redis-secret', savePassword: true }]
+      }
+    })
+    await loadConfig()
+
+    const exported = buildConfigExport(getConfig()).config
+    expect(exported.database.connections[0].password).toBe(SECRET_MASK)
+    expect(exported.redis.connections[0].password).toBe(SECRET_MASK)
+    await expect(saveConfig(exported)).resolves.toBe(true)
+
+    expect(getConfig().database.connections[0].password).toBe('db-secret')
+    expect(getConfig().redis.connections[0].password).toBe('redis-secret')
   })
 
   it('masks proxy credentials for the renderer and encrypts them at rest', async () => {
@@ -243,6 +277,69 @@ describe('config atomic writes', () => {
     expect(getConfig().notifications.upload_done).toBe('off')
   })
 
+  it('patchConfig applies only the base-relative delta so intervening external fields survive', async () => {
+    await seedConfig()
+    await loadConfig()
+    const base = { update: { auto_update: true, check_interval: 1 } }
+    const localPayload = { update: { auto_update: false, check_interval: 1 } }
+
+    await patchConfig({ update: { check_interval: 6 } })
+    await expect(patchConfig(localPayload, base)).resolves.toBe(true)
+
+    expect(getConfig().update.auto_update).toBe(false)
+    expect(getConfig().update.check_interval).toBe(6)
+  })
+
+  it('patchConfig merges array element edits into the latest config without dropping external additions', async () => {
+    await seedConfig()
+    await loadConfig()
+    await patchConfig({ ai: { fallback: { models: ['bailian:qwen'] } } })
+
+    const results = await Promise.all([
+      patchConfig({ ai: { fallback: { models: ['bailian:qwen', 'external:two'] } } }),
+      patchConfig(
+        { ai: { fallback: { models: ['bailian:qwen', 'local:one'] } } },
+        { ai: { fallback: { models: ['bailian:qwen'] } } }
+      )
+    ])
+    expect(results).toEqual([true, true])
+
+    expect(getConfig().ai.fallback.models).toEqual(['bailian:qwen', 'local:one', 'external:two'])
+  })
+
+  it('patchConfig merges custom provider arrays by id without dropping external additions', async () => {
+    await seedConfig()
+    await loadConfig()
+    await patchConfig({
+      ai: {
+        custom_providers: [
+          { id: 'custom_external', name: 'External' },
+          { id: 'custom_a', name: 'A' }
+        ]
+      }
+    })
+
+    await expect(
+      patchConfig(
+        {
+          ai: {
+            custom_providers: [
+              { id: 'custom_a', name: 'A-local' },
+              { id: 'custom_b', name: 'B' }
+            ]
+          }
+        },
+        { ai: { custom_providers: [{ id: 'custom_a', name: 'A' }] } }
+      )
+    ).resolves.toBe(true)
+
+    expect(getConfig().ai.custom_providers).toEqual([
+      { id: 'custom_a', name: 'A-local' },
+      { id: 'custom_b', name: 'B' },
+      { id: 'custom_external', name: 'External' }
+    ])
+  })
+
   it('patchConfig rejects non-object payloads without writing', async () => {
     await seedConfig()
     await loadConfig()
@@ -288,7 +385,7 @@ describe('config migration on load', () => {
     })
 
     const loaded = await loadConfig()
-    expect(loaded.config_version).toBe(3)
+    expect(loaded.config_version).toBe(CONFIG_VERSION)
     expect(loaded.sql_generator.base_path).toBe('/tmp/scripts')
     expect(loaded.sql_generator.developer.ch_name).toBe('李四')
     expect(loaded.ai.provider).toBe('deepseek')
@@ -305,7 +402,7 @@ describe('config migration on load', () => {
     expect(loaded.network.market_sources.clawhub).toBe('https://mirror.example.com')
 
     const disk = readDisk()
-    expect(disk.config_version).toBe(3)
+    expect(disk.config_version).toBe(CONFIG_VERSION)
     expect(disk.sql_generator.base_path).toBe('/tmp/scripts')
     expect(disk.ai.agent.max_iterations).toBe(20)
     expect(disk).not.toHaveProperty('ai_api_keys')
@@ -335,13 +432,13 @@ describe('config migration on load', () => {
     expect(loaded.sql_generator.text_edit_app).toBe('subl')
 
     const disk = readDisk()
-    expect(disk.config_version).toBe(3)
+    expect(disk.config_version).toBe(CONFIG_VERSION)
     expect(disk.app).not.toHaveProperty('base_path')
   })
 
-  it('keeps v3 config untouched and does not rewrite the file', async () => {
-    const v3 = { config_version: 3, appearance: { theme: 'dark' } }
-    await fs.promises.writeFile(state.configPath, JSON.stringify(v3), 'utf8')
+  it('keeps current-version config untouched and does not rewrite the file', async () => {
+    const current = { config_version: CONFIG_VERSION, appearance: { theme: 'dark' } }
+    await fs.promises.writeFile(state.configPath, JSON.stringify(current), 'utf8')
     const before = fs.statSync(state.configPath).mtimeMs
 
     const loaded = await loadConfig()
@@ -372,6 +469,25 @@ describe('onboarding and pinned tools', () => {
   })
 })
 
+describe('chat-only preference', () => {
+  it('defaults to false and keeps an explicit true', () => {
+    expect(normalizeConfig({}).ai.agent.chat_only).toBe(false)
+    expect(normalizeConfig({ ai: { agent: { chat_only: true } } }).ai.agent.chat_only).toBe(true)
+  })
+
+  it('persists the chat-only flag', async () => {
+    await seedConfig()
+    await loadConfig()
+
+    await expect(patchConfig({ ai: { agent: { chat_only: true } } })).resolves.toBe(true)
+    expect(getConfig().ai.agent.chat_only).toBe(true)
+    expect(readDisk().ai.agent.chat_only).toBe(true)
+
+    await expect(patchConfig({ ai: { agent: { chat_only: false } } })).resolves.toBe(true)
+    expect(getConfig().ai.agent.chat_only).toBe(false)
+  })
+})
+
 describe('update skip version', () => {
   it('defaults to an empty skipped version', () => {
     expect(normalizeConfig({}).update.skip_version).toBe('')
@@ -392,5 +508,28 @@ describe('update skip version', () => {
 
     await expect(patchConfig({ update: { skip_version: '' } })).resolves.toBe(true)
     expect(readDisk().update.skip_version).toBe('')
+  })
+})
+
+describe('unknown keys and reload queue', () => {
+  it('preserves unknown top-level keys during normalization and reload', async () => {
+    const normalized = normalizeConfig({ appearance: { theme: 'dark' }, plugin_extension: { enabled: true } })
+    expect(normalized.plugin_extension).toEqual({ enabled: true })
+    expect(normalized.appearance.theme).toBe('dark')
+
+    await seedConfig({ config_version: CONFIG_VERSION, plugin_extension: { enabled: true } })
+    await loadConfig()
+    expect(getConfig().plugin_extension).toEqual({ enabled: true })
+  })
+
+  it('reloads config from disk through the serialized save queue', async () => {
+    await seedConfig({ config_version: CONFIG_VERSION, appearance: { theme: 'light' } })
+    await loadConfig()
+    expect(getConfig().appearance.theme).toBe('light')
+
+    await seedConfig({ config_version: CONFIG_VERSION, appearance: { theme: 'dark' } })
+    const reloaded = await reloadConfig()
+    expect(reloaded.success).not.toBe(false)
+    expect(getConfig().appearance.theme).toBe('dark')
   })
 })

@@ -48,6 +48,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.clipboard-bulk-scope {
+  font-size: var(--font-size-xs);
+  color: var(--text-tertiary);
+}
+
 .clipboard-bulk-spacer {
   flex: 1;
 }
@@ -118,6 +123,11 @@
   flex-direction: column;
   gap: 8px;
   padding-right: 2px;
+}
+
+.clipboard-load-more {
+  align-self: center;
+  flex-shrink: 0;
 }
 
 .clipboard-item {

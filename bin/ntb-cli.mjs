@@ -13,6 +13,8 @@ const SERVICE_SUFFIX = '.json'
 const CURRENT_UID = typeof process.getuid === 'function' ? process.getuid() : null
 const DEFAULT_TIMEOUT = 60000
 const AI_TIMEOUT = 180000
+const WORKFLOW_TIMEOUT = 300000
+const SUBAGENT_TIMEOUT = 360000
 const LAUNCH_TIMEOUT = 30000
 const BOOLEAN_FLAGS = new Set([
   'json',
@@ -24,12 +26,31 @@ const BOOLEAN_FLAGS = new Set([
   'force',
   'no-launch',
   'draft',
+  'uppercase',
+  'inset',
+  'all',
+  'staged',
   'help',
   'version'
 ])
 const DB_ACTIONS = ['databases', 'tables', 'query', 'schema', 'export']
 const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown']
 const SCHEMA_ACTIONS = ['describe', 'show_create', 'show_indexes', 'show_columns']
+const WORKFLOW_ACTIONS = ['list', 'save', 'run', 'runs', 'get', 'delete', 'cancel']
+const GIT_ACTIONS = [
+  'status',
+  'diff',
+  'stage',
+  'unstage',
+  'commit',
+  'branches',
+  'create-branch',
+  'checkout',
+  'log',
+  'show',
+  'generate-message'
+]
+const DNS_RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'PTR', 'SRV']
 const AI_ACTIONS = [
   'polish',
   'summarize',
@@ -54,6 +75,112 @@ const TEXT_OPERATIONS = [
   'number-lines',
   'collapse-spaces',
   'remove-whitespace'
+]
+
+// 离线回退：应用未运行时仍可查看基础用法；应用运行时由能力清单生成同一段帮助。
+const FALLBACK_CAPABILITIES = [
+  {
+    command: 'codec',
+    usage: 'codec <base64|url|html|unicode|hex|json> [文本] [--decode]',
+    title: '编码转换',
+    description: '编码/解码'
+  },
+  {
+    command: 'text',
+    usage: `text <${TEXT_OPERATIONS.join('|')}> [文本]`,
+    title: '文本工具箱',
+    description: '文本转换'
+  },
+  {
+    command: 'regex',
+    usage: 'regex <正则> [文本] [--flags i] [--limit 100]',
+    title: '正则测试器',
+    description: '正则测试'
+  },
+  {
+    command: 'diff',
+    usage: 'diff <左文件|-> <右文件|-> [--ignore-case] [--ignore-whitespace] [--limit 200]',
+    title: '文本对比',
+    description: '文本对比'
+  },
+  {
+    command: 'timestamp',
+    usage: 'timestamp [时间戳|日期|now] [--tz Asia/Shanghai] [--date "2024-01-01 12:00:00"]',
+    title: '时间戳转换',
+    description: '时间戳与日期互转'
+  },
+  {
+    command: 'json',
+    usage: 'json [JSON 文本|-] [--file a.json] [--indent 2] [--compact]',
+    title: 'JSON 解析器',
+    description: '格式化 JSON'
+  },
+  {
+    command: 'jwt',
+    usage: 'jwt [token|-] [--secret <key>]',
+    title: 'JWT 解析',
+    description: '解析 JWT 并可校验 HS* 签名'
+  },
+  {
+    command: 'hash',
+    usage: 'hash [文本|-] [--algorithm sha256] [--secret <key>] [--output hex|base64]',
+    title: 'Hash / HMAC',
+    description: '计算 SHA 摘要或 HMAC'
+  },
+  {
+    command: 'uuid',
+    usage: 'uuid [--format uuid|ulid] [--count 1] [--uppercase]',
+    title: 'UUID / ULID',
+    description: '生成唯一标识'
+  },
+  {
+    command: 'color',
+    usage: 'color <HEX|RGB|HSL>',
+    title: '颜色转换',
+    description: '颜色互转与色板'
+  },
+  {
+    command: 'css',
+    usage: 'css <gradient|shadow|glass|radius> [--color #fff] [--blur 24] [--radius 12]',
+    title: 'CSS 片段生成',
+    description: '渐变/阴影/毛玻璃/圆角'
+  },
+  {
+    command: 'workflow',
+    usage: 'workflow <list|run|save|runs|get|delete|cancel> [id] [--input 文本] [--workspace 目录]',
+    title: '工作流 DAG',
+    description: '编排并运行多节点工作流'
+  },
+  {
+    command: 'git',
+    usage: 'git <status|diff|stage|unstage|commit|branches|create-branch|checkout|log|show|generate-message>',
+    title: 'Git 工作台',
+    description: '查看差异、暂存提交、分支与历史'
+  },
+  {
+    command: 'subagent',
+    usage: 'subagent <任务> | --tasks \'["任务1","任务2"]\' [--context 背景]',
+    title: '多智能体编排',
+    description: '并行委派受限只读子任务'
+  },
+  {
+    command: 'dns',
+    usage: `dns <host> [--type ${DNS_RECORD_TYPES.join('|')}]`,
+    title: 'DNS 查询',
+    description: '查询域名 DNS 记录'
+  },
+  {
+    command: 'port-probe',
+    usage: 'port-probe <host:port> [--timeout 3000]',
+    title: '远程端口探测',
+    description: 'TCP 探测远程端口连通性'
+  },
+  {
+    command: 'headers',
+    usage: 'headers <url> [--method HEAD|GET] [--timeout 8000]',
+    title: 'HTTP 响应头检查',
+    description: '检查 HTTP 响应头与安全头'
+  }
 ]
 
 class UsageError extends Error {}
@@ -135,6 +262,28 @@ function toNumber(value) {
   if (value === undefined || value === null || value === '' || value === true) return undefined
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function splitHostPort(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return null
+  let host = ''
+  let portText = ''
+  if (raw.startsWith('[')) {
+    const end = raw.indexOf(']')
+    if (end <= 1 || raw[end + 1] !== ':') return null
+    host = raw.slice(1, end)
+    portText = raw.slice(end + 2)
+  } else {
+    const separator = raw.lastIndexOf(':')
+    if (separator <= 0) return null
+    host = raw.slice(0, separator)
+    portText = raw.slice(separator + 1)
+  }
+  if (!host || !/^\d+$/.test(portText)) return null
+  const port = Number(portText)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null
+  return { host, port }
 }
 
 function isProcessAlive(pid) {
@@ -417,6 +566,68 @@ async function dispatch(command, positional, flags) {
       return finish(await callRpc('json', payload, flags), flags)
     }
 
+    case 'jwt': {
+      const usage = '用法：ntb jwt [token|-] [--secret <key>]'
+      const token = (await collectText(args)).trim()
+      if (!token) throw new UsageError(usage)
+      const payload = { token }
+      if (typeof flags.secret === 'string') payload.secret = flags.secret
+      return finish(await callRpc('jwt', payload, flags), flags)
+    }
+
+    case 'hash': {
+      const usage = '用法：ntb hash [文本|-] [--algorithm sha256] [--secret <key>] [--output hex|base64]'
+      const text = await collectText(args)
+      if (!text) throw new UsageError(usage)
+      const payload = { text }
+      if (typeof flags.algorithm === 'string') payload.algorithm = flags.algorithm
+      if (typeof flags.output === 'string') payload.output = flags.output
+      if (typeof flags.secret === 'string') payload.secret = flags.secret
+      return finish(await callRpc('hash', payload, flags), flags)
+    }
+
+    case 'uuid': {
+      const usage = '用法：ntb uuid [--format uuid|ulid] [--count 1] [--uppercase]'
+      const payload = {}
+      if (typeof flags.format === 'string') payload.format = flags.format
+      const count = toNumber(flags.count)
+      if (count !== undefined) payload.count = count
+      if (flags.uppercase === true) payload.uppercase = true
+      return finish(await callRpc('uuid', payload, flags), flags)
+    }
+
+    case 'color': {
+      const usage = '用法：ntb color <HEX|RGB|HSL>，例如 ntb color "#3366ff"'
+      const color = (await collectText(args)).trim()
+      if (!color) throw new UsageError(usage)
+      return finish(await callRpc('color', { color }, flags), flags)
+    }
+
+    case 'css': {
+      const usage =
+        '用法：ntb css <gradient|shadow|glass|radius> [--color #fff] [--color-a #fff] [--color-b #000] [--angle 135] [--x 0] [--y 8] [--blur 24] [--spread 0] [--glass-opacity 14] [--border-opacity 0.24] [--radius 12] [--inset]'
+      const kind = requireValue(args.shift(), usage)
+      const payload = { css_kind: kind }
+      if (typeof flags.color === 'string') payload.color = flags.color
+      if (typeof flags['color-a'] === 'string') payload.color_a = flags['color-a']
+      if (typeof flags['color-b'] === 'string') payload.color_b = flags['color-b']
+      for (const [flagKey, field] of [
+        ['angle', 'angle'],
+        ['x', 'x'],
+        ['y', 'y'],
+        ['blur', 'blur'],
+        ['spread', 'spread'],
+        ['glass-opacity', 'glass_opacity'],
+        ['border-opacity', 'border_opacity'],
+        ['radius', 'radius']
+      ]) {
+        const number = toNumber(flags[flagKey])
+        if (number !== undefined) payload[field] = number
+      }
+      if (flags.inset === true) payload.inset = true
+      return finish(await callRpc('css', payload, flags), flags)
+    }
+
     case 'db': {
       const usage = [
         '用法：',
@@ -540,6 +751,183 @@ async function dispatch(command, positional, flags) {
       return finish(await callRpc('ai', { action, text }, flags, AI_TIMEOUT), flags)
     }
 
+    case 'workflow': {
+      const usage = [
+        '用法：',
+        '  ntb workflow list',
+        '  ntb workflow run <工作流ID> [--input 文本] [--workspace 目录]',
+        '  ntb workflow save --workflow \'{"name":"...","nodes":[...]}\' | --file workflow.json',
+        '  ntb workflow runs [--workflow-id ID] [--limit 20]',
+        '  ntb workflow get <运行ID>',
+        '  ntb workflow delete <工作流ID>',
+        '  ntb workflow cancel <运行ID>'
+      ].join('\n')
+      let action = 'list'
+      let id = ''
+      if (args.length > 0 && WORKFLOW_ACTIONS.includes(args[0])) {
+        action = args.shift()
+      } else if (typeof flags.action === 'string') {
+        action = flags.action
+        if (!WORKFLOW_ACTIONS.includes(action)) throw new UsageError(usage)
+      } else if (args.length > 0) {
+        action = 'run'
+        id = requireValue(args.shift(), usage)
+      }
+      const payload = { action }
+      if (action === 'run') {
+        if (!id) id = requireValue(args.length ? args.shift() : flags['workflow-id'] || flags.id, usage)
+        payload.workflow_id = id
+        if (typeof flags.workspace === 'string') payload.workspace = flags.workspace
+        if (typeof flags.input === 'string') payload.input = flags.input
+        else {
+          const text = await collectText(args)
+          if (text) payload.input = text
+        }
+        return finish(await callRpc('workflow', payload, flags, WORKFLOW_TIMEOUT), flags)
+      }
+      if (action === 'save') {
+        const source =
+          typeof flags.workflow === 'string'
+            ? flags.workflow
+            : typeof flags.file === 'string'
+              ? await readFileInput(flags.file)
+              : args.length
+                ? args.join(' ')
+                : ''
+        if (!source.trim()) throw new UsageError(usage)
+        payload.workflow = source
+        return finish(await callRpc('workflow', payload, flags), flags)
+      }
+      if (action === 'runs') {
+        if (typeof flags['workflow-id'] === 'string') payload.workflow_id = flags['workflow-id']
+        const limit = toNumber(flags.limit)
+        if (limit !== undefined) payload.limit = limit
+        return finish(await callRpc('workflow', payload, flags), flags)
+      }
+      if (action === 'get') {
+        payload.run_id = requireValue(args.length ? args.shift() : flags.run_id || flags['run-id'], usage)
+        return finish(await callRpc('workflow', payload, flags), flags)
+      }
+      if (action === 'delete') {
+        payload.workflow_id = requireValue(args.length ? args.shift() : flags.workflow_id || flags.id, usage)
+        return finish(await callRpc('workflow', payload, flags), flags)
+      }
+      if (action === 'cancel') {
+        payload.run_id = requireValue(args.length ? args.shift() : flags.run_id || flags['run-id'], usage)
+        return finish(await callRpc('workflow', payload, flags), flags)
+      }
+      return finish(await callRpc('workflow', payload, flags), flags)
+    }
+
+    case 'git': {
+      const usage = [
+        '用法：',
+        '  ntb git <status|branches|log|diff|show> [--path 仓库目录] [--file 文件] [--staged] [--limit 30]',
+        '  ntb git stage|unstage [文件...] [--all] [--path 仓库目录]',
+        '  ntb git commit <提交信息> [--path 仓库目录]',
+        '  ntb git create-branch|checkout <分支名> [--path 仓库目录]',
+        '  ntb git generate-message [--style conventional|simple] [--scope 范围] [--path 仓库目录]'
+      ].join('\n')
+      const action = requireValue(args.shift(), usage)
+      if (!GIT_ACTIONS.includes(action)) throw new UsageError(usage)
+      const payload = { action, path: typeof flags.path === 'string' ? flags.path : process.cwd() }
+      if (typeof flags.file === 'string') payload.file = flags.file
+      if (typeof flags.message === 'string') payload.message = flags.message
+      if (typeof flags.branch === 'string') payload.branch = flags.branch
+      if (typeof flags.hash === 'string') payload.hash = flags.hash
+      if (typeof flags.scope === 'string') payload.scope = flags.scope
+      if (typeof flags.style === 'string') payload.style = flags.style
+      const limit = toNumber(flags.limit)
+      if (limit !== undefined) payload.limit = limit
+      if (flags.all === true) payload.all = true
+      if (flags.staged === true) payload.staged = true
+      if (typeof flags.files === 'string') {
+        const raw = flags.files.trim()
+        if (raw.startsWith('[')) {
+          try {
+            payload.files = JSON.parse(raw)
+          } catch {
+            throw new UsageError('--files 需要 JSON 数组或逗号分隔的文件列表')
+          }
+        } else {
+          payload.files = raw
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
+        }
+      }
+      if (action === 'stage' || action === 'unstage') {
+        if (args.length) payload.files = [...(Array.isArray(payload.files) ? payload.files : []), ...args]
+      } else if (action === 'commit') {
+        if (typeof payload.message !== 'string' && args.length) payload.message = args.join(' ')
+      } else if (action === 'create-branch' || action === 'checkout') {
+        if (typeof payload.branch !== 'string' && args.length) payload.branch = requireValue(args.shift(), usage)
+      } else if (action === 'show') {
+        if (typeof payload.hash !== 'string' && args.length) payload.hash = requireValue(args.shift(), usage)
+      } else if (action === 'diff') {
+        if (typeof payload.file !== 'string' && args.length) payload.file = args.shift()
+      }
+      return finish(
+        await callRpc('git', payload, flags, action === 'generate-message' ? AI_TIMEOUT : DEFAULT_TIMEOUT),
+        flags
+      )
+    }
+
+    case 'subagent': {
+      const usage =
+        '用法：ntb subagent <任务> | --tasks \'["任务1","任务2"]\' [--context 背景] [--domains web,knowledge,database,utility] [--concurrency 3] [--timeout 120] [--token-budget 30000]'
+      const payload = {}
+      if (typeof flags.task === 'string') payload.task = flags.task
+      else if (args.length) payload.task = args.join(' ')
+      if (flags.tasks !== undefined) {
+        if (typeof flags.tasks !== 'string') throw new UsageError(usage)
+        try {
+          payload.tasks = JSON.parse(flags.tasks)
+        } catch {
+          throw new UsageError('--tasks 需要 JSON 数组，例如 --tasks \'["任务1","任务2"]\'')
+        }
+      }
+      if (typeof flags.context === 'string') payload.context = flags.context
+      const domains = typeof flags.domains === 'string' ? flags.domains : flags['tool-domains']
+      if (typeof domains === 'string') payload.tool_domains = domains
+      const concurrency = toNumber(flags.concurrency ?? flags['max-concurrency'])
+      if (concurrency !== undefined) payload.max_concurrency = concurrency
+      const timeout = toNumber(flags.timeout ?? flags['timeout-seconds'])
+      if (timeout !== undefined) payload.timeout_seconds = timeout
+      const budget = toNumber(flags['token-budget'] ?? flags.token_budget)
+      if (budget !== undefined) payload.token_budget = budget
+      if (!payload.task && !payload.tasks) throw new UsageError(usage)
+      return finish(await callRpc('subagent', payload, flags, SUBAGENT_TIMEOUT), flags)
+    }
+
+    case 'dns': {
+      const usage = `用法：ntb dns <host> [--type ${DNS_RECORD_TYPES.join('|')}]`
+      const host = requireValue(args.shift(), usage)
+      const payload = { host }
+      if (typeof flags.type === 'string') payload.type = flags.type
+      return finish(await callRpc('dns', payload, flags), flags)
+    }
+
+    case 'port-probe': {
+      const usage = '用法：ntb port-probe <host:port> [--timeout 3000]'
+      const target = splitHostPort(requireValue(args.shift(), usage))
+      if (!target) throw new UsageError(usage)
+      const payload = { host: target.host, port: target.port }
+      const timeout = toNumber(flags.timeout ?? flags['timeout-ms'])
+      if (timeout !== undefined) payload.timeout_ms = timeout
+      return finish(await callRpc('port-probe', payload, flags), flags)
+    }
+
+    case 'headers': {
+      const usage = '用法：ntb headers <url> [--method HEAD|GET] [--timeout 8000]'
+      const url = requireValue(args.shift(), usage)
+      const payload = { url }
+      if (typeof flags.method === 'string') payload.method = flags.method
+      const timeout = toNumber(flags.timeout ?? flags['timeout-ms'])
+      if (timeout !== undefined) payload.timeout_ms = timeout
+      return finish(await callRpc('headers', payload, flags), flags)
+    }
+
     case 'open': {
       const usage = '用法：ntb open <工具名或路径>，例如 ntb open 数据库客户端 / ntb open /chat'
       const target = requireValue(args.shift(), usage)
@@ -551,19 +939,26 @@ async function dispatch(command, positional, flags) {
   }
 }
 
-function helpText() {
+function capabilityHelpLines(capabilities) {
+  const list = Array.isArray(capabilities) && capabilities.length ? capabilities : FALLBACK_CAPABILITIES
+  return list
+    .filter((item) => item && (item.command || item.usage))
+    .map((item) => {
+      const usage = String(item.usage || item.command || '')
+      const description = String(item.description || item.title || '')
+      const padded = usage.length < 34 ? usage.padEnd(34) : `${usage}\n${' '.repeat(36)}`
+      return `  ${padded}${description}`
+    })
+}
+
+function helpText(capabilities = null) {
   return `NToolBox CLI 伴生：在终端复用应用里的工具能力（结果来自运行中的 NToolBox 主进程）
 
 用法：ntb <命令> [参数] [--json]
 
 命令：
   status                          查看应用是否在运行
-  codec <模式> [文本]             编码/解码：base64|url|html|unicode|hex|json（--decode 解码）
-  text <操作> [文本]              文本转换：${TEXT_OPERATIONS.join('|')}
-  regex <正则> [文本]             正则测试（--flags i --limit 100）
-  diff <左文件> <右文件>          文本对比（--ignore-case --ignore-whitespace）
-  timestamp [时间戳|日期|now]     时间戳与日期互转（--tz Asia/Shanghai --date "2024-01-01 12:00:00"）
-  json [JSON]                     格式化 JSON（--indent 2 --compact --file a.json）
+${capabilityHelpLines(capabilities).join('\n')}
   db databases <连接>             列出数据库
   db tables <连接> [库名]         列出数据表
   db query <连接> "<只读 SQL>"    执行只读查询（--database 库名 --limit 50）
@@ -588,15 +983,33 @@ function helpText() {
   ntb regex "\\\\d+" "订单 42 与 7"
   ntb timestamp 1704067200 --tz Asia/Shanghai
   ntb json --file package.json --indent 2
+  ntb hash "hello" --algorithm sha256
+  ntb uuid --format ulid --count 3
+  ntb color "#3366ff"
+  ntb css glass --color "#ffffff" --glass-opacity 16 --blur 18 --radius 16
   ntb db query local "SELECT * FROM users" --limit 20
   ntb db export local users --out users.csv --format csv
   ntb sql-template list --status active
   ntb sql-template generate tpl_abc123 --intent "把用户 42 的状态改为冻结"
   cat changelog.md | ntb ai summarize
+  ntb dns example.com --type MX
+  ntb port-probe example.com:443 --timeout 3000
+  ntb headers https://example.com --method GET
   ntb open database
 
 提示：服务只监听 127.0.0.1，凭 token 访问；应用退出后自动失效。
 `
+}
+
+async function fetchCapabilities() {
+  const endpoint = await findEndpoint()
+  if (!endpoint) return []
+  try {
+    const result = await request(endpoint, { cmd: 'status' }, 3000)
+    return Array.isArray(result?.metadata?.capabilities) ? result.metadata.capabilities : []
+  } catch {
+    return []
+  }
 }
 
 async function main() {
@@ -607,7 +1020,7 @@ async function main() {
   }
   const command = positional.shift()
   if (flags.help || !command || command === 'help') {
-    process.stdout.write(helpText())
+    process.stdout.write(helpText(await fetchCapabilities()))
     return 0
   }
   try {

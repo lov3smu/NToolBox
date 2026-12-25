@@ -303,6 +303,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .activity-spinner {
-    animation-duration: 2s;
+    animation: none;
   }
 }

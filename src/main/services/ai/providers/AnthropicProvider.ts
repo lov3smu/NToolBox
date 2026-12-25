@@ -1,4 +1,5 @@
 import BaseProvider from './BaseProvider'
+import { applyEmbeddedToolCallsToResult } from './localToolAdapter'
 import { t } from '../../i18n'
 
 const DEFAULT_MAX_TOKENS = 8192
@@ -55,6 +56,19 @@ function parseToolInput(rawArguments) {
 
 function assistantBlocks(message) {
   const blocks: any[] = []
+  for (const block of Array.isArray(message.thinking_blocks) ? message.thinking_blocks : []) {
+    if (!block || typeof block !== 'object') continue
+    if (
+      block.type === 'thinking' &&
+      typeof block.thinking === 'string' &&
+      typeof block.signature === 'string' &&
+      block.signature
+    ) {
+      blocks.push({ type: 'thinking', thinking: block.thinking, signature: block.signature })
+    } else if (block.type === 'redacted_thinking' && typeof block.data === 'string' && block.data) {
+      blocks.push({ type: 'redacted_thinking', data: block.data })
+    }
+  }
   const text = textFromContent(message.content)
   if (text) blocks.push({ type: 'text', text })
   for (const call of Array.isArray(message.tool_calls) ? message.tool_calls : []) {
@@ -125,25 +139,33 @@ function toOpenAiUsage(usage) {
   const input = Number(usage.input_tokens) || 0
   const output = Number(usage.output_tokens) || 0
   const cached = Number(usage.cache_read_input_tokens) || 0
+  const cacheCreation = Number(usage.cache_creation_input_tokens) || 0
+  // Anthropic 的 input_tokens 不含缓存读写；折算为 OpenAI 语义的 prompt_tokens 才能正确计费与统计
+  const prompt = input + cached + cacheCreation
   const normalized: any = {
-    prompt_tokens: input,
+    prompt_tokens: prompt,
     completion_tokens: output,
-    total_tokens: input + output
+    total_tokens: prompt + output
   }
-  if (cached > 0) normalized.prompt_tokens_details = { cached_tokens: cached }
+  if (cached > 0 || cacheCreation > 0) {
+    normalized.prompt_tokens_details = { cached_tokens: cached }
+    normalized.cache_creation_input_tokens = cacheCreation
+    normalized.cache_read_input_tokens = cached
+  }
   return normalized
 }
 
 function resolveMaxTokens(requested, modelMaxOutput) {
+  const limit = Number(modelMaxOutput) > 0 ? Math.floor(Number(modelMaxOutput)) : DEFAULT_MAX_TOKENS
   let value = Number(requested)
-  if (!Number.isFinite(value) || value <= 0) value = Number(modelMaxOutput) || DEFAULT_MAX_TOKENS
-  if (Number.isFinite(modelMaxOutput) && modelMaxOutput > 0 && value > modelMaxOutput) value = modelMaxOutput
+  if (!Number.isFinite(value) || value <= 0) value = Math.min(limit, DEFAULT_MAX_TOKENS)
+  if (value > limit) value = limit
   return Math.max(1, Math.floor(value))
 }
 
 class AnthropicProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'Anthropic',
       apiKey,
@@ -184,7 +206,9 @@ class AnthropicProvider extends BaseProvider {
       defaultModel: 'claude-sonnet-5-5',
       temperatureFixed: true,
       timeout,
-      connectionTimeout
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 
@@ -240,17 +264,20 @@ class AnthropicProvider extends BaseProvider {
     }
   }
 
-  parseResponse(responseData) {
+  parseResponse(responseData, tools = undefined) {
     const blocks = Array.isArray(responseData.content) ? responseData.content : []
     let content = ''
     let thinking = ''
+    const thinkingBlocks: any[] = []
     const toolCalls: any[] = []
 
     for (const block of blocks) {
       if (!block || typeof block !== 'object') continue
       if (block.type === 'text') content += block.text || ''
-      else if (block.type === 'thinking' || block.type === 'redacted_thinking') thinking += block.thinking || ''
-      else if (block.type === 'tool_use' && block.name) {
+      else if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+        thinking += block.thinking || ''
+        thinkingBlocks.push({ ...block })
+      } else if (block.type === 'tool_use' && block.name) {
         toolCalls.push({
           id: block.id || `tool_${toolCalls.length + 1}`,
           type: 'function',
@@ -259,18 +286,31 @@ class AnthropicProvider extends BaseProvider {
       }
     }
 
-    return {
-      success: true,
-      content,
-      thinking,
-      tool_calls: toolCalls.length > 0 ? toolCalls : undefined,
-      model: responseData.model,
-      usage: toOpenAiUsage(responseData.usage)
-    }
+    return applyEmbeddedToolCallsToResult(
+      {
+        success: true,
+        content,
+        thinking,
+        ...(thinkingBlocks.length > 0 ? { thinking_blocks: thinkingBlocks } : {}),
+        tool_calls: toolCalls.length > 0 ? toolCalls : undefined,
+        model: responseData.model,
+        usage: toOpenAiUsage(responseData.usage)
+      },
+      tools
+    )
   }
 
   createStreamState() {
-    return { content: '', thinking: '', usage: null, toolCalls: [], blocks: new Map<any, any>(), error: '' }
+    return {
+      content: '',
+      thinking: '',
+      thinkingBlocks: [],
+      usage: null,
+      rawUsage: null,
+      toolCalls: [],
+      blocks: new Map<any, any>(),
+      error: ''
+    }
   }
 
   // Anthropic SSE：content_block_start/delta/stop 按 index 组装块，usage 分散在 message_start/delta
@@ -287,7 +327,8 @@ class AnthropicProvider extends BaseProvider {
     }
 
     if (json.type === 'message_start') {
-      const usage = toOpenAiUsage(json.message?.usage)
+      state.rawUsage = { ...(json.message?.usage || {}) }
+      const usage = toOpenAiUsage(state.rawUsage)
       if (usage) state.usage = usage
       return
     }
@@ -296,16 +337,28 @@ class AnthropicProvider extends BaseProvider {
       const block = json.content_block || {}
       if (block.type === 'tool_use') {
         state.blocks.set(json.index, { id: block.id || '', name: block.name || '', json: '' })
+      } else if (block.type === 'thinking') {
+        const initial = typeof block.thinking === 'string' ? block.thinking : ''
+        const entry = {
+          type: 'thinking',
+          thinking: initial,
+          signature: typeof block.signature === 'string' ? block.signature : ''
+        }
+        if (initial) {
+          state.thinking += initial
+          if (onChunk) onChunk({ kind: 'thinking', text: initial })
+        }
+        state.blocks.set(json.index, entry)
+      } else if (block.type === 'redacted_thinking') {
+        state.blocks.set(json.index, {
+          type: 'redacted_thinking',
+          data: typeof block.data === 'string' ? block.data : ''
+        })
       } else {
-        const initial = block.type === 'thinking' ? block.thinking : block.text
+        const initial = block.text
         if (typeof initial === 'string' && initial) {
-          if (block.type === 'thinking') {
-            state.thinking += initial
-            if (onChunk) onChunk({ kind: 'thinking', text: initial })
-          } else {
-            state.content += initial
-            if (onChunk) onChunk({ kind: 'content', text: initial })
-          }
+          state.content += initial
+          if (onChunk) onChunk({ kind: 'content', text: initial })
         }
         state.blocks.set(json.index, { type: block.type })
       }
@@ -319,7 +372,12 @@ class AnthropicProvider extends BaseProvider {
         if (onChunk) onChunk({ kind: 'content', text: delta.text })
       } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking) {
         state.thinking += delta.thinking
+        const entry = state.blocks.get(json.index)
+        if (entry?.type === 'thinking') entry.thinking += delta.thinking
         if (onChunk) onChunk({ kind: 'thinking', text: delta.thinking })
+      } else if (delta.type === 'signature_delta' && typeof delta.signature === 'string') {
+        const entry = state.blocks.get(json.index)
+        if (entry?.type === 'thinking') entry.signature += delta.signature
       } else if (delta.type === 'input_json_delta') {
         const entry = state.blocks.get(json.index)
         if (entry) entry.json += delta.partial_json || ''
@@ -335,13 +393,16 @@ class AnthropicProvider extends BaseProvider {
           type: 'function',
           function: { name: entry.name, arguments: entry.json || '{}' }
         })
+      } else if (entry?.type === 'thinking' || entry?.type === 'redacted_thinking') {
+        state.thinkingBlocks.push({ ...entry })
       }
       state.blocks.delete(json.index)
       return
     }
 
     if (json.type === 'message_delta') {
-      const usage = toOpenAiUsage({ input_tokens: state.usage?.prompt_tokens, ...json.usage })
+      state.rawUsage = { ...(state.rawUsage || {}), ...(json.usage || {}) }
+      const usage = toOpenAiUsage(state.rawUsage)
       if (usage) state.usage = usage
       return
     }

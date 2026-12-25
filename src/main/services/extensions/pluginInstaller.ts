@@ -9,6 +9,7 @@ import { isPathWithinBase } from '../../utils/sanitize'
 import { getUserSkillsDirectory, initSkills, installSkill, compareVersions } from './skills'
 import { getPluginDirectory, getPluginRecord, getPluginRecords, installPluginBundle } from './plugins'
 import { netFetch } from '../network'
+import { PLUGIN_PERMISSIONS, normalizePluginManifest } from '../../../shared/pluginBundle'
 
 export const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
 export const MIRROR_REGISTRY = 'https://registry.npmmirror.com'
@@ -464,7 +465,11 @@ export async function installPluginBundleSource(input, { registry, overwrite = f
     await writeArchiveEntries(entries, tempRoot)
 
     const pluginPath = pluginRoot ? path.join(tempRoot, pluginRoot) : tempRoot
-    const result = await installPluginBundle(pluginPath, { source: archive.label, overwrite })
+    const result = await installPluginBundle(pluginPath, {
+      source: archive.label,
+      overwrite,
+      ...(source.kind === 'npm' ? { registry: registryUrl } : {})
+    })
     if (result.success) {
       log.info(t('已从第三方源安装插件: {p0}（{p1}）', { p0: result.name, p1: archive.label }))
     }
@@ -477,12 +482,100 @@ export async function installPluginBundleSource(input, { registry, overwrite = f
   }
 }
 
-export async function checkPluginUpdates({ registry }: any = {}) {
-  let registryUrl
+function permissionSummary(manifest) {
+  return manifest.permissions.map((id) => {
+    const definition = PLUGIN_PERMISSIONS.find((permission) => permission.id === id)
+    return { id, label: definition?.label || id, risk: definition?.risk || 'low' }
+  })
+}
+
+function manifestPreview(manifest) {
+  return {
+    name: manifest.name,
+    version: manifest.version,
+    apiVersion: manifest.apiVersion,
+    description: manifest.description,
+    author: manifest.author,
+    permissions: permissionSummary(manifest),
+    counts: {
+      skills: manifest.skills.length,
+      connectors: manifest.connectors.length,
+      commands: manifest.commands.length,
+      templates: manifest.templates.length,
+      panels: manifest.panels.length,
+      modules: manifest.modules.length,
+      providers: manifest.providers.length,
+      sandboxActions: manifest.sandbox.actions.length
+    }
+  }
+}
+
+export async function previewPluginBundleSource(input, { registry }: any = {}) {
+  let source
   try {
-    registryUrl = normalizeRegistry(registry)
+    source = parsePluginSource(input)
   } catch (error) {
-    return { success: false, error: error.message, items: [] }
+    return { success: false, error: error.message }
+  }
+
+  let tempRoot = ''
+  try {
+    let pluginPath = ''
+    let label = 'local'
+    if (source.kind === 'local') {
+      try {
+        const stat = await fs.promises.stat(source.path)
+        if (!stat.isDirectory()) return { success: false, error: t('本地插件路径必须是一个目录') }
+      } catch {
+        return { success: false, error: t('本地目录不存在：{p0}', { p0: source.path }) }
+      }
+      pluginPath = source.path
+    } else {
+      let registryUrl
+      try {
+        registryUrl = normalizeRegistry(registry)
+      } catch (error) {
+        return { success: false, error: error.message }
+      }
+      tempRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'ntoolbox-plugin-preview-'))
+      const archive =
+        source.kind === 'npm' ? await downloadNpmPackage(source, registryUrl) : await downloadGitHubRepository(source)
+      const entries = extractTarGz(archive.buffer)
+      const pluginRoot = findManifestRoot(entries, 'plugin.json')
+      await writeArchiveEntries(entries, tempRoot)
+      pluginPath = pluginRoot ? path.join(tempRoot, pluginRoot) : tempRoot
+      label = archive.label
+    }
+
+    let raw
+    try {
+      raw = JSON.parse(await fs.promises.readFile(path.join(pluginPath, 'plugin.json'), 'utf8'))
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        return { success: false, error: t('插件目录缺少 plugin.json 定义文件') }
+      }
+      if (error instanceof SyntaxError) return { success: false, error: t('plugin.json 无法解析') }
+      throw error
+    }
+    const parsed = normalizePluginManifest(raw)
+    if (parsed.error) return { success: false, error: parsed.error }
+    return { success: true, source: label, manifest: manifestPreview(parsed.manifest) }
+  } catch (error) {
+    log.error('预览插件失败:', error.message)
+    return { success: false, error: error.message }
+  } finally {
+    if (tempRoot) await fs.promises.rm(tempRoot, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+export async function checkPluginUpdates({ registry }: any = {}) {
+  let providedRegistryUrl = ''
+  if (registry !== undefined && registry !== null && String(registry).trim()) {
+    try {
+      providedRegistryUrl = normalizeRegistry(registry)
+    } catch (error) {
+      return { success: false, error: error.message, items: [] }
+    }
   }
 
   const records = await getPluginRecords()
@@ -510,11 +603,13 @@ export async function checkPluginUpdates({ registry }: any = {}) {
     }
     try {
       const parsed = parsePluginSource(source.slice(4))
-      let latestVersion = latestCache.get(parsed.name)
+      const registryUrl = providedRegistryUrl || normalizeRegistry(record.registry || undefined)
+      const cacheKey = `${registryUrl}\n${parsed.name}`
+      let latestVersion = latestCache.get(cacheKey)
       if (latestVersion === undefined) {
         const metadata = await fetchNpmMetadata(parsed.name, registryUrl)
         latestVersion = typeof metadata['dist-tags']?.latest === 'string' ? metadata['dist-tags'].latest : ''
-        latestCache.set(parsed.name, latestVersion)
+        latestCache.set(cacheKey, latestVersion)
       }
       if (!latestVersion) {
         items.push({ ...base, status: 'error' })
@@ -569,7 +664,8 @@ export async function updatePlugin(name, { registry }: any = {}) {
   } catch (error) {
     return { success: false, error: error.message }
   }
-  const result = await installPluginBundleSource(parsed.name, { registry, overwrite: true })
+  const registryValue = typeof registry === 'string' && registry.trim() ? registry : record.registry || undefined
+  const result = await installPluginBundleSource(parsed.name, { registry: registryValue, overwrite: true })
   if (result.success) {
     return {
       ...result,

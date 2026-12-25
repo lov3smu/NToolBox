@@ -8,12 +8,15 @@ import {
   mdListRecents,
   notificationsList,
   pluginsList,
-  userSnippetsLoad
+  userSnippetsLoad,
+  workList,
+  workOutputsList
 } from '@/ipc'
 import { t } from '@/i18n'
-import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT } from '@shared/httpClient'
+import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT, normalizeHttpHistoryEntry } from '@shared/httpClient'
 import { BUILTIN_TEMPLATES, collectPluginTemplates } from '@shared/templates'
 import { normalizeRecipes } from '@shared/recipes'
+import { isPluginModuleDisabled, normalizeDisabledPluginModules } from '@shared/pluginModules'
 import { getRecentActions } from '@/utils/recentActions'
 
 // 可搜索资源域：插件命令与模板、连接、HTTP / 图床 / 剪贴板历史、最近文档、片段、会话与通知
@@ -29,11 +32,13 @@ export function useSearchSources({ recentList }) {
     dbSnippets: [],
     recipes: [],
     sessions: [],
+    works: [],
     snippets: [],
-    notifications: []
+    notifications: [],
+    outputs: []
   })
 
-  function collectCommandEntries(plugins) {
+  function collectCommandEntries(plugins, disabledPluginModules = []) {
     const commands: any[] = []
     for (const plugin of Array.isArray(plugins) ? plugins : []) {
       if (plugin?.enabled === false) continue
@@ -51,6 +56,32 @@ export function useSearchSources({ recentList }) {
           plugin: plugin.name
         })
       }
+      for (const panel of Array.isArray(plugin?.panels) ? plugin.panels : []) {
+        commands.push({
+          id: `panel-${panel.id}`,
+          title: panel.title,
+          subtitle: t('只读面板'),
+          keywords: ['面板 panel', panel.description || ''].filter(Boolean).join(' '),
+          action: 'panel',
+          target: panel.id,
+          panel,
+          plugin: plugin.name
+        })
+      }
+      for (const module of Array.isArray(plugin?.modules) ? plugin.modules : []) {
+        if (isPluginModuleDisabled(plugin.name, module.id, disabledPluginModules)) continue
+        commands.push({
+          id: `module-${module.id}`,
+          title: module.title,
+          subtitle: [t('插件模块'), plugin.name].filter(Boolean).join(' · '),
+          keywords: ['插件 模块 plugin module', module.keywords || '', module.description || '']
+            .filter(Boolean)
+            .join(' '),
+          action: 'navigate',
+          target: `/plugin-module/${encodeURIComponent(plugin.name)}/${encodeURIComponent(module.id)}`,
+          plugin: plugin.name
+        })
+      }
     }
     return commands
   }
@@ -60,7 +91,8 @@ export function useSearchSources({ recentList }) {
       const parsed = JSON.parse(localStorage.getItem(HTTP_HISTORY_KEY) || '[]')
       if (!Array.isArray(parsed)) return []
       return parsed
-        .filter((entry) => entry && typeof entry.url === 'string' && typeof entry.method === 'string')
+        .map((entry) => normalizeHttpHistoryEntry(entry))
+        .filter(Boolean)
         .slice(0, HTTP_HISTORY_LIMIT)
     } catch {
       return []
@@ -80,10 +112,11 @@ export function useSearchSources({ recentList }) {
           database: conn?.database,
           group: conn?.group
         })),
-        recipes: normalizeRecipes(config?.recipes)
+        recipes: normalizeRecipes(config?.recipes),
+        disabledPluginModules: normalizeDisabledPluginModules(config?.app?.disabled_plugin_modules)
       }
     } catch {
-      return { connections: [], recipes: [] }
+      return { connections: [], recipes: [], disabledPluginModules: [] }
     }
   }
 
@@ -158,10 +191,27 @@ export function useSearchSources({ recentList }) {
     }
   }
 
+  async function loadWorkOutputEntries() {
+    try {
+      const result = await workOutputsList({ limit: 30 })
+      return Array.isArray(result?.items) ? result.items : []
+    } catch {
+      return []
+    }
+  }
+
+  async function loadWorkEntries() {
+    try {
+      const result = await workList({ limit: 100 })
+      return result?.success && Array.isArray(result.items) ? result.items : []
+    } catch {
+      return []
+    }
+  }
+
   async function refreshCommandSources() {
     const list = await pluginsList()
     const plugins = Array.isArray(list) ? list : []
-    pluginCommands.value = collectCommandEntries(plugins)
     const [
       configSources,
       imageHostHistory,
@@ -169,8 +219,10 @@ export function useSearchSources({ recentList }) {
       recentDocs,
       dbSnippets,
       sessions,
+      works,
       snippets,
-      notifications
+      notifications,
+      outputs
     ] = await Promise.all([
       loadConfigSources(),
       loadImageHostHistory(),
@@ -178,9 +230,12 @@ export function useSearchSources({ recentList }) {
       loadRecentDocs(),
       loadDbSnippets(),
       loadRecentSessions(),
+      loadWorkEntries(),
       loadUserSnippetEntries(),
-      loadNotificationEntries()
+      loadNotificationEntries(),
+      loadWorkOutputEntries()
     ])
+    pluginCommands.value = collectCommandEntries(plugins, configSources.disabledPluginModules)
     resourceData.value = {
       templates: [...BUILTIN_TEMPLATES, ...collectPluginTemplates(plugins)],
       connections: configSources.connections,
@@ -191,8 +246,10 @@ export function useSearchSources({ recentList }) {
       recentDocs,
       dbSnippets,
       sessions,
+      works,
       snippets,
-      notifications
+      notifications,
+      outputs
     }
     recentList.value = getRecentActions()
   }

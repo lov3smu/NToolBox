@@ -104,7 +104,8 @@ describe('应用级备份', () => {
     const entries = manifest.entries.map((entry) => entry.path)
     expect(entries).toContain('database/ntoolbox.db')
     expect(entries).toContain('config/config.json')
-    expect(entries).toContain('config/.dbkey')
+    expect(entries).not.toContain('config/.dbkey')
+    expect(fs.existsSync(path.join(backupDir, 'config', '.dbkey'))).toBe(false)
     expect(entries).toContain('data/password-vault.json')
     expect(entries).toContain('data/memory')
     for (const entry of manifest.entries) {

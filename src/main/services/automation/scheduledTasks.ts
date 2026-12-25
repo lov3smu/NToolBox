@@ -22,6 +22,7 @@ import { clearClipboardHistory } from '.././clipboard'
 import { notify } from '.././notifications'
 import { runOneShotAi } from '.././ai/inline'
 import { t } from '.././i18n'
+import { executeAgentTask } from './agentTasks'
 
 const CHECK_INTERVAL = 60 * 1000
 const FILE_NAME = 'scheduled-tasks.json'
@@ -31,6 +32,9 @@ const running = new Set<any>()
 let tasks = null
 let loading = null
 let timer = null
+let corruptedStorage = false
+let dueCheck: Promise<void> | null = null
+let persistQueue: Promise<void> = Promise.resolve()
 
 function tasksPath() {
   return path.join(getDataDir(), FILE_NAME)
@@ -59,7 +63,8 @@ function decodeTaskFromStorage(task) {
   if (!task || typeof task !== 'object') return task
   return transformTaskSecrets(task, (value) => {
     if (!isEncrypted(value)) return value
-    return isCryptoReady() ? decrypt(value) : ''
+    // 加密不可用时保留原始密文，避免一次读取就把持久化内容覆写成空串
+    return isCryptoReady() ? decrypt(value) : value
   })
 }
 
@@ -72,7 +77,11 @@ async function loadTasks() {
         const parsed = JSON.parse(raw)
         const stored = Array.isArray(parsed?.tasks) ? parsed.tasks : []
         tasks = normalizeScheduledTasks(stored.map(decodeTaskFromStorage))
-      } catch {
+      } catch (error) {
+        if (error?.code !== 'ENOENT') {
+          corruptedStorage = true
+          log.warn('计划任务文件损坏或无法读取，将先备份原文件:', error?.message || error)
+        }
         tasks = []
       }
       return tasks
@@ -81,10 +90,26 @@ async function loadTasks() {
   return loading
 }
 
-async function persistTasks() {
-  await fs.promises.mkdir(getDataDir(), { recursive: true })
-  const encoded = (tasks || []).map(encodeTaskForStorage)
-  await writeFileAtomic(tasksPath(), JSON.stringify({ tasks: encoded }, null, 2), 'utf8')
+function persistTasks() {
+  const run = persistQueue
+    .catch(() => {})
+    .then(async () => {
+      await fs.promises.mkdir(getDataDir(), { recursive: true })
+      if (corruptedStorage) {
+        const backup = `${tasksPath()}.corrupt-${Date.now()}`
+        try {
+          await fs.promises.rename(tasksPath(), backup)
+          log.warn('已备份损坏的计划任务文件:', backup)
+        } catch (error) {
+          if (error?.code !== 'ENOENT') throw error
+        }
+        corruptedStorage = false
+      }
+      const encoded = (tasks || []).map(encodeTaskForStorage)
+      await writeFileAtomic(tasksPath(), JSON.stringify({ tasks: encoded }, null, 2), 'utf8')
+    })
+  persistQueue = run.catch(() => {})
+  return run
 }
 
 function formatTimestamp(date = new Date()) {
@@ -169,18 +194,26 @@ async function executeAi(task) {
 async function executeTask(task, notifyOnFinish = true) {
   if (running.has(task.id)) return { success: false, error: t('任务正在执行中') }
   running.add(task.id)
+  const startedAt = Date.now()
   try {
     let summary = ''
     if (task.action === 'http') summary = await executeHttp(task)
     else if (task.action === 'recipe') summary = await executeRecipe(task)
     else if (task.action === 'ai') summary = await executeAi(task)
-    else if (task.action === 'clipboard-clear') {
+    else if (task.action === 'agent') {
+      summary = await executeAgentTask(task, { route: '/scheduled-tasks', usageSource: 'scheduled' })
+    } else if (task.action === 'clipboard-clear') {
       await clearClipboardHistory()
       summary = t('已清空剪贴板历史')
     } else {
       throw new (globalThis as any).Error(t('不支持的任务动作'))
     }
-    await updateTaskStatus(task.id, { lastStatus: 'success', lastError: '', lastSummary: summary })
+    await updateTaskStatus(task.id, {
+      lastStatus: 'success',
+      lastError: '',
+      lastSummary: summary,
+      lastRunAt: startedAt
+    })
     log.info(`计划任务执行成功: ${task.name || task.id}`)
     if (notifyOnFinish) {
       void notify('scheduled_task_done', {
@@ -194,7 +227,8 @@ async function executeTask(task, notifyOnFinish = true) {
     await updateTaskStatus(task.id, {
       lastStatus: 'error',
       lastError: error?.message || t('执行失败'),
-      lastSummary: summary
+      lastSummary: summary,
+      lastRunAt: startedAt
     })
     log.warn(`计划任务执行失败: ${task.name || task.id}:`, error?.message)
     if (notifyOnFinish) {
@@ -214,18 +248,31 @@ function findTask(id) {
 }
 
 async function updateTaskStatus(id, patch) {
-  tasks = (tasks || []).map((task) =>
-    task.id === id ? normalizeScheduledTask({ ...task, ...patch, lastRunAt: Date.now() }) : task
-  )
+  tasks = (tasks || []).map((task) => (task.id === id ? normalizeScheduledTask({ ...task, ...patch }) : task))
   await persistTasks()
 }
 
 async function checkDueTasks() {
-  const list = await loadTasks()
-  const now = Date.now()
-  for (const task of list) {
-    if (!scheduledTaskDue(task, now)) continue
-    await executeTask(task)
+  if (dueCheck) return dueCheck
+  dueCheck = (async () => {
+    const list = await loadTasks()
+    const now = Date.now()
+    const due = list.filter((task) => scheduledTaskDue(task, now) && !running.has(task.id))
+    const limit = Math.min(3, due.length)
+    let cursor = 0
+    const workers = Array.from({ length: limit }, async () => {
+      while (cursor < due.length) {
+        const task = due[cursor]
+        cursor += 1
+        await executeTask(task)
+      }
+    })
+    await Promise.allSettled(workers)
+  })()
+  try {
+    await dueCheck
+  } finally {
+    dueCheck = null
   }
 }
 
@@ -280,6 +327,12 @@ export async function saveScheduledTask(raw) {
   }
   if (task.action === 'ai' && !task.prompt.trim()) {
     return { success: false, error: t('请填写 AI 提示词') }
+  }
+  if (task.action === 'agent') {
+    if (!task.prompt.trim()) return { success: false, error: t('请填写 Agent 提示词') }
+    if (task.workspace && !path.isAbsolute(task.workspace)) {
+      return { success: false, error: t('工作目录必须是绝对路径') }
+    }
   }
   if (task.mode === 'cron') {
     const parsed = parseCronExpression(task.cronExpression)

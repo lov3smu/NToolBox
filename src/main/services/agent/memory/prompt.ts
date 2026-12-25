@@ -10,6 +10,7 @@ import {
 import { getGlobalMemoryDir, getProjectMemoryDir } from './paths'
 import { ensureMigrated, readEntryFiles, readSources, readStore } from './store'
 import { countOccurrences, tokenize } from './text'
+import { wrapUntrustedData } from '../promptSafety'
 
 function formatPromptEntry(entry) {
   const text = entry.content.replace(/\s+/g, ' ').trim()
@@ -82,10 +83,13 @@ export async function buildMemoryPrompt(workspacePath = '', toolsEnabled = true,
   }
   if (selectedProject.length) {
     lines.push(`项目记忆（${projectDir ? path.resolve(workspacePath.trim()) : ''}）：`)
-    for (const entry of selectedProject) lines.push(formatPromptEntry(entry))
+    const projectLines = selectedProject.map((entry) => formatPromptEntry(entry))
     if (projectEntries.length > selectedProject.length) {
-      lines.push(`- 另有 ${projectEntries.length - selectedProject.length} 条项目记忆，可在 AI 助手的记忆标签查看`)
+      projectLines.push(
+        `- 另有 ${projectEntries.length - selectedProject.length} 条项目记忆，可在 AI 助手的记忆标签查看`
+      )
     }
+    lines.push(wrapUntrustedData('project-memory', projectLines.join('\n')))
   }
   if (toolsEnabled && sources.length) {
     lines.push(

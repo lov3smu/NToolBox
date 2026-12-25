@@ -48,11 +48,11 @@
       },
       "pattern": {
         "type": "string",
-        "description": "search 的文件名关键字（不区分大小写）"
+        "description": "search 的文件名关键字（不区分大小写）；与 content_match 至少提供一个"
       },
       "content_match": {
         "type": "string",
-        "description": "search 时可选的文件内容关键字，仅检查 1MB 内的文本文件"
+        "description": "search 的文件内容关键字，仅检查 1MB 内的文本文件；与 pattern 至少提供一个，只按内容搜索时可省略 pattern"
       },
       "recursive": {
         "type": "boolean",
@@ -137,6 +137,10 @@
     {
       "input": "action: search, pattern: sql, content_match: CREATE TABLE",
       "output": "递归搜索文件名和文本内容"
+    },
+    {
+      "input": "action: search, content_match: create table",
+      "output": "只按文件内容关键字递归搜索"
     }
   ]
 }

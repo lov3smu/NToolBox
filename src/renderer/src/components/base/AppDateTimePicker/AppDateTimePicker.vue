@@ -197,6 +197,7 @@ const draftSecond = ref('00')
 const cursor = ref({ year: new Date().getFullYear(), month: new Date().getMonth() })
 let previousFocus = null
 let lastEmitted = props.modelValue || ''
+let panelGeneration = 0
 
 const sizeClass = computed(() => normalizeComponentSize(props.size))
 const iconSize = computed(() => COMPONENT_ICON_SIZES[sizeClass.value])
@@ -259,9 +260,11 @@ function toggle(): void {
 
 function openPanel(): void {
   syncDraft()
+  const generation = ++panelGeneration
   open.value = true
   previousFocus = document.activeElement
   nextTick(() => {
+    if (!open.value || generation !== panelGeneration) return
     positionPanel()
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('resize', positionPanel)
@@ -271,6 +274,7 @@ function openPanel(): void {
 }
 
 function close(): void {
+  panelGeneration += 1
   open.value = false
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('resize', positionPanel)
@@ -439,6 +443,9 @@ function confirm(): void {
 defineExpose({ focus })
 
 onBeforeUnmount(() => {
+  panelGeneration += 1
+  open.value = false
+  previousFocus = null
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('resize', positionPanel)
   window.removeEventListener('keydown', onWindowKeydown, true)

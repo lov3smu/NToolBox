@@ -201,42 +201,69 @@ function optionStyle(option) {
   return color ? { color } : null
 }
 
+const PANEL_GAP = 6
+const PANEL_MARGIN = 8
+
+function horizontalLayout(trigger) {
+  const minWidth = props.block ? 200 : 140
+  const width = Math.min(Math.max(trigger.width, minWidth), window.innerWidth - PANEL_MARGIN * 2)
+  const left = Math.min(Math.max(PANEL_MARGIN, trigger.left), window.innerWidth - width - PANEL_MARGIN)
+  return {
+    left: `${Math.round(left)}px`,
+    width: `${Math.round(width)}px`
+  }
+}
+
+function panelGeometry(trigger, panelHeight) {
+  const spaceBelow = window.innerHeight - trigger.bottom - PANEL_GAP - PANEL_MARGIN
+  const spaceAbove = trigger.top - PANEL_GAP - PANEL_MARGIN
+  const flipUp = spaceBelow < panelHeight && spaceAbove > spaceBelow
+  const maxHeight = Math.max(120, Math.min(300, flipUp ? spaceAbove : spaceBelow))
+  // 首次打开时面板尚未应用 max-height，必须用压缩后的有效高度计算翻转位置
+  const effectiveHeight = Math.min(panelHeight, maxHeight)
+  const top = flipUp ? Math.max(PANEL_MARGIN, trigger.top - effectiveHeight - PANEL_GAP) : trigger.bottom + PANEL_GAP
+  return {
+    ...horizontalLayout(trigger),
+    top: `${Math.round(top)}px`,
+    maxHeight: `${Math.round(maxHeight)}px`
+  }
+}
+
 function measure() {
   const trigger = rootRef.value?.getBoundingClientRect()
   const panel = panelRef.value?.getBoundingClientRect()
   if (!trigger || !panel) return
   anchorRect = { left: trigger.left, top: trigger.top, width: trigger.width, height: trigger.height }
-  const gap = 6
-  const margin = 8
-  const minWidth = props.block ? 200 : 140
-  const width = Math.min(Math.max(trigger.width, minWidth), window.innerWidth - margin * 2)
-  const left = Math.min(Math.max(margin, trigger.left), window.innerWidth - width - margin)
-  const spaceBelow = window.innerHeight - trigger.bottom - gap - margin
-  const spaceAbove = trigger.top - gap - margin
-  const flipUp = spaceBelow < panel.height && spaceAbove > spaceBelow
-  const maxHeight = Math.max(120, Math.min(300, flipUp ? spaceAbove : spaceBelow))
-  // 首次打开时面板尚未应用 max-height，必须用压缩后的有效高度计算翻转位置
-  const effectiveHeight = Math.min(panel.height, maxHeight)
-  const top = flipUp ? Math.max(margin, trigger.top - effectiveHeight - gap) : trigger.bottom + gap
-  panelStyle.value = {
-    top: `${Math.round(top)}px`,
-    left: `${Math.round(left)}px`,
-    width: `${Math.round(width)}px`,
-    maxHeight: `${Math.round(maxHeight)}px`
-  }
+  panelStyle.value = panelGeometry(trigger, panel.height)
 }
 
 async function openPanel() {
   if (props.disabled || open.value) return
-  // 重开时清掉上一次的 max-height，确保按完整内容重新测量
-  panelStyle.value = {}
-  open.value = true
+  const trigger = rootRef.value?.getBoundingClientRect()
+  if (!trigger) return
   filterText.value = ''
   const current = visibleOptions.value.findIndex((option) => option.value === props.modelValue && !option.disabled)
   highlighted.value = current >= 0 ? current : visibleOptions.value.findIndex((option) => !option.disabled)
+  // 先按最终宽度隐藏渲染再测高：未定位时按收缩宽度排版，副说明换行更少、量得的高度偏小，向上翻转会盖住触发器
+  panelStyle.value = { top: '0px', visibility: 'hidden', ...horizontalLayout(trigger) }
+  open.value = true
   await nextTick()
-  // 必须先定位浮层再聚焦搜索框：聚焦未定位的浮层可能触发页面滚动，导致首次定位偏移
-  measure()
+  if (!open.value) return
+  const activeTrigger = rootRef.value?.getBoundingClientRect()
+  const panel = panelRef.value?.getBoundingClientRect()
+  if (!activeTrigger || !panel) {
+    closePanel()
+    return
+  }
+  anchorRect = {
+    left: activeTrigger.left,
+    top: activeTrigger.top,
+    width: activeTrigger.width,
+    height: activeTrigger.height
+  }
+  panelStyle.value = panelGeometry(activeTrigger, panel.height)
+  await nextTick()
+  if (!open.value) return
   if (searchEnabled.value) searchRef.value?.focus()
   scrollOptionIntoView(highlighted.value)
   startPositionTracking()

@@ -1,7 +1,10 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { clipboardHistory, onClipboardChanged } from '@/ipc'
 import { formatRelativeTime } from '@/utils/format'
+
+// 渲染窗口步长：与默认保留条数对齐，只限制 DOM 节点数，不裁剪数据与全选范围
+export const CLIPBOARD_RENDER_BATCH = 120
 
 // 历史列表：加载/筛选/搜索/多选与相对时间刷新；页面搜索同时过滤片段（搜索框只有一个）
 export function useClipboardHistory({ snippets, initSnippets }) {
@@ -13,6 +16,7 @@ export function useClipboardHistory({ snippets, initSnippets }) {
   const selecting = ref(false)
   const selectedIds = ref<any[]>([])
   const now = ref(Date.now())
+  const renderLimit = ref(CLIPBOARD_RENDER_BATCH)
 
   const filters = [
     {
@@ -63,15 +67,28 @@ export function useClipboardHistory({ snippets, initSnippets }) {
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
   })
 
-  const selectedPinnedIds = computed(() =>
-    entries.value.filter((entry) => entry.pinned && selectedIds.value.includes(entry.id)).map((entry) => entry.id)
-  )
-  const selectedUnpinnedIds = computed(() =>
-    entries.value.filter((entry) => !entry.pinned && selectedIds.value.includes(entry.id)).map((entry) => entry.id)
-  )
-  const allVisibleSelected = computed(
-    () => visibleEntries.value.length > 0 && visibleEntries.value.every((entry) => selectedIds.value.includes(entry.id))
-  )
+  // 选中集合用 Set 做成员判断，避免长历史下“全选/已选统计”退化为 O(条目数 × 已选数)
+  const selectedIdSet = computed(() => new Set(selectedIds.value))
+  const selectedPinnedIds = computed(() => {
+    const selected = selectedIdSet.value
+    return entries.value.filter((entry) => entry.pinned && selected.has(entry.id)).map((entry) => entry.id)
+  })
+  const selectedUnpinnedIds = computed(() => {
+    const selected = selectedIdSet.value
+    return entries.value.filter((entry) => !entry.pinned && selected.has(entry.id)).map((entry) => entry.id)
+  })
+  const allVisibleSelected = computed(() => {
+    const selected = selectedIdSet.value
+    return visibleEntries.value.length > 0 && visibleEntries.value.every((entry) => selected.has(entry.id))
+  })
+  const renderedEntries = computed(() => visibleEntries.value.slice(0, renderLimit.value))
+  const remainingEntriesCount = computed(() => Math.max(visibleEntries.value.length - renderedEntries.value.length, 0))
+  const hasMoreEntries = computed(() => remainingEntriesCount.value > 0)
+
+  // 搜索/切换筛选后回到初始窗口，避免沿用旧窗口展示过多节点
+  watch([query, filter], () => {
+    renderLimit.value = CLIPBOARD_RENDER_BATCH
+  })
 
   const emptyTitle = computed(() => {
     if (!entries.value.length) return paused.value ? t('剪贴板记录已暂停') : t('暂无剪贴板记录')
@@ -134,19 +151,40 @@ export function useClipboardHistory({ snippets, initSnippets }) {
       selectedIds.value = [...new Set([...selectedIds.value, ...visibleIds])]
       return
     }
-    selectedIds.value = selectedIds.value.filter((id) => !visibleIds.includes(id))
+    const visibleSet = new Set(visibleIds)
+    selectedIds.value = selectedIds.value.filter((id) => !visibleSet.has(id))
+  }
+
+  // 只扩大渲染窗口；已选集合、筛选结果与全量数据保持不变
+  function showMoreEntries() {
+    if (!hasMoreEntries.value) return
+    renderLimit.value = Math.min(renderLimit.value + CLIPBOARD_RENDER_BATCH, visibleEntries.value.length)
   }
 
   let removeClipboardListener = null
   let clockTimer = null
+  let disposed = false
+
+  function dispose() {
+    removeClipboardListener?.()
+    removeClipboardListener = null
+    if (clockTimer !== null) {
+      clearInterval(clockTimer)
+      clockTimer = null
+    }
+  }
 
   onMounted(async () => {
     try {
       await initSnippets()
-      applyState(await clipboardHistory())
+      if (disposed) return
+      const history = await clipboardHistory()
+      if (disposed) return
+      applyState(history)
     } finally {
-      loading.value = false
+      if (!disposed) loading.value = false
     }
+    if (disposed) return
     removeClipboardListener = onClipboardChanged(applyState)
     clockTimer = setInterval(() => {
       now.value = Date.now()
@@ -154,8 +192,8 @@ export function useClipboardHistory({ snippets, initSnippets }) {
   })
 
   onUnmounted(() => {
-    removeClipboardListener?.()
-    clearInterval(clockTimer)
+    disposed = true
+    dispose()
   })
 
   return {
@@ -166,9 +204,14 @@ export function useClipboardHistory({ snippets, initSnippets }) {
     filter,
     filters,
     visibleEntries,
+    renderedEntries,
+    hasMoreEntries,
+    remainingEntriesCount,
+    showMoreEntries,
     visibleSnippets,
     selecting,
     selectedIds,
+    selectedIdSet,
     selectedPinnedIds,
     selectedUnpinnedIds,
     allVisibleSelected,

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ntb-clipboard-repo-'))
 process.env.NTB_SQLITE_PATH = path.join(tempRoot, 'ntoolbox.db')
@@ -20,6 +20,10 @@ let repository
 beforeAll(async () => {
   storage = await import('./index')
   repository = await import('./clipboardRepository')
+})
+
+beforeEach(async () => {
+  await repository.clearClipboardEntries()
 })
 
 afterAll(async () => {
@@ -77,5 +81,52 @@ describe('clipboard repository payload', () => {
     const [entry] = await repository.loadClipboardEntries(1)
     expect(entry.type).toBe('text')
     expect(entry.text).toBe('你好')
+  })
+})
+
+describe('clipboard repository limits', () => {
+  function bulkEntries(count: number, overrides: (_index: number) => any = () => ({})) {
+    return Array.from({ length: count }, (_value, index) => {
+      const updatedAt = 10_000 + index
+      return baseEntry({
+        id: `bulk-${String(index).padStart(4, '0')}`,
+        fingerprint: `bulk-fp-${index}`,
+        type: 'text',
+        text: `内容 ${index}`,
+        createdAt: updatedAt,
+        updatedAt,
+        ...overrides(index)
+      })
+    })
+  }
+
+  it('loads and trims more than the legacy 300-entry cap', async () => {
+    await repository.replaceClipboardEntries(bulkEntries(1000), 5000)
+
+    expect(await repository.loadClipboardEntries(1000)).toHaveLength(1000)
+    expect(await repository.loadClipboardEntries(500)).toHaveLength(500)
+
+    const defaultPage = await repository.listClipboardEntries()
+    expect(defaultPage.total).toBe(1000)
+    expect(defaultPage.items).toHaveLength(300)
+    expect(defaultPage.hasMore).toBe(true)
+
+    const offsetPage = await repository.listClipboardEntries({ limit: 500, offset: 500 })
+    expect(offsetPage.items).toHaveLength(500)
+    expect(offsetPage.hasMore).toBe(false)
+
+    await repository.pruneClipboardEntries(600)
+    expect(await repository.loadClipboardEntries(5000)).toHaveLength(600)
+  })
+
+  it('keeps pinned entries when pruning with a limit above 300', async () => {
+    const entries = bulkEntries(800, (index) => ({ pinned: index < 5 }))
+    await repository.replaceClipboardEntries(entries, 5000)
+
+    await repository.pruneClipboardEntries(400)
+
+    const remaining = await repository.loadClipboardEntries(5000)
+    expect(remaining).toHaveLength(400)
+    expect(remaining.filter((entry) => entry.pinned)).toHaveLength(5)
   })
 })

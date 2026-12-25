@@ -97,4 +97,18 @@ describe('AppAutocomplete', () => {
     await nextTick()
     expect(panel()).toBeNull()
   })
+
+  it('ignores scroll inside panel and closes on outside scroll', async () => {
+    wrapper = mountAutocomplete()
+    await wrapper.find('input').trigger('focus')
+    await nextTick()
+    const listbox = panel()
+    expect(listbox).not.toBeNull()
+    listbox.dispatchEvent(new Event('scroll', { bubbles: false }))
+    await nextTick()
+    expect(panel()).not.toBeNull()
+    document.body.dispatchEvent(new Event('scroll', { bubbles: true }))
+    await nextTick()
+    expect(panel()).toBeNull()
+  })
 })

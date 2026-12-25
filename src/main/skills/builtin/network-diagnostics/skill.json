@@ -1,0 +1,69 @@
+{
+  "name": "network-diagnostics",
+  "version": "1.0.0",
+  "description": "网络诊断：查询域名 DNS 记录（A/AAAA/CNAME/MX/NS/TXT/PTR/SRV）、TCP 探测远程主机端口连通性、检查 HTTP 响应头与常见安全响应头。仅允许访问公网地址。",
+  "author": "system",
+  "type": "builtin",
+  "category": "utility",
+  "tags": ["DNS", "端口探测", "请求头", "网络诊断", "TCP", "HTTP"],
+  "icon": "globe",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["dns", "port", "headers"],
+        "description": "诊断类型：dns 查询 DNS 记录；port 探测 TCP 端口；headers 检查 HTTP 响应头"
+      },
+      "host": {
+        "type": "string",
+        "description": "dns/port 的目标主机名或 IP 地址"
+      },
+      "type": {
+        "type": "string",
+        "enum": ["A", "AAAA", "CNAME", "MX", "NS", "TXT", "PTR", "SRV"],
+        "default": "A",
+        "description": "dns 查询的记录类型"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "port 探测的目标 TCP 端口"
+      },
+      "url": {
+        "type": "string",
+        "description": "headers 检查的 http/https 地址"
+      },
+      "method": {
+        "type": "string",
+        "enum": ["HEAD", "GET"],
+        "default": "HEAD",
+        "description": "headers 检查使用的请求方法"
+      },
+      "timeout_ms": {
+        "type": "integer",
+        "minimum": 500,
+        "maximum": 15000,
+        "description": "探测超时时间（毫秒），port 默认 3000，headers 默认 8000"
+      }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "action: dns, host: example.com, type: A",
+      "output": "返回 A 记录、TTL 与解析耗时"
+    },
+    {
+      "input": "action: port, host: example.com, port: 443",
+      "output": "返回 TCP 端口是否可达、解析地址与连接延迟"
+    },
+    {
+      "input": "action: headers, url: https://example.com, method: HEAD",
+      "output": "返回 HTTP 状态、重定向次数、响应头与常见安全响应头检测结果"
+    }
+  ]
+}

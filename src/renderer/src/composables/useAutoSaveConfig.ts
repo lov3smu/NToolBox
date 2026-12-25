@@ -17,11 +17,25 @@ function isTextEditing() {
   return !TEXT_INPUT_EXCLUDED_TYPES.includes((el as HTMLInputElement).type)
 }
 
-export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSaved, showError, delay = 400 }) {
+export function useAutoSaveConfig({
+  getKind,
+  buildPayload,
+  getError,
+  save,
+  onSaved,
+  showError,
+  delay = 400,
+  beforeFlush
+}) {
   let ready = false
   let timer = null
   let chain = Promise.resolve()
   const lastSavedStates: any = {}
+  const baselineVersions: Record<string, number> = {}
+
+  function bumpBaselineVersion(kind) {
+    baselineVersions[kind] = (baselineVersions[kind] || 0) + 1
+  }
 
   function enqueue(task) {
     chain = chain.then(task, task)
@@ -53,6 +67,7 @@ export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSav
     if (!ready || !kind) return Promise.resolve(true)
 
     return enqueue(async () => {
+      await beforeFlush?.(kind)
       const payload = buildPayload(kind)
       if (!payload) return true
       const state = JSON.stringify(payload)
@@ -64,8 +79,9 @@ export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSav
         return false
       }
 
+      const baselineVersion = baselineVersions[kind] || 0
       try {
-        const success = await save(payload)
+        const success = await save(payload, kind)
         if (!success) {
           if (force) {
             const detail = await failureDetail()
@@ -73,7 +89,10 @@ export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSav
           }
           return false
         }
-        lastSavedStates[kind] = state
+        if ((baselineVersions[kind] || 0) === baselineVersion) {
+          lastSavedStates[kind] = state
+          bumpBaselineVersion(kind)
+        }
         await onSaved?.(kind, payload)
         return true
       } catch (e) {
@@ -92,12 +111,20 @@ export function useAutoSaveConfig({ getKind, buildPayload, getError, save, onSav
   }
 
   function seedSavedStates(kinds) {
-    for (const kind of kinds) lastSavedStates[kind] = JSON.stringify(buildPayload(kind))
+    for (const kind of kinds) {
+      lastSavedStates[kind] = JSON.stringify(buildPayload(kind))
+      bumpBaselineVersion(kind)
+    }
   }
 
-  function rememberSaved(kind) {
-    lastSavedStates[kind] = JSON.stringify(buildPayload(kind))
+  function getSavedState(kind) {
+    return lastSavedStates[kind]
   }
 
-  return { schedule, flush, onFocusOut, enqueue, markReady, isReady, seedSavedStates, rememberSaved }
+  function setSavedState(kind, payload) {
+    lastSavedStates[kind] = JSON.stringify(payload)
+    bumpBaselineVersion(kind)
+  }
+
+  return { schedule, flush, onFocusOut, enqueue, markReady, isReady, seedSavedStates, getSavedState, setSavedState }
 }

@@ -89,7 +89,7 @@ describe('SQLite 存储层', () => {
   it('所有表都包含 id / created_at / updated_at', async () => {
     const db = await storage.getStorage()
     const rows = await db.all(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'chat_messages_fts%' AND name NOT LIKE 'knowledge_files_fts%'"
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'chat_messages_fts%' AND name NOT LIKE 'knowledge_files_fts%' AND name NOT LIKE 'work_outputs_fts%'"
     )
     const tables = rows.map((item) => item.name)
     expect(tables.length).toBeGreaterThan(0)

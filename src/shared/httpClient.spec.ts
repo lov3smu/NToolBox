@@ -3,6 +3,8 @@ import {
   HTTP_MAX_BODY_LENGTH,
   HTTP_MAX_HEADERS,
   HTTP_MAX_TIMEOUT_MS,
+  httpHistoryEntryKey,
+  normalizeHttpHistoryEntry,
   parseHeaderLines,
   normalizeHttpRequest
 } from './httpClient'
@@ -63,5 +65,24 @@ describe('httpClient', () => {
     expect(normalizeHttpRequest({ url: 'https://a.b' }).request.timeoutMs).toBe(30000)
     expect(normalizeHttpRequest({ url: 'https://a.b', timeoutMs: 10 }).request.timeoutMs).toBe(1000)
     expect(normalizeHttpRequest({ url: 'https://a.b', timeoutMs: 'abc' }).request.timeoutMs).toBe(30000)
+  })
+
+  it('normalizes complete HTTP history snapshots and keys snapshot variants separately', () => {
+    const entry = normalizeHttpHistoryEntry({
+      method: 'post',
+      url: 'https://example.com/api',
+      headersText: 'Content-Type: application/json',
+      body: '{"a":1}',
+      timeoutSeconds: 12
+    })
+    expect(entry).toEqual({
+      method: 'POST',
+      url: 'https://example.com/api',
+      headersText: 'Content-Type: application/json',
+      body: '{"a":1}',
+      timeoutSeconds: 12
+    })
+    expect(normalizeHttpHistoryEntry({ method: 'TRACE', url: 'https://example.com' })).toBeNull()
+    expect(httpHistoryEntryKey(entry)).not.toBe(httpHistoryEntryKey({ ...entry, body: '{"a":2}' }))
   })
 })

@@ -14,6 +14,7 @@ const MAX_DIRECTORY_BYTES = 20 * 1024 * 1024
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 let cleanedUp = false
+let cleanupPromise: Promise<void> | null = null
 
 function snapshotsRoot() {
   return path.join(app.getPath('userData'), 'agent', 'snapshots')
@@ -65,23 +66,29 @@ async function copyLimited(source, destination, budget) {
 
 async function cleanupOldSnapshots() {
   if (cleanedUp) return
-  cleanedUp = true
-  try {
-    const root = snapshotsRoot()
-    const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
-    const now = Date.now()
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue
-      const dir = path.join(root, entry.name)
-      const stat = await fs.promises.stat(dir).catch(() => null)
-      if (stat && now - stat.mtimeMs > RETENTION_MS) {
-        await fs.promises.rm(dir, { recursive: true, force: true })
+  if (cleanupPromise) return cleanupPromise
+  cleanupPromise = (async () => {
+    try {
+      const root = snapshotsRoot()
+      const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
+      const now = Date.now()
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue
+        const dir = path.join(root, entry.name)
+        const stat = await fs.promises.stat(dir).catch(() => null)
+        if (stat && now - stat.mtimeMs > RETENTION_MS) {
+          await fs.promises.rm(dir, { recursive: true, force: true })
+        }
       }
+      await pruneArtifacts(now - RETENTION_MS).catch(() => {})
+      cleanedUp = true
+    } catch (error) {
+      log.warn('清理历史快照失败:', error.message)
+    } finally {
+      cleanupPromise = null
     }
-    await pruneArtifacts(now - RETENTION_MS).catch(() => {})
-  } catch (error) {
-    log.warn('清理历史快照失败:', error.message)
-  }
+  })()
+  return cleanupPromise
 }
 
 // 清单签名只覆盖恢复所需的字段，字段顺序固定，避免 JSON 重新格式化影响校验。

@@ -13,6 +13,7 @@ export function useSearchModal(props, emit) {
   const modalRef = ref(null)
   const resultsRef = ref(null)
   const activeIndex = ref(0)
+  const pendingAction = ref(null)
   let previousFocus = null
 
   function close() {
@@ -29,6 +30,7 @@ export function useSearchModal(props, emit) {
     pluginCommands: sources.pluginCommands,
     resourceData: sources.resourceData,
     messageResults: query.messageResults,
+    outputResults: query.outputResults,
     recentList: recent.recentList,
     resultsRef,
     searchInput
@@ -42,7 +44,8 @@ export function useSearchModal(props, emit) {
     quickFinding: query.quickFinding,
     openQuickTarget: query.openQuickTarget,
     rememberAction: recent.rememberAction,
-    close
+    close,
+    pendingAction
   })
 
   watch(
@@ -50,6 +53,7 @@ export function useSearchModal(props, emit) {
     (newVal) => {
       if (newVal) {
         previousFocus = document.activeElement
+        recent.refreshRecent()
         sources.refreshCommandSources()
         nextTick(() => {
           searchInput.value?.focus()
@@ -57,6 +61,7 @@ export function useSearchModal(props, emit) {
       } else {
         query.resetQueryState()
         activeIndex.value = 0
+        pendingAction.value = null
         results.activeCategory.value = 'all'
         previousFocus?.focus?.()
         previousFocus = null
@@ -66,7 +71,9 @@ export function useSearchModal(props, emit) {
 
   watch(query.searchQuery, (value) => {
     activeIndex.value = 0
+    pendingAction.value = null
     query.scheduleMessageSearch(value)
+    query.scheduleOutputSearch(value)
     nextTick(() => {
       if (resultsRef.value) resultsRef.value.scrollTop = 0
     })
@@ -80,6 +87,7 @@ export function useSearchModal(props, emit) {
     modalRef,
     resultsRef,
     activeIndex,
+    pendingAction,
     quickCopied: query.quickCopied,
     quickFinding: query.quickFinding,
     quickDetails: query.quickDetails,
@@ -106,6 +114,8 @@ export function useSearchModal(props, emit) {
     navigateUp: navigation.navigateUp,
     selectCurrent: navigation.selectCurrent,
     selectEntry: navigation.selectEntry,
+    confirmPending: navigation.confirmPending,
+    cancelPending: navigation.cancelPending,
     onOverlayKeydown: navigation.onOverlayKeydown
   }
 }

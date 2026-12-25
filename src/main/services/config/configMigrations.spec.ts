@@ -12,7 +12,7 @@ describe('migrateConfig', () => {
   })
 
   it('leaves current-version configs untouched', () => {
-    const raw = { config_version: 3, appearance: { theme: 'dark' } }
+    const raw = { config_version: CONFIG_VERSION, appearance: { theme: 'dark' } }
     expect(migrateConfig(raw)).toEqual({ config: raw, migrated: false })
   })
 
@@ -30,7 +30,7 @@ describe('migrateConfig', () => {
 
     expect(migrated).toBe(true)
     expect(config).toMatchObject({
-      config_version: 3,
+      config_version: CONFIG_VERSION,
       app: { auto_start: false },
       sql_generator: {
         base_path: '/tmp/scripts',
@@ -108,7 +108,7 @@ describe('migrateConfig', () => {
     })
 
     expect(config).toMatchObject({
-      config_version: 3,
+      config_version: CONFIG_VERSION,
       app: {
         auto_start: false,
         close_action: 'hide',
@@ -196,6 +196,12 @@ describe('migrateConfig', () => {
       migrateConfig({ ai_agent_max_iterations: 10, ai_agent_iterations_upgraded: true }).config.ai.agent.max_iterations
     ).toBe(10)
     expect(migrateConfig({ ai_agent_max_iterations: 12 }).config.ai.agent.max_iterations).toBe(12)
+  })
+
+  it('raises the old default 60-second AI timeout to 120', () => {
+    expect(migrateConfig({ config_version: 3, ai: { timeout: 60 } }).config.ai.timeout).toBe(120)
+    expect(migrateConfig({ config_version: 3, ai: { timeout: 300 } }).config.ai.timeout).toBe(300)
+    expect(migrateConfig({ config_version: CONFIG_VERSION, ai: { timeout: 60 } }).config.ai.timeout).toBe(60)
   })
 
   it('drops undefined values from migrated groups', () => {

@@ -1,8 +1,20 @@
 import { log } from '../../utils'
 import { getConfig } from '../config'
 import { getSkillsManager, initSkills } from '../extensions/skills'
-import { TOOL_LOADING_DEFAULT, needsApprovalForPolicy, normalizeToolAllowlist } from '../../../shared/aiBehavior'
+import {
+  TOOL_LOADING_DEFAULT,
+  needsApprovalForPolicy,
+  normalizeToolAllowlist,
+  normalizeToolPolicy
+} from '../../../shared/aiBehavior'
+import {
+  filterToolsForAiMode,
+  isLocalProviderType,
+  isToolBlockedByLocalPolicy,
+  normalizeAiLocalConfig
+} from '../../../shared/aiLocal'
 import { parseMcpToolName } from '../../../shared/mcp'
+import { grantMcpToolExecution } from '../extensions/skills/mcpExecution'
 import { buildToolPreview } from './toolPreview'
 import {
   MAX_ACTIVE_EXTRA_TOOLS,
@@ -16,7 +28,7 @@ import { t } from '../i18n'
 const DEFERRED_TOOLS_HINT =
   '其余工具与连接器未加载：需要其他能力时先调用 tool-search，用关键词检索并加载后再调用；不要猜测未加载工具的参数。'
 
-// 能直接改动运行环境的工具：无论审批策略与历史授权如何，每次调用都必须单独审批
+// 能直接改动运行环境的工具：自动执行策略之外，无论历史授权如何都每次单独审批
 const ALWAYS_APPROVAL_TOOLS = new Set(['run-command'])
 
 const EMPTY_LIST_KEYS = [
@@ -37,9 +49,21 @@ async function getAllToolDefinitions() {
 
   const skillsManager = getSkillsManager()
   const definitions = skillsManager.getToolDefinitions()
-  const allowlist = normalizeToolAllowlist(getConfig().ai.agent.tool_allowlist)
-  if (!allowlist.length) return definitions
-  return definitions.filter((item) => allowlist.includes(item?.function?.name))
+  const config = getConfig()
+  const allowlist = normalizeToolAllowlist(config.ai.agent.tool_allowlist)
+  const filtered = allowlist.length
+    ? definitions.filter((item) => allowlist.includes(item?.function?.name))
+    : definitions
+  return filterToolsForAiMode(filtered, normalizeAiLocalConfig(config.ai?.local))
+}
+
+function localPolicyDenial(name, runtime: any = {}) {
+  const localConfig = normalizeAiLocalConfig(getConfig().ai?.local)
+  const localProvider = isLocalProviderType(runtime?.providerType)
+  if (!isToolBlockedByLocalPolicy(name, localConfig, { localProvider })) return ''
+  return localConfig.pure_mode
+    ? t('纯本地模式已禁用该工具：{p0}', { p0: name })
+    : t('本地工具策略已禁用该工具：{p0}', { p0: name })
 }
 
 function buildMcpHint(definitions) {
@@ -126,6 +150,8 @@ async function executeToolCall(name, args, runtime: any = {}) {
     if (runtime.allowedTools instanceof Set && !runtime.allowedTools.has(name)) {
       return { success: false, error: `工具 ${name} 不在当前允许范围内` }
     }
+    const blocked = localPolicyDenial(name, runtime)
+    if (blocked) return { success: false, blocked: true, error: blocked }
     const params = typeof args === 'string' ? JSON.parse(args) : args
     log.debug(`执行工具调用: ${name}`)
 
@@ -162,17 +188,22 @@ function parseToolArguments(raw) {
 
 async function requestToolApproval(name, rawArgs, runtime) {
   const args = parseToolArguments(rawArgs)
-  const policy = classifyToolRisk(name, args)
-  const approvalPolicy =
+  const policy = classifyToolRisk(name, args, { workspacePath: runtime?.workspacePath })
+  const blocked = localPolicyDenial(name, runtime)
+  if (blocked) return { approved: false, args, policy, error: blocked }
+  const approvalPolicy = normalizeToolPolicy(
     typeof runtime.approvalPolicy === 'string' && runtime.approvalPolicy
       ? runtime.approvalPolicy
       : getConfig().ai.agent.tool_policy
+  )
 
-  const forcedApproval = ALWAYS_APPROVAL_TOOLS.has(name)
+  const forcedApproval = ALWAYS_APPROVAL_TOOLS.has(name) && approvalPolicy !== 'auto'
   if (!forcedApproval && !needsApprovalForPolicy(policy.level, approvalPolicy)) {
+    grantApprovedMcpCall(name, runtime)
     return { approved: true, args, policy }
   }
   if (!forcedApproval && typeof runtime.isToolAllowed === 'function' && runtime.isToolAllowed(policy.key)) {
+    grantApprovedMcpCall(name, runtime)
     return { approved: true, args, policy, remembered: true }
   }
   if (typeof runtime.requestApproval !== 'function') {
@@ -191,6 +222,7 @@ async function requestToolApproval(name, rawArgs, runtime) {
   })
 
   if (decision && decision.approved) {
+    grantApprovedMcpCall(name, runtime)
     return { approved: true, args, policy }
   }
 
@@ -201,6 +233,13 @@ async function requestToolApproval(name, rawArgs, runtime) {
         ? t('已停止')
         : t('用户拒绝执行该操作')
   return { approved: false, args, policy, error: reason }
+}
+
+// MCP 工具只能由审批通过的本次运行执行：批准信号绑定到该次 runtime 对象，由执行层再次校验
+function grantApprovedMcpCall(name, runtime) {
+  if (typeof name === 'string' && name.startsWith('mcp__')) {
+    grantMcpToolExecution(runtime, name)
+  }
 }
 
 function isEmptyToolResult(result) {

@@ -39,7 +39,7 @@
       </div>
       <div class="setting-row">
         <div class="setting-row-text">
-          <span class="setting-row-label">{{ t('剪贴板图片') }}</span>
+          <span class="setting-row-label">{{ t('剪贴板图片存储') }}</span>
           <span class="setting-row-desc storage-path" :title="stats?.clipboardImages?.path || ''">
             {{ stats?.clipboardImages?.path || t('未获取') }}
           </span>
@@ -88,7 +88,7 @@
     <div class="setting-section-head">
       <h3 class="setting-section-title">{{ t('保留策略') }}</h3>
       <span class="setting-section-desc">
-        {{ t('应用启动时自动清理超过保留期的历史数据；置顶会话与手动清理不受影响') }}
+        {{ t('应用启动时自动清理超过保留期的历史数据，修改后将在下次启动时生效；置顶会话与手动清理不受影响') }}
       </span>
     </div>
     <div class="setting-section-body">
@@ -321,6 +321,8 @@ const TABLE_LABELS = {
   chat_sessions: 'AI 会话',
   chat_messages: '会话消息',
   chat_messages_fts: '会话全文索引',
+  work_outputs: '运行产物',
+  work_outputs_fts: '运行产物全文索引',
   image_uploads: '图床上传历史',
   run_traces: '运行轨迹',
   tool_results: '工具结果',
@@ -345,7 +347,9 @@ const TABLE_LABELS = {
   http_environments: 'HTTP 环境变量',
   http_history: 'HTTP 请求历史',
   sql_templates: 'SQL 模板',
-  email_templates: '邮件模板'
+  email_templates: '邮件模板',
+  workflows: '工作流',
+  workflow_runs: '工作流运行记录'
 }
 
 const toast = useToast()

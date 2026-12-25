@@ -57,6 +57,9 @@
               </div>
             </template>
             <template v-else-if="result">
+              <div v-if="text.length > REGEX_MAX_TEXT_LENGTH" class="devt-note is-warning">
+                {{ t('文本超过 {p0} 字符，仅扫描前 {p0} 字符', { p0: REGEX_MAX_TEXT_LENGTH }) }}
+              </div>
               <div v-if="result.truncated" class="devt-note is-warning">
                 {{ t('匹配结果已截断，仅展示前 500 处') }}
               </div>

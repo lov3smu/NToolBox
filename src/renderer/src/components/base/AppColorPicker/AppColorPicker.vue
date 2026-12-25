@@ -130,6 +130,7 @@ const hue = ref(0)
 const sat = ref(1)
 const val = ref(1)
 let stopDrag = null
+let panelGeneration = 0
 
 const sizeClass = computed(() => normalizeComponentSize(props.size))
 const fullMode = computed(() => props.mode === 'full')
@@ -265,10 +266,12 @@ function measure() {
 
 async function openPanel() {
   if (open.value) return
+  const generation = ++panelGeneration
   open.value = true
   hexValue.value = currentColor.value
   if (fullMode.value) setHsvFromHex(currentColor.value)
   await nextTick()
+  if (!open.value || generation !== panelGeneration) return
   measure()
   hexRef.value?.focus()
   window.addEventListener('pointerdown', onWindowPointerdown, true)
@@ -281,6 +284,7 @@ function onWindowResize() {
 }
 
 function closePanel({ restoreFocus = false }: { restoreFocus?: boolean } = {}) {
+  panelGeneration += 1
   if (!open.value) return
   open.value = false
   panelStyle.value = {}

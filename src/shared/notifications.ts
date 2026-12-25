@@ -40,6 +40,8 @@ export const NOTIFICATION_KEYS = NOTIFICATION_ITEMS.map((item) => item.key)
 
 export const NOTIFICATION_LEVELS = Object.freeze(['info', 'success', 'warning', 'error'])
 
+export const UPDATE_NOTIFICATION_TARGET = 'update-center'
+
 export function normalizeNotificationChannel(value = undefined) {
   if (value === true) return 'system'
   if (value === false) return 'off'

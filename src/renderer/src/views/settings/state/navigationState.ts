@@ -90,6 +90,7 @@ export function createNavigationState({ route, router, flush, getKind }) {
     tabHistory.value = []
     tabForwardHistory.value = []
     activeTab.value = resolved
+    syncTabQuery()
   })
 
   function initTabFromQuery() {

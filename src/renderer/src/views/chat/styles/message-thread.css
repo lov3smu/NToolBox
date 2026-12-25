@@ -243,6 +243,12 @@
   animation: spin var(--spinner-duration) linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .chat-mini-spinner {
+    animation: none;
+  }
+}
+
 .agent-step-main {
   flex: 1;
   min-width: 0;
@@ -351,6 +357,16 @@
 }
 
 .agent-step-tag.warning {
+  background: rgba(var(--warning-rgb), 0.12);
+  color: var(--warning-darker);
+}
+
+.agent-step-tag.scope.local {
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--accent-color);
+}
+
+.agent-step-tag.scope.external {
   background: rgba(var(--warning-rgb), 0.12);
   color: var(--warning-darker);
 }

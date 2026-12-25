@@ -88,7 +88,7 @@ function show() {
   open.value = true
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('keydown', onKeydown)
-  window.addEventListener('scroll', close, true)
+  window.addEventListener('scroll', onWindowScroll, true)
   window.addEventListener('resize', close)
   nextTick(() => focusFirstMenuItem(panelRef.value))
 }
@@ -102,8 +102,13 @@ function close() {
   open.value = false
   window.removeEventListener('pointerdown', onPointerDown, true)
   window.removeEventListener('keydown', onKeydown)
-  window.removeEventListener('scroll', close, true)
+  window.removeEventListener('scroll', onWindowScroll, true)
   window.removeEventListener('resize', close)
+}
+
+function onWindowScroll(event) {
+  if (panelRef.value?.contains(event.target)) return
+  close()
 }
 
 function onPointerDown(event) {

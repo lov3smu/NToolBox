@@ -361,7 +361,8 @@ export const IMAGE_HOST_PROVIDERS = [
         type: 'textarea',
         default: '',
         placeholder: '{"Authorization":"Bearer xxx"}',
-        hint: '可选；Content-Type 由程序自动设置'
+        hint: '可选；Content-Type 由程序自动设置；请求头会按凭据加密保存，界面和导出中显示为掩码',
+        secret: true
       },
       {
         key: 'responsePath',
@@ -384,6 +385,10 @@ export const IMAGE_HOST_PROVIDERS = [
 ]
 
 export const IMAGE_HOST_PROVIDER_IDS = IMAGE_HOST_PROVIDERS.map((provider) => provider.id)
+
+export function isSecretProviderField(field) {
+  return field?.type === 'password' || field?.secret === true
+}
 
 export const DEFAULT_IMAGE_HOST_PROVIDER = IMAGE_HOST_PROVIDER_IDS[0]
 

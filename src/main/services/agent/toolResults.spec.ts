@@ -98,6 +98,21 @@ describe('工具结果预算', () => {
     expect(small.content.length + large.content.length).toBeLessThanOrEqual(1500)
   })
 
+  it('总预算耗尽后不再写盘，也不突破预算上限', async () => {
+    const store = createToolResultStore('run-exhausted', { maxResultChars: 1024, maxRunChars: 1100 })
+    const first: any = await store.budget({ success: true, payload: 'a'.repeat(900) }, 'call-1')
+    expect(first.truncated).toBe(false)
+    const second: any = await store.budget({ success: true, payload: 'b'.repeat(5000) }, 'call-2')
+    expect(second.truncated).toBe(true)
+    expect(second.resultId).toBe('')
+    expect(first.content.length + second.content.length).toBeLessThanOrEqual(1100)
+
+    const third: any = await store.budget({ success: true, payload: 'c'.repeat(5000) }, 'call-3')
+    expect(third.truncated).toBe(true)
+    expect(third.resultId).toBe('')
+    expect(first.content.length + second.content.length + third.content.length).toBeLessThanOrEqual(1100)
+  })
+
   it('拒绝非法或缺失的 result_id', async () => {
     const invalid = await readToolResult('../etc/passwd')
     expect(invalid.success).toBe(false)

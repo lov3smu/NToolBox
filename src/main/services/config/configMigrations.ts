@@ -1,4 +1,4 @@
-export const CONFIG_VERSION = 3
+export const CONFIG_VERSION = 4
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -125,12 +125,20 @@ function migrateV2ToV3(raw) {
   return out
 }
 
+function migrateV3ToV4(raw) {
+  const ai = isPlainObject(raw.ai) ? { ...raw.ai } : null
+  if (!ai) return raw
+  if (Number(ai.timeout) === 60) ai.timeout = 120
+  return { ...raw, ai }
+}
+
 export function migrateConfig(raw) {
   if (!isPlainObject(raw)) return { config: {}, migrated: false }
   const version = Number.isInteger(raw.config_version) && raw.config_version > 0 ? raw.config_version : 1
   if (version >= CONFIG_VERSION) return { config: raw, migrated: false }
   let config = version < 2 ? migrateV1ToV2(raw) : raw
   if (version < 3) config = migrateV2ToV3(config)
+  if (version < 4) config = migrateV3ToV4(config)
   config.config_version = CONFIG_VERSION
   return { config, migrated: true }
 }

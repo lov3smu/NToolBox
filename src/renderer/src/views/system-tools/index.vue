@@ -113,6 +113,10 @@
           <EmptyState v-else size="sm" :description="t('尚未检查证书')" />
         </div>
       </section>
+
+      <DnsLookupPanel />
+      <PortProbePanel />
+      <HeaderCheckPanel />
     </div>
   </PageLayout>
 </template>
@@ -126,6 +130,9 @@ import { formatDateTime } from '@/utils/format'
 import { systemPorts, systemSslCheck } from '@/ipc'
 import { normalizeSslTarget } from '@shared/systemTools'
 import { t } from '@/i18n'
+import DnsLookupPanel from './components/DnsLookupPanel.vue'
+import PortProbePanel from './components/PortProbePanel.vue'
+import HeaderCheckPanel from './components/HeaderCheckPanel.vue'
 import '@/styles/dev-tools.css'
 import '@/styles/system-tools.css'
 

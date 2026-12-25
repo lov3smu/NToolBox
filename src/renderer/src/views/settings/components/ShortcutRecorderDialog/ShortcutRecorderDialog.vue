@@ -28,6 +28,7 @@
             <span v-else class="capture-hint">{{ t('按下新快捷键') }}</span>
           </div>
           <p class="recorder-note">{{ t('在输入区按下新的组合键，支持字母、F1–F12 与方向键等，Esc 取消') }}</p>
+          <p v-if="errorText" class="recorder-error">{{ errorText }}</p>
         </div>
 
         <footer class="recorder-footer">
@@ -44,7 +45,7 @@
 <script setup lang="ts">
 import type { ShortcutRecorderDialogProps, ShortcutRecorderDialogEmits } from './types'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { captureAccelerator, formatAccelerator } from '@/utils/shortcut'
+import { captureAccelerator, formatAccelerator, parseAccelerator } from '@/utils/shortcut'
 import { t } from '@/i18n'
 
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
@@ -54,12 +55,14 @@ const props = withDefaults(defineProps<ShortcutRecorderDialogProps>(), {
   name: '',
   accelerator: '',
   fallback: '',
-  isMac: false
+  isMac: false,
+  allowBareEnter: false
 })
 
 const emit = defineEmits<ShortcutRecorderDialogEmits>()
 
 const captured = ref('')
+const errorText = ref('')
 const captureEl = ref(null)
 
 const capturedLabel = computed(() => {
@@ -82,7 +85,19 @@ function handleKeydown(event) {
     return
   }
   const accelerator = captureAccelerator(event)
-  if (accelerator) captured.value = accelerator
+  if (!accelerator) return
+  const parsed = parseAccelerator(accelerator)
+  const bareEnterAllowed = Boolean(
+    props.allowBareEnter && parsed?.key === 'enter' && !parsed.mod && !parsed.ctrl && !parsed.alt && !parsed.shift
+  )
+  if (!parsed || (!bareEnterAllowed && !parsed.mod && !parsed.ctrl && !parsed.alt)) {
+    errorText.value = props.allowBareEnter
+      ? t('仅 Enter 可直接使用，其他快捷键需包含 Ctrl/Cmd 或 Alt')
+      : t('快捷键必须包含 Ctrl/Cmd 或 Alt')
+    return
+  }
+  errorText.value = ''
+  captured.value = accelerator
 }
 
 function save() {
@@ -95,6 +110,7 @@ watch(
   async (open) => {
     if (open) {
       captured.value = ''
+      errorText.value = ''
       window.addEventListener('keydown', handleKeydown, true)
       await nextTick()
       captureEl.value?.focus()
@@ -232,6 +248,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown, true))
 .recorder-note {
   margin: 0;
   color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.recorder-error {
+  margin: 0;
+  color: var(--error-color);
   font-size: var(--font-size-xs);
   line-height: 1.6;
 }

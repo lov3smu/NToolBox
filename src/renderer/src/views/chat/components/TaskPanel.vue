@@ -5,7 +5,10 @@
         <span class="task-eyebrow">{{ t('任务') }}</span>
         <h2 class="task-title">{{ task.title || t('未命名任务') }}</h2>
       </div>
-      <span class="task-status" :class="`is-${task.status}`">{{ statusLabel }}</span>
+      <div class="task-head-actions">
+        <AppButton size="xs" variant="ghost" @click="emit('open-work')">{{ t('任务总览') }}</AppButton>
+        <span class="task-status" :class="`is-${task.status}`">{{ statusLabel }}</span>
+      </div>
     </header>
 
     <div class="task-grid">
@@ -159,9 +162,14 @@
       </div>
     </article>
 
+    <p v-if="backgroundMessage" class="task-template-message">{{ backgroundMessage }}</p>
+
     <footer class="task-actions">
       <AppButton v-if="task.lastRunId" size="sm" @click="emit('open-trace', { traceId: task.lastRunId })">
         {{ t('查看执行轨迹') }}
+      </AppButton>
+      <AppButton size="sm" :disabled="backgroundBusy || running || !task.goal" @click="runInBackground">
+        {{ backgroundBusy ? t('启动中...') : t('后台运行') }}
       </AppButton>
       <AppButton
         v-if="canRetry"
@@ -189,7 +197,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useConfig } from '@/composables'
 import { t } from '@/i18n'
-import { httpStateLoad, listRunTraces, patchConfig, readRunTrace } from '@/ipc'
+import { agentTaskStart, httpStateLoad, listRunTraces, patchConfig, readRunTrace } from '@/ipc'
 import { deriveAgentTask, normalizeAgentTaskMeta } from '@shared/agentTask'
 import { AppButton, AppIcon, AppSelect, AppTextarea } from '@/components'
 
@@ -227,6 +235,7 @@ const emit = defineEmits<{
   'update-task': [patch: { goal: string; status: string }]
   'select-session': [id: string]
   'create-task': [template: any]
+  'open-work': []
 }>()
 
 const runs = ref<any[]>([])
@@ -241,6 +250,8 @@ const httpContext = ref(null)
 const { config } = useConfig()
 const templateMessage = ref('')
 const templateBusy = ref(false)
+const backgroundBusy = ref(false)
+const backgroundMessage = ref('')
 
 const task = computed(() =>
   deriveAgentTask({
@@ -397,6 +408,30 @@ async function saveTemplate() {
   }
 }
 
+async function runInBackground() {
+  const goal = task.value.goal.trim()
+  if (!goal) {
+    backgroundMessage.value = t('请先填写任务目标')
+    return
+  }
+  backgroundBusy.value = true
+  backgroundMessage.value = ''
+  try {
+    const result = await agentTaskStart({
+      name: (task.value.title || goal.split('\n')[0]).slice(0, 60),
+      goal,
+      workspace: props.workspace || ''
+    })
+    backgroundMessage.value = result?.success
+      ? result.message || t('已开始在后台运行，结果将写入暂存区与活动时间线')
+      : result?.error || t('启动后台任务失败')
+  } catch (error) {
+    backgroundMessage.value = error?.message || t('启动后台任务失败')
+  } finally {
+    backgroundBusy.value = false
+  }
+}
+
 async function removeTemplate(id) {
   const next = taskTemplates.value.filter((item) => item.id !== id)
   await patchConfig({ ai: { task_templates: next } }).catch(() => {})
@@ -413,27 +448,45 @@ function stepStateLabel(status) {
   return labels[status] || status
 }
 
+let loadTaskSeq = 0
 async function loadTask() {
-  if (!props.conversationId) {
+  const seq = ++loadTaskSeq
+  const conversationId = props.conversationId
+  if (!conversationId) {
     runs.value = []
     runTotal.value = 0
     trace.value = null
+    loading.value = false
     return
   }
+  const isStale = () => seq !== loadTaskSeq || props.conversationId !== conversationId
   loading.value = true
   try {
-    const page = await listRunTraces({ limit: 5, conversationId: props.conversationId })
-    runs.value = Array.isArray(page?.items) ? page.items : []
-    runTotal.value = Number(page?.total) || runs.value.length
-    const latest = runs.value[0]
+    const page = await listRunTraces({ limit: 5, conversationId })
+    if (isStale()) return
+    const list = Array.isArray(page?.items) ? page.items : []
+    runs.value = list
+    runTotal.value = Number(page?.total) || list.length
+    const latest = list[0]
     if (latest?.id) {
-      const result = await readRunTrace(latest.id)
-      trace.value = result?.success ? result.trace : null
+      try {
+        const result = await readRunTrace(latest.id)
+        if (isStale()) return
+        trace.value = result?.success ? result.trace : null
+      } catch {
+        if (isStale()) return
+        trace.value = null
+      }
     } else {
       trace.value = null
     }
+  } catch {
+    if (isStale()) return
+    runs.value = []
+    runTotal.value = 0
+    trace.value = null
   } finally {
-    loading.value = false
+    if (seq === loadTaskSeq) loading.value = false
   }
 }
 

@@ -1,6 +1,6 @@
 import { t } from '@/i18n'
 
-import { nextTick, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import {
   cancelChatStream,
   chatPauseStream,
@@ -48,6 +48,7 @@ export function useChatStream({
   createNewChat,
   finishMessageTiming,
   scrollToBottom,
+  followBottom = scrollToBottom,
   refreshWorkspaceInfo,
   refreshRunStats,
   resizeInput,
@@ -56,60 +57,145 @@ export function useChatStream({
   toggleContextPanel,
   chatVisible
 }) {
-  const loading = ref(false)
+  const EMPTY_PHASE = Object.freeze({ phase: '', text: '', at: 0, iteration: 0 })
+  const runStatusBySession = ref<Record<string, any>>({})
+  const runs = new Map<any, any>()
+  const resumingRequests = new Set<string>()
+  const inFlightApprovalIds = new Set<string>()
+  const resolvedApprovalIds = new Set<string>()
+  const clockNow = ref(Date.now())
+  let clockTimer: any = null
+  let disposed = false
+
+  const currentRunStatus = computed(() => runStatusBySession.value[currentSessionId.value] || null)
+  const loading = computed(() => Boolean(currentRunStatus.value))
+  const sessionLoading = loading
+  const currentRequestId = computed(() => String(currentRunStatus.value?.requestId || ''))
+  const runDeadline = computed(() => currentRunStatus.value?.deadline || null)
+  const runElapsedMs = computed(() => {
+    if (!currentRunStatus.value) return 0
+    return Math.max(0, clockNow.value - Number(currentRunStatus.value.startedAt || 0))
+  })
+  const runPhase = computed(() => currentRunStatus.value?.phase || EMPTY_PHASE)
   const chatTab = ref('chat')
   const traceFocusId = ref('')
   const tracePanelKey = ref(0)
   const rollbackTarget = ref(null)
   const rollbackBusy = ref(false)
   const compressBusy = ref(false)
-  const currentRequestId = ref('')
-  const runDeadline = ref(null)
-  const runElapsedMs = ref(0)
-  let removeChunkListener = null
-  let removeEndListener = null
-  let removeApprovalListener = null
-  let removeResolvedListener = null
-  let pendingChunks: any[] = []
-  let chunkTimer = null
-  let runClockTimer = null
-  let runClockBase = 0
-  let stopFallbackTimer = null
 
-  function clearStopFallback() {
-    if (stopFallbackTimer) clearTimeout(stopFallbackTimer)
-    stopFallbackTimer = null
-  }
-
-  function clearPendingChunks() {
-    if (chunkTimer) clearTimeout(chunkTimer)
-    chunkTimer = null
-    pendingChunks = []
-  }
-
-  function startRunClock(startedAt = Date.now()) {
-    stopRunClock()
-    runClockBase = startedAt
-    runElapsedMs.value = Math.max(0, Date.now() - startedAt)
-    runClockTimer = setInterval(() => {
-      runElapsedMs.value = Math.max(0, Date.now() - runClockBase)
+  function startClock() {
+    if (clockTimer) return
+    clockTimer = setInterval(() => {
+      clockNow.value = Date.now()
     }, 1000)
   }
 
-  function stopRunClock() {
-    if (runClockTimer) clearInterval(runClockTimer)
-    runClockTimer = null
+  function stopClock() {
+    if (clockTimer) clearInterval(clockTimer)
+    clockTimer = null
   }
 
-  function flushPendingChunks() {
-    if (chunkTimer) {
-      clearTimeout(chunkTimer)
-      chunkTimer = null
+  function pendingEntries() {
+    const value: any = pendingStream?.value
+    const list = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []
+    return list.filter(
+      (entry) =>
+        entry &&
+        typeof entry.requestId === 'string' &&
+        entry.requestId &&
+        typeof entry.sessionId === 'string' &&
+        entry.sessionId
+    )
+  }
+
+  function addPendingStream(run) {
+    const entries = pendingEntries().filter(
+      (entry) => entry.requestId !== run.requestId && entry.sessionId !== run.sessionId
+    )
+    persistPendingStream([...entries, { requestId: run.requestId, sessionId: run.sessionId }])
+  }
+
+  function removePendingStream(requestId) {
+    const entries = pendingEntries()
+    const next = entries.filter((entry) => entry.requestId !== requestId)
+    if (next.length !== entries.length) persistPendingStream(next)
+  }
+
+  function getRunStatus(run) {
+    if (!run) return null
+    const status = runStatusBySession.value[run.sessionId]
+    return status && status.requestId === run.requestId ? status : null
+  }
+
+  function updateRunStatus(run, updater) {
+    const status = getRunStatus(run)
+    if (!status) return
+    runStatusBySession.value = {
+      ...runStatusBySession.value,
+      [run.sessionId]: updater(status)
     }
-    if (!pendingChunks.length) return
-    const batch = pendingChunks
-    pendingChunks = []
-    for (const item of batch) handleStreamChunk(item.message, item.payload, item.sessionId)
+  }
+
+  function setRunPhase(run, phase, text, options: any = {}) {
+    const iteration =
+      options.iteration === undefined ? undefined : Math.max(0, Math.floor(Number(options.iteration) || 0))
+    updateRunStatus(run, (status) => ({
+      ...status,
+      phase: {
+        phase,
+        text,
+        at: Number(options.at) || Date.now(),
+        iteration: iteration === undefined ? Number(status.phase?.iteration) || 0 : iteration
+      }
+    }))
+  }
+
+  function setRunPhaseIfChanged(run, phase, text) {
+    const status = getRunStatus(run)
+    if (!status) return
+    if (status.phase?.phase === phase && status.phase?.text === text) return
+    setRunPhase(run, phase, text)
+  }
+
+  function addRunStatus(run, phase, text, startedAt) {
+    runStatusBySession.value = {
+      ...runStatusBySession.value,
+      [run.sessionId]: {
+        requestId: run.requestId,
+        sessionId: run.sessionId,
+        startedAt: Number(startedAt) || Date.now(),
+        deadline: null,
+        phase: { phase, text, at: Date.now(), iteration: 0 }
+      }
+    }
+    clockNow.value = Date.now()
+    startClock()
+  }
+
+  function removeRunStatus(run) {
+    const status = runStatusBySession.value[run.sessionId]
+    if (!status || status.requestId !== run.requestId) return
+    const next = { ...runStatusBySession.value }
+    delete next[run.sessionId]
+    runStatusBySession.value = next
+    if (Object.keys(next).length === 0) stopClock()
+  }
+
+  function clearStopFallback(run) {
+    if (run?.stopFallbackTimer) clearTimeout(run.stopFallbackTimer)
+    if (run) run.stopFallbackTimer = null
+  }
+
+  function flushPendingChunks(run) {
+    if (run?.chunkTimer) {
+      clearTimeout(run.chunkTimer)
+      run.chunkTimer = null
+    }
+    if (!run?.pendingChunks?.length) return
+    const batch = run.pendingChunks
+    run.pendingChunks = []
+    for (const payload of batch) handleStreamChunk(run, payload)
   }
 
   function updateSessionTitle(sessionId, firstMessage) {
@@ -164,22 +250,33 @@ export function useChatStream({
     }
   }
 
-  function handleStreamChunk(message, payload, sessionId) {
-    if (!payload) return
+  function handleStreamChunk(run, payload) {
+    if (!payload || !run) return
+    const message = run.assistantMessage
+    const sessionId = run.sessionId
     const event = typeof payload === 'string' ? { kind: 'content', text: payload } : payload
 
     if (event.kind === 'thinking') {
+      setRunPhaseIfChanged(run, 'thinking', t('模型正在思考或生成回复'))
       message.nativeThinking = (message.nativeThinking || '') + (event.text || '')
       applyStreamingContent(message)
     } else if (event.kind === 'content') {
+      setRunPhaseIfChanged(run, 'streaming', t('正在生成回复'))
       message.rawContent = (message.rawContent || '') + (event.text || '')
       applyStreamingContent(message)
+    } else if (event.kind === 'phase') {
+      setRunPhase(run, String(event.phase || ''), String(event.text || ''), {
+        iteration: Number(event.iteration) || 0,
+        at: Number(event.at) || Date.now()
+      })
     } else if (event.kind === 'tool_start') {
+      setRunPhaseIfChanged(run, 'tool_execution', t('正在执行工具'))
       if (!message.steps) message.steps = []
       message.steps.push({
         id: event.id || `${Date.now()}-${message.steps.length}`,
         name: event.name || t('工具'),
         arguments: event.arguments || '',
+        scope: event.scope || '',
         status: 'running',
         statusText: t('执行中')
       })
@@ -198,6 +295,7 @@ export function useChatStream({
           id: event.id || `${Date.now()}-${message.steps.length}`,
           name: event.name || t('工具'),
           arguments: '',
+          scope: event.scope || '',
           status: 'denied',
           statusText: t('已拒绝')
         })
@@ -213,6 +311,7 @@ export function useChatStream({
         step.untrusted = Boolean(event.untrusted)
         step.injectionSuspected = Boolean(event.injectionSuspected)
         step.metadata = event.metadata || null
+        if (event.scope) step.scope = event.scope
       }
     } else if (event.kind === 'plan') {
       message.plan = event.plan || null
@@ -237,34 +336,42 @@ export function useChatStream({
       if (!message.notices) message.notices = []
       message.notices.push({ text: event.text, source: event.source || 'model' })
     } else if (event.kind === 'deadline') {
-      runDeadline.value = {
-        elapsedMs: Number(event.elapsedMs) || 0,
-        timeoutMs: Number(event.timeoutMs) || 0
-      }
+      updateRunStatus(run, (status) => ({
+        ...status,
+        deadline: {
+          elapsedMs: Number(event.elapsedMs) || 0,
+          timeoutMs: Number(event.timeoutMs) || 0
+        }
+      }))
     }
-    if (!sessionId || currentSessionId.value === sessionId) scrollToBottom()
+    if (!sessionId || currentSessionId.value === sessionId) followBottom()
   }
 
   async function respondApproval(approval, decision) {
-    if (!approval || approval.status !== 'pending') return
+    const approvalId = typeof approval?.approvalId === 'string' ? approval.approvalId : ''
+    if (!approval || approval.status !== 'pending' || (approvalId && inFlightApprovalIds.has(approvalId))) return
     const statusByDecision = { deny: 'denied', allow_always: 'always', allow_session: 'session', allow_once: 'allowed' }
-    approval.status = statusByDecision[decision] || 'allowed'
-    // MCP 的「总是允许」由主进程落盘；本会话允许（含 MCP）与内置工具的总是允许写入会话白名单
-    const remembersInSession =
-      decision === 'allow_session' || (decision === 'allow_always' && !String(approval.key || '').startsWith('mcp:'))
-    if (remembersInSession && approval.key) {
-      const session = sessions.value.find((item) =>
-        (item.messages || []).some((message) => (message.approvals || []).includes(approval))
-      )
-      if (session) {
-        const allowlist = new Set(Array.isArray(session.toolAllowlist) ? session.toolAllowlist : [])
-        allowlist.add(approval.key)
-        session.toolAllowlist = [...allowlist]
-        saveSessions(session.id)
+    const optimisticStatus = statusByDecision[decision] || 'allowed'
+    if (approvalId) inFlightApprovalIds.add(approvalId)
+    approval.status = optimisticStatus
+    try {
+      const result = await respondChatApproval(approval.approvalId, { decision })
+      if (!(result === true || result?.ok)) {
+        if (!(approvalId && resolvedApprovalIds.has(approvalId)) && approval.status === optimisticStatus) {
+          approval.status = 'expired'
+        }
+        return
+      }
+    } catch {
+      if (!(approvalId && resolvedApprovalIds.has(approvalId)) && approval.status === optimisticStatus) {
+        approval.status = 'pending'
+      }
+    } finally {
+      if (approvalId) {
+        inFlightApprovalIds.delete(approvalId)
+        resolvedApprovalIds.delete(approvalId)
       }
     }
-    const result = await respondChatApproval(approval.approvalId, { decision })
-    if (!(result === true || result?.ok)) approval.status = 'expired'
   }
 
   function requestRollback(message) {
@@ -303,159 +410,261 @@ export function useChatStream({
     }
   }
 
-  function attachStreamListeners(session, assistantMessage, requestId) {
-    if (removeChunkListener) removeChunkListener()
-    if (removeEndListener) removeEndListener()
-    if (removeApprovalListener) removeApprovalListener()
-    if (removeResolvedListener) removeResolvedListener()
-    clearStopFallback()
-    clearPendingChunks()
+  function cleanupRun(run, { keepPending = false }: { keepPending?: boolean } = {}) {
+    clearStopFallback(run)
+    if (run.chunkTimer) {
+      clearTimeout(run.chunkTimer)
+      run.chunkTimer = null
+    }
+    for (const remove of run.cleanup || []) {
+      try {
+        if (typeof remove === 'function') remove()
+      } catch {
+        // 监听器已不可用
+      }
+    }
+    run.cleanup = []
+    runs.delete(run.requestId)
+    removeRunStatus(run)
+    if (!keepPending) removePendingStream(run.requestId)
+  }
+
+  function finishRun(run, result) {
+    if (runs.get(run.requestId) !== run) return
+    clearStopFallback(run)
+    flushPendingChunks(run)
+    cleanupRun(run)
+    const { session, assistantMessage, requestId } = run
+    assistantMessage.isStreaming = false
+    const pageVisible = typeof document === 'undefined' || document.visibilityState === 'visible'
+    const visible = currentSessionId.value === session.id && chatVisible?.value !== false && pageVisible
+    session.unread = !visible
+    finishMessageTiming(assistantMessage)
+    finalizeContent(assistantMessage)
+    for (const approval of assistantMessage.approvals || []) {
+      if (approval.status === 'pending') approval.status = 'expired'
+    }
+    if (Array.isArray(result.fileChanges) && result.fileChanges.length) {
+      assistantMessage.fileChanges = result.fileChanges
+      assistantMessage.runId = requestId
+    }
+    assistantMessage.traceId = result.traceId || requestId
+
+    if (result.plan && !assistantMessage.plan) assistantMessage.plan = result.plan
+    if (Array.isArray(result.reflections) && result.reflections.length && !assistantMessage.reflections?.length) {
+      assistantMessage.reflections = result.reflections
+    }
+    if (result.summary && !assistantMessage.summary) assistantMessage.summary = result.summary
+
+    if (result.usage && Number(result.usage.calls) > 0) {
+      assistantMessage.usage = result.usage
+      mergeUsage(session, result.usage)
+      const used = Number(result.usage.contextTokens) || Number(result.usage.prompt_tokens) || 0
+      if (used > 0) {
+        session.contextUsage = { tokens: used, window: result.contextWindow || contextWindowSize.value }
+      }
+    }
+
+    if (result.paused) {
+      assistantMessage.stopped = true
+      assistantMessage.paused = true
+      if (!assistantMessage.notices) assistantMessage.notices = []
+      assistantMessage.notices.push({ text: t('已暂停 · 可继续'), source: 'system' })
+    } else if (result.cancelled && !assistantMessage.stopped) {
+      assistantMessage.stopped = true
+      if (!assistantMessage.notices) assistantMessage.notices = []
+      assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
+    } else if (!result.cancelled && !result.success) {
+      const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
+      const hint = result.hint ? `\n\n${result.hint}` : ''
+      assistantMessage.content = t('{p0}错误: {p1}{p2}', { p0: prefix, p1: result.error, p2: hint })
+    }
+
+    session.updatedAt = Date.now()
+    saveSessions(session.id)
+    if (currentSessionId.value === session.id && session.workspace) refreshWorkspaceInfo()
+    refreshRunStats()
+    if (currentSessionId.value === session.id) followBottom()
+  }
+
+  function failRun(run, error) {
+    if (runs.get(run.requestId) !== run) return
+    clearStopFallback(run)
+    flushPendingChunks(run)
+    cleanupRun(run)
+    const { session, assistantMessage } = run
+    assistantMessage.isStreaming = false
+    session.unread = currentSessionId.value !== session.id
+    finishMessageTiming(assistantMessage)
+    assistantMessage.content = t('请求失败: {p0}', { p0: error?.message || String(error) })
+    saveSessions(session.id)
+    if (currentSessionId.value === session.id) followBottom()
+  }
+
+  function attachStreamListeners(run) {
+    const { session, assistantMessage, requestId } = run
+    run.cleanup = run.cleanup || []
 
     // 流式分片按帧间隔批量合并，避免每个 token 触发整棵消息列表重渲染
-    removeChunkListener = onChatStreamChunk((payload) => {
-      if (!payload || payload.requestId !== requestId) return
-      pendingChunks.push({ payload, message: assistantMessage, sessionId: session.id })
-      if (!chunkTimer) chunkTimer = setTimeout(flushPendingChunks, 48)
-    })
-
-    removeApprovalListener = onChatApprovalRequest((payload) => {
-      if (!payload || payload.requestId !== requestId) return
-      if (!assistantMessage.approvals) assistantMessage.approvals = []
-      assistantMessage.approvals.push({
-        approvalId: payload.approvalId,
-        tool: payload.tool || t('工具'),
-        risk: payload.risk || 'write',
-        key: payload.key || '',
-        summary: payload.summary || '',
-        arguments: payload.arguments || {},
-        preview: payload.preview || null,
-        allowRemember: payload.allowRemember !== false,
-        allowPersistent: payload.allowPersistent === true,
-        expiresAt: Number(payload.expiresAt) || 0,
-        timeoutMs: Number(payload.timeoutMs) || 0,
-        status: 'pending'
+    run.cleanup.push(
+      onChatStreamChunk((payload) => {
+        if (!payload || payload.requestId !== requestId || runs.get(requestId) !== run) return
+        run.pendingChunks.push(payload)
+        if (!run.chunkTimer) run.chunkTimer = setTimeout(() => flushPendingChunks(run), 48)
       })
-      if (currentSessionId.value === session.id) scrollToBottom()
-    })
+    )
 
-    removeResolvedListener = onChatApprovalResolved((payload) => {
-      if (!payload || payload.requestId !== requestId) return
-      const approval = (assistantMessage.approvals || []).find((item) => item.approvalId === payload.approvalId)
-      if (!approval || approval.status !== 'pending') return
-      if (payload.reason === 'timeout') approval.status = 'expired_timeout'
-      else if (payload.reason === 'cancelled') approval.status = 'expired_cancel'
-      else if (payload.reason === 'denied') approval.status = 'denied'
-      else if (payload.reason === 'allowed') approval.status = 'allowed'
-    })
+    run.cleanup.push(
+      onChatApprovalRequest((payload) => {
+        if (!payload || payload.requestId !== requestId || runs.get(requestId) !== run) return
+        if (!assistantMessage.approvals) assistantMessage.approvals = []
+        assistantMessage.approvals.push({
+          approvalId: payload.approvalId,
+          tool: payload.tool || t('工具'),
+          risk: payload.risk || 'write',
+          key: payload.key || '',
+          summary: payload.summary || '',
+          arguments: payload.arguments || {},
+          preview: payload.preview || null,
+          allowRemember: payload.allowRemember !== false,
+          allowPersistent: payload.allowPersistent === true,
+          expiresAt: Number(payload.expiresAt) || 0,
+          timeoutMs: Number(payload.timeoutMs) || 0,
+          status: 'pending'
+        })
+        if (currentSessionId.value === session.id) followBottom()
+      })
+    )
 
-    removeEndListener = onChatStreamEnd((result) => {
-      if (!result || result.requestId !== requestId) return
-      clearStopFallback()
-      flushPendingChunks()
-      currentRequestId.value = ''
-      loading.value = false
-      assistantMessage.isStreaming = false
-      const visible =
-        currentSessionId.value === session.id && chatVisible?.value !== false && document.visibilityState === 'visible'
-      session.unread = !visible
-      stopRunClock()
-      finishMessageTiming(assistantMessage)
-      finalizeContent(assistantMessage)
-      if (removeApprovalListener) {
-        removeApprovalListener()
-        removeApprovalListener = null
-      }
-      if (removeResolvedListener) {
-        removeResolvedListener()
-        removeResolvedListener = null
-      }
-      for (const approval of assistantMessage.approvals || []) {
-        if (approval.status === 'pending') approval.status = 'expired'
-      }
-      if (Array.isArray(result.fileChanges) && result.fileChanges.length) {
-        assistantMessage.fileChanges = result.fileChanges
-        assistantMessage.runId = requestId
-      }
-      assistantMessage.traceId = result.traceId || requestId
-
-      if (result.plan && !assistantMessage.plan) assistantMessage.plan = result.plan
-      if (Array.isArray(result.reflections) && result.reflections.length && !assistantMessage.reflections?.length) {
-        assistantMessage.reflections = result.reflections
-      }
-      if (result.summary && !assistantMessage.summary) assistantMessage.summary = result.summary
-
-      if (result.usage && Number(result.usage.calls) > 0) {
-        assistantMessage.usage = result.usage
-        mergeUsage(session, result.usage)
-        const used = Number(result.usage.contextTokens) || Number(result.usage.prompt_tokens) || 0
-        if (used > 0) {
-          session.contextUsage = { tokens: used, window: result.contextWindow || contextWindowSize.value }
+    run.cleanup.push(
+      onChatApprovalResolved((payload) => {
+        if (!payload || payload.requestId !== requestId || runs.get(requestId) !== run) return
+        const approval = (assistantMessage.approvals || []).find((item) => item.approvalId === payload.approvalId)
+        if (!approval) return
+        const reason = payload.reason
+        if (reason !== 'timeout' && reason !== 'cancelled' && reason !== 'denied' && reason !== 'allowed') return
+        if (approval.approvalId && inFlightApprovalIds.has(approval.approvalId)) {
+          resolvedApprovalIds.add(approval.approvalId)
         }
-      }
+        if (reason === 'timeout') approval.status = 'expired_timeout'
+        else if (reason === 'cancelled') approval.status = 'expired_cancel'
+        else if (reason === 'denied') approval.status = 'denied'
+        else if (!['allowed', 'always', 'session'].includes(approval.status)) approval.status = 'allowed'
+      })
+    )
 
-      if (result.paused) {
-        assistantMessage.stopped = true
-        assistantMessage.paused = true
-        if (!assistantMessage.notices) assistantMessage.notices = []
-        assistantMessage.notices.push({ text: t('已暂停 · 可继续'), source: 'system' })
-      } else if (result.cancelled && !assistantMessage.stopped) {
-        assistantMessage.stopped = true
-        if (!assistantMessage.notices) assistantMessage.notices = []
-        assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
-      } else if (!result.cancelled && !result.success) {
-        const prefix = assistantMessage.content ? `${assistantMessage.content}\n\n` : ''
-        const hint = result.hint ? `\n\n${result.hint}` : ''
-        assistantMessage.content = t('{p0}错误: {p1}{p2}', { p0: prefix, p1: result.error, p2: hint })
-      }
+    run.cleanup.push(
+      onChatStreamEnd((result) => {
+        if (!result || result.requestId !== requestId || runs.get(requestId) !== run) return
+        finishRun(run, result)
+      })
+    )
+  }
 
-      session.updatedAt = Date.now()
-      persistPendingStream(null)
-      saveSessions(session.id)
-      if (session.workspace) refreshWorkspaceInfo()
-      refreshRunStats()
-      if (currentSessionId.value === session.id) scrollToBottom()
-    })
+  function createRunRecord(session, assistantMessage, requestId) {
+    return {
+      requestId,
+      sessionId: session.id,
+      session,
+      assistantMessage,
+      pendingChunks: [],
+      chunkTimer: null,
+      stopFallbackTimer: null,
+      cleanup: []
+    }
+  }
+
+  function beginRun(run, phase, text, startedAt) {
+    runs.set(run.requestId, run)
+    addRunStatus(run, phase, text, startedAt)
+    attachStreamListeners(run)
+    addPendingStream(run)
   }
 
   async function resumePendingStream() {
-    if (!pendingStream.value) return
-    const { requestId, sessionId } = pendingStream.value
-    const session = sessions.value.find((s) => s.id === sessionId)
-    if (!session) {
-      persistPendingStream(null)
-      return
+    const entries = pendingEntries()
+    for (const { requestId, sessionId } of entries) {
+      if (runs.has(requestId) || resumingRequests.has(requestId)) continue
+      resumingRequests.add(requestId)
+      try {
+        const session = sessions.value.find((item) => item.id === sessionId)
+        if (!session) {
+          removePendingStream(requestId)
+          continue
+        }
+        let loaded = false
+        try {
+          loaded = await ensureSessionMessages(session)
+        } catch {
+          loaded = false
+        }
+        if (disposed) continue
+        if (!loaded || session.messagesLoaded !== true) continue
+        if (runs.has(requestId)) continue
+        if (!pendingEntries().some((entry) => entry.requestId === requestId)) continue
+        const currentSession = sessions.value.find((item) => item.id === sessionId)
+        if (!currentSession) {
+          removePendingStream(requestId)
+          continue
+        }
+        const messages = Array.isArray(currentSession.messages) ? currentSession.messages : []
+        let assistantIndex = -1
+        for (let i = messages.length - 1; i >= 0; i -= 1) {
+          const candidate = messages[i]
+          if (candidate?.role === 'assistant' && candidate.isStreaming) {
+            assistantIndex = i
+            break
+          }
+        }
+        if (assistantIndex < 0) {
+          removePendingStream(requestId)
+          continue
+        }
+        const assistantMessage = messages[assistantIndex]
+        if (assistantIndex < messages.length - 1) {
+          // 兼容旧版本把补充指令追加在流式占位之后的数据：恢复时移回占位之前
+          const trailing = messages.splice(assistantIndex + 1)
+          messages.splice(assistantIndex, 0, ...trailing)
+          void saveSessions(currentSession.id)
+        }
+        if (
+          [...runs.values()].some((item) => item.sessionId === sessionId && item.assistantMessage === assistantMessage)
+        ) {
+          removePendingStream(requestId)
+          continue
+        }
+        if (typeof assistantMessage.rawContent !== 'string') {
+          assistantMessage.rawContent = assistantMessage.content || ''
+        }
+        if (typeof assistantMessage.nativeThinking !== 'string') {
+          assistantMessage.nativeThinking = assistantMessage.thinking || ''
+        }
+
+        const run = createRunRecord(currentSession, assistantMessage, requestId)
+        const startedAt = Number(assistantMessage.startedAt) || Date.now()
+        beginRun(run, 'reconnecting', t('正在恢复对话连接'), startedAt)
+
+        let active = false
+        try {
+          active = await isChatStreamActive(requestId)
+        } catch {
+          if (runs.get(requestId) === run) cleanupRun(run, { keepPending: true })
+          continue
+        }
+        if (!active && runs.get(requestId) === run) {
+          cleanupRun(run)
+          markStreamInterrupted(assistantMessage)
+          saveSessions(currentSession.id)
+          if (currentSessionId.value === currentSession.id) followBottom()
+        }
+      } finally {
+        resumingRequests.delete(requestId)
+      }
     }
-    await ensureSessionMessages(session)
-    const assistantMessage = session.messages?.[session.messages.length - 1]
-    if (assistantMessage?.role !== 'assistant' || !assistantMessage.isStreaming) {
-      persistPendingStream(null)
-      return
-    }
-
-    if (typeof assistantMessage.rawContent !== 'string') assistantMessage.rawContent = assistantMessage.content || ''
-    if (typeof assistantMessage.nativeThinking !== 'string') {
-      assistantMessage.nativeThinking = assistantMessage.thinking || ''
-    }
-
-    currentRequestId.value = requestId
-    if (currentSessionId.value === session.id) loading.value = true
-    runDeadline.value = null
-    startRunClock(Number(assistantMessage.startedAt) || Date.now())
-    attachStreamListeners(session, assistantMessage, requestId)
-
-    const active = await isChatStreamActive(requestId)
-    if (active || currentRequestId.value !== requestId) return
-
-    currentRequestId.value = ''
-    loading.value = false
-    stopRunClock()
-    markStreamInterrupted(assistantMessage)
-    persistPendingStream(null)
-    saveSessions(session.id)
-    if (currentSessionId.value === session.id) scrollToBottom()
   }
 
-  async function maybeCompressContext(session, assistantMessage, requestId) {
+  async function maybeCompressContext(run) {
+    const { session, assistantMessage } = run
     const window = contextWindowSize.value
     const used = Number(session.contextUsage?.tokens) || 0
     const keepRecent = compressKeepRecent.value
@@ -466,7 +675,8 @@ export function useChatStream({
     if (history.length - upToIndex <= keepRecent + 2) return
 
     assistantMessage.contextNote = t('上下文较长，正在压缩历史…')
-    if (currentSessionId.value === session.id) scrollToBottom()
+    setRunPhase(run, 'compressing', t('正在压缩历史上下文'))
+    if (currentSessionId.value === session.id) followBottom()
 
     try {
       const result = await compressChatContext(history.slice(upToIndex).map(toApiMessage), {
@@ -476,7 +686,7 @@ export function useChatStream({
         keepRecent
       })
 
-      if (currentRequestId.value !== requestId) return
+      if (runs.get(run.requestId) !== run) return
 
       if (result?.success) {
         if (result.skipped) {
@@ -493,11 +703,17 @@ export function useChatStream({
         }
         session.contextUsage = { tokens: result.afterTokens, window }
         if (result.usage) mergeUsage(session, { ...result.usage, calls: 1 })
-        assistantMessage.contextNote = t('上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
-          p0: formatTokens(result.beforeTokens),
-          p1: formatTokens(result.afterTokens),
-          p2: result.keptCount
-        })
+        assistantMessage.contextNote = result.local
+          ? t('上下文已在本地压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
+              p0: formatTokens(result.beforeTokens),
+              p1: formatTokens(result.afterTokens),
+              p2: result.keptCount
+            })
+          : t('上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
+              p0: formatTokens(result.beforeTokens),
+              p1: formatTokens(result.afterTokens),
+              p2: result.keptCount
+            })
         saveSessions(session.id)
       } else {
         assistantMessage.contextNote = t('上下文压缩失败：{p0}，本轮继续使用完整历史', {
@@ -505,17 +721,18 @@ export function useChatStream({
         })
       }
     } catch (error) {
-      if (currentRequestId.value === requestId) {
+      if (runs.get(run.requestId) === run) {
         assistantMessage.contextNote = t('上下文压缩失败：{p0}，本轮继续使用完整历史', { p0: error.message })
       }
     }
-    if (currentSessionId.value === session.id) scrollToBottom()
+    if (currentSessionId.value === session.id) followBottom()
   }
 
   async function compressNow() {
     const session = currentSession.value
     if (!session || loading.value || compressBusy.value) return
     if (!(await ensureSessionMessages(session))) return
+    if (disposed) return
     const history = session.messages.slice()
     const upToIndex = Math.min(Number(session.context?.upToIndex) || 0, history.length)
     if (history.length - upToIndex <= compressKeepRecent.value + 1) {
@@ -530,6 +747,7 @@ export function useChatStream({
         contextSummary: session.context?.summary || '',
         keepRecent: compressKeepRecent.value
       })
+      if (disposed) return
       if (!result?.success) {
         showError(t('上下文压缩失败：{p0}', { p0: result?.error || t('未知错误') }))
         return
@@ -551,14 +769,20 @@ export function useChatStream({
       session.updatedAt = Date.now()
       saveSessions(session.id)
       showSuccess(
-        t('上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
-          p0: formatTokens(result.beforeTokens),
-          p1: formatTokens(result.afterTokens),
-          p2: result.keptCount
-        })
+        result.local
+          ? t('上下文已在本地压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
+              p0: formatTokens(result.beforeTokens),
+              p1: formatTokens(result.afterTokens),
+              p2: result.keptCount
+            })
+          : t('上下文已压缩：{p0} → {p1} tokens（保留最近 {p2} 条消息）', {
+              p0: formatTokens(result.beforeTokens),
+              p1: formatTokens(result.afterTokens),
+              p2: result.keptCount
+            })
       )
     } catch (error) {
-      showError(t('上下文压缩失败：{p0}', { p0: error.message }))
+      if (!disposed) showError(t('上下文压缩失败：{p0}', { p0: error.message }))
     } finally {
       compressBusy.value = false
     }
@@ -592,10 +816,17 @@ export function useChatStream({
 
     const session = sessions.value.find((s) => s.id === currentSessionId.value)
     if (!session) return
-    if (!(await ensureSessionMessages(session))) {
-      showError(t('会话消息加载失败，请重新打开会话'))
+    const providerForRun = selectedProvider.value
+    const modelForRun = selectedModel.value
+    const supportsThinkingForRun = modelSupportsThinking.value
+    const thinkingModeForRun = thinkingMode.value
+    const approvalForRun = approvalMode.value
+    const messagesReady = await ensureSessionMessages(session)
+    if (!messagesReady || session.messagesLoaded !== true) {
+      if (!disposed) showError(t('会话消息加载失败，请重新打开会话'))
       return
     }
+    if (disposed) return
 
     applyEditedMessage(session)
     if (editingMessageIndex) editingMessageIndex.value = null
@@ -604,10 +835,11 @@ export function useChatStream({
     attachments.value = []
     clearDraft(session.id)
     await nextTick()
+    if (disposed) return
     resizeInput()
 
-    session.provider = selectedProvider.value
-    session.model = selectedModel.value
+    session.provider = providerForRun
+    session.model = modelForRun
     session.unread = false
     session.messages.push({
       id: createMessageId(),
@@ -617,14 +849,10 @@ export function useChatStream({
       createdAt: Date.now()
     })
     session.updatedAt = Date.now()
-    updateSessionTitle(currentSessionId.value, text || files[0]?.name || t('附件消息'))
+    updateSessionTitle(session.id, text || files[0]?.name || t('附件消息'))
     saveSessions(session.id)
 
     const requestId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    currentRequestId.value = requestId
-    loading.value = true
-    scrollToBottom()
-
     session.messages.push({
       id: createMessageId(),
       role: 'assistant',
@@ -636,38 +864,28 @@ export function useChatStream({
     const assistantMessage = session.messages[session.messages.length - 1]
     assistantMessage.isStreaming = true
     assistantMessage.startedAt = Date.now()
-    runDeadline.value = null
-    startRunClock(assistantMessage.startedAt)
-
-    persistPendingStream({ requestId, sessionId: session.id })
-    attachStreamListeners(session, assistantMessage, requestId)
+    const run = createRunRecord(session, assistantMessage, requestId)
+    beginRun(run, 'preparing', t('正在准备对话上下文'), assistantMessage.startedAt)
+    scrollToBottom()
+    // 先落盘助手占位，刷新/渲染层崩溃后恢复逻辑才能识别进行中的回答。
+    void saveSessions(session.id)
 
     try {
-      await maybeCompressContext(session, assistantMessage, requestId)
-      if (currentRequestId.value !== requestId) {
-        assistantMessage.isStreaming = false
-        assistantMessage.stopped = true
-        finishMessageTiming(assistantMessage)
-        delete assistantMessage.contextNote
-        finalizeContent(assistantMessage)
-        persistPendingStream(null)
-        saveSessions(session.id)
-        return
-      }
+      await maybeCompressContext(run)
+      if (runs.get(requestId) !== run) return
 
       const history = session.messages.slice(0, -1)
       const startIndex = Math.min(Number(session.context?.upToIndex) || 0, history.length)
       const chatMessages = history.slice(startIndex).map(toApiMessage)
-      const thinking =
-        modelSupportsThinking.value && thinkingMode.value !== 'auto' ? thinkingMode.value === 'on' : undefined
+      const thinking = supportsThinkingForRun && thinkingModeForRun !== 'auto' ? thinkingModeForRun === 'on' : undefined
       const result = await chatStream(chatMessages, {
-        provider: selectedProvider.value,
-        model: selectedModel.value,
+        provider: providerForRun,
+        model: modelForRun,
         requestId,
         conversationId: session.id,
-        toolsEnabled: approvalMode.value !== 'chat',
-        approvalPolicy: approvalMode.value === 'chat' ? 'auto' : approvalMode.value,
-        allowedTools: Array.isArray(session.toolAllowlist) ? session.toolAllowlist.slice() : [],
+        // allowedTools 是工具名白名单（如子代理收窄）；审批授权键由主进程维护，不能混用
+        toolsEnabled: approvalForRun !== 'chat',
+        approvalPolicy: approvalForRun === 'chat' ? 'auto' : approvalForRun,
         thinking,
         workspacePath: session.workspace || '',
         contextSummary: session.context?.summary || '',
@@ -679,16 +897,7 @@ export function useChatStream({
         throw new Error(result.error || t('请求失败'))
       }
     } catch (error) {
-      currentRequestId.value = ''
-      loading.value = false
-      stopRunClock()
-      assistantMessage.isStreaming = false
-      session.unread = currentSessionId.value !== session.id
-      finishMessageTiming(assistantMessage)
-      assistantMessage.content = t('请求失败: {p0}', { p0: error.message })
-      persistPendingStream(null)
-      saveSessions(session.id)
-      scrollToBottom()
+      failRun(run, error)
     }
   }
 
@@ -706,18 +915,12 @@ export function useChatStream({
 
   // 流结束事件丢失或取消请求失败时，本地收尾停止状态与待审批项
   function settleStoppedLocally(requestId) {
-    if (currentRequestId.value !== requestId) return
-    clearStopFallback()
-    flushPendingChunks()
-    currentRequestId.value = ''
-    loading.value = false
-    stopRunClock()
-    const sessionId = pendingStream.value?.sessionId || currentSession.value?.id
-    const session = sessions.value.find((item) => item.id === sessionId) || currentSession.value
-    const messages = session?.messages || []
-    const assistantMessage = [...messages]
-      .reverse()
-      .find((message) => message.role === 'assistant' && message.isStreaming)
+    const run = runs.get(requestId)
+    if (!run) return
+    clearStopFallback(run)
+    flushPendingChunks(run)
+    cleanupRun(run)
+    const { session, assistantMessage } = run
     if (assistantMessage) {
       assistantMessage.isStreaming = false
       finishMessageTiming(assistantMessage)
@@ -728,39 +931,40 @@ export function useChatStream({
         assistantMessage.notices.push({ text: t('已停止 · 可继续'), source: 'system' })
       }
     }
-    for (const message of messages) {
+    for (const message of session.messages || []) {
       for (const approval of message.approvals || []) {
         if (approval.status === 'pending') approval.status = 'expired'
       }
     }
-    persistPendingStream(null)
-    if (session) {
-      session.updatedAt = Date.now()
-      session.unread = currentSessionId.value !== session.id
-      saveSessions(session.id)
-    }
-    if (currentSessionId.value === session?.id) scrollToBottom()
+    session.updatedAt = Date.now()
+    session.unread = currentSessionId.value !== session.id
+    saveSessions(session.id)
+    if (currentSessionId.value === session.id) followBottom()
   }
 
   async function steerMessage(text) {
     const requestId = currentRequestId.value
+    const run = runs.get(requestId)
     const value = typeof text === 'string' ? text.trim() : ''
-    if (!requestId || !value) return false
+    if (!requestId || !run || !value) return false
     const result = await chatSteer(requestId, value)
     if (!(result === true || result?.ok)) {
       showError(t('补充指令发送失败，任务可能已结束'))
       return false
     }
-    const sessionId = pendingStream.value?.sessionId || currentSessionId.value
-    const session = sessions.value.find((item) => item.id === sessionId)
+    const session = run.session
     if (session) {
-      session.messages.push({
+      const queuedMessage = {
         id: createMessageId(),
         role: 'user',
         content: value,
         steer: true,
         createdAt: Date.now()
-      })
+      }
+      const messages = Array.isArray(session.messages) ? session.messages : []
+      const assistantIndex = messages.indexOf(run.assistantMessage)
+      if (assistantIndex >= 0) messages.splice(assistantIndex, 0, queuedMessage)
+      else messages.push(queuedMessage)
       session.updatedAt = Date.now()
       saveSessions(session.id)
     }
@@ -780,28 +984,40 @@ export function useChatStream({
   async function stopResponse() {
     if (!currentRequestId.value) return
     const requestId = currentRequestId.value
+    const run = runs.get(requestId)
     const stopped = await cancelChatStream(requestId)
     if (!stopped) {
       settleStoppedLocally(requestId)
       return
     }
     // 取消成功但结束事件可能丢失：设置兜底定时器，事件到达时会清除
-    clearStopFallback()
-    stopFallbackTimer = setTimeout(() => settleStoppedLocally(requestId), STOP_FALLBACK_MS)
+    if (!run || runs.get(requestId) !== run) return
+    clearStopFallback(run)
+    run.stopFallbackTimer = setTimeout(() => settleStoppedLocally(requestId), STOP_FALLBACK_MS)
   }
 
   onUnmounted(() => {
-    clearStopFallback()
-    clearPendingChunks()
-    stopRunClock()
-    if (removeChunkListener) removeChunkListener()
-    if (removeEndListener) removeEndListener()
-    if (removeApprovalListener) removeApprovalListener()
-    if (removeResolvedListener) removeResolvedListener()
+    disposed = true
+    for (const run of runs.values()) {
+      clearStopFallback(run)
+      if (run.chunkTimer) {
+        clearTimeout(run.chunkTimer)
+        run.chunkTimer = null
+      }
+      for (const remove of run.cleanup || []) {
+        try {
+          if (typeof remove === 'function') remove()
+        } catch {
+          // 监听器已不可用
+        }
+      }
+    }
+    stopClock()
   })
 
   return {
     loading,
+    sessionLoading,
     chatTab,
     traceFocusId,
     tracePanelKey,
@@ -811,6 +1027,7 @@ export function useChatStream({
     currentRequestId,
     runDeadline,
     runElapsedMs,
+    runPhase,
     respondApproval,
     requestRollback,
     switchChatTab,

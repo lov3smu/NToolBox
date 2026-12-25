@@ -1,0 +1,91 @@
+{
+  "name": "redis",
+  "version": "1.0.0",
+  "description": "读取和调试应用内 Redis 连接：列出已保存连接、SCAN 键、查看键信息与值、查看服务信息、执行命令（只读连接强制只读，写命令需审批）。缺少连接配置时可生成打开 Redis 连接页并预填草稿的工具页链接。",
+  "author": "system",
+  "type": "builtin",
+  "category": "database",
+  "tags": ["Redis", "缓存", "键值", "SCAN", "连接"],
+  "icon": "database",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": ["connections", "scan", "get", "info", "command", "guide"],
+        "description": "connections 列出连接；scan 扫描键；get 查看键；info 查看服务信息；command 执行命令；guide 生成打开 Redis 连接配置的链接"
+      },
+      "connection_name": {
+        "type": "string",
+        "description": "已保存的 Redis 连接名称"
+      },
+      "key": {
+        "type": "string",
+        "description": "键名，配合 get 使用"
+      },
+      "pattern": {
+        "type": "string",
+        "description": "SCAN 匹配模式，例如 user:*"
+      },
+      "type": {
+        "type": "string",
+        "description": "按键类型过滤：string、hash、list、set、zset、stream"
+      },
+      "cursor": {
+        "type": "string",
+        "description": "SCAN 游标，从 0 开始"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 1000,
+        "description": "SCAN 或取值返回数量"
+      },
+      "command": {
+        "type": "string",
+        "description": "要执行的 Redis 命令文本，例如 GET foo"
+      },
+      "db": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255,
+        "description": "要切换的数据库编号"
+      },
+      "host": {
+        "type": "string",
+        "description": "guide 动作：主机地址"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "guide 动作：端口"
+      },
+      "username": {
+        "type": "string",
+        "description": "guide 动作：ACL 用户名"
+      },
+      "read_only": {
+        "type": "boolean",
+        "description": "guide 动作：是否标记为只读连接"
+      }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "handler": "handler.js",
+  "examples": [
+    {
+      "input": "查看已保存的 Redis 连接",
+      "output": "redis({action: 'connections'})"
+    },
+    {
+      "input": "扫描本地 Redis 中 user: 开头的键",
+      "output": "redis({action: 'scan', connection_name: 'local', pattern: 'user:*'})"
+    },
+    {
+      "input": "帮我添加一个只读 Redis 连接",
+      "output": "redis({action: 'guide', connection_name: 'cache', host: '127.0.0.1', port: 6379, read_only: true})"
+    }
+  ]
+}

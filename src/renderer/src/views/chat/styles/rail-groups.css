@@ -118,7 +118,7 @@
   height: 13px;
   flex-shrink: 0;
   color: var(--text-tertiary);
-  transition: transform var(--transition-fast);
+  transition: transform var(--motion-fast) var(--motion-ease);
 }
 
 .rail-group-head[aria-expanded='true'] .rail-group-chevron {
@@ -188,7 +188,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .session-item .session-dot.is-run {
-    animation-duration: 3s;
+    animation: none;
   }
 }
 

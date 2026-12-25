@@ -401,6 +401,12 @@ button.history-thumb:focus-visible {
   animation: task-spin 0.7s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .mini-spinner {
+    animation: none;
+  }
+}
+
 @keyframes task-spin {
   to {
     transform: rotate(360deg);

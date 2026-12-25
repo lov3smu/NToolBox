@@ -1,5 +1,5 @@
 import { CORE_TOOL_NAMES } from '../../../shared/aiBehavior'
-import { matchKeyword } from '../../../shared/keywordMatch'
+import { matchKeyword, tokenizeKeyword } from '../../../shared/keywordMatch'
 import { isMcpToolName, parseMcpToolName } from '../../../shared/mcp'
 import { estimateToolsTokens } from '../ai/tokens'
 
@@ -32,6 +32,32 @@ export function buildToolCatalog(definitions) {
   return catalog
 }
 
+const CJK_PATTERN = /^[\u4e00-\u9fff]+$/
+
+// 多词/长中文查询允许部分命中：整词命中权重更高，中文长串按二元片段计分
+function partialTokenScore(entry, needle) {
+  const haystack = [entry.name, entry.server, entry.description].join('\n').toLowerCase()
+  const tokens = tokenizeKeyword(needle)
+  if (!tokens.length) return 0
+  let matched = 0
+  let partial = 0
+  for (const token of tokens) {
+    if (haystack.includes(token)) {
+      matched += 2
+      continue
+    }
+    if (!CJK_PATTERN.test(token) || token.length <= 2) continue
+    let hits = 0
+    for (let index = 0; index < token.length - 1; index += 1) {
+      if (haystack.includes(token.slice(index, index + 2))) hits += 1
+    }
+    if (hits > 0) partial += Math.min(2, hits)
+  }
+  if (!matched && !partial) return 0
+  if (matched >= tokens.length * 2) return 6
+  return Math.min(4, matched + partial)
+}
+
 function scoreEntry(entry, needle) {
   const name = entry.name.toLowerCase()
   let score = 0
@@ -39,7 +65,9 @@ function scoreEntry(entry, needle) {
   else if (name.includes(needle)) score += 30
   if (entry.server && entry.server.includes(needle)) score += 20
   if (entry.description.toLowerCase().includes(needle)) score += 10
-  if (!score && matchKeyword([entry.name, entry.description], needle)) score += 5
+  if (!score) {
+    score += matchKeyword([entry.name, entry.description], needle) ? 5 : partialTokenScore(entry, needle)
+  }
   return score
 }
 

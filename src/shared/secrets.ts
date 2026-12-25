@@ -1,4 +1,4 @@
-import { IMAGE_HOST_PROVIDERS } from './imageHosts.js'
+import { IMAGE_HOST_PROVIDERS, isSecretProviderField } from './imageHosts.js'
 
 export const SECRET_MASK = '********'
 
@@ -8,10 +8,6 @@ export function isSecretMask(value) {
 
 export function maskSecret(value) {
   return typeof value === 'string' && value.trim() ? SECRET_MASK : ''
-}
-
-function isPasswordField(field) {
-  return field?.type === 'password'
 }
 
 export function maskAiApiKeys(keys) {
@@ -29,7 +25,7 @@ export function maskImageHostSettings(settings) {
     const values = result.providers[provider.id]
     if (!values || typeof values !== 'object') continue
     for (const field of provider.fields) {
-      if (!isPasswordField(field)) continue
+      if (!isSecretProviderField(field)) continue
       values[field.key] = maskSecret(values[field.key])
     }
   }
@@ -58,6 +54,14 @@ export function maskMcpServers(servers) {
   })
 }
 
+export function maskConnectionPasswords(connections) {
+  if (!Array.isArray(connections)) return connections
+  return connections.map((connection) => {
+    if (!connection || typeof connection !== 'object' || Array.isArray(connection)) return connection
+    return { ...connection, password: maskSecret(connection.password) }
+  })
+}
+
 export function maskConfigForRenderer(config) {
   if (!config || typeof config !== 'object') return config
   return {
@@ -66,6 +70,18 @@ export function maskConfigForRenderer(config) {
       ...config.ai,
       keys: maskAiApiKeys(config.ai?.keys)
     },
+    database: config.database
+      ? {
+          ...config.database,
+          connections: maskConnectionPasswords(config.database.connections)
+        }
+      : config.database,
+    redis: config.redis
+      ? {
+          ...config.redis,
+          connections: maskConnectionPasswords(config.redis.connections)
+        }
+      : config.redis,
     image_hosting: maskImageHostSettings(config.image_hosting),
     network: config.network
       ? {
@@ -101,7 +117,7 @@ export function restoreMaskedImageHostSettings(input, stored) {
     const values = providers[provider.id]
     if (!values || typeof values !== 'object') continue
     for (const field of provider.fields) {
-      if (!isPasswordField(field) || !isSecretMask(values[field.key])) continue
+      if (!isSecretProviderField(field) || !isSecretMask(values[field.key])) continue
       const storedValue = stored?.providers?.[provider.id]?.[field.key]
       values[field.key] = typeof storedValue === 'string' ? storedValue : ''
     }
@@ -117,7 +133,8 @@ export function restoreMaskedMcpServers(input, stored) {
       .map((item) => [item.name, item])
   )
   return cloneMcpServers(input).map((server) => {
-    const source = storedByName.get(server?.name)
+    const source =
+      storedByName.get(server?.name) || (server?.previousName ? storedByName.get(server.previousName) : null)
     for (const field of MCP_SECRET_FIELDS) {
       const values = server[field]
       if (!values || typeof values !== 'object' || Array.isArray(values)) continue
@@ -127,8 +144,39 @@ export function restoreMaskedMcpServers(input, stored) {
         values[key] = typeof storedValue === 'string' ? storedValue : ''
       }
     }
+    if (server && typeof server === 'object') delete server.previousName
     return server
   })
+}
+
+function restoreMaskedConnectionPasswords(input, stored) {
+  if (!Array.isArray(input)) return input
+  const storedConnections = Array.isArray(stored) ? stored : []
+  return input.map((connection) => {
+    if (!connection || typeof connection !== 'object' || Array.isArray(connection)) return connection
+    const cleaned = { ...connection }
+    const previousName = typeof cleaned.previousName === 'string' ? cleaned.previousName : ''
+    if (previousName) delete cleaned.previousName
+    if (!isSecretMask(cleaned.password)) return cleaned
+    const source = storedConnections.find((item) => {
+      if (!item || typeof item !== 'object') return false
+      if (cleaned.id && item.id === cleaned.id) return true
+      if (cleaned.name && item.name === cleaned.name) return true
+      return Boolean(previousName && item.name === previousName)
+    })
+    return {
+      ...cleaned,
+      password: typeof source?.password === 'string' ? source.password : ''
+    }
+  })
+}
+
+export function restoreMaskedDatabaseConnectionPasswords(input, stored) {
+  return restoreMaskedConnectionPasswords(input, stored)
+}
+
+export function restoreMaskedRedisConnectionPasswords(input, stored) {
+  return restoreMaskedConnectionPasswords(input, stored)
 }
 
 function parseProxyUrl(value) {
@@ -172,7 +220,7 @@ export function transformImageHostSecrets(settings, transform) {
     const values = providers[provider.id]
     if (!values || typeof values !== 'object') continue
     for (const field of provider.fields) {
-      if (!isPasswordField(field)) continue
+      if (!isSecretProviderField(field)) continue
       const value = values[field.key]
       if (typeof value === 'string' && value) values[field.key] = transform(value)
     }

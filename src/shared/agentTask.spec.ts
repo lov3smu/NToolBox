@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveAgentTask, normalizeAgentTaskMeta } from './agentTask'
+import { deriveAgentTask, mergeAgentTaskTemplates, normalizeAgentTaskMeta } from './agentTask'
 
 describe('deriveAgentTask', () => {
   it('derives a running task from a trace', () => {
@@ -44,5 +44,40 @@ describe('deriveAgentTask', () => {
       ]
     })
     expect(task.artifacts.map((item) => item.path)).toEqual(['a.ts', 'b.ts'])
+  })
+})
+
+describe('mergeAgentTaskTemplates', () => {
+  it('appends non-duplicate templates and ignores conflicts by id or name', () => {
+    const current = [{ id: 't1', name: '发布检查', goal: '检查发布', status: 'completed', createdAt: 1, updatedAt: 2 }]
+    const incoming = [
+      { id: 't1', name: '重名', goal: '重复 id' },
+      { id: 't2', name: '发布检查', goal: '重复名称' },
+      { id: 't3', name: '回归测试', goal: '运行回归', status: 'failed' }
+    ]
+    const result = mergeAgentTaskTemplates(current, incoming, 1000)
+    expect(result.imported).toBe(1)
+    expect(result.skipped).toBe(2)
+    expect(result.templates.map((item) => item.id)).toEqual(['t1', 't3'])
+    expect(result.templates[1]).toMatchObject({
+      id: 't3',
+      name: '回归测试',
+      goal: '运行回归',
+      status: 'draft',
+      createdAt: 1000,
+      updatedAt: 1000
+    })
+  })
+
+  it('stops importing when the template limit is reached', () => {
+    const current = Array.from({ length: 20 }, (_, index) => ({
+      id: `c${index}`,
+      name: `现有 ${index}`,
+      goal: `目标 ${index}`
+    }))
+    const result = mergeAgentTaskTemplates(current, [{ id: 'new', name: '新模板', goal: '目标' }])
+    expect(result.imported).toBe(0)
+    expect(result.skipped).toBe(1)
+    expect(result.templates).toHaveLength(20)
   })
 })

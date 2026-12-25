@@ -12,6 +12,8 @@ const escapeSkillDir = path.join(testUserData, 'skills', 'escape-skill')
 const testFileBase = path.join(testUserData, 'files')
 
 const chatMock = vi.fn(async () => ({ success: true, content: 'prompt-result' }))
+const mcpMocks = vi.hoisted(() => ({ callMcpTool: vi.fn() }))
+const sandboxMock = vi.hoisted(() => ({ impl: null as null | ((_arg: any) => any) }))
 const providerMock = {
   name: 'MockProvider',
   validateConfig: vi.fn(() => ({ valid: true })),
@@ -40,6 +42,20 @@ vi.mock('../ai/index', () => ({
   resolveProviderRuntimeConfig: vi.fn(() => ({}))
 }))
 
+vi.mock('./skillSandbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./skillSandbox')>()
+  return {
+    runSkillInSandbox: (arg: any) => (sandboxMock.impl ? sandboxMock.impl(arg) : actual.runSkillInSandbox(arg))
+  }
+})
+
+vi.mock('./mcp', () => ({
+  callMcpTool: mcpMocks.callMcpTool,
+  isMcpToolName: (name) => typeof name === 'string' && name.startsWith('mcp__'),
+  getMcpSkill: () => undefined,
+  getMcpToolDefinitions: () => []
+}))
+
 vi.mock('../templates/sqlGenerator', () => ({
   generateDictionarySql: vi.fn(),
   generateDictionarySqlBatch: vi.fn(),
@@ -56,6 +72,7 @@ vi.mock('./clawhub', () => ({
 }))
 
 let skills
+const { grantMcpToolExecution } = await import('./skills/mcpExecution')
 
 beforeAll(async () => {
   fs.mkdirSync(userSkillDir, { recursive: true })
@@ -187,6 +204,35 @@ describe('skills service', () => {
       .getToolDefinitions()
       .find((entry) => entry.function.name === 'file-ops')
     expect(tool.function.description).toBe('覆盖后的描述')
+  })
+
+  it('hides and rejects built-in skills owned by disabled modules', async () => {
+    const configModule = await import('../config')
+    const original = configModule.getConfig.getMockImplementation()
+    configModule.getConfig.mockReturnValue({
+      app: { disabled_modules: ['unixtimestamp'] },
+      extensions: { disabled_skills: [], skill_overrides: {} }
+    })
+    try {
+      expect(skills.getSkills().find((skill) => skill.name === 'timestamp')?.enabled).toBe(false)
+      expect(
+        skills
+          .getSkillsManager()
+          .getToolDefinitions()
+          .some((tool) => tool.function.name === 'timestamp')
+      ).toBe(false)
+      expect(
+        skills
+          .getSkillsManager()
+          .getToolDefinitions()
+          .some((tool) => tool.function.name === 'toolbox')
+      ).toBe(true)
+      const result: any = await skills.executeSkill('timestamp', { timestamp: 1704067200 })
+      expect(result.success).toBe(false)
+      expect(result.error).toContain('所属模块已停用')
+    } finally {
+      configModule.getConfig.mockImplementation(original)
+    }
   })
 
   it('rejects calls that miss required parameters', async () => {
@@ -325,6 +371,43 @@ describe('skills service', () => {
     expect(result.error).toContain('沙箱')
   })
 
+  it('rejects direct MCP execution without a main-process approval signal', async () => {
+    mcpMocks.callMcpTool.mockReset()
+    const direct = await skills.executeSkill('mcp__fixture__echo', { text: 'hi' })
+    expect(direct).toMatchObject({ success: false })
+    expect(direct.error).toContain('审批')
+
+    const viaIpcRuntime = await skills.executeSkill('mcp__fixture__echo', { text: 'hi' }, { runChat: vi.fn() })
+    expect(viaIpcRuntime.success).toBe(false)
+
+    const spoofedRuntime = await skills.executeSkill(
+      'mcp__fixture__echo',
+      { text: 'hi' },
+      { mcpApproved: true, approved: true, mcpExecutionGranted: true }
+    )
+    expect(spoofedRuntime.success).toBe(false)
+    expect(mcpMocks.callMcpTool).not.toHaveBeenCalled()
+  })
+
+  it('executes MCP tools only for the runtime approved by the Agent loop', async () => {
+    mcpMocks.callMcpTool.mockReset()
+    mcpMocks.callMcpTool.mockResolvedValue({ success: true, content: 'echo:hi' })
+    const runtime: any = {}
+
+    const blocked = await skills.executeSkill('mcp__fixture__echo', { text: 'hi' }, runtime)
+    expect(blocked.success).toBe(false)
+    expect(mcpMocks.callMcpTool).not.toHaveBeenCalled()
+
+    grantMcpToolExecution(runtime, 'mcp__fixture__echo')
+    const result = await skills.executeSkill('mcp__fixture__echo', { text: 'hi' }, runtime)
+    expect(result).toEqual({ success: true, content: 'echo:hi' })
+    expect(mcpMocks.callMcpTool).toHaveBeenCalledWith('mcp__fixture__echo', { text: 'hi' })
+
+    const otherTool = await skills.executeSkill('mcp__fixture__send', { text: 'hi' }, runtime)
+    expect(otherTool.success).toBe(false)
+    expect(mcpMocks.callMcpTool).toHaveBeenCalledTimes(1)
+  })
+
   it('allows inline execution only when the skill opts in explicitly', async () => {
     await skills.approveSkillHandler('dep-skill')
     skills.getSkillsManager().getSkill('dep-skill').sandbox = 'inline'
@@ -332,6 +415,34 @@ describe('skills service', () => {
     const result: any = await skills.executeSkill('dep-skill', {})
     expect(result.success).toBe(true)
     expect(result.content).toBe('dep-ok')
+  })
+
+  it('hands only masked config to user skills', async () => {
+    const configModule = await import('../config')
+    const original = configModule.getConfig.getMockImplementation()
+    configModule.getConfig.mockImplementation(() => ({
+      ai: { provider: 'bailian', keys: { bailian: 'sk-real' } },
+      database: { connections: [{ name: 'main', password: 'db-pass' }] },
+      sql_generator: { base_path: testFileBase },
+      extensions: { mcp_servers: [], disabled_skills: [], skill_overrides: {} }
+    }))
+    try {
+      await skills.approveSkillHandler('dep-skill')
+      skills.getSkillsManager().getSkill('dep-skill').sandbox = ''
+      let seen: any = null
+      sandboxMock.impl = (arg) => {
+        seen = arg.runtime.config
+        return { supported: true, success: true, result: { success: true, content: 'sandbox-ok' } }
+      }
+      const result: any = await skills.executeSkill('dep-skill', {})
+      expect(result.success).toBe(true)
+      expect(seen.ai.keys.bailian).toBe('********')
+      expect(seen.database.connections[0].password).toBe('********')
+      expect(seen.sql_generator.base_path).toBe(testFileBase)
+    } finally {
+      sandboxMock.impl = null
+      configModule.getConfig.mockImplementation(original)
+    }
   })
 
   it('drops the stored approval when the skill is uninstalled', async () => {

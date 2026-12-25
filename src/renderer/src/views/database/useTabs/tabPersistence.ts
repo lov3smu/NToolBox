@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { onBeforeUnmount, watch } from 'vue'
 import { t } from '@/i18n'
 import { logWarn } from '@/utils/log'
 import { cloneFilterTree } from '../filterTree'
@@ -163,6 +163,13 @@ export function createTabPersistence(deps) {
         .join('\n')}`,
     () => scheduleSaveTabs()
   )
+
+  onBeforeUnmount(() => {
+    if (saveTimer === null) return
+    clearTimeout(saveTimer)
+    saveTimer = null
+    saveTabs()
+  })
 
   function loadRestoredActiveTab() {
     const tab = tabs.value.find((item) => item.id === activeTabId.value)

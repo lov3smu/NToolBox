@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { chatSearchMessages, runTraceStats as fetchRunTraceStats } from '@/ipc'
 import { syncChatAttention, usePaneResize } from '@/composables'
@@ -26,6 +26,7 @@ export function useChatRail({
   let searchTimer = null
   let searchSeq = 0
   let groupsInitialized = false
+  let disposed = false
 
   const {
     size: chatSidebarWidth,
@@ -40,6 +41,7 @@ export function useChatRail({
   })
 
   watch(sessionSearch, (value) => {
+    if (disposed) return
     const keyword = String(value || '').trim()
     clearTimeout(searchTimer)
     if (!keyword) {
@@ -50,14 +52,14 @@ export function useChatRail({
       const seq = ++searchSeq
       try {
         const result = await chatSearchMessages({ keyword, limit: 20 })
-        if (seq !== searchSeq) return
+        if (disposed || seq !== searchSeq) return
         const map: any = {}
         for (const item of result?.items || []) {
           if (item?.sessionId) map[item.sessionId] = item.snippet || ''
         }
         searchSnippets.value = map
       } catch {
-        if (seq === searchSeq) searchSnippets.value = {}
+        if (!disposed && seq === searchSeq) searchSnippets.value = {}
       }
     }, 250)
   })
@@ -80,7 +82,9 @@ export function useChatRail({
   })
 
   function isSessionActive(session) {
-    if (pendingStream.value?.sessionId === session.id) return true
+    if (Array.isArray(pendingStream.value) && pendingStream.value.some((entry) => entry?.sessionId === session.id)) {
+      return true
+    }
     return (session.messages || []).some((message) => message.isStreaming)
   }
 
@@ -198,6 +202,13 @@ export function useChatRail({
       viewState.value.activeSessionId = id
       persistViewState()
     }
+  })
+
+  onBeforeUnmount(() => {
+    disposed = true
+    clearTimeout(searchTimer)
+    searchTimer = null
+    searchSeq += 1
   })
 
   return {

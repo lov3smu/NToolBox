@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { t } from '../i18n'
 import { app } from 'electron'
 import { log } from '../../utils'
+import { writeFileAtomic } from '../../utils/atomicFile'
 import {
   listRunTraces as listRunTracesPage,
   pruneRunTraces,
@@ -17,7 +18,8 @@ const MAX_CONTENT_PREVIEW = 2000
 const LIST_LIMIT = 30
 
 let cleanedUp = false
-let filesIndexed = false
+let cleanupPromise: Promise<void> | null = null
+let indexPromise: Promise<void> | null = null
 
 function tracesRoot() {
   return path.join(app.getPath('userData'), 'agent', 'runs')
@@ -62,23 +64,29 @@ function persistIndex(trace, file) {
 
 async function cleanupOldTraces() {
   if (cleanedUp) return
-  cleanedUp = true
-  try {
-    const root = tracesRoot()
-    const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
-    const now = Date.now()
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const file = path.join(root, entry.name)
-      const stat = await fs.promises.stat(file).catch(() => null)
-      if (stat && now - stat.mtimeMs > RETENTION_MS) {
-        await fs.promises.rm(file, { force: true })
+  if (cleanupPromise) return cleanupPromise
+  cleanupPromise = (async () => {
+    try {
+      const root = tracesRoot()
+      const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
+      const now = Date.now()
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+        const file = path.join(root, entry.name)
+        const stat = await fs.promises.stat(file).catch(() => null)
+        if (stat && now - stat.mtimeMs > RETENTION_MS) {
+          await fs.promises.rm(file, { force: true }).catch(() => {})
+        }
       }
+      await pruneRunTraces(now - RETENTION_MS).catch(() => {})
+      cleanedUp = true
+    } catch (error) {
+      log.warn('清理历史运行轨迹失败:', error.message)
+    } finally {
+      cleanupPromise = null
     }
-    await pruneRunTraces(now - RETENTION_MS).catch(() => {})
-  } catch (error) {
-    log.warn('清理历史运行轨迹失败:', error.message)
-  }
+  })()
+  return cleanupPromise
 }
 
 export function createRunTrace(runId, meta: any = {}) {
@@ -101,7 +109,9 @@ export function createRunTrace(runId, meta: any = {}) {
     },
     plan: null,
     steps: [],
+    stepsTruncated: false,
     reflections: [],
+    timings: [],
     summary: null,
     usage: null,
     error: null,
@@ -116,7 +126,7 @@ export function createRunTrace(runId, meta: any = {}) {
     queue = queue
       .then(async () => {
         await fs.promises.mkdir(tracesRoot(), { recursive: true })
-        await fs.promises.writeFile(file, snapshot, 'utf8')
+        await writeFileAtomic(file, snapshot, 'utf8')
       })
       .catch((error) => log.warn('写入运行轨迹失败:', error.message))
     return queue
@@ -124,7 +134,13 @@ export function createRunTrace(runId, meta: any = {}) {
 
   function addStep(step) {
     if (finished) return
-    if (trace.steps.length >= MAX_STEPS) return
+    if (trace.steps.length >= MAX_STEPS) {
+      if (!trace.stepsTruncated) {
+        trace.stepsTruncated = true
+        persist()
+      }
+      return
+    }
     trace.steps.push({ index: trace.steps.length + 1, at: Date.now(), ...step })
     persist()
   }
@@ -133,6 +149,15 @@ export function createRunTrace(runId, meta: any = {}) {
     if (finished || !entry) return
     trace.reflections.push({ at: Date.now(), ...entry })
     persist()
+  }
+
+  function addTiming(entry) {
+    if (finished || !entry) return
+    const phase = typeof entry.phase === 'string' ? entry.phase.trim().slice(0, 40) : ''
+    const durationMs = Number(entry.durationMs)
+    if (!phase || !Number.isFinite(durationMs) || durationMs < 0) return
+    if (trace.timings.length >= 200) return
+    trace.timings.push({ at: Date.now(), phase, durationMs: Math.round(durationMs) })
   }
 
   function setPlan(plan) {
@@ -174,28 +199,36 @@ export function createRunTrace(runId, meta: any = {}) {
 
   persist()
   persistIndex(trace, file)
-  return { id, addStep, addReflection, setPlan, setGoal, finish }
+  return { id, addStep, addReflection, addTiming, setPlan, setGoal, finish }
 }
 
 async function ensureIndexed() {
-  if (filesIndexed) return
-  filesIndexed = true
-  await cleanupOldTraces()
-  const root = tracesRoot()
-  const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
-  const rows: any[] = []
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-    const file = path.join(root, entry.name)
-    const data = await fs.promises
-      .readFile(file, 'utf8')
-      .then((raw) => JSON.parse(raw))
-      .catch(() => null)
-    if (!data || typeof data !== 'object') continue
-    rows.push(indexRow({ id: entry.name.replace(/\.json$/, ''), ...data }, file))
-  }
-  if (rows.length) await upsertRunTraces(rows)
-  await pruneRunTraces(Date.now() - RETENTION_MS)
+  if (indexPromise) return indexPromise
+  indexPromise = (async () => {
+    try {
+      await cleanupOldTraces()
+      const root = tracesRoot()
+      const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
+      const rows: any[] = []
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+        const file = path.join(root, entry.name)
+        const data = await fs.promises
+          .readFile(file, 'utf8')
+          .then((raw) => JSON.parse(raw))
+          .catch(() => null)
+        if (!data || typeof data !== 'object') continue
+        rows.push(indexRow({ id: entry.name.replace(/\.json$/, ''), ...data }, file))
+      }
+      if (rows.length) await upsertRunTraces(rows)
+      await pruneRunTraces(Date.now() - RETENTION_MS)
+    } catch (error) {
+      log.warn('索引历史运行轨迹失败:', error.message)
+    } finally {
+      indexPromise = null
+    }
+  })()
+  return indexPromise
 }
 
 export async function listRunTraces(options: any = {}) {
@@ -232,7 +265,7 @@ export async function writeRunTraceFile(runId, targetPath) {
   const result = await readRunTrace(runId)
   if (!result.success) return result
   try {
-    await fs.promises.writeFile(targetPath, JSON.stringify(result.trace, null, 2), 'utf8')
+    await writeFileAtomic(targetPath, JSON.stringify(result.trace, null, 2), 'utf8')
     return { success: true }
   } catch (error) {
     return { success: false, error: error.message }

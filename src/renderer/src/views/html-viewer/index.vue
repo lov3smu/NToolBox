@@ -92,6 +92,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAutoDraft, usePaneResize, useSendReceiver, useToast } from '@/composables'
 import { SplitHandle, PageLayout, AppIcon, AppButton, AppSelect, AppTextarea, AppCheckbox } from '@/components'
 import { t } from '@/i18n'
+import { formatHtmlCode, minifyHtmlCode } from './htmlFormat'
 
 const { showSuccess, showError, showWarning, showInfo } = useToast()
 
@@ -228,103 +229,6 @@ function formatHtml() {
   }
 }
 
-function formatHtmlCode(html, indent) {
-  const indentStr = ' '.repeat(indent)
-  let result = ''
-  let depth = 0
-  let i = 0
-
-  html = html.replace(/\s+/g, ' ').trim()
-
-  const selfClosing = [
-    'area',
-    'base',
-    'br',
-    'col',
-    'embed',
-    'hr',
-    'img',
-    'input',
-    'link',
-    'meta',
-    'param',
-    'source',
-    'track',
-    'wbr'
-  ]
-
-  function addIndent() {
-    result += indentStr.repeat(depth)
-  }
-
-  function getTagName(str, start) {
-    const match = str.substring(start).match(/^([a-zA-Z][a-zA-Z0-9-]*)/)
-    return match ? match[1].toLowerCase() : null
-  }
-
-  // 拆开书写，避免 Vite 依赖扫描把源码里的注释字面量当成 HTML 注释剥离
-  const commentStart = '<' + '!--'
-  const commentEnd = '--' + '>'
-
-  while (i < html.length) {
-    if (html[i] === '<') {
-      if (html.substring(i, i + 4) === commentStart) {
-        const end = html.indexOf(commentEnd, i + 4)
-        if (end !== -1) {
-          if (result && !result.endsWith('\n')) {
-            result += '\n'
-          }
-          addIndent()
-          result += html.substring(i, end + 3)
-          i = end + 3
-          continue
-        }
-      }
-
-      if (html[i + 1] === '/') {
-        depth = Math.max(0, depth - 1)
-        if (result && !result.endsWith('\n')) {
-          result += '\n'
-        }
-        addIndent()
-        const end = html.indexOf('>', i)
-        result += html.substring(i, end + 1)
-        i = end + 1
-      } else {
-        const tagName = getTagName(html, i + 1)
-        const isSelfClosingTag = selfClosing.includes(tagName)
-
-        if (result && !result.endsWith('\n')) {
-          result += '\n'
-        }
-        addIndent()
-
-        const end = html.indexOf('>', i)
-        const tagContent = html.substring(i, end + 1)
-        const isSelfClosingSyntax = tagContent.endsWith('/>')
-
-        result += tagContent
-
-        if (!isSelfClosingTag && !isSelfClosingSyntax) {
-          depth++
-        }
-
-        i = end + 1
-      }
-    } else if (html[i] === ' ') {
-      if (result && !result.endsWith('\n') && !result.endsWith(' ')) {
-        result += ' '
-      }
-      i++
-    } else {
-      result += html[i]
-      i++
-    }
-  }
-
-  return result.trim()
-}
-
 function minifyHtml() {
   if (!htmlInput.value.trim()) {
     showWarning(t('请输入 HTML 代码'))
@@ -332,13 +236,7 @@ function minifyHtml() {
   }
 
   try {
-    const minified = htmlInput.value
-      .replace(/\n/g, '')
-      .replace(/\s+/g, ' ')
-      .replace(/>\s+</g, '><')
-      .replace(/\s+>/g, '>')
-      .replace(/<\s+/g, '<')
-      .trim()
+    const minified = minifyHtmlCode(htmlInput.value)
     htmlInput.value = minified
     displayLineCount.value = 1
     updatePreview()

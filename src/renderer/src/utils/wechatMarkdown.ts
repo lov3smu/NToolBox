@@ -1,9 +1,4 @@
-import { Marked } from 'marked'
-import DOMPurify from 'dompurify'
 import { logError, logWarn } from '@/utils/log'
-
-const marked = new Marked()
-marked.setOptions({ gfm: true, breaks: true })
 
 const SANITIZE_CONFIG = {
   USE_PROFILES: { html: true },
@@ -29,11 +24,31 @@ const SANITIZE_CONFIG = {
 }
 
 let hooksInstalled = false
+let markdownRuntimePromise = null
 
-function installHooks() {
+// marked 与 DOMPurify 在首次真正解析/渲染公众号内容时才加载；失败可重试。
+function loadMarkdownRuntime() {
+  if (!markdownRuntimePromise) {
+    markdownRuntimePromise = Promise.all([import('marked'), import('dompurify')])
+      .then(([markedModule, purifyModule]) => {
+        const marked = new markedModule.Marked()
+        marked.setOptions({ gfm: true, breaks: true })
+        const purify = purifyModule.default
+        installHooks(purify)
+        return { marked, purify }
+      })
+      .catch((error) => {
+        markdownRuntimePromise = null
+        throw error
+      })
+  }
+  return markdownRuntimePromise
+}
+
+function installHooks(purify) {
   if (hooksInstalled) return
   hooksInstalled = true
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  purify.addHook('afterSanitizeAttributes', (node) => {
     if (!node.tagName) return
     if (node.tagName === 'A') {
       node.setAttribute('target', '_blank')
@@ -50,9 +65,9 @@ function installHooks() {
   })
 }
 
-export function sanitizeWechatHtml(html) {
-  installHooks()
-  return DOMPurify.sanitize(String(html || ''), SANITIZE_CONFIG)
+export async function sanitizeWechatHtml(html) {
+  const { purify } = await loadMarkdownRuntime()
+  return purify.sanitize(String(html || ''), SANITIZE_CONFIG)
 }
 
 function escapeHtml(value) {
@@ -662,34 +677,43 @@ function transformMarkdown(source) {
   return { markdown: output.join('\n'), state }
 }
 
-export function renderWechatInline(source) {
+export async function renderWechatInline(source) {
   try {
-    return sanitizeWechatHtml(marked.parseInline(String(source || '')))
+    const { marked } = await loadMarkdownRuntime()
+    return await sanitizeWechatHtml(await marked.parseInline(String(source || '')))
   } catch {
     return escapeHtml(source)
   }
 }
 
-export function renderWechatMarkdown(source) {
+export async function renderWechatMarkdown(source) {
   const { markdown, state } = transformMarkdown(source)
   let html
   try {
-    html = marked.parse(markdown, { async: false })
+    const { marked } = await loadMarkdownRuntime()
+    html = await marked.parse(markdown, { async: false })
   } catch (error) {
     logError('[wechat] Markdown 解析失败:', error)
     html = `<p>${escapeHtml(source)}</p>`
   }
-  return { html: sanitizeWechatHtml(html), state }
+  try {
+    return { html: await sanitizeWechatHtml(html), state }
+  } catch (error) {
+    logError('[wechat] HTML 清理失败:', error)
+    return { html: `<p>${escapeHtml(source)}</p>`, state }
+  }
 }
 
-export function buildFootnotesHtml(footnotes) {
+export async function buildFootnotesHtml(footnotes) {
   if (!footnotes || footnotes.length === 0) return ''
-  const items = footnotes
-    .map(
-      (item) =>
-        `<p data-wx-fn-item="${escapeHtml(item.id)}"><span data-wx-fn-index="1">[${item.index}]</span> ${renderWechatInline(item.text)}</p>`
+  const items = (
+    await Promise.all(
+      footnotes.map(
+        async (item) =>
+          `<p data-wx-fn-item="${escapeHtml(item.id)}"><span data-wx-fn-index="1">[${item.index}]</span> ${await renderWechatInline(item.text)}</p>`
+      )
     )
-    .join('')
+  ).join('')
   return `<section data-wx-footnotes="1">${items}</section>`
 }
 

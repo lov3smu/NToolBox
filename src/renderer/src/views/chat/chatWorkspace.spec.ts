@@ -86,6 +86,48 @@ describe('chatWorkspace collectors', () => {
     expect(subagents[1].status).toBe('done')
   })
 
+  it('expands metadata subtasks with normalized statuses and fallbacks', () => {
+    const metadata = {
+      subtasks: [
+        { id: 'sub-1', task: '查询表结构', status: 'success', output: '字段为 id', durationMs: 20 },
+        { id: 'sub-2', task: '', status: 'budget', error: '预算不足', durationMs: 0 },
+        { id: 'sub-3', task: '联网检索', status: 'timeout', error: '超时' },
+        { id: 'sub-4', task: '等待中', status: 'running' }
+      ]
+    }
+    const runs = [
+      { key: 'a', name: 'subagent', status: 'done', metadata },
+      { key: 'b', name: 'subagent', status: 'done', metadata: JSON.stringify(metadata) },
+      { key: 'c', name: 'subagent', metadata: { subtasks: [] }, result: '旧格式摘要' }
+    ]
+    const subagents = collectSubagents(runs)
+    expect(subagents).toHaveLength(9)
+    expect(subagents[0]).toMatchObject({
+      key: 'a:sub-sub-1',
+      status: 'success',
+      statusText: '成功',
+      task: '查询表结构',
+      output: '字段为 id',
+      parentKey: 'a'
+    })
+    expect(subagents[1]).toMatchObject({
+      key: 'a:sub-sub-2',
+      status: 'error',
+      statusText: '预算不足',
+      task: '子智能体任务',
+      error: '预算不足'
+    })
+    expect(subagents[2]).toMatchObject({ status: 'error', statusText: '超时' })
+    expect(subagents[3]).toMatchObject({ status: 'running', statusText: '执行中' })
+    expect(subagents[4].key).toBe('b:sub-sub-1')
+    expect(subagents[8]).toMatchObject({
+      key: 'c',
+      status: 'done',
+      task: '旧格式摘要',
+      output: '旧格式摘要'
+    })
+  })
+
   it('merges web pages, artifacts and attachments into sources without duplicates', () => {
     const webPages = [{ key: 'web:https://a.dev', type: 'web' }]
     const artifacts = [

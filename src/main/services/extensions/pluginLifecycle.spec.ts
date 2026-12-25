@@ -186,6 +186,21 @@ describe('插件启用与停用', () => {
     expect(globalThis.__pluginState.saved).toEqual([])
     expect(globalThis.__pluginState.mcpReloads).toBe(0)
   })
+
+  it('重新启用时恢复连接器停用前的启用状态', async () => {
+    globalThis.__pluginState.config.extensions.mcp_servers = [
+      { name: 'gh', command: 'npx', enabled: false },
+      { name: 'files', command: 'npx' }
+    ]
+    await setPluginEnabled('demo', false)
+    expect(readRegistry().find((record) => record.name === 'demo').connectorStates.gh).toBe(false)
+    await setPluginEnabled('demo', true)
+    const patch = globalThis.__pluginState.saved.at(-1)
+    expect(patch.extensions.mcp_servers).toEqual([
+      { name: 'gh', command: 'npx', enabled: false },
+      { name: 'files', command: 'npx' }
+    ])
+  })
 })
 
 describe('插件卸载', () => {
@@ -346,5 +361,63 @@ describe('插件状态展示与沙箱审批', () => {
     expect((await getPluginRecord('demo')).approvedSandbox).toBe(approved)
     const [listed] = await getInstalledPlugins()
     expect(listed.sandboxApproved).toBe(true)
+  })
+})
+
+describe('插件更新时的技能与停用边界', () => {
+  it('移除旧技能，并让停用插件的新技能保持停用', async () => {
+    writeRegistry([demoRecord({ name: 'demo', enabled: false, skills: ['alpha', 'old'], connectors: [] })])
+    globalThis.__pluginState.config.extensions.disabled_skills = ['alpha']
+    const root = writePluginFixture(
+      'demo-disabled-update',
+      { name: 'demo', version: '2.0.0', skills: ['alpha', 'beta'] },
+      ['alpha', 'beta']
+    )
+    const result: any = await installPluginBundle(root, { overwrite: true })
+    expect(result.success).toBe(true)
+    expect(globalThis.__pluginState.uninstalled).toContain('old')
+    const patch = globalThis.__pluginState.saved.at(-1)
+    expect([...patch.extensions.disabled_skills].sort()).toEqual(['alpha', 'beta'])
+    expect(readRegistry()[0].enabled).toBe(false)
+  })
+})
+
+describe('插件 Provider 记录', () => {
+  it('安装时保存 Provider 预设并计入返回摘要', async () => {
+    const root = writePluginFixture('demo-provider', {
+      name: 'demo-provider',
+      version: '1.0.0',
+      apiVersion: 2,
+      permissions: ['providers'],
+      providers: [
+        {
+          id: 'zerozero',
+          kind: 'image-host',
+          name: '0x0.st',
+          description: '临时图床',
+          url: 'https://0x0.st',
+          field: 'file'
+        }
+      ]
+    })
+    const result: any = await installPluginBundle(root, { registry: 'https://registry.example.com' })
+    expect(result.success).toBe(true)
+    expect(result.providers).toBe(1)
+    const record = await getPluginRecord('demo-provider')
+    expect(record.registry).toBe('https://registry.example.com')
+    expect(record.providers).toEqual([
+      {
+        id: 'zerozero',
+        kind: 'image-host',
+        name: '0x0.st',
+        description: '临时图床',
+        url: 'https://0x0.st',
+        field: 'file',
+        responsePath: '',
+        urlPrefix: '',
+        docsUrl: '',
+        docsLabel: ''
+      }
+    ])
   })
 })

@@ -11,6 +11,15 @@ const AUTH_TAG_LENGTH = 16
 const ENCRYPTED_PREFIX = 'enc:'
 
 let encryptionKey = null
+let decryptFailures = 0
+
+export function getDecryptFailures() {
+  return decryptFailures
+}
+
+export function resetDecryptFailures() {
+  decryptFailures = 0
+}
 
 function getKeyPath() {
   return path.join(getConfigDir(), '.dbkey')
@@ -117,6 +126,7 @@ export function decrypt(ciphertext) {
 
     return decrypted
   } catch (error) {
+    decryptFailures += 1
     log.error('解密失败:', error)
     return ''
   }

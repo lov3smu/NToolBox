@@ -3,8 +3,8 @@
     <div ref="workspaceRef" class="app-workspace" :class="{ 'is-split': splitVisible }">
       <div class="workspace-pane is-primary">
         <router-view v-slot="{ Component }">
-          <Transition name="page" mode="out-in">
-            <KeepAlive :include="['Chat']">
+          <Transition name="page" :css="false" @leave="onPageLeave" @enter="onPageEnter">
+            <KeepAlive :include="['Chat', 'Terminal']">
               <component :is="Component" :key="route.path" @open-search="searchVisible = true" />
             </KeepAlive>
           </Transition>
@@ -29,6 +29,13 @@
   <Toast :visible="toastVisible" :message="toastMessage" :type="toastType" />
   <UpdateDialog />
   <AboutDialog :visible="aboutVisible" @close="aboutVisible = false" />
+  <WorkOverviewDialog :visible="workVisible" :output-id="workOutputId" @close="closeWorkOverview" />
+  <PluginPanelDialog
+    :visible="pluginPanelVisible"
+    :panel="pluginPanel"
+    :plugin-name="pluginPanelName"
+    @close="closePluginPanel"
+  />
   <OnboardingDialog
     v-if="!standalone"
     :visible="onboardingVisible"
@@ -57,6 +64,8 @@ import {
   SplitPane,
   UpdateDialog,
   AboutDialog,
+  WorkOverviewDialog,
+  PluginPanelDialog,
   OnboardingDialog,
   ImagePreviewDialog,
   Toast,
@@ -64,7 +73,8 @@ import {
   AppButton
 } from '@/components'
 import { getConfig, onConfigChanged, onNavigateTo, onShowAbout } from '@/ipc'
-import { usePaneResize, useSplitView, useToast } from '@/composables'
+import { openUpdateCenter, usePaneResize, useSplitView, useToast, useWorkOverview, usePluginPanel } from '@/composables'
+import { UPDATE_NOTIFICATION_TARGET } from '@shared/notifications'
 import { fatalError } from '@/utils/globalErrors'
 import {
   syncThemeFromConfig,
@@ -77,12 +87,15 @@ import {
 import { syncBackgroundImage } from '@/utils/background'
 import { setLocale, t } from '@/i18n'
 import { SETTINGS_PATH, isSplitTool, setRecentToolsLimit } from '@shared/navTools'
+import { disabledToolModules, isToolModulePathEnabled } from '@/composables/toolModuleState'
 import { DEFAULT_SHORTCUT_ACTIONS } from '@shared/shortcutActions'
 import { matchesAccelerator } from '@/utils/shortcut'
 
 const route = useRoute()
 const router = useRouter()
 const { toastVisible, toastMessage, toastType } = useToast()
+const { workVisible, workOutputId, closeWorkOverview } = useWorkOverview()
+const { pluginPanelVisible, pluginPanel, pluginPanelName, closePluginPanel } = usePluginPanel()
 const searchVisible = ref(false)
 const aboutVisible = ref(false)
 const onboardingVisible = ref(false)
@@ -116,6 +129,35 @@ watch(
     else closeSplit()
   }
 )
+
+watch(disabledToolModules, () => {
+  if (!isToolModulePathEnabled(route.path)) router.replace('/')
+  if (secondaryPath.value && !isToolModulePathEnabled(secondaryPath.value)) closeSplit()
+})
+
+function onPageLeave(_el, done) {
+  done()
+}
+
+function onPageEnter(el, done) {
+  if (!el?.classList) {
+    done()
+    return
+  }
+  el.classList.add('page-enter-active')
+  let finished = false
+  const finish = (event) => {
+    if (event && event.target !== el) return
+    if (finished) return
+    finished = true
+    clearTimeout(timer)
+    el.removeEventListener('animationend', finish)
+    el.classList.remove('page-enter-active')
+    done()
+  }
+  const timer = setTimeout(finish, 400)
+  el.addEventListener('animationend', finish)
+}
 
 function swapSplit() {
   if (!secondaryPath.value) return
@@ -153,6 +195,10 @@ async function loadThemeFromConfig() {
 
 onMounted(async () => {
   removeNavigateListener = onNavigateTo((target) => {
+    if (target === UPDATE_NOTIFICATION_TARGET) {
+      openUpdateCenter()
+      return
+    }
     if (typeof target === 'string') {
       router.push(target)
       return
@@ -177,6 +223,16 @@ onUnmounted(() => {
 
 function handleKeydown(e) {
   if (standalone.value) return
+  const target = e.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
   if (matchesAccelerator(e, searchAccelerator.value)) {
     e.preventDefault()
     searchVisible.value = !searchVisible.value

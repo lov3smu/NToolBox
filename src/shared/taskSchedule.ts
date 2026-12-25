@@ -1,5 +1,6 @@
 import { HTTP_METHODS } from './httpClient.js'
 import { normalizeRecipeSteps } from './recipes.js'
+import { normalizeToolPolicy } from './aiBehavior.js'
 
 export const SCHEDULE_LIMITS = Object.freeze({
   max: 20,
@@ -11,7 +12,18 @@ export const SCHEDULE_LIMITS = Object.freeze({
   inputLength: 100000,
   promptLength: 4000,
   summaryLength: 500,
-  cronLength: 80
+  cronLength: 80,
+  workspaceLength: 500
+})
+
+export const AGENT_TASK_LIMITS = Object.freeze({
+  iterationsMin: 1,
+  iterationsMax: 30,
+  iterationsDefault: 10,
+  timeoutMin: 1,
+  timeoutMax: 60,
+  timeoutDefault: 10,
+  retriesMax: 3
 })
 
 export const SCHEDULE_MODES = Object.freeze([
@@ -24,6 +36,11 @@ export const SCHEDULE_ACTIONS = Object.freeze([
   { value: 'http', label: '发送 HTTP 请求', hint: '按计划请求地址并记录状态码与耗时' },
   { value: 'recipe', label: '运行 Recipe', hint: '按步骤处理输入文本，结果写入输出目录' },
   { value: 'ai', label: '定时 AI 任务', hint: '让 AI 按提示词处理输入文本，结果写入输出目录' },
+  {
+    value: 'agent',
+    label: '后台 Agent 任务',
+    hint: '以 Agent 模式后台执行提示词，可调用工具，结果写入暂存区与活动时间线'
+  },
   { value: 'clipboard-clear', label: '清空剪贴板历史', hint: '定期清理剪贴板记录，保护隐私' }
 ])
 
@@ -250,6 +267,12 @@ export function scheduleActionLabel(task) {
   return SCHEDULE_ACTIONS.find((item) => item.value === task?.action)?.label || ''
 }
 
+function clampInteger(value, min, max, fallback) {
+  const num = Math.floor(Number(value))
+  if (!Number.isFinite(num)) return fallback
+  return Math.min(max, Math.max(min, num))
+}
+
 export function normalizeScheduledTask(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const action = ACTION_VALUES.includes(source.action) ? source.action : 'http'
@@ -279,6 +302,24 @@ export function normalizeScheduledTask(raw = undefined) {
     input: typeof source.input === 'string' ? source.input.slice(0, SCHEDULE_LIMITS.inputLength) : '',
     prompt: typeof source.prompt === 'string' ? source.prompt.slice(0, SCHEDULE_LIMITS.promptLength) : '',
     directory: typeof source.directory === 'string' ? source.directory.trim() : '',
+    workspace:
+      typeof source.workspace === 'string' ? source.workspace.trim().slice(0, SCHEDULE_LIMITS.workspaceLength) : '',
+    approvalPolicy: normalizeToolPolicy(source.approvalPolicy, 'all'),
+    maxIterations: clampInteger(
+      source.maxIterations,
+      AGENT_TASK_LIMITS.iterationsMin,
+      AGENT_TASK_LIMITS.iterationsMax,
+      AGENT_TASK_LIMITS.iterationsDefault
+    ),
+    timeoutMinutes: clampInteger(
+      source.timeoutMinutes,
+      AGENT_TASK_LIMITS.timeoutMin,
+      AGENT_TASK_LIMITS.timeoutMax,
+      AGENT_TASK_LIMITS.timeoutDefault
+    ),
+    retries: clampInteger(source.retries, 0, AGENT_TASK_LIMITS.retriesMax, 0),
+    useContext: source.useContext !== false,
+    saveStaging: source.saveStaging !== false,
     mode,
     intervalMinutes,
     time,
@@ -313,6 +354,7 @@ export function scheduledTaskReady(task) {
   if (task.action === 'http') return Boolean(task.url)
   if (task.action === 'recipe') return task.steps.length > 0 && Boolean(task.input)
   if (task.action === 'ai') return Boolean(task.prompt.trim())
+  if (task.action === 'agent') return Boolean(task.prompt.trim())
   return task.action === 'clipboard-clear'
 }
 

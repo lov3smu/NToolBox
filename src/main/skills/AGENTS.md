@@ -8,12 +8,12 @@ Skills 是 AI 助手的可扩展工具模块。每个 Skill 就是一条 functio
 
 系统支持三类来源：
 
-| 类型    | 位置                              | 说明                                                                                                                |
-| ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| builtin | `src/main/skills/builtin/<name>/` | 随应用打包，只读，不可卸载、不可被同名用户技能覆盖                                                                  |
-| market  | `src/main/skills/market/<name>/`  | 随应用打包的技能市场模板，安装后复制到用户目录                                                                      |
+| 类型    | 位置                              | 说明                                                                                                                    |
+| ------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| builtin | `src/main/skills/builtin/<name>/` | 随应用打包，只读，不可卸载、不可被同名用户技能覆盖                                                                      |
+| market  | `src/main/skills/market/<name>/`  | 随应用打包的技能市场模板，安装后复制到用户目录                                                                          |
 | user    | `<dataDir>/skills/<name>/`        | 用户安装或自行开发的技能；`dataDir` 由 `src/main/utils/appPaths.ts` 解析（见 .agents/rules/config-storage.md 存储布局） |
-| remote  | ClawHub                           | 通过远程市场安装，安装方式与 market 相同（临时目录 + rename）                                                       |
+| remote  | ClawHub                           | 通过远程市场安装，安装方式与 market 相同（临时目录 + rename）                                                           |
 
 ## 目录结构
 
@@ -57,7 +57,7 @@ builtin/                 # 或 market/、<dataDir>/skills/
     "required": ["input"],
     "additionalProperties": false
   },
-  "handler": "handler.js",  // 运行时文件；源码为同目录 handler.ts
+  "handler": "handler.js", // 运行时文件；源码为同目录 handler.ts
   "examples": [
     {
       "input": "示例输入",
@@ -134,6 +134,7 @@ export default async function handler(params, context) {
 - `metadata` 会原样进入模型上下文，避免返回全量数据；大结果集要截断并标记 `truncated`。
 - 不要在日志中输出密码、完整 SQL 结果、文件内容等敏感信息。
 - handler 模块会被 `import()` 缓存，更新用户技能后需重启应用才能生效。
+- 内置 registry 不得静态 import 含重型外部依赖的 handler；`word`/`ppt`/`excel` 的 `docx`、`pptxgenjs`、`exceljs` 通过 registry 的懒加载包装在首次 Skill 调用时才 `require`，不要改回顶层静态 import。触发与构建验证见 [BUNDLE-02/03 报告](../../../docs/engineering-baselines/bundle-lazy-loading.md)。
 - 第三方（非内置）技能会经哈希绑定的原生授权后进入子进程沙箱执行：必须自包含，不能含相对导入或 `require`（否则失败关闭）；沙箱内 database/snapshots/runChat 等上下文不可用。规则见 [.agents/rules/extensions.md](../../../.agents/rules/extensions.md)。
 
 ### Prompt 模板
@@ -163,7 +164,12 @@ export default async function handler(params, context) {
 ## 服务 API
 
 ```typescript
-import { initSkills, getSkillsManager, executeSkill, getSkillToolDefinitions } from '../../services/extensions/skills.ts'
+import {
+  initSkills,
+  getSkillsManager,
+  executeSkill,
+  getSkillToolDefinitions
+} from '../../services/extensions/skills.ts'
 
 await initSkills()
 const manager = getSkillsManager()
@@ -182,7 +188,7 @@ await executeSkill('timestamp', { timestamp: 1704067200 }, { timezone: 'Asia/Sha
 | db-schema        | handler  | 表结构、建表语句、索引、字段详情（MySQL/PostgreSQL/SQLite）                                            |
 | sql-script       | handler  | SQL 脚本：script 生成脚本文件、dictionary 字典配置、function_group 功能权限组、config 读取脚本生成配置 |
 | file-ops         | handler  | 在 base_path 内列出、读写、精确替换、复制、移动、删除、搜索文件                                        |
-| run-command      | handler  | 在受限白名单内运行测试/lint/git 只读命令                                                               |
+| run-command      | handler  | 在受限白名单内运行测试/lint/git 只读命令；npx 与缺失的 npm CLI 可自动获取                              |
 | code-exec        | handler  | 沙箱内执行 JavaScript 代码                                                                             |
 | web-fetch        | handler  | 安全读取公开网页/API 文本                                                                              |
 | web-search       | handler  | 联网搜索公开网页                                                                                       |

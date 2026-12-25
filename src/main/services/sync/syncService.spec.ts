@@ -390,7 +390,17 @@ describe('跨设备同步服务', () => {
     expect((await previewSync()).code).toBe('remote-size')
   })
 
-  it('设置口令后共享文件加密，缺少口令时拒绝读取', async () => {
+  it('写入超过 1 MB 的快照时拒绝落盘并返回 remote-size', async () => {
+    await setSyncDirectory(syncDir)
+    globalThis.__syncConfig.ai.persona = 'x'.repeat(SYNC_MAX_BYTES + 16)
+
+    const result: any = await syncNow()
+    expect(result.success).toBe(false)
+    expect(result.code).toBe('remote-size')
+    expect(fs.existsSync(path.join(syncDir, SYNC_FILE_NAME))).toBe(false)
+  })
+
+  it('更换或清除口令会同步重写共享文件，避免把远端锁死', async () => {
     await setSyncDirectory(syncDir)
     const setResult = await setSyncPassphrase('pw-123')
     expect(setResult.success).toBe(true)
@@ -404,33 +414,32 @@ describe('跨设备同步服务', () => {
     expect(raw).not.toContain('appearance')
     expect((await getSyncStatus()).remoteEncrypted).toBe(true)
 
-    await setSyncPassphrase('')
-    const locked = await syncNow()
-    expect(locked.success).toBe(false)
-    expect(locked.code).toBe('locked')
-    expect(locked.recoverable).toBe(true)
-    expect((await previewSync()).code).toBe('locked')
+    const rotated = await setSyncPassphrase('pw-456')
+    expect(rotated.success).toBe(true)
+    expect(fs.readFileSync(path.join(syncDir, SYNC_FILE_NAME), 'utf8')).toContain('"encrypted":true')
+    expect((await previewSync()).success).toBe(true)
+
+    const cleared = await setSyncPassphrase('')
+    expect(cleared.success).toBe(true)
+    const plain = fs.readFileSync(path.join(syncDir, SYNC_FILE_NAME), 'utf8')
+    expect(plain).not.toContain('"encrypted":true')
+    expect(parseSyncSnapshot(plain).ok).toBe(true)
+    expect((await syncNow()).success).toBe(true)
 
     await setSyncPassphrase('pw-123')
     expect((await previewSync()).success).toBe(true)
     expect((await syncNow()).success).toBe(true)
   })
 
-  it('本机设置口令但共享文件为明文时拒绝同步，可备份后覆盖', async () => {
+  it('设置口令时会重写明文共享文件，避免下次同步因口令不匹配失败', async () => {
     await setSyncDirectory(syncDir)
     await syncNow()
     await setSyncPassphrase('pw-456')
 
-    const plain = await syncNow()
-    expect(plain.success).toBe(false)
-    expect(plain.code).toBe('plaintext')
-    expect(plain.recoverable).toBe(true)
-
-    const result: any = await syncNow({ force: true })
-    expect(result.success).toBe(true)
-    expect(fs.readFileSync(result.backupPath, 'utf8')).toBeTruthy()
     const raw = fs.readFileSync(path.join(syncDir, SYNC_FILE_NAME), 'utf8')
     expect(raw).toContain('"encrypted":true')
+    const result: any = await syncNow()
+    expect(result.success).toBe(true)
   })
 
   it('加密共享文件可由相同口令的设备正常应用', async () => {

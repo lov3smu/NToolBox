@@ -150,6 +150,8 @@
 
 - 统一使用 `--motion-*` token；页面/标签切换、卡片展开、Toast 进出场保持 150–250ms
 - `prefers-reduced-motion: reduce` 下关闭所有非必要过渡与动画
+- transition 不得使用 `all`；`--transition-*` 是复合整值，不得写成 `属性 var(--transition-*)`，也不要把宽高/间距/布局属性纳入通用 transition token。布局位置变化优先 transform/opacity；宽度、进度条、拖拽柄与卡片 `grid-template-rows` 折叠等明确例外见 [MOTION-02 整改报告](../../docs/engineering-baselines/motion-02-remediation.md)
+- >250ms 仅限功能性加载/运行/流式指示或经产品确认的定位反馈，且必须提供 reduced-motion 停止/静态兜底；JS `scrollIntoView/scrollTo` 同样在 reduce 时使用 `auto`。功能性例外清单与验证见 [MOTION-02 整改报告](../../docs/engineering-baselines/motion-02-remediation.md)
 
 ## 浮层、菜单与弹窗定位
 

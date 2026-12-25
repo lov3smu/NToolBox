@@ -66,6 +66,7 @@ const open = ref(false)
 const highlighted = ref(0)
 const panelStyle = ref({})
 const panelHeight = ref(0)
+let panelGeneration = 0
 
 const query = computed(() =>
   String(props.modelValue ?? '')
@@ -106,24 +107,32 @@ function measure() {
 
 async function openPanel() {
   if (props.disabled || open.value) return
+  const generation = ++panelGeneration
   open.value = true
   highlighted.value = 0
   panelStyle.value = {}
   await nextTick()
+  if (!open.value || generation !== panelGeneration) return
   panelHeight.value = panelRef.value?.getBoundingClientRect().height || 0
   measure()
   window.addEventListener('pointerdown', onWindowPointerdown, true)
-  window.addEventListener('scroll', closePanel, { capture: true, passive: true })
+  window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true })
   window.addEventListener('resize', closePanel)
 }
 
 function closePanel() {
+  panelGeneration += 1
   if (!open.value) return
   open.value = false
   panelHeight.value = 0
   window.removeEventListener('pointerdown', onWindowPointerdown, true)
-  window.removeEventListener('scroll', closePanel, true)
+  window.removeEventListener('scroll', onWindowScroll, true)
   window.removeEventListener('resize', closePanel)
+}
+
+function onWindowScroll(event) {
+  if (panelRef.value?.contains(event.target)) return
+  closePanel()
 }
 
 function onWindowPointerdown(event) {

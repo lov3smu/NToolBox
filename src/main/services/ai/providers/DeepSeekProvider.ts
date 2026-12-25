@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class DeepSeekProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'DeepSeek',
       apiKey,
@@ -18,7 +18,10 @@ class DeepSeekProvider extends BaseProvider {
       defaultModel: 'deepseek-v4-pro',
       thinkingStyle: getThinkingStyle('deepseek'),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

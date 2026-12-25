@@ -4,12 +4,12 @@
 
 `components/` 按耦合度递进分为四层，目录即边界；只能放在同一层内的组件不得向上混合：
 
-| 层                    | 判定标准                                                                                                     | 允许依赖                                                   | 典型组件                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `components/base/`    | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目   | 同层组件                                                   | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
-| `components/layout/`  | 纯页面骨架与分栏把手；不发起业务请求。应用壳层导航已上移 `business/AppShell`、`business/AppTitleBar`、`business/SplitPane`；`SplitPicker` 通过 props/emits 接收分栏状态，不依赖 router | `base`、`electron`                                         | `PageLayout`、`SplitHandle`、`SplitPicker`                                                   |
-| `components/business/`| 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、模型选择、全局搜索等）                           | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/SettingModelPicker` |
-| `components/electron/`| 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                    | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）             | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                |
+| 层                     | 判定标准                                                                                                                                                                               | 允许依赖                                                                     | 典型组件                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `components/base/`     | 与业务、运行环境无关的 UI 原子与基础交互件；只用 Vue、i18n、设计 token 与通用工具，可原样搬到任意 Vue 项目                                                                             | 同层组件                                                                     | `AppButton`、`AppInput`、`AppSelect`、`AppIcon`、`RadioOption`、`EmptyState`、`Toast`、`MessageDialog`、`HoverPopover` |
+| `components/layout/`   | 纯页面骨架与分栏把手；不发起业务请求。应用壳层导航已上移 `business/AppShell`、`business/AppTitleBar`、`business/SplitPane`；`SplitPicker` 通过 props/emits 接收分栏状态，不依赖 router | `base`、`electron`                                                           | `PageLayout`、`SplitHandle`、`SplitPicker`                                                                             |
+| `components/business/` | 带业务语义、跨页面复用的组件（聊天、数据库、Markdown、扩展、模型选择、全局搜索等）                                                                                                     | `base`、`layout`、`electron`（另可依赖 `@/ipc`、`@/composables`、`@/utils`） | `SearchModal`、`InlineAiDialog`、`FileExplorer`、`SendToMenu`、`MarkdownEditor`、`business/SettingModelPicker`         |
+| `components/electron/` | 桌面能力边界组件：窗口控制、系统通知、自动更新等；集中封装 preload 桥、平台判断与 Web 降级                                                                                             | `base`（另可依赖 `@/ipc` 的平台标记与能力方法）                              | `WindowControls`、`NotificationCenter`、`UpdateDialog`                                                                 |
 
 - **`electron/` 单独隔离的原因**：
   - 可测试性：系统能力只在这几个组件里绑定 IPC 监听与生命周期，测试可整体 mock `@/ipc`，不必在业务组件里逐个打桩
@@ -41,11 +41,11 @@
 
 ## 常见反模式
 
-| 反模式                                                                 | 问题                                                                 | 修正                                                               |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 业务组件里直接调用 `window.electronAPI.*` 或监听挂载在桥上的事件        | 绕过统一封装与降级，权限面无法审查，测试需要逐处 mock                | 经 `electron/` 层组件或 `@/ipc` 调用                               |
-| 把数据库页专用的 `SqlEditor`、页面私有弹窗放进公共层并导出              | 单页依赖污染公共包，CodeMirror 等重依赖被提升到首屏                  | 留在 `views/<page>/components`，必要时按路径直引                   |
-| 只在一个页面用过的组件因为"看起来通用"就放进 `base/`                    | `base` 膨胀，props 里出现页面特判，层间开始反向引用                  | 先页面内验证，两个以上场景复用后再下沉                             |
-| 页面里复制一份 `AppButton` / `AppInput` 并覆盖高度、内边距             | 双实现漂移，焦点态与主题失效                                         | 扩展通用组件的可选能力，用 `size` 五档表达差异                     |
-| 层内组件 `import { AppIcon } from '@/components'`                      | 与公共出口循环依赖，破坏按层拆分与按路由分包                         | 直引 `@/components/base/AppIcon.vue`（文件夹入口）                 |
-| 在业务组件里写 `if (window.electronAPI)` 做 Web 降级                    | 降级逻辑散落各处，桌面 / Web 行为不一致                              | 由 `electron/` 层集中判断，桥缺失时隐藏或禁用并给出替代入口         |
+| 反模式                                                           | 问题                                                  | 修正                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
+| 业务组件里直接调用 `window.electronAPI.*` 或监听挂载在桥上的事件 | 绕过统一封装与降级，权限面无法审查，测试需要逐处 mock | 经 `electron/` 层组件或 `@/ipc` 调用                        |
+| 把数据库页专用的 `SqlEditor`、页面私有弹窗放进公共层并导出       | 单页依赖污染公共包，CodeMirror 等重依赖被提升到首屏   | 留在 `views/<page>/components`，必要时按路径直引            |
+| 只在一个页面用过的组件因为"看起来通用"就放进 `base/`             | `base` 膨胀，props 里出现页面特判，层间开始反向引用   | 先页面内验证，两个以上场景复用后再下沉                      |
+| 页面里复制一份 `AppButton` / `AppInput` 并覆盖高度、内边距       | 双实现漂移，焦点态与主题失效                          | 扩展通用组件的可选能力，用 `size` 五档表达差异              |
+| 层内组件 `import { AppIcon } from '@/components'`                | 与公共出口循环依赖，破坏按层拆分与按路由分包          | 直引 `@/components/base/AppIcon.vue`（文件夹入口）          |
+| 在业务组件里写 `if (window.electronAPI)` 做 Web 降级             | 降级逻辑散落各处，桌面 / Web 行为不一致               | 由 `electron/` 层集中判断，桥缺失时隐藏或禁用并给出替代入口 |

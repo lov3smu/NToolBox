@@ -1,7 +1,7 @@
 {
   "name": "run-command",
-  "version": "1.0.0",
-  "description": "在当前工作区内运行受限的验证命令并返回退出码与输出，用于执行测试、类型检查、lint 和 git 只读查询。命令与参数受白名单约束，不能安装依赖或修改 git 历史；每次调用都必须经用户审批，支持超时终止与输出截断。",
+  "version": "1.1.0",
+  "description": "在当前工作区内运行受限的验证命令并返回退出码与输出，支持 npm/pnpm/yarn 脚本、只读 git 与 npx 等白名单命令。每次调用都必须经用户审批；npx 会自动获取缺失的 npm 包，缺失的白名单 npm CLI（tsc/eslint/prettier/vitest/jest）会自动通过 npx 获取后运行；系统级工具链缺失时只报错提示；不修改工作区依赖与 git 历史；支持超时终止与输出截断。",
   "author": "system",
   "type": "builtin",
   "category": "code",
@@ -16,6 +16,7 @@
           "npm",
           "pnpm",
           "yarn",
+          "npx",
           "node",
           "tsc",
           "eslint",
@@ -32,13 +33,13 @@
           "go",
           "dotnet"
         ],
-        "description": "要运行的可执行命令（仅限白名单内的命令行工具）"
+        "description": "要运行的可执行命令（仅限白名单内的命令行工具；npx 会用 --yes 自动获取缺失的 npm 包）"
       },
       "args": {
         "type": "array",
         "items": { "type": "string" },
         "default": [],
-        "description": "命令参数数组，例如 [\"test\"] 或 [\"run\", \"lint\"]；不需要引号，工具会自动转义"
+        "description": "命令参数数组，例如 [\"test\"]、[\"run\", \"lint\"] 或 npx 的 [\"create-vite\", \"my-app\"]；npx 包名之后为命令参数；工具会自动转义"
       },
       "timeout_ms": {
         "type": "integer",
@@ -64,6 +65,10 @@
     {
       "input": "command: tsc, args: [\"--noEmit\"]",
       "output": "运行类型检查并返回错误列表"
+    },
+    {
+      "input": "command: npx, args: [\"create-vite\", \"my-app\"]",
+      "output": "自动获取并运行 npm 包 create-vite，生成 my-app"
     }
   ]
 }

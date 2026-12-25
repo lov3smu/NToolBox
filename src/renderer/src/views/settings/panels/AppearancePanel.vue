@@ -118,7 +118,7 @@
           <span v-if="backgroundPreview" class="background-preview">
             <img :src="backgroundPreview" alt="" />
           </span>
-          <AppButton @click="chooseBackgroundImage">{{ t('选择图片') }}</AppButton>
+          <AppButton @click="chooseBackgroundImage">{{ t('选择背景图片') }}</AppButton>
           <AppButton v-if="backgroundImage" variant="ghost" @click="removeBackgroundImage">
             {{ t('清除') }}
           </AppButton>

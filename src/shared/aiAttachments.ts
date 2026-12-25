@@ -16,6 +16,15 @@ export function normalizeModelInputTypes(inputTypes = undefined) {
   return normalized.length > 0 ? normalized : ['text']
 }
 
+const IMAGE_MODEL_PATTERN =
+  /(?:^|[-_/])(?:gpt-(?:4o|4\.1|5|6)|o[134](?:-|$)|gemini|claude-(?:3|sonnet|opus|haiku)|qwen.*vl|qwen3.*vision|glm-(?:4v|4\.5v|5)|kimi-(?:vl|k3)|mimo-v2\.6|doubao.*(?:vision|seed)|llava|pixtral|internvl|minicpm-v)|vision/i
+
+export function inferModelInputTypes(modelId = undefined) {
+  const id = typeof modelId === 'string' ? modelId.trim() : ''
+  if (id && IMAGE_MODEL_PATTERN.test(id)) return ['text', 'image']
+  return ['text']
+}
+
 export function modelSupportsImage(modelInfo) {
   return normalizeModelInputTypes(modelInfo?.inputTypes).includes('image')
 }

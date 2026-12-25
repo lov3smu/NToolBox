@@ -24,7 +24,7 @@
               <div class="sched-task-head">
                 <span class="sched-task-name" :title="task.name">{{ task.name }}</span>
                 <span :class="['sched-chip', task.enabled ? 'ok' : 'muted']">{{
-                  task.enabled ? t('启用') : t('停用')
+                  task.enabled ? t('已启用') : t('已停用')
                 }}</span>
               </div>
               <div class="sched-task-meta">{{ t(scheduleActionLabel(task)) }} · {{ t(scheduleModeLabel(task)) }}</div>
@@ -39,6 +39,14 @@
               <div v-if="task.lastSummary" class="sched-task-meta">{{ task.lastSummary }}</div>
               <div v-if="task.lastError" class="sched-task-meta is-error">{{ task.lastError }}</div>
               <div class="sched-task-actions">
+                <AppButton
+                  v-if="task.action === 'agent'"
+                  size="sm"
+                  :disabled="outputBusyId === task.id"
+                  @click="openTaskOutput(task)"
+                >
+                  {{ t('查看产物') }}
+                </AppButton>
                 <AppButton size="sm" @click="editTask(task)">{{ t('编辑') }}</AppButton>
                 <AppButton size="sm" :disabled="!!runningId || !task.enabled" @click="runTask(task)">
                   {{ runningId === task.id ? t('运行中...') : t('立即运行') }}
@@ -162,6 +170,77 @@
               </label>
             </template>
 
+            <template v-else-if="form.action === 'agent'">
+              <label class="sched-field">
+                <span class="field-label">{{ t('Agent 提示词') }}</span>
+                <AppTextarea
+                  v-model="form.prompt"
+                  class="sched-textarea"
+                  :placeholder="t('例如：检查工作区最近改动并生成发布说明')"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="sched-field">
+                <span class="field-label">{{ t('补充输入（可选）') }}</span>
+                <AppTextarea
+                  v-model="form.input"
+                  class="sched-textarea"
+                  :placeholder="t('每次运行附加给 Agent 的上下文，可留空')"
+                  spellcheck="false"
+                />
+              </label>
+              <label class="sched-field">
+                <span class="field-label">{{ t('工作目录（可选）') }}</span>
+                <div class="sched-inline">
+                  <AppInput
+                    v-model="form.workspace"
+                    :placeholder="t('选择 Agent 可操作的工作目录')"
+                    spellcheck="false"
+                  />
+                  <AppButton type="button" @click="pickWorkspace">{{ t('选择目录') }}</AppButton>
+                </div>
+              </label>
+              <div class="sched-grid-fields">
+                <label class="sched-field">
+                  <span class="field-label">{{ t('审批策略') }}</span>
+                  <AppSelect v-model="form.approvalPolicy" :options="policyOptions" />
+                </label>
+                <label class="sched-field">
+                  <span class="field-label">{{ t('最大轮次') }}</span>
+                  <AppInput
+                    v-model.number="form.maxIterations"
+                    type="number"
+                    :min="AGENT_TASK_LIMITS.iterationsMin"
+                    :max="AGENT_TASK_LIMITS.iterationsMax"
+                  />
+                </label>
+                <label class="sched-field">
+                  <span class="field-label">{{ t('超时上限（分钟）') }}</span>
+                  <AppInput
+                    v-model.number="form.timeoutMinutes"
+                    type="number"
+                    :min="AGENT_TASK_LIMITS.timeoutMin"
+                    :max="AGENT_TASK_LIMITS.timeoutMax"
+                  />
+                </label>
+                <label class="sched-field">
+                  <span class="field-label">{{ t('失败重试次数') }}</span>
+                  <AppInput v-model.number="form.retries" type="number" min="0" :max="AGENT_TASK_LIMITS.retriesMax" />
+                </label>
+              </div>
+              <div class="sched-hint">
+                {{ t('后台运行无人值守：需要审批的写操作会被自动拒绝，确需写入请将审批策略设为「自动执行」。') }}
+              </div>
+              <label class="sched-toggle">
+                <AppCheckbox v-model="form.useContext" />
+                {{ t('携带上次运行摘要续跑') }}
+              </label>
+              <label class="sched-toggle">
+                <AppCheckbox v-model="form.saveStaging" />
+                {{ t('结果写入暂存区与活动时间线') }}
+              </label>
+            </template>
+
             <template v-else-if="form.action === 'recipe'">
               <div class="sched-section">
                 <span class="sched-section-title">{{ t('Recipe 步骤') }}</span>
@@ -215,7 +294,8 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'ScheduledTasks' })
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   PageLayout,
   MessageDialog,
@@ -228,13 +308,22 @@ import {
   AppSelect,
   AppTextarea
 } from '@/components'
-import { useToast } from '@/composables'
+import { openWorkOutput, useToast } from '@/composables'
 import { t } from '@/i18n'
 import { toIpcPayload } from '@shared/ipcPayload'
-import { selectDirectory, scheduledTasksDelete, scheduledTasksList, scheduledTasksRun, scheduledTasksSave } from '@/ipc'
+import {
+  selectDirectory,
+  scheduledTasksDelete,
+  scheduledTasksList,
+  scheduledTasksRun,
+  scheduledTasksSave,
+  workOutputsList
+} from '@/ipc'
 import { HTTP_METHODS } from '@shared/httpClient'
+import { TOOL_POLICY_OPTIONS } from '@shared/aiBehavior'
 import { createRecipeStep } from '@shared/recipes'
 import {
+  AGENT_TASK_LIMITS,
   cronNextRun,
   normalizeScheduledTask,
   parseCronExpression,
@@ -252,6 +341,7 @@ const tasks = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const runningId = ref('')
+const outputBusyId = ref('')
 const errorText = ref('')
 const defaultDirectory = ref('')
 const deleteVisible = ref(false)
@@ -265,11 +355,13 @@ const actionOptions = SCHEDULE_ACTIONS.map((item) => ({
 }))
 const modeOptions = SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.label) }))
 const methodOptions = HTTP_METHODS.map((method) => ({ value: method, label: method }))
+const policyOptions = TOOL_POLICY_OPTIONS.map((item) => ({ value: item.value, label: t(item.label) }))
 
 const actionHint = computed(() => {
   if (form.value.action === 'clipboard-clear') return t('无需额外配置，到点自动清空剪贴板历史。')
   if (form.value.action === 'recipe') return t('到点按步骤处理输入文本，结果写入文件名带时间戳的 txt。')
   if (form.value.action === 'ai') return t('到点使用当前 AI 模型执行提示词，结果写入文件名带时间戳的 Markdown 文件。')
+  if (form.value.action === 'agent') return t('到点以 Agent 模式后台调用工具执行任务，结果写入暂存区并记录活动时间线。')
   return ''
 })
 
@@ -299,6 +391,13 @@ function blankForm() {
     input: '',
     prompt: '',
     directory: '',
+    workspace: '',
+    approvalPolicy: 'all',
+    maxIterations: AGENT_TASK_LIMITS.iterationsDefault,
+    timeoutMinutes: AGENT_TASK_LIMITS.timeoutDefault,
+    retries: 0,
+    useContext: true,
+    saveStaging: true,
     mode: 'interval',
     intervalMinutes: 60,
     time: '09:00',
@@ -315,12 +414,39 @@ function fillForm(task) {
   }
 }
 
+async function openTaskOutput(task) {
+  if (!task?.id) return
+  outputBusyId.value = task.id
+  try {
+    const result = await workOutputsList({ source: 'agent-task', sourceId: task.id, limit: 1 })
+    const output = Array.isArray(result?.items) ? result.items[0] : null
+    if (!output?.id) {
+      showWarning(t('暂无运行产物'))
+      return
+    }
+    openWorkOutput(output.id)
+  } catch {
+    showError(t('读取运行产物失败'))
+  } finally {
+    outputBusyId.value = ''
+  }
+}
+
 function resetForm() {
   form.value = blankForm()
 }
 
 function editTask(task) {
   fillForm(task)
+}
+
+const route = useRoute()
+
+function applyRouteTask() {
+  const id = typeof route.query.task === 'string' ? route.query.task : ''
+  if (!id) return
+  const task = tasks.value.find((item) => item.id === id)
+  if (task) editTask(task)
 }
 
 async function loadTasks() {
@@ -334,6 +460,7 @@ async function loadTasks() {
   }
   tasks.value = Array.isArray(result.tasks) ? result.tasks : []
   defaultDirectory.value = result.defaultDirectory || ''
+  applyRouteTask()
 }
 
 async function saveTask() {
@@ -385,6 +512,11 @@ async function pickDirectory() {
   if (directory) form.value.directory = directory
 }
 
+async function pickWorkspace() {
+  const directory = await selectDirectory()
+  if (directory) form.value.workspace = directory
+}
+
 function nextRunText(task) {
   if (!task.enabled) return '—'
   const timestamp = scheduledTaskNextRun(task)
@@ -399,6 +531,7 @@ function formatTime(timestamp) {
 }
 
 onMounted(loadTasks)
+watch(() => route.query.task, applyRouteTask)
 </script>
 
 <style scoped lang="scss">

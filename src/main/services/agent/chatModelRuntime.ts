@@ -2,6 +2,7 @@ import { log } from '../../utils'
 import { getConfig } from '../config'
 import { getContextWindow } from '../ai/index'
 import { createFallbackProviders } from '../ai/fallback'
+import { applyEmbeddedToolCallsToResult, createToolCallContentGate } from '../ai/providers/localToolAdapter'
 import {
   normalizeAiAgentMaxIterations,
   normalizeAiAgentParallelTools,
@@ -14,6 +15,7 @@ import {
   normalizeToolLoading
 } from '../../../shared/aiBehavior'
 import { modelSupportsImage, sanitizeAttachmentMessages } from '../../../shared/aiAttachments'
+import { isLocalProviderType, normalizeAiLocalConfig } from '../../../shared/aiLocal'
 import { t } from '../i18n'
 import { trimToolMessagesForBudget } from './contextTrim'
 import { priceFor, recordUsage, usageSnapshot } from './chatUsage'
@@ -35,8 +37,8 @@ function sanitizeMessagesForModel(messages, provider, model) {
   const modelInfo = typeof provider?.getModelInfo === 'function' ? provider.getModelInfo(model) : null
   const { messages: sanitized, removedImages } = sanitizeAttachmentMessages(messages, {
     supportsImage: modelSupportsImage(modelInfo),
-    maxImages: normalizeAiMaxAttachments(config.ai.attachments.max_count),
-    maxImageBytes: normalizeAiMaxImageMb(config.ai.attachments.max_image_mb) * 1024 * 1024
+    maxImages: normalizeAiMaxAttachments(config.ai?.attachments?.max_count),
+    maxImageBytes: normalizeAiMaxImageMb(config.ai?.attachments?.max_image_mb) * 1024 * 1024
   })
   if (removedImages > 0) {
     log.warn(`附件校验：模型 ${provider?.name || ''} ${model} 不支持或超出上限，已剔除 ${removedImages} 张图片`)
@@ -52,6 +54,14 @@ function getAiBehavior() {
   }
 }
 
+// 纯本地模式绝不允许任何云端备用链路
+function filterModelChainForPolicy(chain) {
+  if (!Array.isArray(chain)) return chain
+  const pureMode = normalizeAiLocalConfig(getConfig().ai?.local).pure_mode
+  if (!pureMode) return chain
+  return chain.filter((entry, index) => index === 0 || isLocalProviderType(entry?.type))
+}
+
 function buildModelChain(provider, providerType, model) {
   const chain = [{ provider, model, type: providerType, name: provider.name }]
   try {
@@ -60,7 +70,7 @@ function buildModelChain(provider, providerType, model) {
   } catch (error) {
     log.warn('解析备用模型失败:', error.message)
   }
-  return chain
+  return filterModelChainForPolicy(chain)
 }
 
 // 会话开始时构建一次备用链；后续迭代从当前生效的模型开始轮转，避免每轮重建 Provider
@@ -95,7 +105,24 @@ async function runAgentModelRequest(chain, messages, tools, options, onChunk, st
       }
     }
 
-    const result = await active.provider.chatStream(
+    let contentGate = null
+    let requestOnChunk = onChunk
+    if (
+      typeof active.provider.chatStreamOnce !== 'function' &&
+      typeof onChunk === 'function' &&
+      Array.isArray(tools) &&
+      tools.length > 0
+    ) {
+      contentGate = createToolCallContentGate(tools, (text) => onChunk({ kind: 'content', text }))
+      requestOnChunk = (event) => {
+        if (event?.kind === 'content') {
+          contentGate.push(event.text || '')
+          return
+        }
+        onChunk(event)
+      }
+    }
+    let result = await active.provider.chatStream(
       sanitizeMessagesForModel(messages, active.provider, active.model),
       tools,
       {
@@ -107,14 +134,40 @@ async function runAgentModelRequest(chain, messages, tools, options, onChunk, st
           if (typeof options.onRetry === 'function') options.onRetry(info)
         }
       },
-      onChunk
+      requestOnChunk
     )
+    contentGate?.flush()
+    if (result?.success && Array.isArray(tools) && tools.length > 0) {
+      result = applyEmbeddedToolCallsToResult(result, tools)
+    }
 
     last = { result, active }
     if (!result || result.success || result.cancelled || result.emitted || shouldStop()) return last
     if (index === chain.length - 1) return last
   }
 
+  return last
+}
+
+// 非流式辅助请求（规划/记忆抽取/就地 AI）同样遵循纯本地过滤与备用模型链
+async function runChatWithFallback({ provider, providerType = '', model, messages, tools = [], options = {} }: any) {
+  const chain = filterModelChainForPolicy(buildModelChain(provider, providerType, model))
+  let last = { result: null, active: null }
+  for (let index = 0; index < chain.length; index += 1) {
+    const active = chain[index]
+    if (typeof options.shouldStop === 'function' && options.shouldStop()) {
+      return { result: { success: false, cancelled: true, error: t('已停止') }, active }
+    }
+    let result = await active.provider.chat(sanitizeMessagesForModel(messages, active.provider, active.model), tools, {
+      ...options,
+      model: active.model
+    })
+    if (result?.success && Array.isArray(tools) && tools.length > 0) {
+      result = applyEmbeddedToolCallsToResult(result, tools)
+    }
+    last = { result, active }
+    if (result?.success) return last
+  }
   return last
 }
 
@@ -137,9 +190,13 @@ async function finishAtStepLimit(
   shouldStop,
   prompt = STEP_LIMIT_FINAL_PROMPT
 ) {
+  if (typeof state?.onPhase === 'function') {
+    state.onPhase('finalizing', t('正在整理最终回复'))
+  }
   const model = options.model || provider.getDefaultModel()
-  const chain =
+  const chain = filterModelChainForPolicy(
     orderChainFrom(options.modelChain, provider) || buildModelChain(provider, options.providerType || '', model)
+  )
   const finalMessages = [...messages, { role: 'user', content: prompt }]
   const finalContextWindow =
     provider.getModelInfo?.(model)?.contextWindow || getContextWindow(options.providerType || '')
@@ -172,11 +229,13 @@ async function finishAtStepLimit(
 export {
   TIMEOUT_FINAL_PROMPT,
   buildModelChain,
+  filterModelChainForPolicy,
   finishAtStepLimit,
   getAgentRuntime,
   getAiBehavior,
   orderChainFrom,
   runAgentModelRequest,
+  runChatWithFallback,
   sanitizeMessagesForModel,
   timeoutMessage
 }

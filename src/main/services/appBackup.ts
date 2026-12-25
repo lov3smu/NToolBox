@@ -1,5 +1,6 @@
-// 应用级备份/恢复：数据库快照（VACUUM INTO）+ 配置（含 .dbkey）+ 用户数据目录
+// 应用级备份/恢复：数据库快照（VACUUM INTO）+ 配置 + 用户数据目录
 // 备份写入用户选择的目录；恢复只接受白名单条目，并先把当前数据快照到 restore-safety
+// .dbkey 不入备份：它能把备份里的密文还原成明文，同机恢复沿用本机密钥，跨机恢复需重新填写密钥
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -23,7 +24,6 @@ const BACKUP_DIR_PATTERN = /^ntoolbox-backup-/
 
 const BACKUP_FILES = [
   { entry: 'config/config.json', resolve: () => path.join(getConfigDir(), 'config.json') },
-  { entry: 'config/.dbkey', resolve: () => path.join(getConfigDir(), '.dbkey') },
   { entry: 'config/managed-profile.json', resolve: () => path.join(getConfigDir(), 'managed-profile.json') },
   { entry: 'data/password-vault.json', resolve: () => path.join(getDataDir(), 'password-vault.json') },
   { entry: 'data/profiles.json', resolve: () => path.join(getDataDir(), 'profiles.json') },

@@ -1,10 +1,8 @@
 import path from 'node:path'
 import fs from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { log } from '../../../utils'
 import { t } from '../../i18n'
 import { getConfig } from '../../config'
-import { replaceMemoryEntries } from '../../sqlite/dbToolsRepository'
 import { getKnowledgeIndexState } from '../../sqlite/knowledgeRepository'
 import { KNOWLEDGE_FILE, MAX_ENTRIES, MEMORY_SEARCH_DEFAULT_LIMIT, MEMORY_SIMILARITY_THRESHOLD } from './constants'
 import { getGlobalMemoryDir, getProjectMemoryDir, isDirectory, pathAvailable, removeDirIfEmpty } from './paths'
@@ -33,8 +31,8 @@ export async function getMemoryOverview(workspacePath = '') {
   const projectDir = getProjectMemoryDir(workspacePath)
   const projectEntries = projectDir ? await readEntryFiles(projectDir) : []
   const resolvedWorkspace = projectDir ? path.resolve(workspacePath.trim()) : ''
-  void syncMemoryIndex('global', getGlobalMemoryDir(), '', globalEntries)
-  if (projectDir) void syncMemoryIndex('project', projectDir, resolvedWorkspace, projectEntries)
+  await syncMemoryIndex('global', getGlobalMemoryDir(), '', globalEntries)
+  if (projectDir) await syncMemoryIndex('project', projectDir, resolvedWorkspace, projectEntries)
   const sources = readSources(knowledgeStore)
   const knowledge = await Promise.all(
     sources.map(async (source) => ({ ...source, available: await pathAvailable(source.path) }))
@@ -62,6 +60,34 @@ export async function getMemoryOverview(workspacePath = '') {
   }
 }
 
+const mutationQueues = new Map<string, Promise<void>>()
+
+function memoryLockKey(scope, workspacePath) {
+  if (scope !== 'project') return 'global'
+  const raw = typeof workspacePath === 'string' ? workspacePath.trim() : ''
+  if (!raw) return 'project:'
+  try {
+    return `project:${path.resolve(raw)}`
+  } catch {
+    return `project:${raw}`
+  }
+}
+
+// 同一记忆目录的读改写必须串行，避免并发 add/update 基于旧列表互相覆盖
+function withMemoryLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = mutationQueues.get(key) || Promise.resolve()
+  const run = previous.catch(() => {}).then(task)
+  const tail = run.then(
+    () => {},
+    () => {}
+  )
+  mutationQueues.set(key, tail)
+  tail.then(() => {
+    if (mutationQueues.get(key) === tail) mutationQueues.delete(key)
+  })
+  return run
+}
+
 function resolveProjectTarget(workspacePath) {
   const dir = getProjectMemoryDir(workspacePath)
   if (!dir) return { error: t('项目记忆需要先绑定工作区') }
@@ -69,6 +95,11 @@ function resolveProjectTarget(workspacePath) {
 }
 
 export async function addMemory(input: any = {}) {
+  const scope = input?.scope
+  return withMemoryLock(memoryLockKey(scope, input?.workspacePath), () => addMemoryLocked(input))
+}
+
+async function addMemoryLocked(input: any = {}) {
   const scope = input.scope
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
@@ -102,7 +133,7 @@ export async function addMemory(input: any = {}) {
       item.content === entry.content || contentSimilarity(item.content, entry.content) >= MEMORY_SIMILARITY_THRESHOLD
   )
   if (existing) {
-    if (tags.length) existing.tags = tags
+    if (tags.length) existing.tags = normalizeTags([...(existing.tags || []), ...tags])
     existing.updatedAt = now
     await writeEntryFile(dir, existing)
     await syncMemoryIndex(scope, dir, workspace)
@@ -120,6 +151,11 @@ export async function addMemory(input: any = {}) {
 }
 
 export async function updateMemory(input: any = {}) {
+  const scope = input?.scope
+  return withMemoryLock(memoryLockKey(scope, input?.workspacePath), () => updateMemoryLocked(input))
+}
+
+async function updateMemoryLocked(input: any = {}) {
   const scope = input.scope
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
@@ -162,6 +198,11 @@ export async function updateMemory(input: any = {}) {
 }
 
 export async function removeMemory(input: any = {}) {
+  const scope = input?.scope
+  return withMemoryLock(memoryLockKey(scope, input?.workspacePath), () => removeMemoryLocked(input))
+}
+
+async function removeMemoryLocked(input: any = {}) {
   const scope = input.scope
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
@@ -187,6 +228,11 @@ export async function removeMemory(input: any = {}) {
 }
 
 export async function clearMemory(input: any = {}) {
+  const scope = input?.scope
+  return withMemoryLock(memoryLockKey(scope, input?.workspacePath), () => clearMemoryLocked(input))
+}
+
+async function clearMemoryLocked(input: any = {}) {
   const scope = input.scope
   if (scope !== 'global' && scope !== 'project') {
     return { success: false, error: 'scope 必须是 global 或 project' }
@@ -195,30 +241,30 @@ export async function clearMemory(input: any = {}) {
 
   if (scope === 'global') {
     await clearMemoryDir(getGlobalMemoryDir())
-    await replaceMemoryEntries('global', '', []).catch((error) => log.warn('同步记忆索引失败:', error.message))
+    await syncMemoryIndex('global', getGlobalMemoryDir(), '')
     return { success: true }
   }
 
   const target = resolveProjectTarget(input.workspacePath)
   if (target.error) return { success: false, error: target.error }
   await clearMemoryDir(target.dir)
-  await replaceMemoryEntries('project', target.workspace, []).catch((error) =>
-    log.warn('同步记忆索引失败:', error.message)
-  )
+  await syncMemoryIndex('project', target.dir, target.workspace)
   return { success: true }
 }
 
 export async function clearProjectMemory(input: any = {}) {
-  const workspacePath = typeof input === 'string' ? input : input.workspacePath
+  const workspacePath = typeof input === 'string' ? input : input?.workspacePath
+  return withMemoryLock(memoryLockKey('project', workspacePath), () => clearProjectMemoryLocked(workspacePath))
+}
+
+async function clearProjectMemoryLocked(workspacePath) {
   await ensureMigrated()
   const dir = getProjectMemoryDir(workspacePath)
   if (!dir) return { success: false, error: '缺少工作区路径' }
   const removed = await clearMemoryDir(dir)
   await removeDirIfEmpty(dir)
   await removeDirIfEmpty(path.dirname(dir))
-  await replaceMemoryEntries('project', path.resolve(String(workspacePath).trim()), []).catch((error) =>
-    log.warn('同步记忆索引失败:', error.message)
-  )
+  await syncMemoryIndex('project', dir, path.resolve(String(workspacePath).trim()))
   return { success: true, removed }
 }
 

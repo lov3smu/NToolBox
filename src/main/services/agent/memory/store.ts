@@ -292,14 +292,21 @@ export async function clearMemoryDir(dir) {
 }
 
 const migrationPromises = new Map<any, any>()
+let indexQueue: Promise<void> = Promise.resolve()
 
-export async function syncMemoryIndex(scope, dir, workspace = '', entries = null) {
-  try {
-    const list = entries || (dir ? await readEntryFiles(dir) : [])
-    await replaceMemoryEntries(scope, workspace, list)
-  } catch (error) {
-    log.warn('同步记忆索引失败:', error.message)
-  }
+export function syncMemoryIndex(scope, dir, workspace = '', entries = null): Promise<void> {
+  const run = indexQueue
+    .catch(() => {})
+    .then(async () => {
+      try {
+        const list = entries || (dir ? await readEntryFiles(dir) : [])
+        await replaceMemoryEntries(scope, workspace, list)
+      } catch (error) {
+        log.warn('同步记忆索引失败:', error.message)
+      }
+    })
+  indexQueue = run.catch(() => {})
+  return run
 }
 
 async function migrateLegacyStores(root) {

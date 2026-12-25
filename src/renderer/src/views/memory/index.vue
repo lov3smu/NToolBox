@@ -32,10 +32,25 @@
             <div v-if="searchMeta" class="knowledge-search-meta">
               {{ t('扫描 {count} 个文件', { count: searchMeta.searchedFiles || 0 }) }}
               <template v-if="searchMeta.truncated"> · {{ t('已截断') }}</template>
+              <template v-if="searchMeta.localEmbedding"> · {{ t('本地语义增强已启用') }} </template>
               <template v-if="searchMeta.missingSources">
                 · {{ t('{count} 个来源路径不存在', { count: searchMeta.missingSources }) }}
               </template>
             </div>
+          </div>
+
+          <div class="knowledge-embedding-row">
+            <div class="knowledge-embedding-text">
+              <span class="knowledge-embedding-title">{{ t('本地语义增强') }}</span>
+              <span class="knowledge-embedding-desc">
+                {{
+                  t(
+                    '无需下载模型，使用本机特征向量提升检索相关性；环境变量 NTOOLBOX_KNOWLEDGE_LOCAL_EMBEDDING 可覆盖此设置。'
+                  )
+                }}
+              </span>
+            </div>
+            <AppSwitch :model-value="localEmbeddingEnabled" @update:model-value="toggleLocalEmbedding" />
           </div>
 
           <EmptyState v-if="loading" class="knowledge-fill" size="sm" :description="t('正在读取知识库...')" />
@@ -131,13 +146,15 @@ import {
   memoryKnowledgeToggle,
   memoryKnowledgeSearch,
   memorySelectFiles,
+  patchConfig,
   selectDirectory
 } from '@/ipc'
-import { useToast } from '@/composables'
+import { useConfig, useToast } from '@/composables'
 import { PageLayout, MessageDialog, AppIcon, AppButton, AppSwitch, EmptyState, AppInput } from '@/components'
 import { t } from '@/i18n'
 
 const { showSuccess, showError } = useToast()
+const { config } = useConfig()
 
 const overview = ref(null)
 const loading = ref(false)
@@ -146,6 +163,7 @@ const searchResults = ref([])
 const searchMeta = ref(null)
 const searching = ref(false)
 const pendingSource = ref(null)
+const localEmbeddingEnabled = computed(() => config.value?.memory?.local_embedding === true)
 
 const sources = computed(() => overview.value?.knowledge || [])
 const indexStatus = computed(() => {
@@ -167,6 +185,13 @@ async function loadOverview() {
   const result = await memoryOverview('')
   loading.value = false
   overview.value = result?.success ? result : null
+}
+
+async function toggleLocalEmbedding(value) {
+  const enabled = value === true
+  const ok = await patchConfig({ memory: { local_embedding: enabled } })
+  if (ok) showSuccess(enabled ? t('已开启本地语义增强') : t('已关闭本地语义增强'))
+  else showError(t('保存失败'))
 }
 
 async function addDirectory() {
@@ -314,6 +339,36 @@ onMounted(loadOverview)
   margin-top: 6px;
   font-size: var(--font-size-xs);
   color: var(--text-tertiary);
+}
+
+.knowledge-embedding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.knowledge-embedding-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.knowledge-embedding-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.knowledge-embedding-desc {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
 }
 
 .knowledge-fill {

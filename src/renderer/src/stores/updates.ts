@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { onScopeDispose, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { t } from '@/i18n'
 import {
@@ -15,7 +15,6 @@ import {
 
 export const UPDATE_RELEASE_URL = 'https://github.com/lov3smu/NToolBox/releases/latest'
 
-let subscribed = false
 let versionLoaded = false
 let historyRequested = false
 
@@ -33,6 +32,8 @@ export const useUpdateCenterStore = defineStore('update-center', () => {
   const history = ref<any[]>([])
   const historyLoading = ref(false)
   const historyError = ref('')
+  let subscribed = false
+  let removeUpdateStateListener = null
 
   function applyState(payload) {
     if (!payload || typeof payload !== 'object') return
@@ -53,8 +54,19 @@ export const useUpdateCenterStore = defineStore('update-center', () => {
   function ensureSubscribed() {
     if (subscribed) return
     subscribed = true
-    onUpdateState(applyState)
+    const remove = onUpdateState(applyState)
+    removeUpdateStateListener = typeof remove === 'function' ? remove : null
   }
+
+  function releaseSubscription() {
+    if (!subscribed) return
+    subscribed = false
+    const remove = removeUpdateStateListener
+    removeUpdateStateListener = null
+    if (typeof remove === 'function') remove()
+  }
+
+  onScopeDispose(releaseSubscription)
 
   async function loadCurrentVersion() {
     if (versionLoaded) return

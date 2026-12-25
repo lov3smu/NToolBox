@@ -7,4 +7,6 @@ export interface FileExplorerProps {
   emptyTitle?: string
   emptyDescription?: string
   unsetDescription?: string
+  operations?: boolean
+  rootScope?: string
 }

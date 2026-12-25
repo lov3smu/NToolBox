@@ -88,7 +88,7 @@ function decodeImportText(buffer, encoding) {
 }
 
 async function pickExportPath(defaultName, format) {
-  const extensionMap = { csv: 'csv', json: 'json', sql: 'sql', markdown: 'md', md: 'md' }
+  const extensionMap = { csv: 'csv', json: 'json', sql: 'sql', markdown: 'md', md: 'md', html: 'html' }
   const extension = extensionMap[format] || 'txt'
   const filters = [
     { name: t('{ext} 文件', { ext: extension.toUpperCase() }), extensions: [extension] },

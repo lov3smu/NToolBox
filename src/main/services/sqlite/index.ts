@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { app } from 'electron'
 import { SqliteClient } from './client'
+import { traceStartup } from '../../utils/startupTrace'
 
 let client = null
 let opening = null
@@ -33,12 +34,19 @@ export async function getStorage() {
   if (!opening) {
     const current = generation
     opening = (async () => {
+      traceStartup('sqlite:open:start')
       const dbPath = getDatabasePath()
-      const instance = new SqliteClient(dbPath)
-      await instance.open()
-      restrictDatabasePermissions(dbPath)
-      if (current === generation) client = instance
-      return instance
+      try {
+        const instance = new SqliteClient(dbPath)
+        await instance.open()
+        traceStartup('sqlite:open:end', { mode: instance.mode })
+        restrictDatabasePermissions(dbPath)
+        if (current === generation) client = instance
+        return instance
+      } catch (error) {
+        traceStartup('sqlite:open:failed')
+        throw error
+      }
     })().finally(() => {
       if (current === generation) opening = null
     })

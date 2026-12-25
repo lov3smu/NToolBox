@@ -1,9 +1,23 @@
-import hljs from 'highlight.js/lib/common'
-
 // YAML 编辑器纯工具：highlight.js 语法高亮与树形视图 HTML 渲染，均与 Vue 无关。
 
-export function highlight(code, language) {
+let highlightModulePromise = null
+
+// highlight.js 只在首次请求语法高亮时加载；失败后允许后续重试。
+function loadHighlight() {
+  if (!highlightModulePromise) {
+    highlightModulePromise = import('highlight.js/lib/common')
+      .then((module) => module.default)
+      .catch((error) => {
+        highlightModulePromise = null
+        throw error
+      })
+  }
+  return highlightModulePromise
+}
+
+export async function highlight(code, language) {
   if (!code) return ''
+  const hljs = await loadHighlight()
   try {
     return `${hljs.highlight(code, { language }).value}\n`
   } catch {

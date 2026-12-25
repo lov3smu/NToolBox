@@ -24,7 +24,7 @@
               <div class="auto-rule-head">
                 <span class="auto-rule-name" :title="rule.name">{{ rule.name }}</span>
                 <span :class="['auto-chip', rule.enabled ? 'ok' : 'muted']">{{
-                  rule.enabled ? t('启用') : t('停用')
+                  rule.enabled ? t('已启用') : t('已停用')
                 }}</span>
               </div>
               <div class="auto-rule-meta">
@@ -169,7 +169,12 @@
           <div v-if="!runs.length" class="auto-empty">
             {{ t('暂无执行记录，触发剪贴板、上传或查询事件后会自动执行') }}
           </div>
-          <div v-for="run in runs" :key="run.id" class="auto-run">
+          <div
+            v-for="run in runs"
+            :key="run.id"
+            class="auto-run"
+            :class="{ 'is-highlighted': route.query.run === run.id }"
+          >
             <span :class="['auto-chip', runStatusClass(run.status)]">{{ t(runStatusLabel(run.status)) }}</span>
             <span class="auto-run-name">{{ run.ruleName || run.ruleId }}</span>
             <span class="auto-run-meta">
@@ -209,6 +214,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'Automation' })
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   PageLayout,
   MessageDialog,
@@ -234,6 +240,7 @@ import { normalizeRecipes } from '@shared/recipes'
 
 const { config } = useConfig()
 const { showSuccess, showWarning } = useToast()
+const route = useRoute()
 
 const rules = ref([])
 const runs = ref([])
@@ -416,10 +423,6 @@ function formatTime(timestamp) {
   const pad = (value) => String(value).padStart(2, '0')
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
-
-onMounted(async () => {
-  await loadState()
-})
 </script>
 
 <style scoped lang="scss">
@@ -679,6 +682,12 @@ onMounted(async () => {
   gap: 8px;
   min-height: 26px;
   font-size: var(--font-size-xs);
+}
+
+.auto-run.is-highlighted {
+  margin-left: -4px;
+  padding-left: 4px;
+  border-left: 2px solid var(--accent-color);
 }
 
 .auto-run-name {

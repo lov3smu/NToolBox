@@ -262,6 +262,20 @@
   color: var(--text-tertiary);
 }
 
+.run-clock-phase {
+  max-width: min(320px, 30vw);
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+.run-clock-iteration {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
 .run-clock.is-near .run-clock-limit {
   color: inherit;
 }
@@ -787,6 +801,15 @@
   border-radius: 50%;
   background: var(--success-color);
   box-shadow: 0 0 0 3px rgba(var(--success-rgb), 0.18);
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 104px;
+  flex-shrink: 0;
 }
 
 .send-circle {

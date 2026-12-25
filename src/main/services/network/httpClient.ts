@@ -95,8 +95,7 @@ export async function sendHttpRequest(raw) {
       body: text,
       size,
       truncated,
-      elapsedMs: Date.now() - started,
-      url: response.url || url
+      elapsedMs: Date.now() - started
     }
   } catch (error) {
     const aborted = error?.name === 'AbortError' || /ERR_ABORTED/.test(error?.message || '')

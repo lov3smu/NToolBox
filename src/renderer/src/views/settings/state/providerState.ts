@@ -22,7 +22,7 @@ async function resolveConfigFailureDetail() {
   return (typeof detail === 'string' && detail.trim()) || getLastIpcError()
 }
 
-export function createProviderState({ showError, showSuccess }) {
+export function createProviderState({ showError, showSuccess, modelPersistence }) {
   const aiProvider = ref('bailian')
   const aiApiKeys = ref({
     bailian: '',
@@ -44,6 +44,7 @@ export function createProviderState({ showError, showSuccess }) {
   const aiBaseUrls = ref<Record<string, any>>({})
   const savedApiKeys = ref<Record<string, any>>({})
   const savedBaseUrls = ref<Record<string, any>>({})
+  const savedCustomProviders = ref<Array<{ id: string; name: string }>>([])
   const aiModels = ref<Record<string, any>>({})
   const fallbackEnabled = ref(true)
   const fallbackModels = ref<any[]>([])
@@ -348,38 +349,59 @@ export function createProviderState({ showError, showSuccess }) {
     }
 
     // patchConfig 对对象做深合并，delete 不会清除已存字段，必须用空值覆盖再由归一化丢弃
-    const nextApiKeys = { ...savedApiKeys.value, [type]: '' }
-    const nextBaseUrls = { ...savedBaseUrls.value, [type]: '' }
-    const nextModels = { ...cloneModelMap(), [type]: { default: '', models: [] } }
-    const nextFallbackModels = fallbackModels.value
+    const baselineKeys = { ...savedApiKeys.value }
+    const baselineBaseUrls = { ...savedBaseUrls.value }
+    const baselineModels = cloneModelMap()
+    const baselineFallbackModels = [...fallbackModels.value]
+    const baselineCustomProviders = savedCustomProviders.value.map((item) => ({ ...item }))
+    const nextApiKeys = { ...baselineKeys, [type]: '' }
+    const nextBaseUrls = { ...baselineBaseUrls, [type]: '' }
+    const nextModels = { ...baselineModels, [type]: { default: '', models: [] } }
+    const nextFallbackModels = baselineFallbackModels
       .map((entry) => String(entry || '').trim())
       .filter((entry) => entry && parseScenarioModel(entry)?.provider !== type)
-
+    const nextCustomProviders = provider.custom
+      ? aiProviders.value
+          .filter((item) => item.custom && item.type !== type)
+          .map((item) => ({ id: item.type, name: String(item.name || '').trim() || t('自定义服务商') }))
+      : null
     let nextAiProvider = aiProvider.value
-    if (nextAiProvider === type) {
-      nextAiProvider =
-        aiProviders.value.find(
-          (item) => item.type !== type && (nextApiKeys[item.type] || item.hasApiKey || item.hasEnvKey)
-        )?.type || ''
-    }
 
     providerSaving.value = { ...providerSaving.value, [type]: true }
     try {
-      const patch = {
-        ai: {
-          provider: nextAiProvider,
-          keys: nextApiKeys,
-          base_urls: nextBaseUrls,
-          models: nextModels,
-          fallback: { models: nextFallbackModels }
+      const success = await modelPersistence.run(async () => {
+        const savedModelState = modelPersistence.getSavedModelState()
+        const baselineProvider = savedModelState?.ai?.provider ?? aiProvider.value
+        let targetProvider = aiProvider.value
+        if (targetProvider === type) {
+          targetProvider =
+            aiProviders.value.find(
+              (item) => item.type !== type && (nextApiKeys[item.type] || item.hasApiKey || item.hasEnvKey)
+            )?.type || ''
         }
-      }
-      if (provider.custom) {
-        ;(patch.ai as any).custom_providers = aiProviders.value
-          .filter((item) => item.custom && item.type !== type)
-          .map((item) => ({ id: item.type, name: String(item.name || '').trim() || t('自定义服务商') }))
-      }
-      const success = await patchConfig(patch)
+        nextAiProvider = targetProvider
+        const base = {
+          ai: {
+            provider: baselineProvider,
+            keys: baselineKeys,
+            base_urls: baselineBaseUrls,
+            models: baselineModels,
+            fallback: { models: baselineFallbackModels }
+          }
+        }
+        if (nextCustomProviders) (base.ai as any).custom_providers = baselineCustomProviders
+        const patch = {
+          ai: {
+            provider: nextAiProvider,
+            keys: nextApiKeys,
+            base_urls: nextBaseUrls,
+            models: nextModels,
+            fallback: { models: nextFallbackModels }
+          }
+        }
+        if (nextCustomProviders) (patch.ai as any).custom_providers = nextCustomProviders
+        return patchConfig(patch, base)
+      })
       if (!success) {
         const detail = await resolveConfigFailureDetail()
         showError(detail ? t('移除失败: {error}', { error: detail }) : t('移除失败，请检查配置'))
@@ -402,7 +424,14 @@ export function createProviderState({ showError, showSuccess }) {
       await reloadConfig()
 
       const providers = await getAiProviders()
-      if (Array.isArray(providers) && providers.length > 0) aiProviders.value = providers
+      if (Array.isArray(providers) && providers.length > 0) {
+        aiProviders.value = providers
+        savedCustomProviders.value = providers
+          .filter((item) => item.custom)
+          .map((item) => ({ id: item.type, name: String(item.name || '') }))
+      } else if (nextCustomProviders) {
+        savedCustomProviders.value = nextCustomProviders.map((item) => ({ ...item }))
+      }
       showSuccess(t('{name} 已移除', { name: t(provider.name) }))
     } catch (e) {
       showError(t('移除失败: {error}', { error: e.message }))
@@ -783,16 +812,20 @@ export function createProviderState({ showError, showSuccess }) {
       config.default = models[0].id
     }
 
+    const baselineModels = cloneModelMap()
     const nextModels = cloneModelMap()
     const storedModels = serializeProviderModels(type)
     if (storedModels) nextModels[type] = storedModels
     else nextModels[type] = { default: '', models: [] }
 
-    const nextApiKeys = { ...savedApiKeys.value, [type]: (aiApiKeys.value[type] || '').trim() }
-    const nextBaseUrls = { ...savedBaseUrls.value }
+    const baselineKeys = { ...savedApiKeys.value }
+    const baselineBaseUrls = { ...savedBaseUrls.value }
+    const nextApiKeys = { ...baselineKeys, [type]: (aiApiKeys.value[type] || '').trim() }
+    const nextBaseUrls = { ...baselineBaseUrls }
     if (baseUrl) nextBaseUrls[type] = baseUrl.replace(/\/+$/, '')
     else nextBaseUrls[type] = ''
 
+    const baselineCustomProviders = savedCustomProviders.value.map((item) => ({ ...item }))
     const nextCustomProviders = isCustom
       ? aiProviders.value
           .filter((item) => item.custom)
@@ -804,20 +837,33 @@ export function createProviderState({ showError, showSuccess }) {
 
     providerSaving.value = { ...providerSaving.value, [type]: true }
     try {
-      const nextAiProvider = visibleProviders.value.some((item) => item.type === aiProvider.value)
-        ? aiProvider.value
-        : type
-      aiProvider.value = nextAiProvider
-      const patch = {
-        ai: {
-          provider: nextAiProvider,
-          keys: nextApiKeys,
-          base_urls: nextBaseUrls,
-          models: nextModels
+      const success = await modelPersistence.run(async () => {
+        const savedModelState = modelPersistence.getSavedModelState()
+        const baselineProvider = savedModelState?.ai?.provider ?? aiProvider.value
+        const nextAiProvider = visibleProviders.value.some((item) => item.type === aiProvider.value)
+          ? aiProvider.value
+          : type
+        aiProvider.value = nextAiProvider
+        const base = {
+          ai: {
+            provider: baselineProvider,
+            keys: baselineKeys,
+            base_urls: baselineBaseUrls,
+            models: baselineModels
+          }
         }
-      }
-      if (nextCustomProviders) (patch.ai as any).custom_providers = nextCustomProviders
-      const success = await patchConfig(patch)
+        if (nextCustomProviders) (base.ai as any).custom_providers = baselineCustomProviders
+        const patch = {
+          ai: {
+            provider: nextAiProvider,
+            keys: nextApiKeys,
+            base_urls: nextBaseUrls,
+            models: nextModels
+          }
+        }
+        if (nextCustomProviders) (patch.ai as any).custom_providers = nextCustomProviders
+        return patchConfig(patch, base)
+      })
       if (!success) {
         const detail = await resolveConfigFailureDetail()
         showError(detail ? t('保存失败: {error}', { error: detail }) : t('保存失败，请检查配置'))
@@ -835,7 +881,14 @@ export function createProviderState({ showError, showSuccess }) {
       await reloadConfig()
 
       const providers = await getAiProviders()
-      if (Array.isArray(providers) && providers.length > 0) aiProviders.value = providers
+      if (Array.isArray(providers) && providers.length > 0) {
+        aiProviders.value = providers
+        savedCustomProviders.value = providers
+          .filter((item) => item.custom)
+          .map((item) => ({ id: item.type, name: String(item.name || '') }))
+      } else if (nextCustomProviders) {
+        savedCustomProviders.value = nextCustomProviders.map((item) => ({ ...item }))
+      }
 
       const savedProvider = aiProviders.value.find((item) => item.type === type) || provider
       const { config: savedConfig, initial: savedInitial, source } = createProviderModelConfig(savedProvider)
@@ -974,6 +1027,7 @@ export function createProviderState({ showError, showSuccess }) {
     saveProviderCard,
     savedApiKeys,
     savedBaseUrls,
+    savedCustomProviders,
     scenarioModelOptions,
     serializeProviderModels,
     setModelFetchState,

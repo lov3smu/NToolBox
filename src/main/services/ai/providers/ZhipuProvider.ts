@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class ZhipuProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: '智谱AI',
       apiKey,
@@ -21,7 +21,10 @@ class ZhipuProvider extends BaseProvider {
       defaultModel: 'glm-5.3',
       thinkingStyle: getThinkingStyle('zhipu'),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

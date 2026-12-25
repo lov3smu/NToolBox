@@ -14,6 +14,7 @@ const RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 const RESULT_ID_PATTERN = /^[A-Za-z0-9_-]{1,180}$/
 
 let cleanedUp = false
+let cleanupPromise: Promise<void> | null = null
 
 function resultsRoot() {
   return path.join(app.getPath('userData'), 'agent', 'results')
@@ -37,22 +38,28 @@ function safeStringify(value) {
 
 async function cleanupOldResults(retentionMs = RETENTION_MS) {
   if (cleanedUp) return
-  cleanedUp = true
-  try {
-    const root = resultsRoot()
-    const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
-    const now = Date.now()
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.txt')) continue
-      const file = path.join(root, entry.name)
-      const stat = await fs.promises.stat(file).catch(() => null)
-      if (stat && now - stat.mtimeMs > retentionMs) {
-        await fs.promises.rm(file, { force: true })
+  if (cleanupPromise) return cleanupPromise
+  cleanupPromise = (async () => {
+    try {
+      const root = resultsRoot()
+      const entries = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => [])
+      const now = Date.now()
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.txt')) continue
+        const file = path.join(root, entry.name)
+        const stat = await fs.promises.stat(file).catch(() => null)
+        if (stat && now - stat.mtimeMs > retentionMs) {
+          await fs.promises.rm(file, { force: true }).catch(() => {})
+        }
       }
+      cleanedUp = true
+    } catch (error) {
+      log.warn('清理历史工具结果失败:', error.message)
+    } finally {
+      cleanupPromise = null
     }
-  } catch (error) {
-    log.warn('清理历史工具结果失败:', error.message)
-  }
+  })()
+  return cleanupPromise
 }
 
 function resultFilePath(resultId) {
@@ -108,9 +115,16 @@ export function createToolResultStore(runId, options: any = {}) {
 
     // 预览长度不得超过本次运行剩余预算，避免 MIN_PREVIEW_CHARS 反向突破上限
     const previewChars = Math.min(maxResultChars, remaining)
+    // 剩余预算连最小截断提示都放不下时直接返回紧凑提示，不再写盘或构造包装对象
+    if (previewChars < 220) {
+      const notice = '工具结果已截断：本次任务的工具结果上下文预算已耗尽'
+      const content = notice.slice(0, previewChars)
+      usedChars += content.length
+      return { content, truncated: true, originalChars, resultId: '' }
+    }
     let resultId = ''
     try {
-      if (!cleanedUp) await cleanupOldResults(retentionMs)
+      await cleanupOldResults(retentionMs)
       resultId = await save(text, callId, meta)
     } catch (error) {
       log.warn('保存完整工具结果失败:', error.message)
@@ -145,6 +159,12 @@ export function createToolResultStore(runId, options: any = {}) {
       const overflow = content.length - previewChars
       if (tailChars > 0) tailChars = Math.max(0, tailChars - Math.ceil(overflow / 2) - 20)
       headChars = Math.max(0, headChars - Math.ceil(overflow / 2) - 20)
+    }
+    if (content.length > previewChars) {
+      const fallback = resultId
+        ? `工具结果已截断，可用 result-read 读取：${resultId}`
+        : '工具结果已截断：超出本次任务上下文预算'
+      content = fallback.slice(0, previewChars)
     }
     usedChars += content.length
     return { content, truncated: true, originalChars, resultId }

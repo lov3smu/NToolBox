@@ -14,6 +14,7 @@ AGENTS.md                     # 本文件：总纲 + 路由索引（命令、架
     ├── ui-design.md          # UI 设计规范（样式分层/token/控件/设置系统/浮层/间距/快捷键）
     ├── i18n.md               # 多语言规则
     ├── ipc-tools.md          # IPC 契约流程 + 工具注册 + 侧栏置顶
+    ├── capabilities.md       # 能力清单、入口绑定、风险与漂移守卫
     ├── ai-agent.md           # AI 助手模块约束（循环/预算/审批/服务商/压缩/工具策略）
     ├── network.md            # 网络与外部请求
     ├── extensions.md         # 插件、技能授权沙箱、连接器、MCP Server
@@ -47,7 +48,13 @@ npm run check:structure # Enforce the electron-vite directory contract
 npm run check:docs   # Verify test counts in docs (-- --update to sync)
 npm run test:watch   # Run vitest in watch mode
 npm run test:e2e     # CDP smoke: routing + 5 real business flows (out/ must be built)
+npm run test:staging # Production-only staging install + startup smoke (out/ must be built)
+npm run bench:lists  # Isolated Clipboard/FileExplorer list baseline (out/ must be built)
+npm run bench:ipc    # Isolated main-process IPC baseline (out/ must be built; opt-in metrics)
+npm run bench:bundle # Isolated renderer chunk / lazy-route baseline (out/ must be built; manifest during measurement)
+npm run bench:startup # Isolated cold-start baseline (out/ must be built; 20 visible runs by default)
 npm run eval         # Agent eval baseline (src/shared/agentEval.spec.ts)
+npm run scaffold:module -- <id> # Generate a minimal ToolModule scaffold (does not auto-register)
 npm run build        # Build all platforms
 npm run build:win    # Build Windows (x64)
 npm run build:linux  # Build Linux (x64)
@@ -56,7 +63,7 @@ npm run build:jdbc   # Rebuild resources/jdbc/NtbJdbcBridge.class (Java 8 target
 npm run preview      # Preview production build
 ```
 
-Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (251 files, 1762 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout (see [.agents/rules/structure.md](.agents/rules/structure.md)). SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` and take table columns/relations from `tableCatalog.ts` — do not reintroduce per-repository copies (see [.agents/rules/config-storage.md](.agents/rules/config-storage.md)).
+Module specs live beside source as `*.spec.ts`; cross-cutting integration specs live in `tests/` (365 files, 2500 cases). Vitest runs both (`vitest.config.ts`, node environment); `tests/projectStructure.spec.ts` enforces the canonical layout (see [.agents/rules/structure.md](.agents/rules/structure.md)). SQLite repositories share `src/main/services/sqlite/repositoryKit.ts` and take table columns/relations from `tableCatalog.ts` — do not reintroduce per-repository copies (see [.agents/rules/config-storage.md](.agents/rules/config-storage.md)).
 
 ## Architecture
 
@@ -64,10 +71,12 @@ Module specs live beside source as `*.spec.ts`; cross-cutting integration specs 
 src/
 ├── shared/                    # Contracts shared by main / preload / renderer
 │   ├── constants/app.ts       # App identity, update interval, config enums/ranges
-│   ├── ipc.ts                 # IPC channels + method definitions (source of truth)
+│   ├── ipc.ts                 # IPC aggregate barrel (four public exports)
+│   ├── ipc/                   # Owner-domain IPC contract fragments
 │   ├── i18n.ts                # Locale values/default, normalizeLocale, interpolate
 │   ├── locales/en-US/         # English catalog files keyed by Chinese source text
-│   ├── navTools.ts            # Navigation registry (name, path, icon, menuGroup, trayGroup)
+│   ├── navTools.ts            # Navigation registry derived from toolModules manifests
+│   ├── toolModules/           # Per-tool manifests (route, nav, icon, capabilities, skills, dependencies)
 │   ├── aiBehavior.ts          # Persona/temperature/scenario models/tool policy + normalizers
 │   ├── logLevels.ts           # Log level values/options + normalizeLogLevel (app.log_level)
 │   ├── network.ts             # Proxy modes, mirror sources, net config normalizers
@@ -83,10 +92,13 @@ src/
 ├── main/                      # Electron main process (ESM / TypeScript; skills/**/handler.ts builds to handler.js)
 │   ├── index.ts               # Entry point
 │   ├── ipc/                   # IPC registration (index.ts + handlers/*.ts per domain)
+│   ├── toolModules/           # Main-process module sidecars (page-domain IPC ownership)
 │   ├── services/
 │   │   ├── ai/                # index (factory), registry, thinking, catalogs, fallback, retry, tokens, providers/*
 │   │   ├── agent/             # chat.ts (Agent loop/streaming) + chatMemory/chatUsage/chatTools/chatPlan/chatModelRuntime, contextCompress, prompts, providerRoutes, memory/ (façade + modules), workspace, toolPolicy, toolPreview, toolResults, runTrace, snapshots, promptSafety
 │   │   ├── database/          # index.ts re-export barrel + state/helpers/connection/query/sessions/schema/tableData/users/export, sshTunnel, dbAuditLog, backupScheduler
+│   │   ├── redis/             # ioredis sessions/pub-sub + reply normalization (reply.ts)
+│   │   ├── terminal/          # node-pty sessions keyed by webContents + shell detection (shells.ts)
 │   │   ├── extensions/        # skills.ts + mcp.ts are barrels over skills/ and mcp/ modules; skillSchema / plugins / pluginInstaller / clawhub, mcpRegistry
 │   │   ├── templates/         # index (template definitions), sqlGenerator, sqlScriptFile
 │   │   ├── activity/          # activity events + activity repository façade
@@ -107,9 +119,11 @@ src/
 │   └── skills/builtin/        # AI tool definitions (skill.json + handler.ts -> out handler.js)
 ├── preload/                   # Preload scripts (IPC bridge generated from shared/ipc.ts)
 └── renderer/src/
-    ├── views/<domain>/index.vue # Page entry per route; heavyweight pages own composables/pure utils/styles beside it
+    ├── views/<domain>/{index.vue,module.ts} # Page entry plus module sidecar; heavyweight pages own composables/pure utils/styles beside it
     │   ├── chat/              # composables/ (useChat* 7 modules), chatWorkspace.ts, styles/ (chat.css aggregator)
     │   ├── database/          # components/ state/ query/ table/ composables (useTabs/ useTableOps/ useTransfer/) styles/
+    │   ├── redis/             # useRedisPage shell + connections/browser/console/pubsub/server composables, components/, styles/redis.css
+    │   ├── terminal/          # useTerminal (xterm runtime + tabs) + styles/terminal.css
     │   └── settings/          # panels/, components/ (ImageHost/MCP/ExtensionsManager/ShortcutRecorder), settingsState.ts root factory, state/ domain factories
     ├── components/            # Layered shared components (see .agents rules & components/AGENTS.md)
     │   ├── base/              # AppInput/… folderized primitives, all with colocated specs
@@ -146,6 +160,7 @@ src/
 | 测试门禁、隔离 UI 验证、e2e、评测、调试 | [.agents/rules/testing.md](.agents/rules/testing.md) |
 | 发布清单、升级兼容、回滚演练、发布说明模板 | [.agents/rules/release.md](.agents/rules/release.md) |
 | 功能模块速览（Markdown/剪贴板/图床/凭据/诊断/CLI/通知） | [.agents/rules/features.md](.agents/rules/features.md) |
+| 能力清单与入口绑定（元数据、风险、漂移守卫） | [.agents/rules/capabilities.md](.agents/rules/capabilities.md) |
 
 ## 子模块规则（就近生效）
 
@@ -160,8 +175,8 @@ src/
 
 ## 关键速查
 
-- **IPC 新功能**：`shared/ipc.ts` + `main/ipc/` + `preload/`（自动生成）+ `renderer/src/ipc/` 四处同步，见 rules/ipc-tools.md
-- **新增工具页**：视图 + 路由 + `shared/navTools.ts` 注册项，见 rules/ipc-tools.md
+- **IPC 新功能**：`shared/ipc/<host|module>/<domain>.ts`（`shared/ipc.ts` 为兼容聚合 barrel）+ `main/ipc/` + `preload/`（运行时生成）+ `renderer/src/ipc/` 四处同步，见 rules/ipc-tools.md
+- **新增工具页**：`shared/toolModules/<id>.ts` 清单 + 视图 `index.vue` 与 `module.ts` + `main/toolModules/<id>.ts` sidecar，见 rules/ipc-tools.md
 - **新增 AI 技能**：`src/main/skills/builtin/<name>/`（skill.json + handler.ts），见 skills/AGENTS.md；工具风险必须在 `classifyToolRisk` 登记
 - **共享常量唯一源**：枚举/默认值/`normalizeXxx` 只放 `src/shared/`，见 conventions.md
 - **业务 HTTP 只走** `services/network/`（netFetch/createRequest），见 rules/network.md
@@ -170,6 +185,7 @@ src/
 
 ## 文档维护
 
-- 测试计数标记（`(251 files, 1762 cases)` 等）由 `npm run check:docs` 校验，测试数变化后运行 `npm run check:docs -- --update` 自动同步全部位置
+- 测试计数标记（`(365 files, 2500 cases)` 等）由 `npm run check:docs` 校验，测试数变化后运行 `npm run check:docs -- --update` 自动同步全部位置
 - `README.md` / `README.en.md` 为手工维护文档，不要对其运行 Prettier 格式化
+- 架构决策记录位于 `docs/adr/`
 - 新增/移动规范文件时同步更新本文件的索引表与相关相对链接

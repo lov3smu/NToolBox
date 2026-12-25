@@ -104,16 +104,19 @@
 
 .question-mark::before {
   content: '';
-  width: 14px;
+  width: 20px;
   height: 2px;
   border-radius: var(--radius-pill);
   background: var(--text-tertiary);
-  transition: var(--transition-fast);
+  transform: scaleX(0.7);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
 }
 
 .question-mark:hover::before,
 .question-mark:focus-visible::before {
-  width: 20px;
+  transform: scaleX(1);
   background: var(--accent-color);
 }
 

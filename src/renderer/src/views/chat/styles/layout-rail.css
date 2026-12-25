@@ -168,7 +168,7 @@
   height: 13px;
   flex-shrink: 0;
   color: var(--text-tertiary);
-  transition: transform var(--transition-fast);
+  transition: transform var(--motion-fast) var(--motion-ease);
 }
 
 .rail-section-title-btn[aria-expanded='true'] .rail-section-chevron {

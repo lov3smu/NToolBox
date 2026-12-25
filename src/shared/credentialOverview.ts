@@ -1,4 +1,4 @@
-import { IMAGE_HOST_PROVIDERS } from './imageHosts.js'
+import { IMAGE_HOST_PROVIDERS, isSecretProviderField } from './imageHosts.js'
 import { proxyUrlHasCredentials } from './secrets.js'
 
 function isConfiguredValue(value) {
@@ -67,7 +67,7 @@ export function buildCredentialOverview(source) {
     items: IMAGE_HOST_PROVIDERS.flatMap((provider) => {
       const values = asObject(imageProviders[provider.id])
       const secrets = provider.fields.filter(
-        (field) => field.type === 'password' && isConfiguredValue(values[field.key])
+        (field) => isSecretProviderField(field) && isConfiguredValue(values[field.key])
       )
       return secrets.length ? [{ name: provider.name, secretCount: secrets.length }] : []
     })

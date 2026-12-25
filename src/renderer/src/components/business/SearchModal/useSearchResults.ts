@@ -1,16 +1,20 @@
 import { computed, nextTick, ref } from 'vue'
 import { t } from '@/i18n'
 import { ACTION_GROUP_LABELS, buildSearchActions } from '@/actions/searchActions'
+import { buildSmartActions } from '@/actions/smartActions'
 import { filterActions } from '@shared/actionSearch'
 import { addToRecent, MENU_GROUP_ORDER } from '@shared/navTools'
 import { sendResourceTo, useSplitView } from '@/composables'
+import { disabledToolModules } from '@/composables/toolModuleState'
 
 const CATEGORY_ORDER = [
+  'smart',
   'recent',
   'tool',
   'split',
   'resource',
   'message',
+  'output',
   'snippet',
   'notification',
   'command',
@@ -18,16 +22,18 @@ const CATEGORY_ORDER = [
   'plugin'
 ]
 const GROUP_RANK = Object.freeze({
+  smart: -1,
   recent: 0,
   tool: 1,
   split: 2,
   resource: 3,
   message: 4,
-  snippet: 5,
-  notification: 6,
-  command: 7,
-  settings: 8,
-  plugin: 9
+  output: 5,
+  snippet: 6,
+  notification: 7,
+  command: 8,
+  settings: 9,
+  plugin: 10
 })
 
 function sortByGroup(actions) {
@@ -47,6 +53,7 @@ export function useSearchResults({
   pluginCommands,
   resourceData,
   messageResults,
+  outputResults,
   recentList,
   resultsRef,
   searchInput
@@ -71,12 +78,26 @@ export function useSearchResults({
       dbSnippets: resourceData.value.dbSnippets,
       recipes: resourceData.value.recipes,
       sessions: resourceData.value.sessions,
+      works: resourceData.value.works,
       messages: messageResults.value,
+      outputs: outputResults.value,
       snippets: resourceData.value.snippets,
       notifications: resourceData.value.notifications,
-      searchQuery: searchQuery.value
+      searchQuery: searchQuery.value,
+      disabledModules: disabledToolModules.value
     })
   )
+
+  const smartActions = computed(() => {
+    const query = searchQuery.value.trim()
+    if (!query) return []
+    return buildSmartActions({
+      allActions: allActions.value,
+      searchQuery: query,
+      navigate: (path) => router.push(path),
+      translate: t
+    })
+  })
 
   const recentActions = computed(() => {
     const byId = new Map(allActions.value.map((action) => [action.id, action]))
@@ -95,14 +116,18 @@ export function useSearchResults({
     return items
   })
 
-  const everything = computed(() => [...recentActions.value, ...allActions.value])
+  const everything = computed(() => [...smartActions.value, ...recentActions.value, ...allActions.value])
 
   const categoryTabs = computed(() => {
     const counts = new Map()
     for (const action of everything.value) {
       counts.set(action.group, (counts.get(action.group) || 0) + 1)
     }
-    const tabs = [{ id: 'all', label: '全部', count: everything.value.length }]
+    // 空查询时「全部」只呈现工具与最近动作，计数必须与初始列表一致。
+    const allCount = searchQuery.value.trim()
+      ? everything.value.length
+      : everything.value.filter((action) => action.group === 'tool' || action.group === 'recent').length
+    const tabs = [{ id: 'all', label: '全部', count: allCount }]
     for (const id of CATEGORY_ORDER) {
       if (counts.get(id)) tabs.push({ id, label: ACTION_GROUP_LABELS[id], count: counts.get(id) })
     }
@@ -112,17 +137,22 @@ export function useSearchResults({
   const matchedActions = computed(() => {
     const query = searchQuery.value.trim()
     const category = activeCategory.value
+    if (category === 'smart') return smartActions.value
     if (category === 'all') {
       if (!query) {
         return sortByGroup(everything.value.filter((action) => action.group === 'tool' || action.group === 'recent'))
       }
-      return sortByGroup(
-        filterActions(
-          everything.value.filter((action) => action.group !== 'recent'),
-          query,
-          t
-        )
+      const recommendedIds = new Set(
+        smartActions.value.map((action) => (action as any).recordId).filter(Boolean) as string[]
       )
+      const regular = filterActions(
+        everything.value.filter(
+          (action) => action.group !== 'recent' && action.group !== 'smart' && !recommendedIds.has((action as any).id)
+        ),
+        query,
+        t
+      )
+      return sortByGroup([...smartActions.value, ...regular])
     }
     const scoped = everything.value.filter((action) => action.group === category)
     return sortByGroup(query ? filterActions(scoped, query, t) : scoped)
@@ -179,6 +209,7 @@ export function useSearchResults({
     ACTION_GROUP_LABELS,
     activeCategory,
     allActions,
+    smartActions,
     recentActions,
     everything,
     categoryTabs,

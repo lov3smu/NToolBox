@@ -7,12 +7,14 @@ const listRunTraces = vi.fn()
 const readRunTrace = vi.fn()
 const httpStateLoad = vi.fn()
 const patchConfig = vi.fn()
+const agentTaskStart = vi.fn()
 
 vi.mock('@/ipc', () => ({
   listRunTraces: (...args) => listRunTraces(...args),
   readRunTrace: (...args) => readRunTrace(...args),
   httpStateLoad: (...args) => httpStateLoad(...args),
-  patchConfig: (...args) => patchConfig(...args)
+  patchConfig: (...args) => patchConfig(...args),
+  agentTaskStart: (...args) => agentTaskStart(...args)
 }))
 
 vi.mock('@/composables', () => ({

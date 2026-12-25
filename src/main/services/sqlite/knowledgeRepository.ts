@@ -15,6 +15,7 @@ const MAX_CANDIDATES = 600
 const MAX_TOKEN_FILTERS = 8
 const MAX_FTS_TOKENS = 8
 const FILE_COLUMNS = TABLE_COLUMNS.knowledge_files
+const FILE_UPDATE_COLUMNS = FILE_COLUMNS.filter((column) => column !== 'id' && column !== 'created_at')
 
 const enqueue = createWriteQueue()
 
@@ -91,6 +92,50 @@ export async function clearKnowledgeIndex() {
   })
 }
 
+// 增量索引只写入变更/新增文件并删除移除文件，避免任何文件变化都全量重建。
+export async function syncKnowledgeIndex({ upserts = [], removals = [], state }: any = {}) {
+  const records = Array.isArray(upserts) ? upserts : []
+  const removedIds = Array.isArray(removals) ? removals : []
+  const now = Date.now()
+  return enqueue(async () => {
+    const db = await getStorage()
+    const statements: any[] = []
+    for (const id of removedIds) {
+      statements.push({ type: 'run', sql: 'DELETE FROM knowledge_files_fts WHERE file_id = ?', params: [id] })
+      statements.push({ type: 'run', sql: 'DELETE FROM knowledge_files WHERE id = ?', params: [id] })
+    }
+    for (const file of records) {
+      statements.push(
+        insertStatement(
+          'knowledge_files',
+          {
+            id: file.id,
+            path: file.path,
+            source_id: file.sourceId || '',
+            source_label: file.sourceLabel || '',
+            label: file.label || '',
+            content: file.content || '',
+            size: Number(file.size) || 0,
+            modified_at: Number(file.modifiedAt) || 0,
+            created_at: now,
+            updated_at: now
+          },
+          FILE_COLUMNS,
+          { conflict: 'id', update: FILE_UPDATE_COLUMNS }
+        )
+      )
+      statements.push({ type: 'run', sql: 'DELETE FROM knowledge_files_fts WHERE file_id = ?', params: [file.id] })
+      statements.push({
+        type: 'run',
+        sql: 'INSERT INTO knowledge_files_fts (content, file_id) VALUES (?, ?)',
+        params: [file.content || '', file.id]
+      })
+    }
+    statements.push(appStateStatement(INDEX_STATE_KEY, JSON.stringify(state || {}), now))
+    await db.transaction(statements)
+  })
+}
+
 export async function findKnowledgeCandidates(tokens: any[] = []) {
   const db = await getStorage()
   const normalized = tokens.map((token) => String(token || '').trim()).filter(Boolean)
@@ -143,4 +188,11 @@ export async function findKnowledgeCandidates(tokens: any[] = []) {
   }
 
   return results
+}
+
+export async function listKnowledgeFiles(limit = MAX_CANDIDATES) {
+  const db = await getStorage()
+  const safeLimit = Math.min(MAX_CANDIDATES, Math.max(1, Math.floor(Number(limit) || MAX_CANDIDATES)))
+  const rows = await db.all('SELECT * FROM knowledge_files ORDER BY path ASC LIMIT ?', [safeLimit])
+  return (rows || []).map(rowToFile)
 }

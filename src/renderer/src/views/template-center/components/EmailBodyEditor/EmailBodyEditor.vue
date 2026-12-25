@@ -65,7 +65,7 @@
         </AppButton>
         <div v-if="tableMenuOpen" class="email-editor-table-menu" role="group" :aria-label="t('插入表格')">
           <div class="email-editor-table-row">
-            <span>{{ t('行数') }}</span>
+            <span>{{ t('表格行数') }}</span>
             <AppButton
               variant="ghost"
               size="xs"

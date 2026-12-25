@@ -131,6 +131,21 @@ export function useRunTrace(props) {
   )
 
   let keywordTimer = null
+  let listSeq = 0
+  let detailSeq = 0
+  let moreSeq = 0
+
+  function resetTraceSelection() {
+    selectedId.value = ''
+    trace.value = null
+    detailSeq += 1
+    detailLoading.value = false
+    detailError.value = ''
+    exportNote.value = ''
+    moreSeq += 1
+    loadingMore.value = false
+  }
+
   watch(keyword, () => {
     clearTimeout(keywordTimer)
     keywordTimer = setTimeout(() => {
@@ -140,14 +155,16 @@ export function useRunTrace(props) {
 
   onUnmounted(() => {
     clearTimeout(keywordTimer)
+    listSeq += 1
+    detailSeq += 1
+    moreSeq += 1
   })
 
   async function setScope(value) {
     const next = value === 'all' ? 'all' : 'session'
     if (scope.value === next) return
     scope.value = next
-    selectedId.value = ''
-    trace.value = null
+    resetTraceSelection()
     await loadRuns()
   }
 
@@ -179,8 +196,12 @@ export function useRunTrace(props) {
   }
 
   async function loadTrace(id) {
+    const seq = ++detailSeq
     if (!id) {
       trace.value = null
+      detailLoading.value = false
+      detailError.value = ''
+      exportNote.value = ''
       return
     }
     detailLoading.value = true
@@ -188,6 +209,7 @@ export function useRunTrace(props) {
     exportNote.value = ''
     try {
       const result = await readRunTrace(id)
+      if (seq !== detailSeq) return
       if (result?.success) {
         trace.value = result.trace
       } else {
@@ -195,10 +217,11 @@ export function useRunTrace(props) {
         detailError.value = result?.error || t('读取运行轨迹失败')
       }
     } catch (error) {
+      if (seq !== detailSeq) return
       trace.value = null
       detailError.value = error?.message || t('读取运行轨迹失败')
     } finally {
-      detailLoading.value = false
+      if (seq === detailSeq) detailLoading.value = false
     }
   }
 
@@ -214,14 +237,25 @@ export function useRunTrace(props) {
   }
 
   async function loadRuns(preferredId?: string) {
+    const seq = ++listSeq
+    moreSeq += 1
+    loadingMore.value = false
+    detailSeq += 1
+    detailLoading.value = false
+    detailError.value = ''
+    exportNote.value = ''
     loading.value = true
     listError.value = ''
+    let succeeded = false
     try {
       const requestedScope = scope.value === 'session' && props.conversationId ? 'session' : 'all'
-      let page = await listRunTraces(runQuery())
+      const query = runQuery()
+      let page = await listRunTraces(query)
+      if (seq !== listSeq) return
       let list = Array.isArray(page?.items) ? page.items : []
       if (preferredId && requestedScope === 'session' && !list.some((item) => item.id === preferredId)) {
-        page = await listRunTraces({ ...runQuery(), conversationId: '' })
+        page = await listRunTraces({ ...query, conversationId: '' })
+        if (seq !== listSeq) return
         list = Array.isArray(page?.items) ? page.items : []
         if (list.some((item) => item.id === preferredId)) scope.value = 'all'
       }
@@ -232,39 +266,45 @@ export function useRunTrace(props) {
       const visible = filteredRuns.value
       const target = visible.some((item) => item.id === preferred?.id) ? preferred.id : visible[0]?.id || ''
       selectedId.value = target
-      if (!target && !detailLoading.value) trace.value = null
+      if (!target) trace.value = null
+      succeeded = true
     } catch (error) {
+      if (seq !== listSeq) return
       runs.value = []
       runsTotal.value = 0
       runsHasMore.value = false
       listError.value = error?.message || t('加载运行轨迹失败')
     } finally {
-      loading.value = false
+      if (seq === listSeq) loading.value = false
     }
-    if (selectedId.value) await loadTrace(selectedId.value)
+    if (seq === listSeq && succeeded && selectedId.value) await loadTrace(selectedId.value)
   }
 
   async function loadMoreRuns() {
     if (loadingMore.value || !runsHasMore.value) return
+    const seq = ++moreSeq
+    const query = runQuery({ offset: runs.value.length })
     loadingMore.value = true
     listError.value = ''
     try {
-      const page = await listRunTraces(runQuery({ offset: runs.value.length }))
+      const page = await listRunTraces(query)
+      if (seq !== moreSeq) return
       const list = Array.isArray(page?.items) ? page.items : []
       const seen = new Set(runs.value.map((item) => item.id))
       runs.value = [...runs.value, ...list.filter((item) => !seen.has(item.id))]
       runsTotal.value = Number(page?.total) || runsTotal.value
       runsHasMore.value = page?.hasMore === true
     } catch (error) {
+      if (seq !== moreSeq) return
       listError.value = error?.message || t('加载运行轨迹失败')
     } finally {
-      loadingMore.value = false
+      if (seq === moreSeq) loadingMore.value = false
     }
   }
 
   function selectRun(id) {
     selectedId.value = id
-    loadTrace(id)
+    void loadTrace(id)
   }
 
   const {
@@ -288,8 +328,7 @@ export function useRunTrace(props) {
     () => props.conversationId,
     (next, prev) => {
       if (next === prev || scope.value !== 'session') return
-      selectedId.value = ''
-      trace.value = null
+      resetTraceSelection()
       loadRuns()
     }
   )

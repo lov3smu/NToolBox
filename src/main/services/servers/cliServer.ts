@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { INLINE_AI_ACTIONS, INLINE_AI_MAX_CHARS } from '../../../shared/inlineAi'
 import { IPC_EVENTS } from '../../../shared/ipc'
-import { tools as navTools } from '../../../shared/navTools'
+import { listCapabilities } from '../../../shared/capabilities'
+import { getVisibleTools } from '../../../shared/navTools'
 import {
   RECIPE_ERROR_LABELS,
   RECIPE_LIMITS,
@@ -22,6 +23,8 @@ import { exportTableData, exportTableToFile } from '.././database/export'
 import { ensureReadOnlyConnection, prepareConnectionSkillParams } from '.././database/readOnlyConnection'
 import { executeSkill } from '.././extensions/skills'
 import { t } from '.././i18n'
+import { normalizeCapabilityCliCommand, capabilityCliCommands } from '.././capabilities/cliAdapter'
+import { compact, invalidValue, readBoolean, readInteger, readString, skillCommand } from '.././capabilities/cliArgs'
 
 // CLI 伴生：主进程内只监听 127.0.0.1 的窄接口，供 bin/ntb-cli.mjs 复用应用能力。
 // 协议：POST {rpcUrl} + Bearer token，body 为 { cmd, args }；服务文件（含端口与 token）
@@ -30,7 +33,6 @@ const SERVICE_PREFIX = 'ntoolbox-cli-'
 const SERVICE_SUFFIX = '.json'
 const RPC_PATH = '/rpc'
 const MAX_BODY_BYTES = 2 * 1024 * 1024
-const MAX_TEXT_LENGTH = 200000
 const DB_ACTIONS = ['databases', 'tables', 'query', 'schema', 'export']
 const SCHEMA_ACTIONS = ['describe', 'show_create', 'show_indexes', 'show_columns']
 const EXPORT_FORMATS = ['csv', 'json', 'sql', 'markdown']
@@ -40,12 +42,7 @@ const CURRENT_UID = typeof process.getuid === 'function' ? process.getuid() : nu
 
 export const CLI_COMMANDS = Object.freeze([
   'status',
-  'codec',
-  'text',
-  'regex',
-  'diff',
-  'timestamp',
-  'json',
+  ...capabilityCliCommands(),
   'db',
   'sql-template',
   'recipe',
@@ -59,55 +56,10 @@ let token = ''
 let appVersion = ''
 let startedAt = 0
 
-function compact(object) {
-  const result: any = {}
-  for (const [key, value] of Object.entries(object)) {
-    if (value !== undefined) result[key] = value
-  }
-  return result
-}
-
-function readString(args, key, options: any = {}) {
-  const value = args[key]
-  if (value === undefined || value === null) {
-    return options.required ? { error: t('缺少必填参数：{p0}', { p0: key }) } : {}
-  }
-  if (typeof value !== 'string') return { error: t('参数 {p0} 必须是字符串', { p0: key }) }
-  if (value.length > (options.max || MAX_TEXT_LENGTH)) {
-    return {
-      error: t('参数 {p0} 超过长度上限（{p1} 字符）', { p0: key, p1: options.max || MAX_TEXT_LENGTH })
-    }
-  }
-  if (options.required && !value.trim()) return { error: t('缺少必填参数：{p0}', { p0: key }) }
-  return { value }
-}
-
-function readInteger(args, key, options: any = {}) {
-  const value = args[key]
-  if (value === undefined || value === null) {
-    return options.required ? { error: t('缺少必填参数：{p0}', { p0: key }) } : {}
-  }
-  const parsed = Number(value)
-  if (!Number.isInteger(parsed)) return { error: t('参数 {p0} 必须是整数', { p0: key }) }
-  return { value: parsed }
-}
-
-function readBoolean(args, key) {
-  const value = args[key]
-  return { value: value === true || value === 'true' }
-}
-
-function invalidValue(key, values) {
-  return { ok: false, error: t('参数 {p0} 取值无效，可选值：{p1}', { p0: key, p1: values.join('、') }) }
-}
-
-function skillCommand(skill, params) {
-  return { ok: true, kind: 'skill', skill, params }
-}
-
 export function resolveToolPath(target) {
   const value = typeof target === 'string' ? target.trim() : ''
   if (!value) return ''
+  const navTools = getVisibleTools(getConfig()?.app?.disabled_modules || [])
   const direct = navTools.find((tool) => tool.path === value || tool.name === value)
   if (direct) return direct.path
   const normalized = value.startsWith('/') ? value : `/${value}`
@@ -119,93 +71,12 @@ export function normalizeCliCommand(cmd, args) {
   const name = typeof cmd === 'string' ? cmd.trim() : ''
   const input = args && typeof args === 'object' && !Array.isArray(args) ? args : {}
 
+  const capabilityCommand = normalizeCapabilityCliCommand(name, input, getConfig()?.app?.disabled_modules || [])
+  if (capabilityCommand) return capabilityCommand
+
   switch (name) {
     case 'status':
       return { ok: true, kind: 'status' }
-
-    case 'codec': {
-      const mode = readString(input, 'mode', { required: true })
-      if (mode.error) return { ok: false, error: mode.error }
-      const text = readString(input, 'text', { required: true })
-      if (text.error) return { ok: false, error: text.error }
-      const direction = input.direction === undefined ? 'encode' : input.direction
-      if (direction !== 'encode' && direction !== 'decode') return invalidValue('direction', ['encode', 'decode'])
-      return skillCommand('toolbox', { action: 'codec', mode: mode.value, direction, text: text.value })
-    }
-
-    case 'text': {
-      const operation = readString(input, 'operation', { required: true })
-      if (operation.error) return { ok: false, error: operation.error }
-      const text = readString(input, 'text', { required: true })
-      if (text.error) return { ok: false, error: text.error }
-      return skillCommand('toolbox', { action: 'text', operation: operation.value, text: text.value })
-    }
-
-    case 'regex': {
-      const pattern = readString(input, 'pattern', { required: true })
-      if (pattern.error) return { ok: false, error: pattern.error }
-      const text = readString(input, 'text', { required: true })
-      if (text.error) return { ok: false, error: text.error }
-      const flags = readString(input, 'flags')
-      if (flags.error) return { ok: false, error: flags.error }
-      const limit = readInteger(input, 'limit')
-      if (limit.error) return { ok: false, error: limit.error }
-      return skillCommand(
-        'toolbox',
-        compact({
-          action: 'regex',
-          pattern: pattern.value,
-          text: text.value,
-          flags: flags.value || '',
-          limit: limit.value
-        })
-      )
-    }
-
-    case 'diff': {
-      const left = readString(input, 'left', { required: true })
-      if (left.error) return { ok: false, error: left.error }
-      const right = readString(input, 'right', { required: true })
-      if (right.error) return { ok: false, error: right.error }
-      const limit = readInteger(input, 'limit')
-      if (limit.error) return { ok: false, error: limit.error }
-      return skillCommand(
-        'toolbox',
-        compact({
-          action: 'diff',
-          left: left.value,
-          right: right.value,
-          ignore_case: readBoolean(input, 'ignore_case').value,
-          ignore_whitespace: readBoolean(input, 'ignore_whitespace').value,
-          limit: limit.value
-        })
-      )
-    }
-
-    case 'timestamp': {
-      const dateString = readString(input, 'date_string')
-      if (dateString.error) return { ok: false, error: dateString.error }
-      const timezone = readString(input, 'timezone')
-      if (timezone.error) return { ok: false, error: timezone.error }
-      const hasTimestamp = input.timestamp !== undefined && input.timestamp !== null && input.timestamp !== ''
-      if (!hasTimestamp && !dateString.value) {
-        return { ok: false, error: t('缺少必填参数：{p0}', { p0: 'timestamp' }) }
-      }
-      let timestamp
-      if (hasTimestamp) {
-        timestamp = Number(input.timestamp)
-        if (!Number.isFinite(timestamp)) return { ok: false, error: t('参数 {p0} 必须是整数', { p0: 'timestamp' }) }
-      }
-      return skillCommand('timestamp', compact({ timestamp, date_string: dateString.value, timezone: timezone.value }))
-    }
-
-    case 'json': {
-      const text = readString(input, 'text', { required: true })
-      if (text.error) return { ok: false, error: text.error }
-      const indent = readInteger(input, 'indent')
-      if (indent.error) return { ok: false, error: indent.error }
-      return skillCommand('toolbox', compact({ action: 'json', json_string: text.value, indent: indent.value }))
-    }
 
     case 'db': {
       const action = readString(input, 'action', { required: true })
@@ -386,6 +257,12 @@ function toResponse(result) {
 }
 
 function statusResponse() {
+  const disabledModules = getConfig()?.app?.disabled_modules || []
+  const allCapabilityCommands = capabilityCliCommands()
+  const enabledCapabilityCommands = new Set(capabilityCliCommands(disabledModules))
+  const commands = CLI_COMMANDS.filter(
+    (command) => !allCapabilityCommands.includes(command) || enabledCapabilityCommands.has(command)
+  )
   return {
     ok: true,
     content: t('NToolBox {p0} 正在运行（PID {p1}）', { p0: appVersion || '—', p1: process.pid }),
@@ -394,8 +271,18 @@ function statusResponse() {
       pid: process.pid,
       startedAt,
       platform: process.platform,
-      commands: [...CLI_COMMANDS],
-      aiActions: INLINE_AI_ACTIONS.map((action) => action.id)
+      commands,
+      aiActions: INLINE_AI_ACTIONS.map((action) => action.id),
+      capabilities: listCapabilities(disabledModules)
+        .filter((capability) => capability.surfaces.cli)
+        .map((capability) => ({
+          id: capability.id,
+          title: capability.title,
+          description: capability.description,
+          risk: capability.risk,
+          command: capability.surfaces.cli.command,
+          usage: capability.surfaces.cli.usage || ''
+        }))
     }
   }
 }

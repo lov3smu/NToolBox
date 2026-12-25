@@ -29,7 +29,7 @@
 
 ## ✨ Overview
 
-NToolBox is an Electron + Vue 3 + TypeScript desktop toolbox for developers: 32 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
+NToolBox is an Electron + Vue 3 + TypeScript desktop toolbox for developers: 34 tool pages share one design system, bilingual UI and theming, tools can pass content to each other (staging shelf, send-to, split view), and an extension system loads plugins, skills and MCP connectors.
 
 - **One window** — database, AI, codec, regex, Markdown, image hosting, clipboard and other daily tools without a pile of browser tabs
 - **AI everywhere** — a standalone Agent assistant, plus in-place polishing and transformation of selected Markdown / SQL text
@@ -46,6 +46,8 @@ The sidebar is organized as Overview / Core / Files / Dev Tools / Text & Content
 | Core                | [AI Assistant](#-ai-assistant)    | Multi-model Agent chat and tool calling                                         |
 | Core                | Knowledge Base                    | Import local documents into a knowledge base; AI answers cite source paths and line numbers |
 | Core                | [Database Client](#-database-client) | MySQL, PostgreSQL, SQLite and JDBC connections, queries, ER diagrams and data transfer |
+| Core                | Redis Client                      | Key browsing / editing, command console, pub/sub and server info                |
+| Core                | Terminal                          | Multi-tab local shell (PTY) rendered with xterm and selectable shells           |
 | Core                | SQL Script Generator              | Quickly generate standardized SQL script files (FIX / PUBLISH / QUERY)          |
 | Files               | File Manager                      | Browse the script storage directory with list / tile / compact views and search |
 | Files               | Image Viewer                      | Zoom, pan and rotate local images                                               |
@@ -118,13 +120,19 @@ A connection manager and daily operations workbench for MySQL, PostgreSQL, SQLit
 - **Safety & audit** — safe mode, read-only connections, SQL audit rules, operation log
 - **Result visualization** — switch the current page between table and chart (bar / line / pie) with a vertically resizable result area; the grid supports row numbers, full-result search with "matches only", frozen columns, whole-row / selection JSON copy and selection stats
 
+## 🧵 Redis & Terminal
+
+- **Redis client** — same layout as the database client (draggable searchable connection sidebar listing every database of the current connection, right-click menu, tab bar in the main panel and a bottom status bar; double-click a database to select it and open the browser, refreshing never drops a live connection), connection management (encrypted password storage / read-only / TLS / SSH tunnel), SCAN key browsing with type filters (switch between a tree view grouped by `:` / `/` namespaces and a flat list, hover to delete, right-click to open / copy key name / rename / set TTL / delete), paged viewing and editing for string and collection types (strings support copy and one-click JSON formatting), TTL / rename / create / delete, command console (`host:port[db]>` prompt, quick commands, history and copyable output), pub/sub message stream, server INFO overview
+- **Local terminal** — multi-tab shell on node-pty + xterm.js, automatically lists available system shells, with font / scrollback / cursor blink / background color settings (follow the app theme or pick a custom background with a readable foreground), copy-on-select, link opening and process exit notices
+
 ## 🧩 Extension System
 
 The Extension Market discovers and installs; Settings → "Extension Management" reviews, enables and uninstalls.
 
 - **Plugins** — skills (instructions) + connectors (MCP) packaged together, installable from a local directory or the market
-- **Declarative contribution points** — `plugin.json` can declare commands (navigate to a tool / open settings / send content) and templates that join the command palette and Template Center after install, without running arbitrary scripts
+- **Declarative contribution points** — `plugin.json` can declare commands (navigate to a tool / open settings / send content), templates and read-only panels (API v2) that join the command palette, Template Center or Extension Manager after install, without running arbitrary scripts
 - **Sandbox actions** — declare actions executed by built-in app capabilities (text and codec transforms, HTTP requests, plugin-local storage) with least-privilege permissions, per-action confirmation on first run and host allowlists
+- **Plugin development** — Help → Plugin development guide opens a built-in reference for manifests, permissions, declarative modules and samples; the source document is `resources/help/plugin-development.md`
 - **Skills** — built-in skills work offline, open-source skills can be installed from ClawHub, and single skills support overrides and disabling
 - **Office documents** — built-in `word` / `ppt` / `excel` skills generate DOCX, PPTX and XLSX into the current workspace
 - **Git worktree** — the built-in `git-worktree` skill lists/creates/removes isolated worktrees; linked worktrees are marked in the workspace panel
@@ -255,10 +263,16 @@ macOS uses Cmd instead of Ctrl.
 
 ```bash
 npm run dev           # start development mode
-npm run test          # run the full test suite (251 files / 1762 cases)
+npm run test          # run the full test suite (365 files / 2500 cases)
 npm run test:watch    # watch mode
 npm run test:e2e      # CDP smoke on the build output (routes + 5 real business flows)
+npm run test:staging  # production-only staging install and startup smoke
+npm run bench:lists   # isolated Clipboard/FileExplorer list baseline (needs build output)
+npm run bench:ipc     # isolated main-process IPC baseline (needs build output; opt-in metrics)
+npm run bench:bundle  # isolated renderer chunk / lazy-route baseline (needs build output; manifest during measurement)
+npm run bench:startup # isolated cold-start baseline (needs build output; 20 visible runs by default)
 npm run eval          # Agent evaluation suite
+npm run scaffold:module -- <id> # generate a minimal ToolModule scaffold (registration remains manual)
 npm run lint:check    # ESLint check
 npm run format:check  # Prettier check
 npm run build         # build all platforms
@@ -279,11 +293,13 @@ npm run build:jdbc    # rebuild the JDBC bridge (target Java 8)
 ```
 NToolBox/
 ├── bin/ntb-cli.mjs         # terminal CLI thin client
+├── bin/ntb-module-init.mjs # ToolModule scaffold (ntb-module / scaffold:module)
 ├── scripts/                # e2e smoke and JDBC bridge build scripts
 ├── src/
 │   ├── shared/             # contracts shared by main and renderer
 │   │   ├── constants/app.ts    # app identity, update interval, config enums/ranges
-│   │   ├── ipc.ts          # IPC channels and method definitions
+│   │   ├── ipc.ts          # IPC aggregate barrel (four public exports)
+│   │   ├── ipc/            # owner-domain IPC contract fragments
 │   │   ├── navTools.ts     # navigation registry (sidebar / menu / tray / search)
 │   │   ├── databaseEngines.ts  # database engines and capability matrix
 │   │   ├── aiBehavior.ts   # persona, temperature, scenario models, approval policy
@@ -319,7 +335,7 @@ NToolBox/
 │       ├── styles/         # global/ CSS variables, scss/ tool layer, feature CSS
 │       └── …               # api, utils, router, i18n
 ├── resources/              # app icons, JDBC bridge artifact and Java source
-├── tests/                  # vitest tests (251 files / 1762 cases)
+├── tests/                  # vitest tests (365 files / 2500 cases)
 ├── AGENTS.md               # standards index (commands, architecture, rule routing)
 ├── .agents/                # detailed standards (conventions / constraints / rules/)
 └── …

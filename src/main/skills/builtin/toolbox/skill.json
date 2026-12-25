@@ -1,23 +1,140 @@
 {
   "name": "toolbox",
-  "version": "1.3.0",
-  "description": "调用 NToolBox 工具箱的精确计算能力：编码/解码、文本转换、正则测试、文本对比、模板查询（内置模板 + 团队 SQL 模板 + 邮件模板）、JSON 格式化与 YAML 校验。需要确定结果时优先用它，不要手算。",
+  "version": "1.4.0",
+  "description": "调用 NToolBox 工具箱的精确计算能力：编码/解码、文本转换、正则测试、文本对比、模板查询（内置模板 + 团队 SQL 模板 + 邮件模板）、JSON 格式化、YAML 校验，以及 JWT 解析/校验、Hash/HMAC、UUID/ULID 生成、颜色转换与 CSS 片段生成。需要确定结果时优先用它，不要手算。",
   "author": "system",
   "type": "builtin",
   "category": "general",
-  "tags": ["编码", "转换", "正则", "对比", "模板", "JSON", "YAML", "工具"],
+  "tags": ["编码", "转换", "正则", "对比", "模板", "JSON", "YAML", "JWT", "Hash", "UUID", "颜色", "CSS", "工具"],
   "icon": "toolbox",
   "parameters": {
     "type": "object",
     "properties": {
       "action": {
         "type": "string",
-        "enum": ["codec", "text", "regex", "diff", "template", "json", "yaml"],
-        "description": "要调用的工具能力：codec 编码/解码，text 文本转换，regex 正则测试，diff 文本对比，template 模板查询（含团队 SQL 模板与邮件模板），json 格式化/校验，yaml 校验"
+        "enum": ["codec", "text", "regex", "diff", "template", "json", "yaml", "jwt", "hash", "uuid", "color", "css"],
+        "description": "要调用的工具能力：codec 编码/解码，text 文本转换，regex 正则测试，diff 文本对比，template 模板查询（含团队 SQL 模板与邮件模板），json 格式化/校验，yaml 校验，jwt 解析并可选用密钥校验 HS* 签名，hash 计算摘要或 HMAC，uuid 生成 UUID v4/ULID，color 解析颜色并生成色板，css 生成渐变/阴影/毛玻璃/圆角代码"
       },
       "text": {
         "type": "string",
-        "description": "codec/text/regex 操作的输入文本"
+        "description": "codec/text/regex/hash 操作的输入文本"
+      },
+      "token": {
+        "type": "string",
+        "description": "jwt 操作要解析的 JWT Token"
+      },
+      "secret": {
+        "type": "string",
+        "description": "jwt 的 HS* 签名校验密钥，或 hash 的 HMAC 密钥；不写入日志"
+      },
+      "algorithm": {
+        "type": "string",
+        "enum": ["sha1", "sha256", "sha384", "sha512"],
+        "default": "sha256",
+        "description": "hash 操作的摘要算法"
+      },
+      "output": {
+        "type": "string",
+        "enum": ["hex", "base64"],
+        "default": "hex",
+        "description": "hash 结果输出格式"
+      },
+      "format": {
+        "type": "string",
+        "enum": ["uuid", "ulid"],
+        "default": "uuid",
+        "description": "uuid 操作生成的标识符格式"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 1,
+        "description": "uuid 操作生成的条数"
+      },
+      "uppercase": {
+        "type": "boolean",
+        "default": false,
+        "description": "uuid 操作是否输出大写 UUID"
+      },
+      "color": {
+        "type": "string",
+        "description": "color 操作解析的 HEX/RGB/HSL 颜色；css 操作的阴影或毛玻璃颜色"
+      },
+      "color_a": {
+        "type": "string",
+        "description": "css 渐变起始色"
+      },
+      "color_b": {
+        "type": "string",
+        "description": "css 渐变结束色"
+      },
+      "css_kind": {
+        "type": "string",
+        "enum": ["gradient", "shadow", "glass", "radius"],
+        "default": "gradient",
+        "description": "css 操作生成的片段类型：gradient 渐变、shadow 阴影、glass 毛玻璃、radius 圆角"
+      },
+      "angle": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 360,
+        "default": 135,
+        "description": "css 渐变角度"
+      },
+      "x": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100,
+        "default": 0,
+        "description": "css 阴影水平偏移 px"
+      },
+      "y": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100,
+        "default": 8,
+        "description": "css 阴影垂直偏移 px"
+      },
+      "blur": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 200,
+        "default": 24,
+        "description": "css 阴影模糊或毛玻璃模糊半径 px"
+      },
+      "spread": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100,
+        "default": 0,
+        "description": "css 阴影扩散半径 px"
+      },
+      "inset": {
+        "type": "boolean",
+        "default": false,
+        "description": "css 阴影是否使用 inset"
+      },
+      "glass_opacity": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100,
+        "default": 14,
+        "description": "css 毛玻璃背景不透明度（0-100）"
+      },
+      "border_opacity": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "default": 0.24,
+        "description": "css 毛玻璃边框不透明度（0-1）"
+      },
+      "radius": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 200,
+        "default": 12,
+        "description": "css 毛玻璃或圆角半径 px"
       },
       "mode": {
         "type": "string",
@@ -137,6 +254,26 @@
     {
       "input": "action: yaml, yaml_string: 'a: [1, 2'",
       "output": "YAML格式错误：第 1 行第 8 列：……"
+    },
+    {
+      "input": "action: jwt, token: eyJhbGciOiJIUzI1NiJ9...",
+      "output": "算法、状态、过期时间与 Header/Payload JSON，可选签名校验结果"
+    },
+    {
+      "input": "action: hash, text: hello, algorithm: sha256, output: hex",
+      "output": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    },
+    {
+      "input": "action: uuid, format: ulid, count: 2",
+      "output": "两行 ULID"
+    },
+    {
+      "input": "action: color, color: '#3366ff'",
+      "output": "HEX/RGB/HSL 值与 50-900 十级色板"
+    },
+    {
+      "input": "action: css, css_kind: glass, color: '#ffffff', glass_opacity: 16, blur: 18, radius: 16",
+      "output": "background: rgba(255, 255, 255, 0.16);\nbackdrop-filter: blur(18px);\n..."
     }
   ]
 }

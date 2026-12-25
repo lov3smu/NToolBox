@@ -1,23 +1,72 @@
 {
   "name": "db-connect",
   "version": "1.2.0",
-  "description": "管理数据库连接：列出可用连接、测试、连接、断开、查看状态。用户提到连接数据库或指定连接名时使用。",
+  "description": "管理数据库连接：列出可用连接、测试、连接、断开、查看状态，并可为新连接生成打开数据库页并预填草稿（含只读、SSH 隧道）的配置链接。用户提到连接数据库、指定连接名或需要新建连接配置时使用。",
   "author": "system",
   "type": "builtin",
   "category": "database",
-  "tags": ["数据库", "连接", "MySQL", "连接管理"],
+  "tags": ["数据库", "连接", "MySQL", "连接管理", "PostgreSQL", "SSH"],
   "icon": "database",
   "parameters": {
     "type": "object",
     "properties": {
       "action": {
         "type": "string",
-        "enum": ["list", "test", "connect", "disconnect", "status"],
-        "description": "list 列出连接；connect 连接；disconnect 断开；test 测试；status 查看状态"
+        "enum": ["list", "test", "connect", "disconnect", "status", "guide"],
+        "description": "list 列出连接；connect 连接；disconnect 断开；test 测试；status 查看状态；guide 生成打开数据库页并预填连接草稿的链接"
       },
       "connection_name": {
         "type": "string",
         "description": "连接名称，如 mysql57；未指定时先调用 list 并询问用户"
+      },
+      "engine": {
+        "type": "string",
+        "enum": ["mysql", "postgres", "sqlite", "jdbc"],
+        "description": "guide 动作：数据库引擎"
+      },
+      "host": {
+        "type": "string",
+        "description": "guide 动作：数据库主机"
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "guide 动作：数据库端口"
+      },
+      "user": {
+        "type": "string",
+        "description": "guide 动作：用户名"
+      },
+      "database": {
+        "type": "string",
+        "description": "guide 动作：数据库名"
+      },
+      "read_only": {
+        "type": "boolean",
+        "description": "guide 动作：是否配置为只读连接"
+      },
+      "ssh_enabled": {
+        "type": "boolean",
+        "description": "guide 动作：是否启用 SSH 隧道"
+      },
+      "ssh_host": {
+        "type": "string",
+        "description": "guide 动作：SSH 主机"
+      },
+      "ssh_port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "guide 动作：SSH 端口"
+      },
+      "ssh_user": {
+        "type": "string",
+        "description": "guide 动作：SSH 用户名"
+      },
+      "ssh_key_path": {
+        "type": "string",
+        "description": "guide 动作：SSH 私钥文件路径"
       }
     },
     "required": ["action"],
@@ -32,6 +81,10 @@
     {
       "input": "查看有哪些数据库连接",
       "output": "db-connect({action: 'list'})"
+    },
+    {
+      "input": "帮我配置一个只读 PostgreSQL 连接，通过 SSH 隧道访问",
+      "output": "db-connect({action: 'guide', engine: 'postgres', connection_name: 'pg_ro', read_only: true, ssh_enabled: true})"
     }
   ]
 }

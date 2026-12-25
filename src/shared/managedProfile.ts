@@ -51,20 +51,20 @@ function cloneValue(value) {
 
 // 签名输入使用稳定序列化：对象键排序、忽略 undefined，忽略签名本身。
 // 托管配置的签名覆盖规范化后的 allowlist 字段，保存到本机后仍可重新校验。
-function canonicalize(value) {
+export function canonicalizeSignatureValue(value) {
   if (value === undefined) return 'null'
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalize(item)).join(',')}]`
+    return `[${value.map((item) => canonicalizeSignatureValue(item)).join(',')}]`
   }
   const keys = Object.keys(value)
     .filter((key) => value[key] !== undefined)
     .sort()
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(value[key])}`).join(',')}}`
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalizeSignatureValue(value[key])}`).join(',')}}`
 }
 
 export function buildManagedProfileSignaturePayload(profile) {
-  return canonicalize({
+  return canonicalizeSignatureValue({
     type: MANAGED_PROFILE_TYPE,
     version: MANAGED_PROFILE_VERSION,
     name: profile?.name || '',

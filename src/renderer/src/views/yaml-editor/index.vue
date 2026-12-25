@@ -156,6 +156,13 @@
         <div v-if="errorDetail" class="status-detail">
           {{ errorDetail }}
         </div>
+        <div v-if="highlightError" class="status-item status-error">
+          <span class="status-text">{{ t('加载失败') }}</span>
+          <AppButton size="sm" @click="retryHighlight">{{ t('重试') }}</AppButton>
+        </div>
+        <div v-else-if="highlightLoading" class="status-item">
+          <span class="status-text">{{ t('正在加载…') }}</span>
+        </div>
       </div>
 
       <div class="panel">
@@ -261,11 +268,14 @@ const {
   inputLines,
   inputChars,
   highlightedInput,
+  highlightedOutput,
+  highlightError,
+  highlightLoading,
+  retryHighlight,
   syncScroll,
   syncOutputScroll,
   outputLines,
   outputChars,
-  highlightedOutput,
   onInputChange,
   formatYaml,
   compressYaml,

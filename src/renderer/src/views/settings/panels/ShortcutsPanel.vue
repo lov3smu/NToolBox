@@ -94,6 +94,7 @@
     :accelerator="shortcuts[shortcutEditor.key] || ''"
     :fallback="shortcutEditor.fallback"
     :is-mac="isMac"
+    :allow-bare-enter="shortcutEditor.key === 'chat_send'"
     @cancel="closeShortcutEditor"
     @save="saveShortcut"
   />

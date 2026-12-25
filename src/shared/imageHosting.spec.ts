@@ -126,6 +126,8 @@ describe('image host settings', () => {
       update: { auto_update: true },
       network: {},
       database: {},
+      redis: {},
+      terminal: {},
       sql_generator: {
         base_path: '/tmp/scripts',
         developer: { ch_name: '张三', en_name: 'zhangsan' },

@@ -282,6 +282,11 @@
             <header class="md-pane-header">
               <span class="md-pane-title">{{ t('实时预览') }}</span>
               <span class="md-pane-stats">{{ t('约 {count} 分钟阅读', { count: stats.minutes }) }}</span>
+              <span v-if="previewError" class="md-pane-stats">
+                {{ previewError }}
+                <button type="button" class="md-reset-accent" @click="retryPreview">{{ t('重试') }}</button>
+              </span>
+              <span v-else-if="previewLoading" class="md-pane-stats">{{ t('正在加载…') }}</span>
               <div class="md-preview-controls">
                 <label class="md-control">
                   <span>{{ t('主题') }}</span>
@@ -329,6 +334,15 @@
       @cancel="clearVisible = false"
       @close="clearVisible = false"
     />
+    <MessageDialog
+      :visible="exampleVisible"
+      type="confirm"
+      :title="t('加载示例内容')"
+      :message="t('当前内容将被示例替换，并解除当前文件关联，此操作无法撤销。')"
+      @confirm="confirmLoadExample"
+      @cancel="exampleVisible = false"
+      @close="exampleVisible = false"
+    />
 
     <InlineAiDialog
       :visible="inlineAiVisible"
@@ -372,9 +386,13 @@ const {
   editorRef,
   previewScrollRef,
   previewHtml,
+  previewLoading,
+  previewError,
+  retryPreview,
   frontmatter,
   outline,
   clearVisible,
+  exampleVisible,
   openMenuVisible,
   openGroupRef,
   openDocument,
@@ -382,7 +400,8 @@ const {
   saveDocument,
   toggleOpenMenu,
   clearContent,
-  loadExample
+  loadExample,
+  confirmLoadExample
 } = documentApi
 
 const {

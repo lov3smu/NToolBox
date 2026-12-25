@@ -1,9 +1,9 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { IPC_CHANNELS } from '../src/shared/ipc'
 
 vi.mock('electron', () => ({
   app: { isPackaged: false, getPath: vi.fn(() => '/tmp') },
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), removeHandler: vi.fn() },
   BrowserWindow: { fromWebContents: vi.fn() },
   dialog: {
     showOpenDialog: vi.fn(),
@@ -96,6 +96,7 @@ vi.mock('../src/main/services/database/index', () => ({
 }))
 
 vi.mock('../src/main/windows/index', () => ({
+  allowSettingsWindowClose: vi.fn(),
   getMainWindow: vi.fn(() => null),
   getSettingsWindow: vi.fn(() => null),
   createSettingsWindow: vi.fn()
@@ -107,9 +108,10 @@ vi.mock('../src/main/ui/index', () => ({
 
 import { ipcMain, BrowserWindow } from 'electron'
 import { setupIPCHandlers } from '../src/main/ipc/index'
-import { getMainWindow, getSettingsWindow } from '../src/main/windows/index'
+import { allowSettingsWindowClose, getMainWindow, getSettingsWindow } from '../src/main/windows/index'
 import { getPublicConfig } from '../src/main/services/config'
 import { chat } from '../src/main/services/agent/chat'
+import { applyModuleStates } from '../src/main/ipc/moduleRuntime'
 
 function getHandler(channel) {
   const entry = ipcMain.handle.mock.calls.find(([registered]) => registered === channel)
@@ -127,8 +129,15 @@ function trustedEvent(extra = {}) {
 describe('IPC startup smoke test', () => {
   setupIPCHandlers()
 
+  beforeEach(() => {
+    vi.mocked(getMainWindow).mockReturnValue(null)
+    vi.mocked(getSettingsWindow).mockReturnValue(null)
+    vi.mocked(allowSettingsWindowClose).mockClear()
+  })
+
   it('registers exactly the channels declared in the contract', () => {
     const registered = ipcMain.handle.mock.calls.map(([channel]) => channel)
+    expect(registered.length).toBe(new Set(registered).size)
     expect(new Set(registered)).toEqual(new Set(Object.values(IPC_CHANNELS)))
   })
 
@@ -194,7 +203,23 @@ describe('IPC startup smoke test', () => {
     expect(mainWindow.restore).toHaveBeenCalled()
     expect(mainWindow.show).toHaveBeenCalled()
     expect(mainWindow.focus).toHaveBeenCalled()
+    expect(allowSettingsWindowClose).toHaveBeenCalledTimes(1)
     expect(settingsWindow.close).toHaveBeenCalled()
+  })
+
+  it('allows the settings close handshake before closing a settings window via windowClose', async () => {
+    const settingsWindow = {
+      isDestroyed: () => false,
+      close: vi.fn()
+    }
+    BrowserWindow.fromWebContents.mockReturnValue(settingsWindow)
+    getSettingsWindow.mockReturnValue(settingsWindow)
+
+    const result: any = await getHandler(IPC_CHANNELS.windowClose)(trustedEvent({ sender: {} }))
+
+    expect(result).toEqual({ __ipc: true, ok: true, data: true })
+    expect(allowSettingsWindowClose).toHaveBeenCalledTimes(1)
+    expect(settingsWindow.close).toHaveBeenCalledTimes(1)
   })
 
   it('returns the main window home when settings is rendered inside it', async () => {
@@ -219,5 +244,18 @@ describe('IPC startup smoke test', () => {
       senderFrame: { url: 'https://evil.example/renderer/index.html' }
     })
     expect(result).toEqual({ __ipc: true, ok: false, error: 'IPC sender is not trusted' })
+  })
+
+  it('removes and restores module channels when module state changes', () => {
+    applyModuleStates(['activity'])
+    expect(ipcMain.removeHandler).toHaveBeenCalledWith(IPC_CHANNELS.activityTimeline)
+    expect(ipcMain.removeHandler).toHaveBeenCalledWith(IPC_CHANNELS.activityRecord)
+    const registrations = ipcMain.handle.mock.calls.filter(
+      ([channel]) => channel === IPC_CHANNELS.activityTimeline
+    ).length
+    applyModuleStates([])
+    expect(ipcMain.handle.mock.calls.filter(([channel]) => channel === IPC_CHANNELS.activityTimeline).length).toBe(
+      registrations + 1
+    )
   })
 })

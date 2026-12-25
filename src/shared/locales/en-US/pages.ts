@@ -2,16 +2,13 @@ export default {
   // Clipboard
   恢复记录: 'Resume recording',
   暂停记录: 'Pause recording',
-  清空历史: 'Clear history',
   '剪贴板记录已暂停，恢复后才会记录新的复制内容。':
     'Clipboard recording is paused. New copies will be recorded once you resume.',
   搜索剪贴板内容: 'Search clipboard content',
-  清除搜索: 'Clear search',
   '共 {count} 条': '{count} items',
   点击复制此内容: 'Click to copy this content',
   点击复制此图片: 'Click to copy this image',
   剪贴板图片: 'Clipboard image',
-  已置顶: 'Pinned',
   置顶: 'Pin',
   清空剪贴板历史: 'Clear clipboard history',
   '将删除全部记录（包括已置顶内容），此操作无法撤销。':
@@ -29,10 +26,12 @@ export default {
   选择: 'Select',
   完成选择: 'Done',
   '已选 {count} 项': '{count} selected',
-  全选: 'Select all',
   批量置顶: 'Pin selected',
   批量取消置顶: 'Unpin selected',
   批量删除: 'Delete selected',
+  '作用于当前筛选结果的全部 {count} 条，包括未显示的记录':
+    'Applies to all {count} matching entries in the current view, including ones not shown',
+  '显示更多（剩余 {count} 条）': 'Show more ({count} remaining)',
   '正在读取剪贴板...': 'Loading clipboard...',
   删除所选记录: 'Delete selected entries',
   '将删除所选 {count} 条记录，此操作无法撤销。': 'Delete {count} selected entries? This cannot be undone.',
@@ -54,6 +53,7 @@ export default {
   请填写片段内容: 'Enter snippet content',
   '最多保存 {p0} 个片段': 'At most {p0} snippets',
   片段已保存: 'Snippet saved',
+  '片段保存失败，请稍后重试': 'Failed to save snippets; please try again',
   '已删除片段「{p0}」': 'Deleted snippet "{p0}"',
   '已复制片段「{p0}」': 'Copied snippet "{p0}"',
 
@@ -72,6 +72,7 @@ export default {
     'Use "Send to" in any tool and pick the staging shelf, or click "New item" to add content manually.',
   请填写暂存内容: 'Enter content to stage',
   已保存暂存条目: 'Staged item saved',
+  '暂存内容保存失败，请稍后重试': 'Failed to save staged items; please try again',
   '最多暂存 {p0} 条，请先删除不需要的条目': 'At most {p0} staged items; delete some first',
   '已暂存「{p0}」': 'Staged "{p0}"',
   '已更新暂存条目「{p0}」': 'Staged item "{p0}" updated',
@@ -108,6 +109,9 @@ export default {
   清空编辑内容: 'Clear editor content',
   '当前 Markdown 内容将被清空，此操作无法撤销。':
     'The current Markdown content will be cleared. This cannot be undone.',
+  加载示例内容: 'Load example content',
+  '当前内容将被示例替换，并解除当前文件关联，此操作无法撤销。':
+    'The current content will be replaced by the example and detached from the current file. This cannot be undone.',
   '复制 HTML': 'Copy HTML',
   纸墨: 'Paper',
   暗夜: 'Night',
@@ -118,7 +122,6 @@ export default {
   拖动调整编辑与预览大小: 'Drag to resize editor and preview',
   粗体: 'Bold',
   斜体: 'Italic',
-  代码: 'Code',
   '已导入 {name}': 'Imported {name}',
   当前没有可导出的内容: 'Nothing to export',
   '已导出 Markdown 文件': 'Markdown file exported',
@@ -144,6 +147,28 @@ export default {
   '图片上传失败：{p0}': 'Image upload failed: {p0}',
   图片已上传并插入: 'Image uploaded and inserted',
   路径无效: 'Invalid path',
+  新建文件夹: 'New folder',
+  在当前目录创建文件夹: 'Create a folder in the current directory',
+  '修改「{p0}」的名称': 'Rename "{p0}"',
+  删除文件或文件夹: 'Delete file or folder',
+  '确定删除「{p0}」吗？文件夹会连同内部内容一起删除，此操作无法撤销。':
+    'Delete "{p0}"? A folder will be deleted with all of its contents. This cannot be undone.',
+  '移动到…': 'Move to…',
+  已创建文件夹: 'Folder created',
+  已重命名: 'Renamed',
+  '已删除「{p0}」': 'Deleted "{p0}"',
+  '已移动到 {path}': 'Moved to {path}',
+  文件夹名称: 'Folder name',
+  新名称: 'New name',
+  名称无效: 'Invalid name',
+  同名文件或文件夹已存在: 'A file or folder with that name already exists',
+  不能重命名脚本根目录: 'The script root directory cannot be renamed',
+  不能删除脚本根目录: 'The script root directory cannot be deleted',
+  不能移动脚本根目录: 'The script root directory cannot be moved',
+  源文件或文件夹不存在: 'The source file or folder does not exist',
+  目标文件夹不存在: 'The target folder does not exist',
+  目标必须是文件夹: 'The target must be a folder',
+  不能移动到自身或其子目录: 'A folder cannot be moved into itself or its subdirectory',
   '文件路径未授权，请重新选择': 'File access not granted. Please choose it again.',
   不是文件: 'Not a file',
   '文件超过 {size}MB，无法打开': 'File exceeds {size}MB and cannot be opened',
@@ -251,7 +276,6 @@ export default {
   续写: 'Continue writing',
   '请基于以下 Markdown 内容自然续写 2-3 段，保持原有风格与 Markdown 语法，直接输出续写内容。':
     'Please continue the following Markdown content with 2-3 natural paragraphs, keeping the original style and Markdown syntax, output only the continuation.',
-  译为英文: 'Translate to English',
   '请将以下 Markdown 内容翻译成英文，保留 Markdown 结构与代码块，直接输出译文。':
     'Please translate the following Markdown content into English, keeping the Markdown structure and code blocks, output only the translation.',
   自定义: 'Custom',
@@ -326,7 +350,6 @@ export default {
   '把文件放入当前目录后，即可在这里查看和管理。': 'Add files to this folder to view and manage them here.',
   '找到 {count} 个匹配项': '{count} matches found',
   '（结果过多，仅显示前 500 项）': '(too many results, showing the first 500 only)',
-  打开: 'Open',
   打开当前文件目录: 'Open containing folder',
   复制目录名称: 'Copy folder name',
   复制所有文件路径: 'Copy all file paths',
@@ -365,6 +388,12 @@ export default {
   仅在你明确要求时保存记忆: 'Only save memories when you explicitly ask',
   自动记忆: 'Auto memory',
   添加知识来源: 'Add knowledge source',
+  本地语义增强: 'Local semantic enhancement',
+  '无需下载模型，使用本机特征向量提升检索相关性；环境变量 NTOOLBOX_KNOWLEDGE_LOCAL_EMBEDDING 可覆盖此设置。':
+    'Improve search relevance with a local feature vector and no model download. The NTOOLBOX_KNOWLEDGE_LOCAL_EMBEDDING environment variable overrides this setting.',
+  本地语义增强已启用: 'Local semantic enhancement enabled',
+  已开启本地语义增强: 'Local semantic enhancement enabled',
+  已关闭本地语义增强: 'Local semantic enhancement disabled',
   目录或文本文件: 'Folder or text file',
   '导入本地目录或文本文件作为外挂知识库，AI 会在回答相关问题时按关键词检索，并注明来源路径。':
     'Import local folders or text files as an external knowledge base. AI retrieves them by keyword when answering related questions and cites the source path.',
@@ -464,7 +493,6 @@ export default {
   记录: 'record',
   脚本根目录: 'Script root directory',
   未配置脚本根目录: 'Script root directory not configured',
-  生成结果: 'Result',
   脚本生成成功: 'Script generated successfully',
   '可打开文件继续补充 SQL 语句': 'Open the file to continue adding SQL statements',
   文件路径: 'File path',
@@ -503,7 +531,6 @@ export default {
   未知时间: 'Unknown time',
   打开链接: 'Open link',
   删除记录: 'Delete record',
-  清空记录: 'Clear records',
   上传中: 'Uploading',
   已上传: 'Uploaded',
   '上传图床已切换为 {name}': 'Upload image host switched to {name}',
@@ -559,7 +586,6 @@ export default {
   // Shared labels
   引用: 'Quote',
   强调色: 'Accent color',
-  复制链接: 'Copy link',
   已恢复默认样式: 'Default styles restored',
 
   '一款面向开发人员的多端工具集合平台，集成丰富工具 + AI 大模型能力，启动快、功能全、更智能。':
@@ -586,6 +612,13 @@ export default {
   '发布于 {p0}年{p1}月{p2}日': 'Released on {p0}-{p1}-{p2}',
   '{p0}-脚本': '{p0}-script',
   目录不存在: 'Directory does not exist',
+  尚未配置文件管理目录: 'The File Manager directory is not configured',
+  '当前脚本根目录不存在，请重新选择或恢复该目录。':
+    'The script root directory does not exist. Choose it again or restore the directory.',
+  '当前文件管理目录不存在，请重新选择或恢复该目录。':
+    'The File Manager directory does not exist. Choose it again or restore the directory.',
+  未设置文件管理目录: 'File Manager directory not set',
+  '请选择文件管理目录后再使用文件管理。': 'Choose the File Manager directory before using File Manager.',
   'MMDD-用途': 'MMDD-purpose',
   '{p0}-{p1}': '{p0}-{p1}',
   '# Markdown 编辑器': '# Markdown editor',
@@ -748,7 +781,7 @@ export default {
   '可选，例如：生产环境 Token': 'Optional, e.g. production token',
   保存别名: 'Save alias',
   更新别名: 'Update alias',
-  取消编辑: 'Cancel edit',
+  取消编辑: 'Cancel editing',
   凭据已保存: 'Credential saved',
   保存凭据失败: 'Failed to save credential',
   请填写凭据别名: 'Enter a credential alias',
@@ -790,5 +823,8 @@ export default {
   其他: 'Other',
   柱状图: 'Bar',
   折线图: 'Line',
-  饼图: 'Pie'
+  饼图: 'Pie',
+  已载入工具页草稿: 'Loaded tool page draft',
+  删除连接失败: 'Failed to delete connection',
+  没有匹配的连接: 'No matching connections'
 }

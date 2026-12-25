@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class GoogleProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'Google',
       apiKey,
@@ -58,7 +58,10 @@ class GoogleProvider extends BaseProvider {
       defaultModel: 'gemini-3.8-flash',
       thinkingStyle: getThinkingStyle('google'),
       timeout,
-      connectionTimeout
+      streamUsage: true,
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

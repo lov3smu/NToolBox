@@ -57,6 +57,9 @@
         >
           {{ t('全选') }}
         </AppCheckbox>
+        <span class="clipboard-bulk-scope">
+          {{ t('作用于当前筛选结果的全部 {count} 条，包括未显示的记录', { count: visibleEntries.length }) }}
+        </span>
         <span class="clipboard-bulk-count">{{ t('已选 {count} 项', { count: selectedIds.length }) }}</span>
         <span class="clipboard-bulk-spacer" />
         <AppButton size="sm" :disabled="!selectedUnpinnedIds.length" @click="bulkTogglePin(true)">
@@ -160,15 +163,16 @@
 
       <div v-else-if="visibleEntries.length" class="clipboard-list">
         <article
-          v-for="entry in visibleEntries"
+          v-for="entry in renderedEntries"
           :key="entry.id"
           class="clipboard-item"
-          :class="{ pinned: entry.pinned, selected: selecting && selectedIds.includes(entry.id) }"
+          :class="{ pinned: entry.pinned, selected: selecting && selectedIdSet.has(entry.id) }"
           role="button"
           tabindex="0"
           :title="entry.type === 'text' ? t('点击复制此内容') : t('点击复制此图片')"
           @click="onEntryActivate(entry)"
           @keydown.enter.prevent="onEntryActivate(entry)"
+          @keydown.space.self.prevent="onEntryActivate(entry)"
         >
           <div v-if="selecting" class="clipboard-select" @click.stop>
             <AppCheckbox :model-value="selectedIds" :value="entry.id" @update:model-value="selectedIds = $event" />
@@ -222,6 +226,9 @@
             </button>
           </div>
         </article>
+        <AppButton v-if="hasMoreEntries" type="button" size="sm" class="clipboard-load-more" @click="showMoreEntries">
+          {{ t('显示更多（剩余 {count} 条）', { count: remainingEntriesCount }) }}
+        </AppButton>
       </div>
 
       <EmptyState v-else class="clipboard-empty" icon="copy" :title="emptyTitle" :description="emptyHint" />
@@ -302,9 +309,14 @@ const {
   filter,
   filters,
   visibleEntries,
+  renderedEntries,
+  hasMoreEntries,
+  remainingEntriesCount,
+  showMoreEntries,
   visibleSnippets,
   selecting,
   selectedIds,
+  selectedIdSet,
   selectedPinnedIds,
   selectedUnpinnedIds,
   allVisibleSelected,

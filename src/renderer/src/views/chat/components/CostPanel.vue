@@ -170,7 +170,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { AppButton, AppIcon } from '@/components'
 import { t } from '@/i18n'
-import { getAiCostReport } from '@/ipc'
+import { getAiCostReport, openSettings as openSettingsWindow } from '@/ipc'
 import { formatCostUSD } from '@shared/aiCost'
 import { aiUsageSourceLabel, COST_REPORT_RANGES, normalizeCostRange } from '@shared/costReport'
 
@@ -180,7 +180,7 @@ const report = ref(null)
 const loading = ref(false)
 const errorText = ref('')
 
-const rangeOptions = COST_REPORT_RANGES.map((item) => ({ value: item.value, label: t(item.label) }))
+const rangeOptions = computed(() => COST_REPORT_RANGES.map((item) => ({ value: item.value, label: t(item.label) })))
 const budget = computed(() => report.value?.budget || null)
 const hasUsage = computed(() => {
   const total = report.value?.total
@@ -195,20 +195,29 @@ function formatTokens(value) {
   return String(Math.round(amount))
 }
 
+let loadSeq = 0
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
   errorText.value = ''
-  const result = await getAiCostReport({ range: normalizeCostRange(range.value) })
-  loading.value = false
-  if (!result?.success) {
-    errorText.value = result?.error || t('读取成本数据失败')
-    return
+  try {
+    const result = await getAiCostReport({ range: normalizeCostRange(range.value) })
+    if (seq !== loadSeq) return
+    if (!result?.success) {
+      errorText.value = result?.error || t('读取成本数据失败')
+      return
+    }
+    report.value = result
+  } catch {
+    if (seq !== loadSeq) return
+    errorText.value = t('读取成本数据失败')
+  } finally {
+    if (seq === loadSeq) loading.value = false
   }
-  report.value = result
 }
 
 function openSettings() {
-  router.push('/settings?tab=assistant')
+  openSettingsWindow('assistant')
 }
 
 const sourceRoutes = Object.freeze({

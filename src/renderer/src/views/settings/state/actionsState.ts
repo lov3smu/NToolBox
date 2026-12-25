@@ -48,7 +48,7 @@ export function createActionsState(deps) {
     const summary = configImportConfirm.value.summary
     if (!summary) return ''
     return t(
-      '将覆盖当前配置：模型服务商 {providers} 个、数据库连接 {connections} 个、MCP 连接器 {mcpServers} 个、快捷键 {shortcuts} 项。导出文件不含密钥与密码，数据库密码需重新填写。',
+      '将覆盖当前配置：模型服务商 {providers} 个、数据库连接 {connections} 个、MCP 连接器 {mcpServers} 个、快捷键 {shortcuts} 项。导出文件不含密钥与密码；同机导入时匹配连接的已保存密码会保留。',
       { ...summary }
     )
   })
@@ -112,7 +112,8 @@ export function createActionsState(deps) {
       const items = databaseListRef.value.querySelectorAll('.config-item')
       const lastItem = items[items.length - 1]
       if (lastItem) {
-        lastItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+        lastItem.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' })
         const input = lastItem.querySelector('input')
         if (input) input.focus()
       }
@@ -130,7 +131,8 @@ export function createActionsState(deps) {
       const items = scriptTypeListRef.value.querySelectorAll('.config-item')
       const lastItem = items[items.length - 1]
       if (lastItem) {
-        lastItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true
+        lastItem.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' })
         const input = lastItem.querySelector('input')
         if (input) input.focus()
       }
@@ -198,6 +200,7 @@ export function createActionsState(deps) {
     if (configTransferBusy.value) return
     configTransferBusy.value = true
     try {
+      await flushAutoSave(true)
       const result = await configExport()
       if (result?.canceled) return
       if (!result?.success) {

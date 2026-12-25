@@ -1,14 +1,15 @@
-import { BrowserWindow, dialog, nativeTheme } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
 import path from 'path'
 import { log, getProjectRoot } from '../../utils'
 import { t } from '../../services/i18n'
+import { getCliServerStatus, startCliServer, stopCliServer } from '../../services/servers'
 import {
   getConfig,
   getLastConfigError,
   getPublicConfig,
   saveConfig,
   patchConfig,
-  loadConfig
+  reloadConfig
 } from '../../services/config'
 import { buildCredentialOverview } from '../../../shared/credentialOverview'
 import { loadHttpClientState } from '../../services/sqlite/httpClientRepository'
@@ -47,7 +48,6 @@ import {
   getValueAtPath,
   setValueAtPath
 } from '../../../shared/managedProfile'
-import { generateSQLFile } from '../../services/templates/sqlScriptFile'
 import { openFile, openFolder } from '../../services/fileOpener'
 import { setAutoStart, getAutoStart } from '../../services/autostart'
 import {
@@ -59,7 +59,13 @@ import {
   cancelUpdateDownload,
   installUpdate
 } from '../../services/updater'
-import { getMainWindow, getSettingsWindow, createSettingsWindow, refreshWindowTheme } from '../../windows'
+import {
+  allowSettingsWindowClose,
+  getMainWindow,
+  getSettingsWindow,
+  createSettingsWindow,
+  refreshWindowTheme
+} from '../../windows'
 import { createAppMenu, createTray } from '../../ui'
 import { syncLocaleFromConfig } from '../../services/i18n'
 import { reloadMcpFromConfig } from '../../services/extensions/mcp'
@@ -67,6 +73,7 @@ import { applyMcpServerConfig } from '../../services/servers'
 import { applyNetworkConfig } from '../../services/network'
 import { isPathWithinBase } from '../../utils/sanitize'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../../shared/ipc'
+import { applyModuleStates } from '../moduleRuntime'
 
 import { createRequire } from 'module'
 const require = createRequire(import.meta.url)
@@ -108,11 +115,17 @@ export function registerAppHandlers(handle) {
   function notifyConfigSaved(previousMcp) {
     const config = getConfig()
     const localeChanged = syncLocaleFromConfig(config)
+    try {
+      applyModuleStates(config.app?.disabled_modules || [], ipcMain)
+    } catch (error) {
+      log.warn('应用工具模块启停状态失败:', error.message)
+    }
     nativeTheme.themeSource = config.appearance.theme || 'system'
     refreshWindowTheme()
     const mainWindow = getMainWindow()
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(IPC_EVENTS.configChanged)
+    const settingsWindow = getSettingsWindow()
+    for (const win of [mainWindow, settingsWindow]) {
+      if (win && !win.isDestroyed()) win.webContents.send(IPC_EVENTS.configChanged)
     }
     if (localeChanged && mainWindow && !mainWindow.isDestroyed()) {
       createAppMenu(mainWindow, checkForUpdates, createSettingsWindow)
@@ -133,21 +146,20 @@ export function registerAppHandlers(handle) {
     return success
   })
 
-  handle(IPC_CHANNELS.patchConfig, async (_event, partial) => {
+  handle(IPC_CHANNELS.patchConfig, async (_event, partial, base) => {
     const previousMcp = JSON.stringify(getConfig().extensions?.mcp_servers || [])
-    const success = await patchConfig(partial)
+    const success = await patchConfig(partial, base)
     if (success) notifyConfigSaved(previousMcp)
     return success
   })
 
   handle(IPC_CHANNELS.configLastError, async () => getLastConfigError())
 
-  handle(IPC_CHANNELS.generateScript, async (_event, scriptInfo) => await generateSQLFile(scriptInfo))
-
   handle(IPC_CHANNELS.openFile, async (_event, filePath) => {
     if (!filePath || typeof filePath !== 'string') return false
     const config = getConfig()
-    if (config.sql_generator.base_path && !isPathWithinBase(filePath, config.sql_generator.base_path)) {
+    const allowedRoots = [config.sql_generator.base_path, config.file_manager?.root_path].filter(Boolean)
+    if (allowedRoots.length && !allowedRoots.some((basePath) => isPathWithinBase(filePath, basePath))) {
       log.warn('拒绝打开 base_path 外的文件:', filePath)
       return false
     }
@@ -157,7 +169,8 @@ export function registerAppHandlers(handle) {
   handle(IPC_CHANNELS.openFolder, async (_event, folderPath) => {
     if (!folderPath || typeof folderPath !== 'string') return false
     const config = getConfig()
-    if (config.sql_generator.base_path && !isPathWithinBase(folderPath, config.sql_generator.base_path)) {
+    const allowedRoots = [config.sql_generator.base_path, config.file_manager?.root_path].filter(Boolean)
+    if (allowedRoots.length && !allowedRoots.some((basePath) => isPathWithinBase(folderPath, basePath))) {
       log.warn('拒绝打开 base_path 外的文件夹:', folderPath)
       return false
     }
@@ -199,7 +212,7 @@ export function registerAppHandlers(handle) {
     return result.filePaths[0] || ''
   })
 
-  handle(IPC_CHANNELS.reloadConfig, async () => await loadConfig())
+  handle(IPC_CHANNELS.reloadConfig, async () => await reloadConfig())
 
   handle(IPC_CHANNELS.configExport, async () => {
     const settingsWindow = getSettingsWindow()
@@ -404,6 +417,34 @@ export function registerAppHandlers(handle) {
     return true
   })
 
+  handle(IPC_CHANNELS.cliServerStatus, async () => getCliServerStatus())
+
+  handle(IPC_CHANNELS.cliServerSetEnabled, async (_event, rawEnabled) => {
+    const enabled = rawEnabled === true
+    const previousMcp = JSON.stringify(getConfig().extensions?.mcp_servers || [])
+    const saved = await patchConfig({ app: { cli_server_enabled: enabled } })
+    if (!saved) {
+      return { success: false, error: t('保存配置失败'), ...getCliServerStatus() }
+    }
+    notifyConfigSaved(previousMcp)
+    if (enabled) {
+      try {
+        await startCliServer({ version: app.getVersion() })
+      } catch (error) {
+        await patchConfig({ app: { cli_server_enabled: false } })
+        notifyConfigSaved(previousMcp)
+        return {
+          success: false,
+          error: error?.message || t('启动 CLI 伴生服务失败'),
+          ...getCliServerStatus()
+        }
+      }
+    } else {
+      stopCliServer()
+    }
+    return { success: true, ...getCliServerStatus() }
+  })
+
   handle(IPC_CHANNELS.closeSettingsWindow, async () => {
     const win = getSettingsWindow()
     if (win && !win.isDestroyed()) {
@@ -421,6 +462,7 @@ export function registerAppHandlers(handle) {
       mainWindow.focus()
     }
     if (hasSettingsWindow) {
+      allowSettingsWindowClose()
       settingsWindow.close()
     } else if (mainWindow && !mainWindow.isDestroyed() && event?.sender && mainWindow.webContents === event.sender) {
       mainWindow.webContents.send(IPC_EVENTS.navigateTo, '/')

@@ -1,6 +1,6 @@
 // HTTP 工作台的浏览器辅助（草稿、旧数据迁移、下载）；不依赖 Vue。
 
-import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT } from '@shared/httpClient'
+import { HTTP_HISTORY_KEY, HTTP_HISTORY_LIMIT, normalizeHttpHistoryEntry } from '@shared/httpClient'
 import { normalizeHttpClientState } from '@shared/httpCollections'
 
 export const HISTORY_KEY = HTTP_HISTORY_KEY
@@ -60,7 +60,8 @@ export function loadLegacyHistory() {
     const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
     if (!Array.isArray(parsed)) return []
     return parsed
-      .filter((entry) => entry && typeof entry.url === 'string' && typeof entry.method === 'string')
+      .map((entry) => normalizeHttpHistoryEntry(entry))
+      .filter(Boolean)
       .slice(0, HISTORY_LIMIT)
   } catch {
     return []

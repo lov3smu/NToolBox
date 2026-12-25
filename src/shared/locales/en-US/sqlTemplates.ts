@@ -2,7 +2,6 @@ export default {
   'SQL 模板': 'SQL Template',
   'SQL 内容': 'SQL Content',
   '来自模板的 SQL，生成脚本时会写入占位处': 'SQL from a template; written into the placeholder when generating',
-  内置模板: 'Built-in Templates',
   '团队 SQL 模板': 'Team SQL Templates',
   '{p0} 个模板 · 变量填充后复制或发送到数据库': '{p0} templates · fill variables, then copy or send to the database',
   '搜索模板名称、标签或 SQL': 'Search template name, tag or SQL',

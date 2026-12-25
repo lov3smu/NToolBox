@@ -44,6 +44,7 @@ import {
   normalizeMcpToolGrants,
   normalizeToolGrants
 } from '@shared/aiBehavior'
+import { normalizeAiLocalConfig } from '@shared/aiLocal'
 import { normalizeNotificationConfig } from '@shared/notifications'
 import { normalizeClipboardHistoryConfig } from '@shared/clipboardSettings'
 import { normalizeLogLevel } from '@shared/logLevels'
@@ -96,6 +97,10 @@ export async function loadSettingsConfig(deps) {
     aiTimeout,
     aiToolAllowlist,
     aiToolGrants,
+    localAllowTools,
+    localBlockTools,
+    localCompression,
+    localPureMode,
     author,
     autoSaveIo,
     autoStart,
@@ -169,6 +174,7 @@ export async function loadSettingsConfig(deps) {
     retryBaseDelay,
     savedApiKeys,
     savedBaseUrls,
+    savedCustomProviders,
     scenarioCompression,
     scenarioInline,
     scenarioPlanner,
@@ -315,6 +321,11 @@ export async function loadSettingsConfig(deps) {
   aiToolAllowlist.value = normalizeToolAllowlist(config.ai.agent.tool_allowlist || [])
   aiMcpToolGrants.value = normalizeMcpToolGrants(config.ai.agent.mcp_tool_grants || [])
   aiToolGrants.value = normalizeToolGrants(config.ai.agent.tool_grants || [])
+  const localConfig = normalizeAiLocalConfig(config.ai.local)
+  localPureMode.value = localConfig.pure_mode
+  localCompression.value = localConfig.compression
+  localAllowTools.value = localConfig.allow_tools
+  localBlockTools.value = localConfig.block_tools
   aiTimeout.value = String(normalizeAiTimeout(config.ai.timeout))
   const retryConfig = normalizeAiRetryConfig(config.ai.retry)
   retryAttempts.value = String(retryConfig.attempts)
@@ -363,6 +374,9 @@ export async function loadSettingsConfig(deps) {
 
   const providers = await getAiProviders()
   aiProviders.value = providers || []
+  savedCustomProviders.value = aiProviders.value
+    .filter((provider) => provider.custom)
+    .map((provider) => ({ id: provider.type, name: String(provider.name || '') }))
   initModelConfigs(aiProviders.value)
   if (!visibleProviders.value.some((provider) => provider.type === aiProvider.value)) {
     aiProvider.value = visibleProviders.value[0]?.type || ''

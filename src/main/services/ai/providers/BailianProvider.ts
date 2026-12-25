@@ -3,7 +3,7 @@ import { getThinkingStyle } from '../thinking'
 
 class BailianProvider extends BaseProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: '百炼',
       apiKey,
@@ -20,7 +20,9 @@ class BailianProvider extends BaseProvider {
       thinkingStyle: getThinkingStyle('bailian'),
       streamUsage: true,
       timeout,
-      connectionTimeout
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

@@ -1,25 +1,55 @@
 {
   "name": "subagent",
   "version": "1.0.0",
-  "description": "把独立的调查类子任务委派给隔离的子代理，子代理只能调用只读工具（网页查阅、知识库、数据库查询等），完成后返回结构化结论。适合需要多步取证、但不想占用主对话上下文的场景。",
+  "description": "把独立调查任务派发给隔离的只读子代理：支持一次派发多个子任务并行执行、按工具域限制可用工具、并发上限、截止时间与 token 预算，并汇总子任务产物。子代理默认只读，任何写操作交回主 Agent 走审批链路。",
   "author": "system",
   "type": "builtin",
   "category": "general",
-  "tags": ["子代理", "委派", "调查", "只读"],
+  "tags": ["子代理", "委派", "调查", "并行", "只读", "多智能体"],
   "icon": "users",
   "parameters": {
     "type": "object",
     "properties": {
       "task": {
         "type": "string",
-        "description": "交给子代理完成的独立子任务，尽量写清目标、范围和期望输出"
+        "description": "单个子任务描述；只派发一个子任务时使用，与 tasks 至少提供一个"
+      },
+      "tasks": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "多个独立子任务描述数组（最多 8 个），并行派发给受限只读子代理"
       },
       "context": {
         "type": "string",
         "description": "可选背景信息：已知线索、相关文件路径、查询条件等"
+      },
+      "tool_domains": {
+        "type": "array",
+        "items": { "type": "string", "enum": ["web", "knowledge", "database", "utility"] },
+        "description": "子代理可用的只读工具域：web（网页读取）、knowledge（知识库）、database（只读查询）、utility（时间戳/工具箱/结果读取）；不传时开放全部只读工具"
+      },
+      "max_concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4,
+        "default": 3,
+        "description": "并行执行的子代理数量上限（1-4）"
+      },
+      "timeout_seconds": {
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 300,
+        "default": 120,
+        "description": "整批子任务共享的截止时间（秒）"
+      },
+      "token_budget": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 200000,
+        "default": 30000,
+        "description": "整批子任务的 token 预算上限，超出后不再派发新子任务"
       }
     },
-    "required": ["task"],
     "additionalProperties": false
   },
   "handler": "handler.js",
@@ -29,8 +59,8 @@
       "output": "子代理调用 db-query 取证后返回字段清单与结论"
     },
     {
-      "input": "task: 阅读项目文档中关于发布流程的说明并总结关键步骤",
-      "output": "子代理检索知识库后返回步骤摘要"
+      "input": "tasks: [\"整理发布流程\", \"检查数据库慢查询\"], tool_domains: [\"knowledge\", \"database\"], max_concurrency: 2",
+      "output": "并行派发两个只读子代理，并返回子任务状态、产物与 token 汇总"
     }
   ]
 }

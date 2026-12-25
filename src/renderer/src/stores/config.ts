@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { getConfig, onConfigChanged } from '@/ipc'
+import { setDisabledToolModules } from '@/composables/toolModuleState'
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref(null)
@@ -15,6 +16,7 @@ export const useConfigStore = defineStore('config', () => {
     error.value = null
     try {
       config.value = await getConfig()
+      setDisabledToolModules(config.value?.app?.disabled_modules)
     } catch (e: any) {
       error.value = e?.message || String(e)
     } finally {

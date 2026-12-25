@@ -81,6 +81,12 @@
   animation: toast-spin var(--spinner-duration) linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .toastSpinner {
+    animation: none;
+  }
+}
+
 @keyframes toast-spin {
   to {
     transform: rotate(360deg);

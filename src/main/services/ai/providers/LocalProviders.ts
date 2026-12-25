@@ -1,5 +1,6 @@
 import BaseProvider from './BaseProvider'
 import { t } from '../../i18n'
+import { extractLocalToolCallsFromContent, normalizeLocalToolCalls } from './localToolAdapter'
 
 // 本地服务走 OpenAI 兼容接口，无需 API Key，也不参与内置模型目录
 class LocalProvider extends BaseProvider {
@@ -17,6 +18,21 @@ class LocalProvider extends BaseProvider {
 
   validateConfig() {
     return { valid: true }
+  }
+
+  parseResponse(responseData, tools = undefined) {
+    return super.parseResponse(responseData, tools)
+  }
+
+  finalizeStreamedToolCalls(stream, validToolCalls, tools = undefined) {
+    if (Array.isArray(tools) && tools.length === 0) {
+      return { toolCalls: validToolCalls || [], content: stream.content || '' }
+    }
+    const embedded = extractLocalToolCallsFromContent(stream.content || '', validToolCalls || [], tools)
+    return {
+      toolCalls: normalizeLocalToolCalls(embedded.toolCalls),
+      content: embedded.embeddedCount > 0 ? embedded.content : stream.content || ''
+    }
   }
 
   endpoint() {
@@ -40,7 +56,7 @@ class LocalProvider extends BaseProvider {
 
 class OllamaProvider extends LocalProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'Ollama',
       apiKey,
@@ -49,14 +65,16 @@ class OllamaProvider extends LocalProvider {
       path: '/v1/chat/completions',
       modelsPath: '/v1/models',
       timeout,
-      connectionTimeout
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }
 
 class LmStudioProvider extends LocalProvider {
   [key: string]: any
-  constructor({ apiKey, timeout, connectionTimeout }: any = {}) {
+  constructor({ apiKey, timeout, connectionTimeout, maxRetries, retryBaseDelay }: any = {}) {
     super({
       name: 'LM Studio',
       apiKey,
@@ -65,7 +83,9 @@ class LmStudioProvider extends LocalProvider {
       path: '/v1/chat/completions',
       modelsPath: '/v1/models',
       timeout,
-      connectionTimeout
+      connectionTimeout,
+      maxRetries,
+      retryBaseDelay
     })
   }
 }

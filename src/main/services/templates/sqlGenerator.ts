@@ -67,6 +67,9 @@ export async function generateDictionarySql(params) {
   if (!dict_name || !dict_values || dict_values.length === 0) {
     return { success: false, error: '缺少字典名称或字典值' }
   }
+  if (!getConfig().sql_generator?.base_path) {
+    return { success: false, error: t('请先配置脚本根目录。') }
+  }
 
   const finalDatabase = database || 'main_db'
 
@@ -183,6 +186,9 @@ async function generateDictionarySqlBatch(params) {
 
   if (!dict_list || dict_list.length === 0) {
     return { success: false, error: '缺少字典列表' }
+  }
+  if (!getConfig().sql_generator?.base_path) {
+    return { success: false, error: t('请先配置脚本根目录。') }
   }
 
   const finalDatabase = database || 'main_db'
@@ -440,6 +446,9 @@ export async function generateFunctionGroupSql(params) {
 
   if (!app_group || !function_groups || function_groups.length === 0) {
     return { success: false, error: t('缺少应用代码或功能权限组数据') }
+  }
+  if (!getConfig().sql_generator?.base_path) {
+    return { success: false, error: t('请先配置脚本根目录。') }
   }
 
   const finalDatabase = database || 'user_db'

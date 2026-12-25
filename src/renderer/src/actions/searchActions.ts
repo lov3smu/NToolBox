@@ -1,11 +1,13 @@
 import { clipboardHistory, clipboardSetPaused, getConfig, openSettings, patchConfig, pluginsRunAction } from '@/ipc'
-import { openUpdateCenter, useToast } from '@/composables'
+import { openPluginPanel, openUpdateCenter, openWorkOutput, openWorkOverview, useToast } from '@/composables'
 import { iconSvg } from '@/icons'
 import { t } from '@/i18n'
 import { copyToClipboard } from '@/utils/clipboard'
 import { LOCALE_OPTIONS } from '@shared/i18n'
-import { MENU_GROUP_LABELS, SETTINGS_PATH, splitTools, visibleTools } from '@shared/navTools'
+import { MENU_GROUP_LABELS, SETTINGS_PATH, getSplitTools, getVisibleTools } from '@shared/navTools'
 import { SETTINGS_TAB_ITEMS } from '@shared/settingsTabs'
+import { UPDATE_NOTIFICATION_TARGET } from '@shared/notifications'
+import type { SmartSearchAction } from '@shared/smartSearch'
 
 const SETTINGS_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
   <circle cx="12" cy="12" r="3"/>
@@ -24,10 +26,12 @@ const PLUGIN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 </svg>`
 
 export const ACTION_GROUP_LABELS = Object.freeze({
+  smart: '智能推荐',
   tool: '工具',
   split: '分屏',
   resource: '资源',
   message: '消息',
+  output: '成果',
   snippet: '片段',
   notification: '通知',
   command: '命令',
@@ -74,10 +78,13 @@ export function buildSearchActions({
   dbSnippets = [],
   recipes = [],
   sessions = [],
+  works = [],
   messages = [],
+  outputs = [],
   snippets = [],
   notifications = [],
-  searchQuery = ''
+  searchQuery = '',
+  disabledModules = []
 }) {
   const { showSuccess, showError, showInfo } = useToast()
 
@@ -142,7 +149,7 @@ export function buildSearchActions({
     else showError(t('设置保存失败'))
   }
 
-  const toolActions = visibleTools.map((tool) => ({
+  const toolActions = getVisibleTools(disabledModules).map((tool) => ({
     id: `tool:${tool.path}`,
     group: 'tool',
     menuGroup: tool.menuGroup,
@@ -159,7 +166,7 @@ export function buildSearchActions({
   }))
 
   const splitActions = openSplit
-    ? splitTools
+    ? getSplitTools(disabledModules)
         .filter((tool) => tool.path !== currentPath)
         .map((tool) => ({
           id: `split:${tool.path}`,
@@ -273,6 +280,26 @@ export function buildSearchActions({
       keywords: ['会话 session chat', session.title, session.workspace, session.model].filter(Boolean).join(' '),
       run: () => navigate(`/chat?session=${encodeURIComponent(session.id)}`)
     })),
+    ...(Array.isArray(works) ? works : []).map((work) => {
+      const sourceLabel =
+        work.source === 'scheduled' ? t('计划任务') : work.source === 'automation' ? t('本地自动化') : t('AI 会话')
+      const path =
+        work.source === 'chat'
+          ? `/chat?session=${encodeURIComponent(work.sourceId)}`
+          : work.source === 'scheduled'
+            ? `/scheduled-tasks?task=${encodeURIComponent(work.sourceId)}`
+            : `/automation?run=${encodeURIComponent(work.sourceId)}`
+      return {
+        id: `work:${work.id || `${work.source}:${work.sourceId}`}`,
+        group: 'resource',
+        categoryLabel: '任务',
+        title: work.title || t('未命名任务'),
+        subtitle: [sourceLabel, work.workspace].filter(Boolean).join(' · '),
+        icon: iconSvg(work.source === 'scheduled' ? 'clock' : work.source === 'automation' ? 'zap' : 'message-square'),
+        keywords: ['任务 work', work.title, work.workspace, sourceLabel].filter(Boolean).join(' '),
+        run: () => navigate(path)
+      }
+    }),
     ...(Array.isArray(messages) ? messages : []).map((item) => {
       const excerpt = String(item.snippet || '')
         .replace(/\s+/g, ' ')
@@ -293,6 +320,30 @@ export function buildSearchActions({
           )
       }
     }),
+    ...(Array.isArray(outputs) ? outputs : []).map((output) => ({
+      id: `output:${output.id}`,
+      group: 'output',
+      categoryLabel: '成果',
+      title: output.title || t('未命名产物'),
+      subtitle: [
+        t('运行产物'),
+        t(
+          output.status === 'completed'
+            ? '已完成'
+            : output.status === 'failed'
+              ? '失败'
+              : output.status === 'cancelled'
+                ? '已取消'
+                : ''
+        ),
+        output.workspace
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      icon: iconSvg('archive'),
+      keywords: ['成果 运行产物 output', output.title, output.excerpt, output.workspace].filter(Boolean).join(' '),
+      run: () => openWorkOutput(output.id)
+    })),
     ...(Array.isArray(snippets) ? snippets : []).map((snippet) => {
       const kindLabel = SNIPPET_KIND_LABELS[snippet.kind] || '片段'
       const preview = String(snippet.text || '')
@@ -322,7 +373,8 @@ export function buildSearchActions({
         .filter(Boolean)
         .join(' '),
       run: () => {
-        if (notification.target) navigate(notification.target)
+        if (notification.target === UPDATE_NOTIFICATION_TARGET) openUpdateCenter()
+        else if (notification.target) navigate(notification.target)
         else showInfo(notification.body || notification.title || t('通知'))
       }
     })),
@@ -338,7 +390,7 @@ export function buildSearchActions({
     }))
   ]
 
-  const settingsActions = SETTINGS_TAB_ITEMS.map((tab) => ({
+  const settingsActions: SmartSearchAction[] = SETTINGS_TAB_ITEMS.map((tab) => ({
     id: `settings:${tab.id}`,
     group: 'settings',
     title: tab.label,
@@ -356,6 +408,7 @@ export function buildSearchActions({
       subtitle: '定位到具体设置项',
       icon: SETTINGS_ICON,
       keywords: `设置 settings 搜索 search ${trimmedQuery}`,
+      fallback: true,
       run: () => navigate({ path: SETTINGS_PATH, query: { q: trimmedQuery } })
     })
   }
@@ -368,7 +421,18 @@ export function buildSearchActions({
       subtitle: '检查并安装应用更新',
       icon: UPDATE_ICON,
       keywords: 'update upgrade version',
+      risk: 'write',
+      confirmHint: '将打开更新中心并检查应用更新',
       run: () => openUpdateCenter()
+    },
+    {
+      id: 'command:work-overview',
+      group: 'command',
+      title: '打开任务总览',
+      subtitle: 'AI 会话 / 计划任务 / 自动化',
+      icon: iconSvg('layers'),
+      keywords: 'work task overview 任务 总览 计划任务 自动化',
+      run: () => openWorkOverview()
     },
     ...THEME_CHOICES.map((choice) => ({
       id: `command:theme-${choice.id}`,
@@ -378,6 +442,8 @@ export function buildSearchActions({
       subtitle: '主题',
       icon: iconSvg(choice.icon),
       keywords: choice.keywords,
+      risk: 'write',
+      confirmHint: '将立即切换外观主题并保存到配置',
       run: () => applyTheme(choice.id, choice.label)
     })),
     {
@@ -388,6 +454,8 @@ export function buildSearchActions({
       subtitle: '字号',
       icon: iconSvg('plus'),
       keywords: 'font size larger 字号 放大',
+      risk: 'write',
+      confirmHint: '将调整界面字号并保存到配置',
       run: () => stepFontSize(1)
     },
     {
@@ -398,6 +466,8 @@ export function buildSearchActions({
       subtitle: '字号',
       icon: iconSvg('minus'),
       keywords: 'font size smaller 字号 缩小',
+      risk: 'write',
+      confirmHint: '将调整界面字号并保存到配置',
       run: () => stepFontSize(-1)
     },
     ...THEME_STYLE_CHOICES.map((choice) => ({
@@ -408,6 +478,8 @@ export function buildSearchActions({
       subtitle: '主题风格',
       icon: iconSvg('layers'),
       keywords: choice.keywords,
+      risk: 'write',
+      confirmHint: '将立即切换主题风格并保存到配置',
       run: () => applyThemeStyle(choice.id, choice.label)
     })),
     ...LOCALE_OPTIONS.map((option) => ({
@@ -418,6 +490,8 @@ export function buildSearchActions({
       subtitle: '语言',
       icon: iconSvg('globe'),
       keywords: `language locale i18n 语言 ${option.label} ${option.value}`,
+      risk: 'write',
+      confirmHint: '将切换界面语言并保存到配置',
       run: () => applyLanguage(option.value, option.label)
     })),
     {
@@ -428,6 +502,8 @@ export function buildSearchActions({
       subtitle: '剪贴板',
       icon: iconSvg('pause'),
       keywords: 'clipboard pause resume 剪贴板 暂停 恢复',
+      risk: 'write',
+      confirmHint: '将暂停或恢复剪贴板历史记录',
       run: () => toggleClipboardPause()
     }
   ]
@@ -439,9 +515,20 @@ export function buildSearchActions({
     subtitle: command.subtitle,
     icon: PLUGIN_ICON,
     keywords: `插件 plugin ${command.plugin} ${command.keywords || ''}`,
+    risk: command.action === 'run' ? 'destructive' : command.action === 'send' ? 'write' : 'read',
+    confirmHint:
+      command.action === 'run'
+        ? '将在沙箱中执行插件动作，可能访问外部内容或写入文件'
+        : command.action === 'send'
+          ? '将把文本发送到目标工具页面'
+          : undefined,
     run: () => {
       if (command.action === 'run') {
         runPluginSandbox(command)
+        return
+      }
+      if (command.action === 'panel') {
+        openPluginPanel(command.plugin, command.panel)
         return
       }
       if (command.action === 'settings') {
@@ -452,7 +539,7 @@ export function buildSearchActions({
         sendText?.({ kind: 'text', text: command.text, title: command.title }, command.target)
         return
       }
-      const tool = visibleTools.find((item) => item.path === command.target)
+      const tool = getVisibleTools(disabledModules).find((item) => item.path === command.target)
       if (tool) addRecent?.(tool)
       if (command.target === SETTINGS_PATH) openSettings()
       else navigate(command.target)

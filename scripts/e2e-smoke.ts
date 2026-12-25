@@ -315,6 +315,7 @@ async function main() {
     log('CDP WebSocket 已连接')
     await client.send('Runtime.enable')
     await client.send('Page.enable')
+    await client.send('Page.bringToFront')
 
     await waitForCondition(
       client,
@@ -338,6 +339,51 @@ async function main() {
     const initialText = await evaluate(client, 'document.body.innerText.length')
     if (!initialText || initialText < 20) fail('首页内容为空')
 
+    await evaluate(client, "location.hash = '#/'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/' && Boolean(document.querySelector('header'))",
+      15000,
+      '首页标题栏未渲染'
+    )
+    const helpMenuOpened = await evaluate(
+      client,
+      `(() => {
+        const trigger = Array.from(document.querySelectorAll('button[aria-haspopup="menu"]')).find((button) =>
+          ['帮助', 'Help'].includes(button.innerText.trim())
+        )
+        if (!trigger) return false
+        trigger.click()
+        return true
+      })()`
+    )
+    if (!helpMenuOpened) fail('未找到顶部帮助菜单')
+    await waitForCondition(
+      client,
+      'Array.from(document.querySelectorAll(\'[role=\\"menuitem\\"]\')).some((item) => /插件开发说明|Plugin development guide/.test(item.innerText))',
+      15000,
+      '插件开发说明菜单项未渲染'
+    )
+    const helpMenuItemClicked = await evaluate(
+      client,
+      `(() => {
+        const item = Array.from(document.querySelectorAll('[role="menuitem"]')).find((element) =>
+          /插件开发说明|Plugin development guide/.test(element.innerText)
+        )
+        if (!item) return false
+        item.click()
+        return true
+      })()`
+    )
+    if (!helpMenuItemClicked) fail('未能点击插件开发说明菜单项')
+    await waitForCondition(
+      client,
+      "location.hash === '#/help/plugin-development' && document.body.innerText.includes('plugin.json') && document.body.innerText.includes('快速开始') && document.body.innerText.indexOf(String.fromCharCode(0xe000)) === -1",
+      15000,
+      '插件开发说明帮助页未渲染'
+    )
+    log('帮助菜单通过：插件开发说明打开插件开发文档')
+
     await evaluate(client, "location.hash = '#/settings'")
     await waitForCondition(
       client,
@@ -349,7 +395,8 @@ async function main() {
     const settingsChecks = [
       ['#/settings?tab=general', '凭据概览', '通用设置凭据概览'],
       ['#/settings?tab=storage', '保留策略', '存储设置保留策略'],
-      ['#/settings?tab=about', '导出诊断信息', '关于页诊断导出入口']
+      ['#/settings?tab=about', '导出诊断信息', '关于页诊断导出入口'],
+      ['#/settings?tab=modules', '核心模块始终启用', '模块管理页']
     ]
     for (const [hash, text, label] of settingsChecks) {
       await evaluate(client, `location.hash = '${hash}'`)
@@ -361,6 +408,120 @@ async function main() {
       )
       log(`设置检查通过：${label}`)
     }
+
+    const toggled = await evaluate(
+      client,
+      `(() => {
+        const panel = document.querySelector('[data-settings-tab="modules"]')
+        const row = Array.from(panel?.querySelectorAll('.setting-row') || []).find((item) =>
+          item.innerText.includes('JSON解析器')
+        )
+        const input = row?.querySelector('input.switch')
+        if (!input) return false
+        if (input.checked) input.click()
+        return true
+      })()`
+    )
+    if (!toggled) fail('未找到 JSON 解析器模块开关')
+    await waitForCondition(
+      client,
+      "window.electronAPI.getConfig().then((config) => (config?.app?.disabled_modules || []).includes('json-parser'))",
+      15000,
+      '禁用工具模块配置未生效'
+    )
+    await evaluate(client, "location.hash = '#/json-parser'")
+    await waitForCondition(client, "location.hash === '#/'", 15000, '禁用模块后对应路由未撤销')
+    const restored = await evaluate(
+      client,
+      'window.electronAPI.patchConfig({ app: { disabled_modules: [] } }).then((ok) => ok === true)'
+    )
+    if (!restored) fail('恢复工具模块配置失败')
+    log('模块生命周期通过：禁用后路由撤销')
+
+    const pluginSource = path.join(rootDir, 'resources', 'plugin-samples', 'readonly-module')
+    const pluginInstalled = await evaluate(
+      client,
+      `window.electronAPI.pluginsInstallSource({ input: ${JSON.stringify(pluginSource)} }).then((result) => result?.success === true)`
+    )
+    if (!pluginInstalled) fail('只读插件模块示例安装失败')
+    await evaluate(client, "location.hash = '#/plugin-modules'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-modules' && document.body.innerText.includes('团队规范速览')",
+      15000,
+      '插件模块列表未渲染'
+    )
+    await evaluate(client, "location.hash = '#/plugin-module/readonly-module-example/team-guide'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-module/readonly-module-example/team-guide' && document.body.innerText.includes('提交前运行测试')",
+      15000,
+      '只读插件模块页面未渲染'
+    )
+    log('第三方模块协议通过：安装插件后打开只读模块页面')
+
+    const interactiveSource = path.join(rootDir, 'resources', 'plugin-samples', 'interactive-module')
+    const interactiveInstalled = await evaluate(
+      client,
+      `window.electronAPI.pluginsInstallSource({ input: ${JSON.stringify(interactiveSource)} }).then((result) => result?.success === true)`
+    )
+    if (!interactiveInstalled) fail('交互插件模块示例安装失败')
+    await evaluate(client, "location.hash = '#/plugin-module/interactive-module-example/quick-note'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-module/interactive-module-example/quick-note' && document.body.innerText.includes('快捷笔记') && Boolean(document.querySelector('textarea'))",
+      15000,
+      '声明式交互模块页面未渲染'
+    )
+    log('权限化 UI 插件宿主通过：交互模块表单渲染')
+
+    const sandboxedHtmlSource = path.join(rootDir, 'resources', 'plugin-samples', 'sandboxed-html-module')
+    const sandboxedHtmlInstalled = await evaluate(
+      client,
+      `window.electronAPI.pluginsInstallSource({ input: ${JSON.stringify(sandboxedHtmlSource)} }).then((result) => result?.success === true)`
+    )
+    if (!sandboxedHtmlInstalled) fail('沙箱 HTML 插件模块示例安装失败')
+    await evaluate(client, "location.hash = '#/plugin-module/sandboxed-html-module-example/custom-card'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-module/sandboxed-html-module-example/custom-card' && document.body.innerText.includes('自定义 HTML 组件') && Boolean(document.querySelector('iframe')) && Boolean(document.querySelector('iframe').getAttribute('srcdoc')?.includes('Hello from plugin HTML'))",
+      15000,
+      '沙箱 HTML 模块页面未渲染'
+    )
+    log('沙箱自定义 HTML 组件宿主通过：静态 iframe 渲染')
+
+    const pluginModuleDisabled = await evaluate(
+      client,
+      `window.electronAPI.patchConfig({ app: { disabled_plugin_modules: ['interactive-module-example/quick-note'] } }).then((ok) => ok === true)`
+    )
+    if (!pluginModuleDisabled) fail('禁用插件模块配置未生效')
+    await evaluate(client, "location.hash = '#/plugin-modules'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-modules' && document.body.innerText.includes('团队规范速览') && !document.body.innerText.includes('快捷笔记')",
+      15000,
+      '禁用插件模块后列表未更新'
+    )
+    await evaluate(client, "location.hash = '#/plugin-module/interactive-module-example/quick-note'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-module/interactive-module-example/quick-note' && document.body.innerText.includes('该模块已停用，可在设置 → 工具模块中重新启用。') && !document.querySelector('textarea')",
+      15000,
+      '禁用插件模块后直接路由未显示停用状态'
+    )
+    const pluginModuleRestored = await evaluate(
+      client,
+      'window.electronAPI.patchConfig({ app: { disabled_plugin_modules: [] } }).then((ok) => ok === true)'
+    )
+    if (!pluginModuleRestored) fail('恢复插件模块配置失败')
+    await evaluate(client, "location.hash = '#/plugin-modules'")
+    await waitForCondition(
+      client,
+      "location.hash === '#/plugin-modules' && document.body.innerText.includes('快捷笔记')",
+      15000,
+      '恢复插件模块后入口未恢复'
+    )
+    log('插件模块生命周期通过：禁用后入口与页面不可用')
 
     await evaluate(client, "location.hash = '#/chat'")
     await waitForCondition(

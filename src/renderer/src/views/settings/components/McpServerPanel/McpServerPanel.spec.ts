@@ -6,7 +6,8 @@ import McpServerPanel from './McpServerPanel.vue'
 vi.mock('@/ipc', () => ({
   getConfig: vi.fn(async () => ({ extensions: { mcp_servers: [] } })),
   mcpServerStatus: vi.fn(async () => ({ running: false })),
-  patchConfig: vi.fn(async () => true)
+  patchConfig: vi.fn(async () => true),
+  skillsList: vi.fn(async () => [{ name: 'toolbox', description: '工具箱', enabled: true }])
 }))
 
 describe('McpServerPanel', () => {
@@ -14,5 +15,6 @@ describe('McpServerPanel', () => {
     const wrapper = mount(McpServerPanel)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(wrapper.text()).toContain('MCP')
+    expect(wrapper.text()).toContain('允许破坏性操作')
   })
 })

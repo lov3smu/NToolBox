@@ -100,6 +100,7 @@ export const CORE_TOOL_NAMES = Object.freeze([
   'db-query',
   'db-schema',
   'file-ops',
+  'run-command',
   'memory',
   'result-read',
   'toolbox',
@@ -127,7 +128,28 @@ export function normalizeMcpToolGrants(value = undefined) {
   return result
 }
 
-// run-command 始终逐次确认，不进入长期授权
+// 旧版不区分目标资源的粗粒度授权不再生效，必须重新按具体目标确认
+const LEGACY_COARSE_TOOL_GRANTS = new Set([
+  'db-query:execute',
+  'redis:command',
+  'http-request:send',
+  'file-ops:write',
+  'file-ops:append',
+  'file-ops:edit',
+  'file-ops:mkdir',
+  'file-ops:copy',
+  'file-ops:move',
+  'file-ops:delete'
+])
+
+function isDangerousCoarseToolGrant(key) {
+  if (LEGACY_COARSE_TOOL_GRANTS.has(key)) return true
+  if (/^file-ops:(?:write|append|edit|mkdir|copy|move|delete)$/.test(key)) return true
+  if (/^(?:db-query:execute|redis:command|http-request:send)$/.test(key)) return true
+  return false
+}
+
+// run-command 不进入长期授权；非自动执行策略下始终逐次确认
 export function normalizeToolGrants(value = undefined) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
@@ -135,6 +157,7 @@ export function normalizeToolGrants(value = undefined) {
   for (const item of value) {
     const key = typeof item === 'string' ? item.trim() : ''
     if (!key || key.length > 200 || key.startsWith('mcp:') || key.startsWith('run-command')) continue
+    if (isDangerousCoarseToolGrant(key)) continue
     if (seen.has(key)) continue
     seen.add(key)
     result.push(key)
@@ -218,7 +241,7 @@ export function normalizeAiRetryConfig(raw = undefined) {
   const source = raw && typeof raw === 'object' ? raw : {}
   return {
     attempts: normalizeAiRetryAttempts(source.attempts),
-    baseDelayMs: normalizeAiRetryBaseDelay(source.base_delay_ms)
+    baseDelayMs: normalizeAiRetryBaseDelay(source.base_delay_ms ?? source.baseDelayMs)
   }
 }
 
@@ -231,12 +254,12 @@ export function normalizeAiUsageConfig(raw = undefined) {
 
 export const AI_TIMEOUT_MIN = 10
 export const AI_TIMEOUT_MAX = 600
-export const AI_TIMEOUT_DEFAULT = 60
+export const AI_TIMEOUT_DEFAULT = 120
 
 export const AI_TIMEOUT_OPTIONS = Object.freeze([
   { value: 30, label: '30 秒', hint: '适合响应较快的模型，超时会中断请求' },
-  { value: 60, label: '60 秒（默认）', hint: '常规对话与工具调用的等待上限' },
-  { value: 120, label: '120 秒', hint: '长回答或需要思考的模型' },
+  { value: 60, label: '60 秒', hint: '常规对话与工具调用的等待上限' },
+  { value: 120, label: '120 秒（默认）', hint: '长回答或需要思考的模型' },
   { value: 300, label: '300 秒', hint: '超大上下文或慢速服务商' }
 ])
 
@@ -253,7 +276,7 @@ export const AI_COMPRESS_THRESHOLD_MAX = 90
 export const AI_COMPRESS_THRESHOLD_DEFAULT = 70
 
 export const AI_COMPRESS_KEEP_RECENT_OPTIONS = Object.freeze(
-  [4, 6, 8, 10, 12].map((value) => ({ value, label: '{p0} 条', hint: '压缩后保留最近 {p0} 条消息原文' }))
+  [4, 6, 8, 10, 12].map((value) => ({ value, label: '{p0} 条消息', hint: '压缩后保留最近 {p0} 条消息原文' }))
 )
 
 export const AI_COMPRESS_KEEP_RECENT_MIN = 4

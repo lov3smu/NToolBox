@@ -1,5 +1,5 @@
-import { computed, ref } from 'vue'
-import { chatSearchMessages } from '@/ipc'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { chatSearchMessages, workOutputsSearch } from '@/ipc'
 import { t } from '@/i18n'
 import { detectQuickInput } from '@shared/quickInput'
 import { visibleTools } from '@shared/navTools'
@@ -25,8 +25,12 @@ export function useSearchQuery({ searchInput, close }) {
   const quickCopied = ref(false)
   const messageResults = ref<any[]>([])
   const messageSearching = ref(false)
+  const outputResults = ref<any[]>([])
   let messageSearchTimer = null
   let messageSearchSeq = 0
+  let outputSearchTimer = null
+  let outputSearchSeq = 0
+  let disposed = false
 
   const quickFinding = computed(() => {
     if (quickHidden.value) return null
@@ -115,6 +119,7 @@ export function useSearchQuery({ searchInput, close }) {
   }
 
   function scheduleMessageSearch(value) {
+    if (disposed) return
     const keyword = String(value || '').trim()
     clearTimeout(messageSearchTimer)
     if (keyword.length < 2) {
@@ -126,18 +131,46 @@ export function useSearchQuery({ searchInput, close }) {
       const seq = ++messageSearchSeq
       try {
         const result = await chatSearchMessages({ keyword, limit: 12 })
-        if (seq !== messageSearchSeq) return
+        if (disposed || seq !== messageSearchSeq) return
         messageResults.value = Array.isArray(result?.items) ? result.items : []
       } catch {
-        if (seq === messageSearchSeq) messageResults.value = []
+        if (!disposed && seq === messageSearchSeq) messageResults.value = []
       } finally {
-        if (seq === messageSearchSeq) messageSearching.value = false
+        if (!disposed && seq === messageSearchSeq) messageSearching.value = false
+      }
+    }, 250)
+  }
+
+  function resetOutputSearch() {
+    clearTimeout(outputSearchTimer)
+    outputSearchTimer = null
+    outputSearchSeq += 1
+    outputResults.value = []
+  }
+
+  function scheduleOutputSearch(value) {
+    if (disposed) return
+    const keyword = String(value || '').trim()
+    clearTimeout(outputSearchTimer)
+    if (keyword.length < 2) {
+      resetOutputSearch()
+      return
+    }
+    outputSearchTimer = setTimeout(async () => {
+      const seq = ++outputSearchSeq
+      try {
+        const result = await workOutputsSearch({ keyword, limit: 8 })
+        if (disposed || seq !== outputSearchSeq) return
+        outputResults.value = Array.isArray(result?.items) ? result.items : []
+      } catch {
+        if (!disposed && seq === outputSearchSeq) outputResults.value = []
       }
     }, 250)
   }
 
   function resetQueryState() {
     resetMessageSearch()
+    resetOutputSearch()
     searchQuery.value = ''
     quickText.value = ''
     quickHidden.value = false
@@ -178,6 +211,17 @@ export function useSearchQuery({ searchInput, close }) {
     quickCopied.value = await copyToClipboard(copyText)
   }
 
+  onBeforeUnmount(() => {
+    disposed = true
+    clearTimeout(messageSearchTimer)
+    messageSearchTimer = null
+    clearTimeout(outputSearchTimer)
+    outputSearchTimer = null
+    messageSearchSeq += 1
+    outputSearchSeq += 1
+    messageSearching.value = false
+  })
+
   return {
     searchQuery,
     quickText,
@@ -185,12 +229,14 @@ export function useSearchQuery({ searchInput, close }) {
     quickCopied,
     messageResults,
     messageSearching,
+    outputResults,
     quickFinding,
     quickDetails,
     quickPreview,
     quickTargetName,
     resetMessageSearch,
     scheduleMessageSearch,
+    scheduleOutputSearch,
     resetQueryState,
     onInput,
     onPaste,

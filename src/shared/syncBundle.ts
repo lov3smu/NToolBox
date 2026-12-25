@@ -77,7 +77,7 @@ const SECTION_FIELDS = Object.freeze({
     'usage',
     'task_templates'
   ],
-  memory: ['auto_capture']
+  memory: ['auto_capture', 'local_embedding']
 })
 
 const AI_AGENT_FIELDS = Object.freeze([

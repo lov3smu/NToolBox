@@ -52,6 +52,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { notificationsClear, notificationsList, notificationsMarkRead, onNotificationCreated } from '@/ipc'
 import { t } from '@/i18n'
+import { useUpdateCenterStore } from '@/stores/updates'
+import { UPDATE_NOTIFICATION_TARGET } from '@shared/notifications'
 import AppIcon from '@/components/base/AppIcon/AppIcon.vue'
 import { formatRelativeTime } from '@/utils/format'
 import type { NotificationCenterProps } from './types'
@@ -115,6 +117,11 @@ async function clearAll() {
 }
 
 function openItem(item) {
+  if (item?.target === UPDATE_NOTIFICATION_TARGET) {
+    open.value = false
+    useUpdateCenterStore().openUpdateCenter()
+    return
+  }
   if (!item?.target) return
   open.value = false
   router.push(item.target)

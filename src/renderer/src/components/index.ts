@@ -38,9 +38,11 @@ export { default as ImagePreviewDialog } from './business/ImagePreviewDialog/Ima
 export { default as InlineAiDialog } from './business/InlineAiDialog/InlineAiDialog.vue'
 export { default as OnboardingDialog } from './business/OnboardingDialog/OnboardingDialog.vue'
 export { default as PluginInstallDialog } from './business/PluginInstallDialog/PluginInstallDialog.vue'
+export { default as PluginPanelDialog } from './business/PluginPanelDialog/PluginPanelDialog.vue'
 export { default as RecipeStepsEditor } from './business/RecipeStepsEditor/RecipeStepsEditor.vue'
 export { default as SearchModal } from './business/SearchModal/SearchModal.vue'
 export { default as SendToMenu } from './business/SendToMenu/SendToMenu.vue'
 export { default as SkillDetailDialog } from './business/SkillDetailDialog/SkillDetailDialog.vue'
+export { default as WorkOverviewDialog } from './business/WorkOverviewDialog/WorkOverviewDialog.vue'
 
 export { default as SettingModelPicker } from './business/SettingModelPicker/SettingModelPicker.vue'

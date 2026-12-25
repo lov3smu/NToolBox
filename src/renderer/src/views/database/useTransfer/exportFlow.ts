@@ -1,7 +1,8 @@
 // 数据导出流程：导出对话框、整表走主进程导出、当前结果集/选中行在渲染层按格式序列化
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import { dbExportTableFile, dbSaveExportFile } from '@/ipc'
 import { normalizeMaskPresetKeys } from '@shared/dataMasking'
+import { normalizeReportOptions } from '@shared/databaseReport'
 import { cloneFilterTree } from '../filterTree'
 import { rowKeyFor } from '../rowEditing'
 import { buildExportContent, EXPORT_FORMATS, timestamp } from './exportFormat'
@@ -31,6 +32,7 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
     const hasSelection = tab.type === 'table' && selectedRowsOf(tab).length > 0
     const scope =
       dialogOptions.scope === 'selection' && hasSelection ? 'selection' : tab.type === 'table' ? 'all' : 'page'
+    const reportDefaults = normalizeReportOptions({}, tab.queryResult?.fields || [], tab.queryResult?.rows || [])
     exportDialog.value = {
       show: true,
       tab,
@@ -41,7 +43,11 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
       encoding: options.exportEncoding?.value || 'utf8',
       header: options.exportHeader?.value !== false,
       maskPresets: loadStoredMaskPresets(),
-      exporting: false
+      exporting: false,
+      reportChartType: reportDefaults.chartType,
+      reportLabelField: reportDefaults.labelField,
+      reportValueField: reportDefaults.valueField,
+      reportIncludeTable: reportDefaults.includeTable
     }
   }
 
@@ -62,6 +68,17 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
       format === 'csv'
         ? { delimiter: dialog.delimiter || ',', header: dialog.header !== false, encoding: dialog.encoding || 'utf8' }
         : {}
+    const scope = format === 'html' && dialog.scope === 'all' ? 'page' : dialog.scope
+    const reportOptions =
+      format === 'html'
+        ? {
+            chartType: dialog.reportChartType,
+            labelField: dialog.reportLabelField,
+            valueField: dialog.reportValueField,
+            includeTable: dialog.reportIncludeTable,
+            locale: getLocale()
+          }
+        : {}
 
     dialog.exporting = true
     try {
@@ -72,7 +89,7 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
       const baseName = tab.tableName || 'query_result'
       const defaultName = `${baseName}_${timestamp()}.${extension}`
 
-      if (tab.type === 'table' && dialog.scope === 'all') {
+      if (tab.type === 'table' && scope === 'all') {
         const result = await dbExportTableFile(tab.connectionName, tab.database, tab.tableName, defaultName, {
           format,
           includeStructure: dialog.includeStructure,
@@ -92,12 +109,12 @@ export function createExportFlow({ exportDialog, api, options, exportMaxRows }) 
         truncated = result.truncated
         filePath = result.filePath
       } else {
-        const rowsOverride = dialog.scope === 'selection' ? selectedRowsOf(tab) : undefined
+        const rowsOverride = scope === 'selection' ? selectedRowsOf(tab) : undefined
         if (rowsOverride && !rowsOverride.length) {
           await api.showMessage(t('没有可导出的查询结果'), 'warning')
           return
         }
-        const built = buildExportContent(tab, format, maskPresets, csvOptions, rowsOverride)
+        const built = buildExportContent(tab, format, maskPresets, csvOptions, rowsOverride, reportOptions)
         rowCount = built.rowCount
         const saveResult = await dbSaveExportFile(defaultName, built.content, format, {
           encoding: csvOptions.encoding

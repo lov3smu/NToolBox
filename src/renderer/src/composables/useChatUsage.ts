@@ -87,6 +87,7 @@ export function useChatUsage({ currentSession, selectedModelInfo }) {
     sessionCachedTokens,
     sessionCallCount,
     sessionCostUSD,
+    hasCostData,
     unCachedTokens,
     cacheHitPercent,
     generationMs,

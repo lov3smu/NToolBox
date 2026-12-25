@@ -21,10 +21,21 @@ import { getSkillApprovalStatus } from '../skillApproval'
 import { runSkillInSandbox } from '../skillSandbox'
 import { SKILL_EXECUTION_TIMEOUT, resolveBuiltinHandler } from './paths'
 import { withTimeout } from './helpers'
+import { isMcpToolExecutionGranted } from './mcpExecution'
+import { isSkillAvailable } from '../../../../shared/toolModules/index.js'
+import { maskConfigForRenderer } from '../../../../shared/secrets.js'
 
 export const executionMethods = {
   async executeSkill(name, params, runtime = {}) {
     if (isMcpToolName(name)) {
+      // 执行层兜底：仅允许主进程 Agent 审批流程登记过的 runtime 调用 MCP
+      if (!isMcpToolExecutionGranted(runtime, name)) {
+        log.warn(`拒绝未经审批的 MCP 工具调用: ${name}`)
+        return {
+          success: false,
+          error: t('MCP 工具仅可由 AI 助手在审批后调用，已拒绝未经授权的调用')
+        }
+      }
       const args = params && typeof params === 'object' ? params : {}
       return await callMcpTool(name, args)
     }
@@ -37,6 +48,12 @@ export const executionMethods = {
 
     if (normalizeDisabledSkills(getConfig().extensions.disabled_skills).includes(name)) {
       return { success: false, error: `Skill ${name} 已停用，请先在扩展管理中启用` }
+    }
+    if (!isSkillAvailable(name, getConfig().app?.disabled_modules || [])) {
+      return {
+        success: false,
+        error: t('Skill {p0} 所属模块已停用，请先在设置 → 工具模块中启用', { p0: name })
+      }
     }
 
     const approval = getSkillApprovalStatus(skill)
@@ -82,6 +99,8 @@ export const executionMethods = {
     try {
       const config = getConfig()
       const builtinHandler = resolveBuiltinHandler(skill)
+      // 非内置技能只拿到脱敏配置，避免第三方技能直接读出 API Key / 库口令
+      const skillConfig = builtinHandler ? config : maskConfigForRenderer(config)
       if (
         !builtinHandler &&
         skill.handlerPath &&
@@ -91,7 +110,7 @@ export const executionMethods = {
         const sandbox: any = await runSkillInSandbox({
           skill,
           params,
-          runtime: { ...runtime, config },
+          runtime: { ...runtime, config: skillConfig },
           timeoutMs: SKILL_EXECUTION_TIMEOUT
         })
         if (sandbox.supported) {
@@ -120,11 +139,11 @@ export const executionMethods = {
       }
 
       const context: any = {
-        config,
+        config: skillConfig,
         log,
         skill,
         database,
-        getConfig,
+        getConfig: () => skillConfig,
         isPathWithinBase,
         workspacePath: typeof runtime.workspacePath === 'string' ? runtime.workspacePath : '',
         providerType: typeof runtime.providerType === 'string' ? runtime.providerType : '',
@@ -134,6 +153,11 @@ export const executionMethods = {
         getActiveTools: typeof runtime.getActiveTools === 'function' ? runtime.getActiveTools : undefined,
         activateTools: typeof runtime.activateTools === 'function' ? runtime.activateTools : undefined,
         runChat: typeof runtime.runChat === 'function' ? runtime.runChat : undefined,
+        requestApproval: typeof runtime.requestApproval === 'function' ? runtime.requestApproval : undefined,
+        shouldStop: typeof runtime.shouldStop === 'function' ? runtime.shouldStop : undefined,
+        deadline: Number(runtime.deadline) > 0 ? Number(runtime.deadline) : 0,
+        approvalPolicy: typeof runtime.approvalPolicy === 'string' ? runtime.approvalPolicy : undefined,
+        usageSource: typeof runtime.usageSource === 'string' ? runtime.usageSource : undefined,
         dryRun: runtime.dryRun === true,
         fileMap: runtime.fileMap && runtime.fileMap.files instanceof Map ? runtime.fileMap : null,
         snapshots: runtime.snapshots && typeof runtime.snapshots.record === 'function' ? runtime.snapshots : null,
